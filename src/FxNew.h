@@ -39,6 +39,7 @@ struct FxDeqI : FxInst {
 struct FxTapeI : FxInst {
   DelayLine d[2], ad[2]; OS4 os[2]; BiS lp[2], ls[2]; double w = 0, f = 0, dc[2] = {0, 0}; int base = 64; Rng rng;
   void prepare(double sr) override { const int m = (int)std::floor(sr * .05) + 16; for (int c = 0; c < 2; c++) { d[c].init(m); ad[c].init(m); } }
+  FxTapeI() { os[0].warm(); os[1].warm(); }
   void proc(float* L, float* R, int n, const FxPar& P, const FxNode&, int) override {
     namespace q = fxp::tape; const double sr = E->sr, dg = dbv(P(q::p_drive)), bias = P(q::p_bias) * .35, wow = P(q::p_wow), fl = P(q::p_flutter), og = dbv(P(q::p_level)), hiss = P(q::p_hiss) * .004;
     for (int c = 0; c < 2; c++) { lp[c].set(BT::lp, P(q::p_hf), .62, 0, sr); ls[c].set(BT::ls, 95, .7, P(q::p_bump), sr); }
@@ -218,7 +219,8 @@ inline double fcClip(double v) { const double m = std::fabs(v); return m <= .7 ?
 struct FxFatCatI : FxInst {
   struct Sh { bool pur = false, st2 = false; double g = 1, p = 1.6, nm = 1, d = 0, x = 0, z = 0, x1 = 0, z1 = 0, mk = 1;
     double operator()(double v) const { v = v > 8 ? 8 : v < -8 ? -8 : v; if (pur) return fcPurr(v, d, x, z) * mk; const double u = v * g, b = u / std::pow(1 + std::pow(std::fabs(u), p), 1 / p) * nm; return st2 ? fcPurr(b, 0, x1, z1) * mk : b; } };
-  OS4 os[2], of[2]; OS2 oc[2]; BiS band, fhp, nlp; double env = 0, dc[2] = {0, 0}; float er[8] = {}; int ew = 0; float tr[4096] = {}; int tp = 0; Sh S; double kd = -1, kx = -1, kz = -1; int kp = -1;
+  OS16 os[2], of[2]; OS2 oc[2]; BiS band, fhp, nlp; double env = 0, dc[2] = {0, 0}; float er[8] = {}; int ew = 0; float tr[4096] = {}; int tp = 0; Sh S; double kd = -1, kx = -1, kz = -1; int kp = -1;
+  FxFatCatI() { for (int c = 0; c < 2; c++) oc[c].warm(); }
   void proc(float* L, float* R, int n, const FxPar& P, const FxNode&, int) override {
     namespace q = fxp::fatcat; const double sr = E->sr, drive = P(q::p_drive) * .01, xs = P(q::p_xs) * .01, gz = P(q::p_grit) * .01, fuzz = P(q::p_fuzz) * .01, color = P(q::p_color), og = dbv(P(q::p_out)); const bool pur = P.ix(q::p_char) == 1;
     if (drive != kd || xs != kx || gz != kz || (int)pur != kp) { kd = drive; kx = xs; kz = gz; kp = pur; S.pur = pur; S.d = drive; S.x = xs; S.z = gz;
@@ -234,7 +236,7 @@ struct FxFatCatI : FxInst {
       double yl = L[i], yr = R[i];
       if (ck > 0) { yl += ck * band.p(0, yl); yr += ck * band.p(1, yr); }
       const double pk = std::max(std::fabs(yl), std::fabs(yr)), a = pk > env ? aA : aR; env = a * env + (1 - a) * pk;
-      const double inv = 1 / (env + 1e-5); er[ew] = (float)env; const double ev = er[(ew + 3) & 7]; ew = (ew + 1) & 7;
+      const double inv = 1 / (env + 1e-5); er[ew] = (float)env; const double ev = er[(ew + 2) & 7]; ew = (ew + 1) & 7; // envelope delayed 6 samples, the delay of the 16x oversampler (6.25)
       for (int c = 0; c < 2; c++) {
         double w = os[c].p(c, (c ? yr : yl) * inv, shape, 0, 0);
         if (nast > 0) w = nlp.p(c, w);

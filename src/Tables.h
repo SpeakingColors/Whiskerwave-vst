@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <chrono>
 #include <vector>
 #include <map>
 #include "Dsp.h"
@@ -105,7 +106,8 @@ inline std::unique_ptr<Table> buildTable(const int16_t* src, bool taper, double 
     return t;
 }
 
-// Holds every table that was ever asked for (per table, warp and smear), so the audio thread can use plain pointers.
+// Holds the tables in use (per table, warp and smear) so the audio thread can use plain pointers. The owner calls trim() to drop
+// old ones: a dropped table is only freed after the audio thread has started a later block (see the block counter).
 class TableCache
 {
 public:
@@ -118,16 +120,32 @@ public:
         const long key = (long) index * 1000000 + (long) std::lround(sw * 20 + 20) * 1000 + (long) std::lround(sk * 20);
         std::lock_guard<std::mutex> lk(m);
         auto it = tabs.find(key);
-        if (it != tabs.end()) return it->second.get();
+        if (it != tabs.end()) { it->second.used = ++clock; return it->second.t.get(); }
         if (!src) return nullptr;
         const std::string cat = kTableCats[index];
         auto t = buildTable(src + (size_t) index * kTableFrames * kTableLen, cat == "FM" || cat == "Bell", sw, sk);
-        const Table* p = t.get(); tabs[key] = std::move(t); return p;
+        const Table* p = t.get(); tabs[key] = Entry{std::move(t), ++clock}; return p;
     }
+    // message thread: keep at most maxKeep tables, never dropping one of the tables in inUse; free retired tables once blockCounter moved on
+    void trim(const Table* const* inUse, int nInUse, size_t maxKeep, uint64_t blockCounter)
+    {
+        std::lock_guard<std::mutex> lk(m);
+        const auto now = std::chrono::steady_clock::now(); // also free after 3 s: with audio stopped the counter stands still, and the engine reloads its pointers before the next block
+        for (size_t i = 0; i < grave.size();) { if (blockCounter >= grave[i].at + 2 || blockCounter < grave[i].at || now - grave[i].when > std::chrono::seconds(3)) grave.erase(grave.begin() + (long) i); else ++i; }
+        while (tabs.size() > maxKeep)
+        {
+            auto old = tabs.end();
+            for (auto it = tabs.begin(); it != tabs.end(); ++it) { bool busy = false; for (int k = 0; k < nInUse; ++k) if (inUse[k] == it->second.t.get()) busy = true; if (!busy && (old == tabs.end() || it->second.used < old->second.used)) old = it; }
+            if (old == tabs.end()) break;
+            grave.push_back(Dead{std::move(old->second.t), blockCounter, now}); tabs.erase(old);
+        }
+    }
+    size_t size() const { return tabs.size(); }
 private:
     const int16_t* src = nullptr;
     std::mutex m;
-    std::map<long, std::unique_ptr<Table>> tabs;
+    struct Entry { std::unique_ptr<Table> t; uint64_t used = 0; };
+    std::map<long, Entry> tabs; uint64_t clock = 0; struct Dead { std::unique_ptr<Table> t; uint64_t at; std::chrono::steady_clock::time_point when; }; std::vector<Dead> grave;
 };
 
 

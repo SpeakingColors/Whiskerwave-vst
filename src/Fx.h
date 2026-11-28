@@ -74,16 +74,25 @@ public:
     // free snapshots the audio thread has moved past
     const uint64_t seen = adopted.load(); for (size_t i = 0; i < sets.size();) { if (sets[i]->gen < seen) sets.erase(sets.begin() + (long)i); else ++i; }
   }
-  void setSampleRate(double sr) { env.sr = sr; for (auto& k : sets) for (const FxNode* n : k->all) if (n->st->inst) n->st->inst->prepare(sr); }
+  void setSampleRate(double sr) { env.sr = sr; quietBlocks = (int)(sr * .25 / kBlock) + 1; for (auto& k : sets) for (const FxNode* n : k->all) if (n->st->inst) n->st->inst->prepare(sr); }
   // ---- audio thread
   static void preThunk(void* c) { static_cast<FxHost*>(c)->beginBlock(); }
   static void thunk(void* c, int ch, float* L, float* R, int n, int d) { static_cast<FxHost*>(c)->run(ch, L, R, n, d); }
   void beginBlock() {
-    if (ChainSet* p = pending.exchange(nullptr)) { cur = p; adopted.store(p->gen); }
+    if (ChainSet* p = pending.exchange(nullptr)) { cur = p; adopted.store(p->gen); for (auto& q : quiet) q = 0; }
     env.bpm = eng.pv(idx().bpm); env.beat = eng.beat;
     if (cur) applyMod();
   }
-  void run(int chain, float* L, float* R, int n, int depth) { if (!cur || chain < 0 || chain > 6) return; runList(cur->chains[chain], L, R, n, depth); }
+  // A chain goes to sleep when its input and its output have both been silent (below -120 dB) for a quarter of a second, and wakes with the first input.
+  void run(int chain, float* L, float* R, int n, int depth) {
+    if (!cur || chain < 0 || chain > 6) return; const auto& list = cur->chains[chain]; if (list.empty()) return;
+    float pi = 0; for (int i = 0; i < n; i++) { const float a = std::fabs(L[i]) + std::fabs(R[i]); if (a > pi) pi = a; }
+    if (pi < 1e-6f && quiet[chain] >= quietBlocks) return;
+    runList(list, L, R, n, depth);
+    float po = 0; for (int i = 0; i < n; i++) { const float a = std::fabs(L[i]) + std::fabs(R[i]); if (a > po) po = a; }
+    if (pi < 1e-6f && po < 1e-6f) { if (quiet[chain] < quietBlocks) quiet[chain]++; } else quiet[chain] = 0;
+  }
+  int quiet[7] = {}; int quietBlocks = 345;
   void runList(const std::vector<NodeP>& list, float* L, float* R, int n, int depth);
   double srcValue(int s) const;
   void applyMod();

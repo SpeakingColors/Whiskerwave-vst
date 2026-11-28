@@ -24,17 +24,20 @@ inline double rateOf(const FxEnv* E, int sy, double rate) { return sy > 0 ? E->b
 inline double shpFn(double x, double a, double b) { return shp((int)a, x + b); }
 
 struct FxDistI : FxInst {
-  OS4 os[2]; BiS tl[2], hp; double dc[2] = {0, 0};
+  OS4 os[2]; OS16 ox[2]; bool hard = false; BiS tl[2], hp; double dc[2] = {0, 0};
+  FxDistI() { os[0].warm(); os[1].warm(); }
   void proc(float* L, float* R, int n, const FxPar& P, const FxNode&, int) override {
     namespace q = fxp::dist; const double sr = E->sr, t = P.ix(q::p_type), dg = dbv(P(q::p_drive)), bias = P(q::p_bias) * .5, og = dbv(P(q::p_level));
     tl[0].set(BT::lp, P(q::p_tone), .7071, 0, sr); tl[1].set(BT::lp, P(q::p_tone), .7071, 0, sr); hp.set(BT::hp, P(q::p_pre), .7071, 0, sr);
-    for (int i = 0; i < n; i++) for (int c = 0; c < 2; c++) { float* X = c ? R : L; const double x = hp.p(c, X[i]) * dg; double y = os[c].p(c, x, shpFn, t, bias); y = tl[c].p(c, y); dc[c] += kDCB * (y - dc[c]); X[i] = (float)((y - dc[c]) * og); }
+    hard = t == 1 || t == 3; // hard clip and fold have corners: they run at 16 times, the smooth curves at 4 times
+    for (int i = 0; i < n; i++) for (int c = 0; c < 2; c++) { float* X = c ? R : L; const double x = hp.p(c, X[i]) * dg; double y = hard ? ox[c].p(c, x, shpFn, t, bias) : os[c].p(c, x, shpFn, t, bias); y = tl[c].p(c, y); dc[c] += kDCB * (y - dc[c]); X[i] = (float)((y - dc[c]) * og); }
   }
-  void alignDry(float* L, float* R, int n) override { for (int i = 0; i < n; i++) { L[i] = (float)os[0].lin(0, L[i]); R[i] = (float)os[1].lin(1, R[i]); } }
+  void alignDry(float* L, float* R, int n) override { for (int i = 0; i < n; i++) { L[i] = (float)(hard ? ox[0].lin(0, L[i]) : os[0].lin(0, L[i])); R[i] = (float)(hard ? ox[1].lin(1, R[i]) : os[1].lin(1, R[i])); } }
 };
 
 struct FxFatI : FxInst {
   OS4 os[2]; BiS lp, ls, hs; double dc[2] = {0, 0};
+  FxFatI() { os[0].warm(); os[1].warm(); }
   void proc(float* L, float* R, int n, const FxPar& P, const FxNode&, int) override {
     namespace q = fxp::fat; const double sr = E->sr, dg = dbv(P(q::p_drive)), fat = P(q::p_fat), bias = P(q::p_bias) * .4, tone = P(q::p_tone), og = dbv(P(q::p_out));
     static const int map[8] = {2, 4, 0, 8, 6, 3, 1, 9}; const double t = map[std::clamp(P.ix(q::p_mode), 0, 7)];
@@ -64,7 +67,7 @@ struct FxCrushI : FxInst {
 };
 
 struct FxFolderI : FxInst {
-  OS4 os[2]; BiS tl[2]; double dc[2] = {0, 0};
+  OS16 os[2]; BiS tl[2]; double dc[2] = {0, 0};
   void proc(float* L, float* R, int n, const FxPar& P, const FxNode&, int) override {
     namespace q = fxp::folder; const double sr = E->sr, dg = dbv(P(q::p_drive)), st = P.ix(q::p_stages), sym = P(q::p_sym) * .5, og = dbv(P(q::p_level));
     tl[0].set(BT::lp, P(q::p_tone), .7071, 0, sr); tl[1].set(BT::lp, P(q::p_tone), .7071, 0, sr);

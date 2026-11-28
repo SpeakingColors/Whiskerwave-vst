@@ -34,6 +34,9 @@ void WhiskerwaveProcessor::refreshTables()
         if (ti != tabIdx[o] || std::fabs(sw - tabSw[o]) > .001 || std::fabs(sk - tabSk[o]) > .001 || tabPtr[o].load() == nullptr)
         { tabPtr[o].store(tables.get(ti, sw, sk)); tabIdx[o] = ti; tabSw[o] = sw; tabSk[o] = sk; }
     }
+    // keep memory bounded: every table is about 2.9 MB, and sweeping Spec or Smear makes new ones
+    const Table* use[6]; for (int o = 0; o < 6; ++o) use[o] = tabPtr[o].load();
+    tables.trim(use, 6, 14, blockCounter.load());
 }
 void WhiskerwaveProcessor::applyPendingConfig()
 {
@@ -63,7 +66,7 @@ void WhiskerwaveProcessor::syncParams(bool all)
 void WhiskerwaveProcessor::processBlock(juce::AudioBuffer<float>& buf, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals nd;
-    const int num = buf.getNumSamples(); buf.clear();
+    const int num = buf.getNumSamples(); buf.clear(); blockCounter.fetch_add(1);
     if (buf.getNumChannels() < 2) return;
     applyPendingConfig();
     if (wantPanic.exchange(false)) engine->panic();

@@ -159,7 +159,7 @@ public:
     }
     for (int x = 0; x < 2; x++) {
       Track& a = aux[x]; runChain(4 + x, a.l, a.r, m); double tl, tr, pl, pr; gains(ix.busVol[4 + x], ix.busPan[4 + x], tl, tr); swapG(4 + x, tl, tr, pl, pr);
-      static int x1dest = -1; x1dest = pidx("bus.x1.dest");
+      static const int x1dest = pidx("bus.x1.dest");
       for (int i = 0; i < m; i++) { const double w = (i + 1.0) / m, l = a.l[i] * (pl + (tl - pl) * w), r = a.r[i] * (pr + (tr - pr) * w); a.l[i] = (float)l; a.r[i] = (float)r;
         if (x == 0 && pv(x1dest) == 1) { aux[1].l[i] += (float)l; aux[1].r[i] += (float)r; } else { fxo.l[i] += (float)l; fxo.r[i] += (float)r; } }
       peak(4 + x, a.l, a.r, m);
@@ -168,7 +168,7 @@ public:
       for (int i = 0; i < m; i++) { const double w = (i + 1.0) / m, l = fxo.l[i] * (pl + (tl - pl) * w), r = fxo.r[i] * (pr + (tr - pr) * w); fxo.l[i] = (float)l; fxo.r[i] = (float)r; mst.l[i] += (float)l; mst.r[i] += (float)r; }
       peak(6, fxo.l, fxo.r, m); }
     runChain(6, mst.l, mst.r, m);
-    { static int mv = pidx("bus.mst.vol"), mp = pidx("bus.mst.pan"); double tv = pv(mv) + pv(ix.master), pn = pv(mp); tv = tv <= -59.9 ? 0 : dbv(tv);
+    { static const int mv = pidx("bus.mst.vol"), mp = pidx("bus.mst.pan"); double tv = pv(mv) + pv(ix.master), pn = pv(mp); tv = tv <= -59.9 ? 0 : dbv(tv);
       const double tl = tv * std::cos((pn * .5 + .5) * kPi / 2) * 1.414, tr = tv * std::sin((pn * .5 + .5) * kPi / 2) * 1.414; double pl, pr; swapG(7, tl, tr, pl, pr);
       const bool lim = pv(ix.lim) != 0; const double ce = dbv(pv(ix.ceil));
       for (int i = 0; i < m; i++) { const double w = (i + 1.0) / m; double l = mst.l[i] * (pl + (tl - pl) * w), r = mst.r[i] * (pr + (tr - pr) * w); if (!(l > -40 && l < 40)) l = 0; if (!(r > -40 && r < 40)) r = 0; mst.l[i] = (float)l; mst.r[i] = (float)r; }

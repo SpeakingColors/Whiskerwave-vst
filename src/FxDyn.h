@@ -73,10 +73,11 @@ inline double sclip(double x, double k, double c) { const double a = std::fabs(x
 
 struct FxMaxi : FxInst {
   std::unique_ptr<LookLim> ll; OS4 os; bool soft = false; std::vector<float> adl, adr; int aw = 0; double lsr = 0;
-  FxMaxi() { hasGr = true; }
+  FxMaxi() { hasGr = true; os.warm(); }
+  void prepare(double sr) override { ll.reset(new LookLim(sr)); lsr = sr; adl.assign((size_t)ll->M, 0.f); adr.assign((size_t)ll->M, 0.f); aw = 0; }
   void proc(float* L, float* R, int n, const FxPar& P, const FxNode&, int) override {
     namespace q = fxp::maxi; const double sr = E->sr, gain = dbv(P(q::p_gain)), ce = dbv(P(q::p_ceil)), sf = P(q::p_soft);
-    if (!ll || lsr != sr) { ll.reset(new LookLim(sr)); lsr = sr; adl.assign((size_t)ll->M, 0.f); adr.assign((size_t)ll->M, 0.f); aw = 0; }
+    if (!ll) return;
     const double k = ce * (1 - .35 * sf);
     if (sf > 0) { os.prep(sr); auto fn = [](double x, double a, double b) { return sclip(x, a, b); }; for (int i = 0; i < n; i++) { L[i] = (float)os.p(0, L[i] * gain, fn, k, ce * 1.15); R[i] = (float)os.p(1, R[i] * gain, fn, k, ce * 1.15); } }
     else for (int i = 0; i < n; i++) { L[i] = (float)(L[i] * gain); R[i] = (float)(R[i] * gain); }

@@ -3,9 +3,12 @@
 #include "../src/FxFactory.h"
 #include <cstdio>
 #include <cstdlib>
+#include <xmmintrin.h>
+#include <pmmintrin.h>
 using namespace whisker;
 int main(int argc, char** argv) {
   if (argc < 2) return 1;
+  if (std::getenv("WW_FTZ")) { _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON); _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON); } // like the plugin (ScopedNoDenormals); off by default so the numbers match the JS engine
   auto eng = std::make_unique<Engine>(44100.0); FxHost host(*eng); host.env.sr = 44100; host.env.bpm = 120;
   const int type = fxTypeByName(argv[1]); if (type < 0) { std::printf("unknown type\n"); return 2; }
   NodeP node = host.newNode(type); const FxSpec& sp = kFx[type];

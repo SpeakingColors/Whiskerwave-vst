@@ -57,6 +57,7 @@ public:
     juce::AudioProcessorValueTreeState apvts;
     whisker::TableCache tables;
     std::unique_ptr<whisker::Engine> engine; std::unique_ptr<whisker::FxHost> fx;
+    std::atomic<uint64_t> blockCounter { 0 };
     std::atomic<float> outL { 0.f }, outR { 0.f }, limGr { 0.f }; std::atomic<int> voicesOn { 0 };
     juce::ChangeBroadcaster patchChanged;
     static const char* busName(int c) { static const char* n[7] = {"t0", "t1", "t2", "t3", "x1", "x2", "mst"}; return n[c]; }

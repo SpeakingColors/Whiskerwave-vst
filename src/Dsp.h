@@ -62,8 +62,9 @@ struct OS2 {
     const double o = d2.p(ch, d1.p(ch, ya)); d2.p(ch, d1.p(ch, yb)); return o;
   }
   double lin(int ch, double x);
+  void warm() { if (!tw) tw.reset(new OS2()); } // call off the audio thread before lin() is used
 };
-inline double OS2::lin(int ch, double x) { if (!tw) tw.reset(new OS2()); tw->prep(sr); return tw->p(ch, x, [](double v, double, double) { return v; }, 0, 0); }
+inline double OS2::lin(int ch, double x) { if (!tw) return x; tw->prep(sr); return tw->p(ch, x, [](double v, double, double) { return v; }, 0, 0); }
 inline const double OS4C[5][5] = {{0.00026000016422421862, 0.00035970605427461925, 0.00026000016422421862, -1.510402736507739, 0.58533362714654935}, {1, -0.33272726345019515, 0.99999999999999989, -1.49596813049709, 0.67490137750001511}, {1, -0.98739672516438948, 1, -1.4804812904749551, 0.79287245548307661}, {1, -1.2177490818032131, 1.0000000000000002, -1.4768812156355668, 0.89218439530409421}, {1, -1.2964707096911294, 0.99999999999999978, -1.4943179708173511, 0.96692050659365281}};
 struct OS4 {
   BiS u[5], d[5]; double sr = 0; std::unique_ptr<struct OS4> tw;
@@ -75,6 +76,13 @@ struct OS4 {
     return o;
   }
   double lin(int ch, double x);
+  void warm() { if (!tw) tw.reset(new OS4()); }
 };
-inline double OS4::lin(int ch, double x) { if (!tw) tw.reset(new OS4()); return tw->p(ch, x, [](double v, double, double) { return v; }, 0, 0); }
+inline double OS4::lin(int ch, double x) { if (!tw) return x; return tw->p(ch, x, [](double v, double, double) { return v; }, 0, 0); }
+// 16 times oversampling (4 times inside 4 times) for the curves with hard corners: hard clip, fold and the wavefolder.
+struct OS16 {
+  OS4 a, b, ta, tb;
+  template <class F> double p(int ch, double x, F fn, double pa, double pb) { OS4& in = b; return a.p(ch, x, [&in, ch, &fn](double v, double qa, double qb) { return in.p(ch, v, fn, qa, qb); }, pa, pb); }
+  double lin(int ch, double x) { OS4& in = tb; auto id = [](double v, double, double) { return v; }; return ta.p(ch, x, [&in, ch, &id](double v, double, double) { return in.p(ch, v, id, 0, 0); }, 0, 0); }
+};
 } // namespace whisker

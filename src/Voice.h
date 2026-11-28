@@ -71,7 +71,7 @@ struct NzState { double a = 0, b = 0, c = 0, pw = 0, pd = 0, sh = 0, cnt = 0, gp
 struct Grain { double pos, age, len, pan, rate; };
 struct OscCache {
   bool init = false; double pos = 0, posP = 0, w1a = 0, w1aP = 0, w2a = 0, w2aP = 0, ma = 0, maP = 0, fb = 0, fbP = 0, lvl = 0, lvlP = 0;
-  int w1 = 0, w2 = 0, mm = 0, ms = 0, eng = 0, loop = 0; bool os = false, jp = false; double fmax = 0, jg = 0, gp = 0, gs = 0, gd = 0, gj = 0, root = 60, pr = 1;
+  int w1 = 0, w2 = 0, mm = 0, ms = 0, eng = 0, loop = 0; bool os = false, jp = false; int mip = 0; double fmax = 0, jg = 0, gp = 0, gs = 0, gd = 0, gj = 0, root = 60, pr = 1;
   double pi = 0, a1i = 0, a2i = 0, mai = 0, fbi = 0, lvi = 0;
 };
 struct SubNzCache { double sl, nl, sf, sf2, sf3, th, spn, sph, spw, sfm, sdr, npn, nw, lpc, hpc, ntn, ng, tc, nd, nrp; };
@@ -97,6 +97,7 @@ public:
   double jps[24] = {};
   double acc[kNumParams]; bool accSet[kNumParams]; int accList[256]; int nAcc = 0;
   double tmp[2] = {};
+  bool srcAct[8] = {}, srcIdle[8] = {true, true, true, true, true, true, true, true}; // a source that is switched off and whose filters have rung out is skipped
 
   Voice(Shared& e, int i) : E(e), vindex(i) { ks = 1 - std::exp(-1 / (e.sr * .00035)); std::memset(acc, 0, sizeof acc); std::memset(accSet, 0, sizeof accSet); }
 
@@ -124,7 +125,7 @@ public:
   void kill() {
     std::memset(jps, 0, sizeof jps); active = false; gate = false; kfd = 0; kf = 1;
     for (auto& e : env) { e.st = 0; e.v = 0; e.rf = 0; } for (auto& e : sen) { e.st = 0; e.v = 0; }
-    for (auto& f : flt) { f[0].reset(); f[1].reset(); } std::memset(last, 0, sizeof last);
+    for (auto& f : flt) { f[0].reset(); f[1].reset(); } std::memset(last, 0, sizeof last); for (auto& b : srcIdle) b = true;
   }
   double oscS(int o, const OscCache& c, double p, double msrc) {
     double q = p;
@@ -143,7 +144,7 @@ public:
   void render(int n);
   double tableRead(int o, double p) {
     const OscCache& c = pc[o]; const Table* T = E.tab[o]; if (!T) return 0;
-    const int maxH = std::max(1, (int)std::floor(E.sr * .5 / c.fmax)); int m = 0; if (maxH < 1024) m = std::min(10, (int)std::ceil(std::log2(1024.0 / maxH)));
+    const int m = c.mip;
     const double fi = c.pi * (kTableFrames - 1); const int f0 = std::min(kTableFrames - 1, (int)fi), f1 = std::min(kTableFrames - 1, f0 + 1); const double ff = fi - f0;
     const double ix = p * 2048; const int i0 = (int)ix; const double fq = ix - i0;
     const float* A = T->frame(m, f0); const float* B = T->frame(m, f1);
@@ -265,6 +266,7 @@ inline bool Voice::control(int n) {
     c.os = eng == 0 && ((c.w1 > 0 && c.w1a > 0) || (c.w2 > 0 && c.w2a > 0) || (c.mm > 0 && c.ma > 0) || c.fb > 0);
     if (!c.init || pfresh) { c.posP = c.pos; c.w1aP = c.w1a; c.w2aP = c.w2a; c.maP = c.ma; c.fbP = c.fb; c.lvlP = c.lvl; c.init = true; }
     double fm = 0; for (int u = 0; u < nu; u++) fm = std::max(fm, inc[o][u] * sr); c.fmax = fm;
+    { const int maxH = std::max(1, (int)std::floor(sr * .5 / fm)); c.mip = maxH < 1024 ? std::min(10, (int)std::ceil(std::log2(1024.0 / maxH))) : 0; }
     c.jp = eng == 0 && us == 2 && nu > 1; if (c.jp) { const double fh = std::min(.45 * sr, mtof(base)); c.jg = std::tan(kPi * fh / sr); }
     c.gp = R(x.gp); c.gs = R(x.gs); c.gd = R(x.gd); c.gj = pv[x.gj]; c.root = pv[x.sroot]; c.loop = (int)pv[x.sloop]; c.pr = std::pow(2.0, (base - c.root) / 12);
   }
@@ -274,7 +276,8 @@ inline bool Voice::control(int n) {
     const FiltIdx& x = I.filt[f]; const int es = (int)pv[x.es]; const double envv = es ? sv[S_E1 + es - 1] : 0; const int type = (int)pv[x.type];
     const double fc = std::min(20000.0, R(x.cut) * std::pow(2.0, keyOct * pv[x.kt] + 5 * R(x.env) * envv) * (anl > 0 && hasAn ? 1 + anl * .03 * an.c[f] : 1));
     const double res = R(x.res), drv = R(x.drv), mix = R(x.mix), sh = R(x.sh); const int dm = (int)pv[x.dm];
-    for (int s = 0; s < 8; s++) flt[s][f].set(type, fc, res, drv, mix, sr, sh, dm, n);
+    for (int s = 0; s < 8; s++) { if (f == 0) { const int oi = s < 3 ? s : s - 2; srcAct[s] = s == 3 ? pv[I.sub] != 0 : s == 4 ? pv[I.nz] != 0 : nU[oi] > 0; if (srcAct[s]) srcIdle[s] = false; }
+      if (!srcIdle[s]) flt[s][f].set(type, fc, res, drv, mix, sr, sh, dm, n); }
   }
   // sub and noise
   {
@@ -300,6 +303,7 @@ inline void Voice::render(int n) {
   const bool serial_ = pv[I.frt] == 0; double out[2], o2[2]; double evS[8];
   const double e1a = evP, e1b = ev;
   const auto& FIR = fir4();
+  double qpk[8] = {};
   for (int i = 0; i < n; i++) {
     const double t = (double)i / n;
     const double evi = (e1a + (e1b - e1a) * t) * velg; (void)evi;
@@ -394,6 +398,7 @@ inline void Voice::render(int n) {
     // filters and routing
     double kg = 1; if (kfd) { kf = std::max(0.0, kf - kfd); kg = kf * kf; }
     for (int s = 0; s < 8; s++) {
+      if (srcIdle[s]) continue;
       double l = outL[s], r = outR[s];
       if (l == 0 && r == 0 && s >= 3) continue;
       const int rr = rt[s];
@@ -404,8 +409,10 @@ inline void Voice::render(int n) {
         else if (serial_) { f1.proc(l, r, out); f2.proc(out[0], out[1], o2); l = o2[0]; r = o2[1]; }
         else { f1.proc(l, r, out); const double a = out[0], b = out[1]; f2.proc(l, r, out); l = (a + out[0]) * .707; r = (b + out[1]) * .707; }
       }
+      if (!srcAct[s]) { const double a = std::fabs(l) + std::fabs(r); if (a > qpk[s]) qpk[s] = a; }
       Track& T = E.tk[TKOF[s]]; T.l[i] += (float)(l * kg); T.r[i] += (float)(r * kg);
     }
   }
+  for (int s = 0; s < 8; s++) if (!srcAct[s] && !srcIdle[s] && qpk[s] < 1e-7) { srcIdle[s] = true; flt[s][0].reset(); flt[s][1].reset(); }
 }
 } // namespace whisker
