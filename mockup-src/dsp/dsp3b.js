@@ -16,14 +16,14 @@ function shp(t,x){
 G.shp=shp;G.tri=tri;
 const DCB=.0007;
 /* ================= Distortion ================= */
-class FxDist{constructor(E){this.E=E;this.os=[new OS4(),new OS4()];this.tl=[new BiS(),new BiS()];this.hp=new BiS();this.dc=[0,0];}
+class FxDist{constructor(E){this.E=E;this.os=[new OS4(),new OS4()];this.ox=[new OS16(),new OS16()];this.hard=false;this.tl=[new BiS(),new BiS()];this.hp=new BiS();this.dc=[0,0];}
   proc(L,R,n,P){const sr=this.E.sr,t=P('type'),dg=dbv(P('drive')),bias=P('bias')*.5,og=dbv(P('level'));
     this.tl[0].set('lp',P('tone'),.7071,0,sr);this.tl[1].set('lp',P('tone'),.7071,0,sr);this.hp.set('hp',P('pre'),.7071,0,sr);
     for(const o of this.os)o.prep(sr);
-    const fn=(x,a,b)=>shp(a,x+b);
+    const fn=(x,a,b)=>shp(a,x+b),hard=t===1||t===3;this.hard=hard; // hard clip and fold run at 16x, the smooth curves at 4x
     for(let i=0;i<n;i++)for(let c=0;c<2;c++){const X=c?R:L;let x=this.hp.p(c,X[i])*dg;
-      let y=this.os[c].p(c,x,fn,t,bias);y=this.tl[c].p(c,y);this.dc[c]+=DCB*(y-this.dc[c]);X[i]=(y-this.dc[c])*og;}}
-  alignDry(L,R,n){for(let i=0;i<n;i++){L[i]=this.os[0].lin(0,L[i]);R[i]=this.os[1].lin(1,R[i]);}}}
+      let y=hard?this.ox[c].p(c,x,fn,t,bias):this.os[c].p(c,x,fn,t,bias);y=this.tl[c].p(c,y);this.dc[c]+=DCB*(y-this.dc[c]);X[i]=(y-this.dc[c])*og;}}
+  alignDry(L,R,n){const o=this.hard?this.ox:this.os;for(let i=0;i<n;i++){L[i]=o[0].lin(0,L[i]);R[i]=o[1].lin(1,R[i]);}}}
 fx('dist','Distortion','Distort','Ten distortion curves, oversampled so it stays smooth. Tone smooths the top.',[
  ['type','Type',0,0,0,{list:['Soft','Hard','Tube','Fold','Tape','Diode','Rectify','Sine','Fuzz','Asym'],tip:'Shape of the distortion curve.'}],
  ['drive','Drive',0,48,12,{u:' dB',tip:'How hard the signal is pushed into the curve.'}],['bias','Bias',-1,1,0,{tip:'Shifts the curve for even harmonics and a rounder, buzzier edge.'}],
@@ -37,7 +37,7 @@ class FxFat{constructor(E){this.E=E;this.os=[new OS4(),new OS4()];this.lp=new Bi
     const map=[2,4,0,8,6,3,1,9],t=map[mode];
     this.lp.set('lp',260,.7071,0,sr);this.ls.set('ls',400,.7,-tone*6,sr);this.hs.set('hs',3500,.7,tone*6,sr);
     for(const o of this.os)o.prep(sr);
-    const fn=(x,a,b)=>shp(a,x+b);
+    const fn=(x,a,b)=>shp(a,x+b),hard=t===1||t===3;this.hard=hard; // hard clip and fold run at 16x, the smooth curves at 4x
     for(let i=0;i<n;i++)for(let c=0;c<2;c++){const X=c?R:L,x=X[i],low=this.lp.p(c,x);
       let y=this.os[c].p(c,x*dg,fn,t,bias);
       y+=fat*.8*(Math.tanh(low*dg*1.6)-low*Math.min(1,dg*.2));
@@ -63,7 +63,7 @@ fx('crush','Crusher','Distort','Bit depth and sample rate reducer for digital gr
 ],FxCrush,1);
 
 /* ================= Wavefolder ================= */
-class FxFolder{constructor(E){this.E=E;this.os=[new OS4(),new OS4()];this.tl=[new BiS(),new BiS()];this.dc=[0,0];}
+class FxFolder{constructor(E){this.E=E;this.os=[new OS16(),new OS16()];this.tl=[new BiS(),new BiS()];this.dc=[0,0];}
   proc(L,R,n,P){const sr=this.E.sr,dg=dbv(P('drive')),st=P('stages'),sym=P('sym')*.5,og=dbv(P('level'));
     this.tl[0].set('lp',P('tone'),.7071,0,sr);this.tl[1].set('lp',P('tone'),.7071,0,sr);for(const o of this.os)o.prep(sr);
     const fn=(x,a,b)=>{let y=x+b;for(let k=0;k<a;k++)y=tri(y*1.15);return y;};

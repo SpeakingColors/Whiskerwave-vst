@@ -10,7 +10,7 @@ class WhiskerwaveProcessor : public juce::AudioProcessor, private juce::Timer
 {
 public:
     WhiskerwaveProcessor();
-    ~WhiskerwaveProcessor() override { stopTimer(); }
+    ~WhiskerwaveProcessor() override { alive->store(false); stopTimer(); }
     void prepareToPlay(double sr, int bs) override;
     void releaseResources() override {}
     bool isBusesLayoutSupported(const BusesLayout& l) const override { return l.getMainOutputChannelSet() == juce::AudioChannelSet::stereo(); }
@@ -62,7 +62,7 @@ public:
     juce::ChangeBroadcaster patchChanged;
     static const char* busName(int c) { static const char* n[7] = {"t0", "t1", "t2", "t3", "x1", "x2", "mst"}; return n[c]; }
 private:
-    void timerCallback() override { refreshTables(); }
+    void timerCallback() override;
     void refreshTables();
     void syncParams(bool all);
     void applyPendingConfig();
@@ -76,5 +76,7 @@ private:
     juce::CriticalSection cfgLock; Config cfg; std::atomic<bool> cfgDirty { false }, wantHard { false }, wantPanic { false };
     juce::MidiBuffer uiNotes; juce::SpinLock uiLock;
     double sampleRate = 44100.0; int lastLatency = -1;
+    bool sustain = false, keyDown[128] = {}, keySus[128] = {}; // sustain pedal (CC 64)
+    std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(WhiskerwaveProcessor)
 };

@@ -198,7 +198,7 @@ function fcPurr(x,drive,xs,fuzz){const dn=fcSs((drive-.8)*5),xn=fcSs((xs-.8)*5),
   return y;}
 function fcMake(drive,xs,fuzz,ref){let a=0,b=0;for(let i=0;i<64;i++){const x=ref*Math.sin(TAU*i/64),y=fcPurr(x,drive,xs,fuzz);a+=x*x;b+=y*y;}return clamp(b>1e-9?Math.sqrt(a/b):1,.25,4);}
 const fcClip=v=>{const m=Math.abs(v);return m<=.7?v:(v<0?-1:1)*(.7+.27*Math.tanh((m-.7)/.27));};
-class FxFatCat{constructor(E){this.E=E;this.os=[new OS4(),new OS4()];this.of=[new OS4(),new OS4()];this.oc=[new OS2(),new OS2()];this.band=new BiS();this.fhp=new BiS();this.nlp=new BiS();this.env=0;this.er=new Float32Array(8);this.ew=0;this.dc=[0,0];
+class FxFatCat{constructor(E){this.E=E;this.os=[new OS16(),new OS16()];this.of=[new OS16(),new OS16()];this.oc=[new OS2(),new OS2()];this.band=new BiS();this.fhp=new BiS();this.nlp=new BiS();this.env=0;this.er=new Float32Array(8);this.ew=0;this.dc=[0,0];
     this.tr=new Float32Array(4096);this.tp=0;this.sh={pur:false,st2:false,g:1,p:1.6,nm:1,d:0,x:0,z:0,x1:0,z1:0,mk:1};this.key='';}
   proc(L,R,n,P){const sr=this.E.sr,drive=P('drive')*.01,xs=P('xs')*.01,gz=P('grit')*.01,fuzz=P('fuzz')*.01,color=P('color'),pur=P('char')===1,og=dbv(P('out')),S=this.sh;
     const key=drive.toFixed(4)+'|'+xs.toFixed(4)+'|'+gz.toFixed(4)+'|'+pur;
@@ -213,7 +213,7 @@ class FxFatCat{constructor(E){this.E=E;this.os=[new OS4(),new OS4()];this.of=[ne
     for(let i=0;i<n;i++){let yl=L[i],yr=R[i];
       if(ck>0){yl+=ck*this.band.p(0,yl);yr+=ck*this.band.p(1,yr);}
       const pk=Math.max(Math.abs(yl),Math.abs(yr));this.env=(pk>this.env?aA:aR)*this.env+(1-(pk>this.env?aA:aR))*pk;
-      const inv=1/(this.env+1e-5);this.er[this.ew]=this.env;const ev=this.er[(this.ew+3)&7];this.ew=(this.ew+1)&7; // envelope delayed 5 samples, the delay of the oversampler
+      const inv=1/(this.env+1e-5);this.er[this.ew]=this.env;const ev=this.er[(this.ew+2)&7];this.ew=(this.ew+1)&7; // envelope delayed 6 samples, the delay of the 16x oversampler (6.25)
       for(let c=0;c<2;c++){let w=this.os[c].p(c,(c?yr:yl)*inv,shape);
         if(nast>0)w=this.nlp.p(c,w);
         w*=ev;this.dc[c]+=.0005*(w-this.dc[c]);w-=this.dc[c];

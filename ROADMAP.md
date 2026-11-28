@@ -16,14 +16,18 @@
 - [x] Real window drawn natively from the mockup layout (tools/extract_layout.py, tools/gen_layout.py): Sound, Filter, Mod + Matrix (list), FX, Mixer, Arp, Presets
 - [x] Installers for Linux, macOS and Windows with PDF tour manual and uninstaller (not tried on real machines yet)
 
+## Done (v0.2.1)
+- [x] Audit: half the CPU per voice, no allocation on the audio thread, bounded wavetable cache, sleeping effect chains, 16 times oversampling for hard curves, sustain pedal
+- [x] Window: filter curves, pad and tools, sources panel, drag a source onto a knob, matrix grid and list, mockup logo and wavetable display
+
 ## Next
 - [ ] Listening pass: nothing has been judged by ear yet. Test in real DAWs on Linux, Windows and macOS
 - [ ] Wave Lab page and user wavetables in the plugin
 - [ ] Sample loading for the Sample and Granular oscillator modes
-- [ ] Grid view of the modulation matrix, drag and drop of modulators
 - [ ] Drawing editor for Draw and LFO modulators
-- [ ] Filter curve displays, effect displays
-- [ ] Undo and history, favourites, themes, mixer mute and solo, settings page
+- [ ] Displays inside the effects, effect chain presets
+- [ ] Undo and history, favourites, themes, mixer mute and solo, Guide and Settings windows, demo player
+- [ ] Fat Cat effect: cheaper shaper (it is the heaviest effect since it runs at 16 times)
 - [ ] Hardware capture tool: sends MIDI notes to a synth, records audio, trims, loops, pitch-detects and exports wavetables and multisamples
 - [ ] Import CC0 packs (AKWF) with credit in the browser
 

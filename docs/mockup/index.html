@@ -1342,6 +1342,13 @@ class OS4{ // 4x oversampling around a nonlinearity, steep elliptic up and down 
   lin(ch,x){if(!this.tw)this.tw=new OS4();return this.tw.p(ch,x,OSID);}
 }
 G.OS4=OS4;
+class OS16{ // 16x (4x inside 4x) for curves with hard corners: hard clip, fold, wavefolder
+  constructor(){this.a=new OS4();this.b=new OS4();this.ta=new OS4();this.tb=new OS4();}
+  prep(sr){}
+  p(ch,x,fn,pa,pb){const b=this.b;return this.a.p(ch,x,(v,qa,qb)=>b.p(ch,v,fn,qa,qb),pa,pb);}
+  lin(ch,x){const b=this.tb;return this.ta.p(ch,x,v=>b.p(ch,v,OSID));}
+}
+G.OS16=OS16;
 const wave4=(s,p)=>s===0?Math.sin(TAU*p):s===1?(p<.5?4*p-1:3-4*p):s===2?(p<.5?1:-1):(1-2*p);
 const rateOf=(E,P)=>{const sy=P('sync');return sy>0?E.pv.bpm/60/SYNCDIV[sy]:P('rate');};
 const RSYNC=['sync','Sync',0,12,0,{list:SYNCL,tip:'Hz uses the Rate knob. Any other value locks the cycle to the tempo.'}];
@@ -1525,14 +1532,14 @@ function shp(t,x){
 G.shp=shp;G.tri=tri;
 const DCB=.0007;
 /* ================= Distortion ================= */
-class FxDist{constructor(E){this.E=E;this.os=[new OS4(),new OS4()];this.tl=[new BiS(),new BiS()];this.hp=new BiS();this.dc=[0,0];}
+class FxDist{constructor(E){this.E=E;this.os=[new OS4(),new OS4()];this.ox=[new OS16(),new OS16()];this.hard=false;this.tl=[new BiS(),new BiS()];this.hp=new BiS();this.dc=[0,0];}
   proc(L,R,n,P){const sr=this.E.sr,t=P('type'),dg=dbv(P('drive')),bias=P('bias')*.5,og=dbv(P('level'));
     this.tl[0].set('lp',P('tone'),.7071,0,sr);this.tl[1].set('lp',P('tone'),.7071,0,sr);this.hp.set('hp',P('pre'),.7071,0,sr);
     for(const o of this.os)o.prep(sr);
-    const fn=(x,a,b)=>shp(a,x+b);
+    const fn=(x,a,b)=>shp(a,x+b),hard=t===1||t===3;this.hard=hard; // hard clip and fold run at 16x, the smooth curves at 4x
     for(let i=0;i<n;i++)for(let c=0;c<2;c++){const X=c?R:L;let x=this.hp.p(c,X[i])*dg;
-      let y=this.os[c].p(c,x,fn,t,bias);y=this.tl[c].p(c,y);this.dc[c]+=DCB*(y-this.dc[c]);X[i]=(y-this.dc[c])*og;}}
-  alignDry(L,R,n){for(let i=0;i<n;i++){L[i]=this.os[0].lin(0,L[i]);R[i]=this.os[1].lin(1,R[i]);}}}
+      let y=hard?this.ox[c].p(c,x,fn,t,bias):this.os[c].p(c,x,fn,t,bias);y=this.tl[c].p(c,y);this.dc[c]+=DCB*(y-this.dc[c]);X[i]=(y-this.dc[c])*og;}}
+  alignDry(L,R,n){const o=this.hard?this.ox:this.os;for(let i=0;i<n;i++){L[i]=o[0].lin(0,L[i]);R[i]=o[1].lin(1,R[i]);}}}
 fx('dist','Distortion','Distort','Ten distortion curves, oversampled so it stays smooth. Tone smooths the top.',[
  ['type','Type',0,0,0,{list:['Soft','Hard','Tube','Fold','Tape','Diode','Rectify','Sine','Fuzz','Asym'],tip:'Shape of the distortion curve.'}],
  ['drive','Drive',0,48,12,{u:' dB',tip:'How hard the signal is pushed into the curve.'}],['bias','Bias',-1,1,0,{tip:'Shifts the curve for even harmonics and a rounder, buzzier edge.'}],
@@ -1546,7 +1553,7 @@ class FxFat{constructor(E){this.E=E;this.os=[new OS4(),new OS4()];this.lp=new Bi
     const map=[2,4,0,8,6,3,1,9],t=map[mode];
     this.lp.set('lp',260,.7071,0,sr);this.ls.set('ls',400,.7,-tone*6,sr);this.hs.set('hs',3500,.7,tone*6,sr);
     for(const o of this.os)o.prep(sr);
-    const fn=(x,a,b)=>shp(a,x+b);
+    const fn=(x,a,b)=>shp(a,x+b),hard=t===1||t===3;this.hard=hard; // hard clip and fold run at 16x, the smooth curves at 4x
     for(let i=0;i<n;i++)for(let c=0;c<2;c++){const X=c?R:L,x=X[i],low=this.lp.p(c,x);
       let y=this.os[c].p(c,x*dg,fn,t,bias);
       y+=fat*.8*(Math.tanh(low*dg*1.6)-low*Math.min(1,dg*.2));
@@ -1572,7 +1579,7 @@ fx('crush','Crusher','Distort','Bit depth and sample rate reducer for digital gr
 ],FxCrush,1);
 
 /* ================= Wavefolder ================= */
-class FxFolder{constructor(E){this.E=E;this.os=[new OS4(),new OS4()];this.tl=[new BiS(),new BiS()];this.dc=[0,0];}
+class FxFolder{constructor(E){this.E=E;this.os=[new OS16(),new OS16()];this.tl=[new BiS(),new BiS()];this.dc=[0,0];}
   proc(L,R,n,P){const sr=this.E.sr,dg=dbv(P('drive')),st=P('stages'),sym=P('sym')*.5,og=dbv(P('level'));
     this.tl[0].set('lp',P('tone'),.7071,0,sr);this.tl[1].set('lp',P('tone'),.7071,0,sr);for(const o of this.os)o.prep(sr);
     const fn=(x,a,b)=>{let y=x+b;for(let k=0;k<a;k++)y=tri(y*1.15);return y;};
@@ -2117,7 +2124,7 @@ function fcPurr(x,drive,xs,fuzz){const dn=fcSs((drive-.8)*5),xn=fcSs((xs-.8)*5),
   return y;}
 function fcMake(drive,xs,fuzz,ref){let a=0,b=0;for(let i=0;i<64;i++){const x=ref*Math.sin(TAU*i/64),y=fcPurr(x,drive,xs,fuzz);a+=x*x;b+=y*y;}return clamp(b>1e-9?Math.sqrt(a/b):1,.25,4);}
 const fcClip=v=>{const m=Math.abs(v);return m<=.7?v:(v<0?-1:1)*(.7+.27*Math.tanh((m-.7)/.27));};
-class FxFatCat{constructor(E){this.E=E;this.os=[new OS4(),new OS4()];this.of=[new OS4(),new OS4()];this.oc=[new OS2(),new OS2()];this.band=new BiS();this.fhp=new BiS();this.nlp=new BiS();this.env=0;this.er=new Float32Array(8);this.ew=0;this.dc=[0,0];
+class FxFatCat{constructor(E){this.E=E;this.os=[new OS16(),new OS16()];this.of=[new OS16(),new OS16()];this.oc=[new OS2(),new OS2()];this.band=new BiS();this.fhp=new BiS();this.nlp=new BiS();this.env=0;this.er=new Float32Array(8);this.ew=0;this.dc=[0,0];
     this.tr=new Float32Array(4096);this.tp=0;this.sh={pur:false,st2:false,g:1,p:1.6,nm:1,d:0,x:0,z:0,x1:0,z1:0,mk:1};this.key='';}
   proc(L,R,n,P){const sr=this.E.sr,drive=P('drive')*.01,xs=P('xs')*.01,gz=P('grit')*.01,fuzz=P('fuzz')*.01,color=P('color'),pur=P('char')===1,og=dbv(P('out')),S=this.sh;
     const key=drive.toFixed(4)+'|'+xs.toFixed(4)+'|'+gz.toFixed(4)+'|'+pur;
@@ -2132,7 +2139,7 @@ class FxFatCat{constructor(E){this.E=E;this.os=[new OS4(),new OS4()];this.of=[ne
     for(let i=0;i<n;i++){let yl=L[i],yr=R[i];
       if(ck>0){yl+=ck*this.band.p(0,yl);yr+=ck*this.band.p(1,yr);}
       const pk=Math.max(Math.abs(yl),Math.abs(yr));this.env=(pk>this.env?aA:aR)*this.env+(1-(pk>this.env?aA:aR))*pk;
-      const inv=1/(this.env+1e-5);this.er[this.ew]=this.env;const ev=this.er[(this.ew+3)&7];this.ew=(this.ew+1)&7; // envelope delayed 5 samples, the delay of the oversampler
+      const inv=1/(this.env+1e-5);this.er[this.ew]=this.env;const ev=this.er[(this.ew+2)&7];this.ew=(this.ew+1)&7; // envelope delayed 6 samples, the delay of the 16x oversampler (6.25)
       for(let c=0;c<2;c++){let w=this.os[c].p(c,(c?yr:yl)*inv,shape);
         if(nast>0)w=this.nlp.p(c,w);
         w*=ev;this.dc[c]+=.0005*(w-this.dc[c]);w-=this.dc[c];

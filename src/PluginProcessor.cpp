@@ -38,6 +38,13 @@ void WhiskerwaveProcessor::refreshTables()
     const Table* use[6]; for (int o = 0; o < 6; ++o) use[o] = tabPtr[o].load();
     tables.trim(use, 6, 14, blockCounter.load());
 }
+void WhiskerwaveProcessor::timerCallback()
+{
+    refreshTables();
+    // the master limiter looks 5 ms ahead: tell the host, from here and not from the audio thread
+    const int lat = rawP[(size_t) idx().lim]->load() != 0.f ? engine->mlim->latency() : 0;
+    if (lat != lastLatency) { lastLatency = lat; setLatencySamples(lat); }
+}
 void WhiskerwaveProcessor::applyPendingConfig()
 {
     if (!cfgDirty.load()) return;
@@ -69,11 +76,10 @@ void WhiskerwaveProcessor::processBlock(juce::AudioBuffer<float>& buf, juce::Mid
     const int num = buf.getNumSamples(); buf.clear(); blockCounter.fetch_add(1);
     if (buf.getNumChannels() < 2) return;
     applyPendingConfig();
-    if (wantPanic.exchange(false)) engine->panic();
+    if (wantPanic.exchange(false)) { engine->panic(); sustain = false; for (int n = 0; n < 128; ++n) keyDown[n] = keySus[n] = false; }
     if (wantHard.exchange(false)) { engine->panic(); syncParams(true); } else syncParams(false);
     { const juce::SpinLock::ScopedTryLockType l(uiLock); if (l.isLocked() && !uiNotes.isEmpty()) { midi.addEvents(uiNotes, 0, -1, 0); uiNotes.clear(); } }
     const auto& I = idx();
-    if (const int lat = engine->pv(I.lim) != 0 ? engine->mlim->latency() : 0; lat != lastLatency) { lastLatency = lat; setLatencySamples(lat); }
     if (auto* ph = getPlayHead()) if (auto pi = ph->getPosition()) if (auto bpm = pi->getBpm()) if (*bpm > 20) engine->S.pv[I.bpm] = *bpm;
     auto* L = buf.getWritePointer(0); auto* R = buf.getWritePointer(1);
     int pos = 0;
@@ -82,9 +88,11 @@ void WhiskerwaveProcessor::processBlock(juce::AudioBuffer<float>& buf, juce::Mid
     {
         renderTo(juce::jmin(num, meta.samplePosition));
         const auto m = meta.getMessage();
-        if (m.isNoteOn()) engine->noteOn(m.getNoteNumber(), m.getFloatVelocity());
-        else if (m.isNoteOff()) engine->noteOff(m.getNoteNumber());
-        else if (m.isAllNotesOff() || m.isAllSoundOff()) engine->panic();
+        if (m.isNoteOn()) { const int n = m.getNoteNumber(); keyDown[n] = true; keySus[n] = false; engine->noteOn(n, m.getFloatVelocity()); }
+        else if (m.isNoteOff()) { const int n = m.getNoteNumber(); keyDown[n] = false; if (sustain) keySus[n] = true; else engine->noteOff(n); }
+        else if (m.isSustainPedalOn()) sustain = true;
+        else if (m.isSustainPedalOff()) { sustain = false; for (int n = 0; n < 128; ++n) if (keySus[n]) { keySus[n] = false; if (!keyDown[n]) engine->noteOff(n); } }
+        else if (m.isAllNotesOff() || m.isAllSoundOff()) { engine->panic(); sustain = false; for (int n = 0; n < 128; ++n) keyDown[n] = keySus[n] = false; }
         else if (m.isPitchWheel()) engine->bendT = (m.getPitchWheelValue() - 8192) / 8192.0;
         else if (m.isController() && m.getControllerNumber() == 1) engine->wheelT = m.getControllerValue() / 127.0;
         else if (m.isChannelPressure()) engine->atT = m.getChannelPressureValue() / 127.0;
@@ -226,7 +234,13 @@ void WhiskerwaveProcessor::getStateInformation(juce::MemoryBlock& d)
 void WhiskerwaveProcessor::setStateInformation(const void* d, int s)
 {
     juce::MemoryInputStream is(d, (size_t) s, false); const auto v = juce::JSON::parse(is.readString());
-    if (v.isObject() && v["state"].isObject()) { program = juce::jlimit(0, juce::jmax(0, numFactory() - 1), (int) v["program"]); applyPatch(v["state"], v["name"].toString()); return; }
+    if (v.isObject() && v["state"].isObject())
+    {
+        // some hosts restore state from another thread: the patch model belongs to the message thread, so apply it there
+        if (juce::MessageManager::getInstance()->isThisTheMessageThread()) { program = juce::jlimit(0, juce::jmax(0, numFactory() - 1), (int) v["program"]); applyPatch(v["state"], v["name"].toString()); }
+        else { auto ok = alive; juce::MessageManager::callAsync([this, ok, v] { if (ok->load()) { program = juce::jlimit(0, juce::jmax(0, numFactory() - 1), (int) v["program"]); applyPatch(v["state"], v["name"].toString()); } }); }
+        return;
+    }
     // session saved by v0.1.0 (plain parameter tree): keep the knob values, start from Init for everything else
     if (auto xml = getXmlFromBinary(d, s)) { loadFactory(0); apvts.replaceState(juce::ValueTree::fromXml(*xml)); refreshTables(); wantHard = true; }
 }

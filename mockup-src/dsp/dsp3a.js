@@ -60,6 +60,13 @@ class OS4{ // 4x oversampling around a nonlinearity, steep elliptic up and down 
   lin(ch,x){if(!this.tw)this.tw=new OS4();return this.tw.p(ch,x,OSID);}
 }
 G.OS4=OS4;
+class OS16{ // 16x (4x inside 4x) for curves with hard corners: hard clip, fold, wavefolder
+  constructor(){this.a=new OS4();this.b=new OS4();this.ta=new OS4();this.tb=new OS4();}
+  prep(sr){}
+  p(ch,x,fn,pa,pb){const b=this.b;return this.a.p(ch,x,(v,qa,qb)=>b.p(ch,v,fn,qa,qb),pa,pb);}
+  lin(ch,x){const b=this.tb;return this.ta.p(ch,x,v=>b.p(ch,v,OSID));}
+}
+G.OS16=OS16;
 const wave4=(s,p)=>s===0?Math.sin(TAU*p):s===1?(p<.5?4*p-1:3-4*p):s===2?(p<.5?1:-1):(1-2*p);
 const rateOf=(E,P)=>{const sy=P('sync');return sy>0?E.pv.bpm/60/SYNCDIV[sy]:P('rate');};
 const RSYNC=['sync','Sync',0,12,0,{list:SYNCL,tip:'Hz uses the Rate knob. Any other value locks the cycle to the tempo.'}];
