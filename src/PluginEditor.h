@@ -2,6 +2,8 @@
 #include "Ui.h"
 #include "Layout.h"
 #include <catui/CatLookAndFeel.h>
+#include "FilterInfo.h"
+#include <map>
 
 // The real window: the approved mockup, drawn natively from the layout read out of the mockup itself (src/Layout.h).
 class WhiskerwaveEditor : public juce::AudioProcessorEditor, private juce::Timer, private juce::ChangeListener
@@ -13,7 +15,14 @@ public:
     void resized() override;
     struct Stage; struct Widget; struct FxPage; struct MatrixPage; struct PresetPage; struct WavePage; struct Keyboard;
     WhiskerwaveProcessor& proc;
-    int page = 0, oscSel[3] = {0, 0, 0}, envSel = 1;
+    int page = 0, oscSel[3] = {0, 0, 0}, envSel = 1, padSel = 0; bool matrixList = false;
+    juce::String dragSrc; juce::Point<float> dragPos; // a modulation source being dragged onto a knob
+    void dragMove(const juce::String& src, juce::Point<float> stagePos); void dragEnd(juce::Point<float> stagePos);
+    void addRoute(const juce::String& src, const juce::String& dest, double amt = .5);
+    int useCount(const juce::String& src) const;
+    juce::PopupMenu destMenu(juce::StringArray& fxIds, int onlyRow = -1) const; static int rowOf(const juce::String& destKey);
+    juce::String destName(const juce::String& d) const;
+    const std::vector<float>& filterResp(int type, double cut, double res, double sh, int w);
     void setPage(int p); void rebindAll(); void action(int id, int grp);
     juce::String keyFor(const char* key, int grp) const;
     int oscOf(int grp) const { return grp >= 1 && grp <= 3 ? (grp - 1) + (oscSel[grp - 1] ? 3 : 0) : 0; }
@@ -21,6 +30,6 @@ public:
 private:
     void timerCallback() override; void changeListenerCallback(juce::ChangeBroadcaster*) override;
     catui::CatLookAndFeel laf; std::unique_ptr<Stage> stage; juce::TooltipWindow tip { this, 500 };
-    juce::ComponentBoundsConstrainer limits;
+    juce::ComponentBoundsConstrainer limits; std::map<juce::String, std::vector<float>> respCache;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(WhiskerwaveEditor)
 };
