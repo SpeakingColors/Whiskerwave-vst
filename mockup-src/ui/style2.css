@@ -301,3 +301,6 @@ select.sel:focus,select.sel:focus-visible{outline:none;box-shadow:none}
 .page[data-page=wave] select.sel{min-height:38px}
 .fxg{max-width:100%;box-sizing:border-box}.fxg>.row{flex-wrap:wrap}
 .fxg select.sel{max-width:78px}
+
+.rollpn{padding:6px 8px}.rollcv{display:block;position:absolute;left:0;top:0;cursor:crosshair}.rollpn .row.w{flex-wrap:wrap}
+.page[data-page=arp]>.pn{flex-shrink:0}

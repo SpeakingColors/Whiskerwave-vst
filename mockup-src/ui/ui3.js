@@ -201,6 +201,6 @@ function arpPage(){const pg=h('div',{class:'page','data-page':'arp',style:'flex-
   const lenRow=h('div',{class:'row',style:'align-items:center'},[h('span',{class:'cap',text:'Pattern length'}),h('div',{class:'seg'},[4,8,12,16].map(n=>h('b',{text:n,class:SQ.len===n?'on':'',onclick:function(){SQ.len=n;$$('b',this.parentNode).forEach(b=>b.classList.toggle('on',+b.textContent===n));commit();}}))),
     h('button',{class:'btn sm',text:'Random','data-tip':'Fill the grid with a random pattern.',onclick:()=>{for(let i=0;i<16;i++){SQ.on[i]=Math.random()<.8?1:0;SQ.vel[i]=.5+Math.random()*.5;SQ.semi[i]=Math.random()<.3?[-12,-5,0,7,12][Math.floor(Math.random()*5)]:0;SQ.rat[i]=Math.random()<.15?2:1;}for(const k in cells)cells[k].forEach(c=>c.upd());commit();}}),
     h('button',{class:'btn sm',text:'Reset','data-tip':'Back to a plain pattern.',onclick:()=>{for(let i=0;i<16;i++){SQ.on[i]=1;SQ.vel[i]=1;SQ.semi[i]=0;SQ.rat[i]=1;}for(const k in cells)cells[k].forEach(c=>c.upd());commit();}})]);
-  pg.append(top,panel('STEP SEQUENCER',[lenRow,grid]));
+  pg.append(top,panel('STEP SEQUENCER',[lenRow,grid]),rollPanel());
   animators.push({draw:()=>{if(S.page!=='arp')return;const st=S.V?S.V.steps:-1;for(const k in cells)cells[k].forEach((c,i)=>c.classList.toggle('play',i===st%Math.max(1,S.seq.len)&&st>=0));}});return pg;}
 PAGES.fx=fxPage;PAGES.mixer=mixerPage;PAGES.arp=arpPage;

@@ -4,7 +4,13 @@ Free and open source wavetable synth by Studio 87. This is a **test build**: the
 
 **Download the one zip below.** Inside: installers for Windows (.exe), macOS (.pkg) and Linux (Flatpak extensions and a plain .vst3), the PDF manual with a numbered tour of every page, INSTALL.txt and SHA-256 sums. Everything works offline. It collects nothing.
 
-### In this build (v0.5.0)
+### In this build (v0.6.0)
+- **ARP piano roll** below the step grid: draw, move, resize and delete notes, velocity lane, 1 to 8 bars, snap down to 1/32 and triplets. Play, Stop and Loop run it sample-accurate at the Arp tempo into the synth. Import MIDI and Export MIDI (standard .mid). Pattern library (169 generic patterns) and Generate (key, mode, style, seed) from the JPurrr-8000 melody generator.
+- **Preset browser** (click the preset name): search, type, genre, tags, rating, favourites, sort, history, details editing, Generate, Random, Import, Export. The old Presets page is gone.
+- **FX displays** for 19 more effects that change with the mode: Envelope Filter, Freeze, Freq Shifter, Noise Gate, Granular, Wide, Pitch Shift, Purrr Voice Channel, Ring Mod, Rotary, Stutter, Bass Weight, Talk Box, Transient, Autotune, Unisoniser, Utility, Vocal FX, X-over Delay. Talk Box vowel menus fit.
+- Wave Lab uses the full width in three columns. Knob rows in Sub, Noise and Modulators are centred. Overflow check on every page and every effect mode (tools/check_overflow.py): clean.
+
+### Earlier (v0.5.0)
 - **Speech oscillator** (text to speech): pick Algorithms: Speech in the wavetable browser, click Say and type words. Every key says them at its pitch. Plays Whole text, Word per key or Syllable per key (play lyrics one note at a time); the vowel holds while the key is held. Shape is speed, Mod the voice size. Our own formant synth and English rules; robot-like by design, brackets like [HH AX L OW] for exact sounds.
 - Algorithms bank in the wavetable browser: FM 2-op, 4-op and 6-op, String (plucked), Modal (struck bells and bars), Vowel (a voice through three formants) and Additive (24 harmonics). Each has two knobs, Shape and Mod.
 - Wave envelope per oscillator: Travel Env Once or Env Loop follows your own 6 point envelope (Env button).
