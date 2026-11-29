@@ -2,7 +2,7 @@
    FM 2-op, 4-op, 6-op: phase modulation (Kernel FM idea): Shape picks or bends the operator ratios, Mod is the FM index.
    String: plucked string (Karplus-Strong): Shape is brightness, Mod is sustain.  Modal: six struck modes, harmonic to bar-like: Shape is inharmonicity, Mod is decay.
    Vowel: a voice-like source through three formant filters: Shape morphs A E I O U, Mod adds breath.  Additive: 24 harmonics: Shape tilts the brightness, Mod removes the even harmonics. */
-const ALG_NAMES=['FM 2-op','FM 4-op','FM 6-op','String','Modal','Vowel','Additive'];
+const ALG_NAMES=['FM 2-op','FM 4-op','FM 6-op','String','Modal','Vowel','Additive','Speech'];
 const FM2R=[.5,1,1.5,2,3,4,5,7,8],BARR=[1,2.756,5.404,8.933,13.344,18.64];
 const VOW=[[730,1090,2440],[530,1840,2480],[270,2290,3010],[570,840,2410],[300,870,2240]],VBW=[80,90,120],VGN=[1,.6,.35];
 function algInit(A,note,o){if(!A)A={p:new Float64Array(6),buf:new Float32Array(4096),w:0,lp:0,ex:0,m1:new Float64Array(6),m2:new Float64Array(6),mc:new Float64Array(6),mr:new Float64Array(6),mg:new Float64Array(6),

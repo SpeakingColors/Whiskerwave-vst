@@ -43,10 +43,13 @@ function drawWaterfall(c,k){if(S.p[k+'.eng']===3){drawAlg(c,k);return;}const g=c
 function drawSmallFrame(c,k){/* live single frame */}
 /* engine Algorithm: what the algorithm plays, run with the real engine code (4 cycles at a low note; String and Modal show their decay) */
 const ALGC={};
-function algWave(k){const a=S.p[k+'.alg']|0,sh=S.p[k+'.ash'],md=S.p[k+'.amd'],key=a+'|'+sh.toFixed(3)+'|'+md.toFixed(3);if(ALGC[k]&&ALGC[k].key===key)return ALGC[k].w;
+function algWave(k){const a=S.p[k+'.alg']|0,sh=S.p[k+'.ash'],md=S.p[k+'.amd'],key=a+'|'+sh.toFixed(3)+'|'+md.toFixed(3)+(a===7?'|'+S.say[k]:'');if(ALGC[k]&&ALGC[k].key===key)return ALGC[k].w;
+  if(a===7){/* Speech: the loudness of the whole text, said once at a low note */const sr=44100,f=sr/256,P=D.spCompile(S.say[k]),V=D.spNew(),w=new Float32Array(512);D.spStart(V,P,P.segA[0],48,0);let n=0;for(let i=0;i<sr*4&&V.i<V.b;i++){const v=Math.abs(D.spTick(V,P,sh,md,f/sr,sr,false));n++;const j=Math.min(511,Math.floor(i/(sr*4)*512));if(v>w[j])w[j]=v;}
+    const used=Math.max(1,Math.ceil(n/(sr*4)*512)),o=new Float32Array(512);for(let i=0;i<512;i++)o[i]=w[Math.min(used-1,Math.floor(i*used/512))];let m=1e-9;for(const v of o)m=Math.max(m,v);for(let i=0;i<512;i++)o[i]/=m;o.bars=true;ALGC[k]={key,w:o};return o;}
   const sr=44100,f=sr/256,A=D.algInit(null,48,0),w=new Float32Array(1024);D.algCtl(A,a,sh,md,f,sr);for(let i=0;i<1024;i++)w[i]=D.algTick(A,a,sh,md,f/sr,sr);let m=1e-9;for(const v of w)m=Math.max(m,Math.abs(v));for(let i=0;i<1024;i++)w[i]/=m;ALGC[k]={key,w};return w;}
 function drawAlg(c,k){const g=c.g,W=c.W,H=c.H,w=algWave(k),ca=cssv('--acc');g.clearRect(0,0,W,H);g.fillStyle=cssv('--disp');g.fillRect(0,0,W,H);
   g.strokeStyle=cssv('--grid');g.globalAlpha=.6;g.beginPath();g.moveTo(0,H/2);g.lineTo(W,H/2);g.stroke();g.globalAlpha=1;
+  if(w.bars){g.fillStyle=ca;for(let i=0;i<w.length;i++){const x=6+i/w.length*(W-12),hh=w[i]*(H/2-14);g.fillRect(x,H/2-hh,Math.max(1,(W-12)/w.length),hh*2||1);}g.fillStyle=cssv('--dim');g.font='9px JetBrains Mono,monospace';g.fillText('Speech: '+(S.say[k]||''),5,10);return;}
   g.beginPath();for(let i=0;i<w.length;i++){const x=6+i/(w.length-1)*(W-12),y=H/2-w[i]*(H/2-14);i?g.lineTo(x,y):g.moveTo(x,y);}g.strokeStyle=ca;g.lineWidth=1.5;g.shadowColor=ca;g.shadowBlur=5;g.stroke();g.shadowBlur=0;
   g.fillStyle=cssv('--dim');g.font='9px JetBrains Mono,monospace';g.fillText('Algorithm: '+D.ALG_NAMES[S.p[k+'.alg']|0],5,10);}
 function oscPanel(o){const k='abcdef'[o],p=k+'.';
@@ -62,7 +65,10 @@ function oscPanel(o){const k='abcdef'[o],p=k+'.';
   const tbar=h('div',{class:'row',style:'gap:1px;align-items:center;flex:none'},[tsel,h('button',{class:'btn sm stp',text:'<','data-tip':'Previous wavetable.',onclick:()=>stepTable(o,-1)}),h('button',{class:'btn sm stp',text:'>','data-tip':'Next wavetable.',onclick:()=>stepTable(o,1)})]);
   const C1=(key,w,kk,lab,o2)=>h('div',{class:'sg sgc',style:'width:'+w+'px'},[h('div',{class:'sgh'},[w>=80?selStep(key,w-34,o2):msel(key,w-4,o2)]),h('div',{class:'row',style:'gap:0;justify-content:center'},[kn([kk,lab])])]); // one menu with its own knob right under it
   const wtHead=h('span',{style:'display:contents'},[tbar]);const wtRow=h('div',{class:'sgrow'},[SG([wtHead],[['pos','Wave Pos'],['sw','Spec'],['sk','Smear']],3),C1(p+'w1',84,'w1a','Warp 1'),C1(p+'w2',84,'w2a','Warp 2')]);
-  const algHead=h('span',{style:'display:contents'}),algRow=h('div',{class:'sgrow',style:'display:none'},[SG([algHead],[['ash','Shape'],['amd','Mod']],3)]);
+  const algHead=h('span',{style:'display:contents'}),sayBtn=h('button',{class:'btn sm saytxt',id:'saytxt-'+k,style:'width:150px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left','data-tip':'Speech: the words this oscillator says. Click to type. Plain English works; for an exact sound type ARPAbet in brackets, like [HH AX L OW]. Commas and full stops make short pauses.',onclick:()=>sayPop(k,sayBtn)}),
+    sayG=h('div',{class:'sg','data-tip':'Speech: what it says and how the keys step through it.'},[h('div',{class:'sgh'},[h('span',{class:'cap gc',text:'Speech'})]),h('div',{class:'col',style:'gap:3px;margin-top:4px'},[sayBtn,h('div',{class:'row',style:'gap:4px'},[msel(p+'spm',96),msel(p+'spr',80)])])]),
+    algRow=h('div',{class:'sgrow',style:'display:none'},[SG([algHead],[['ash','Shape'],['amd','Mod']],3),sayG]);
+  const sayUpd=()=>{if(!alive(sayBtn))return false;sayBtn.textContent='Say: '+(S.say[k]||'');sayG.style.display=(S.p[p+'alg']|0)===7?'':'none';};bind(p+'alg',sayUpd);sayBinds.push(sayUpd);sayUpd();
   const smpRow=h('div',{class:'sgrow',style:'display:none'},[SG(['Sample',h('span',{class:'sp'}),tog(p+'sloop','Loop')],[['sroot','Root'],['gp','G.pos'],['gs','G.size'],['gd','Dens.'],['gj','Jitter']],5)]);
   const engUpd=()=>{if(!alive(wtRow))return false;const e=S.p[p+'eng'];wtRow.style.display=e===0?'':'none';smpRow.style.display=e===1||e===2?'':'none';algRow.style.display=e===3?'':'none';const hd=e===3?algHead:wtHead;if(tbar.parentNode!==hd)hd.insertBefore(tbar,hd.firstChild);};bind(p+'eng',engUpd);engUpd();
   const semiStep=d=>h('button',{class:'btn sm stp',text:d<0?'<':'>','data-tip':(d<0?'Down':'Up')+' one octave (12 semitones). Tip: hold Ctrl, Cmd or Alt while dragging or scrolling the Semi knob to do the same.',onclick:()=>{const sp=specOf(p+'semi');setV(p+'semi',clamp(S.p[p+'semi']+12*d,sp.min,sp.max));}});
@@ -376,3 +382,15 @@ function waveEnvPop(p,at){const old=document.querySelector('.wepop');if(old){old
   cv.addEventListener('pointerdown',e=>{dn=pick(e);cv.setPointerCapture(e.pointerId);mv(e);});cv.addEventListener('pointermove',mv);cv.addEventListener('pointerup',()=>{dn=-1;});
   for(let n=1;n<=6;n++)bind(p+'we'+n,draw);draw();
   setTimeout(()=>{const off=e=>{if(!pop.isConnected){document.removeEventListener('pointerdown',off,true);return;}if(!pop.contains(e.target)&&!e.target.classList.contains('wenvb')){pop.remove();document.removeEventListener('pointerdown',off,true);}};document.addEventListener('pointerdown',off,true);},0);}
+
+/* Speech: type the words (a small popup), sent to the engine */
+const sayBinds=[];
+function setSay(k,t){S.say[k]=String(t||'').slice(0,200);histMark('Speech words');send({t:'say',o:'abcdef'.indexOf(k),text:S.say[k]});sayBinds.forEach(f=>f());}
+function sayPop(k,at){const old=document.querySelector('.saypop');if(old){old.remove();if(old.dataset.k===k)return;}
+  const inp=h('input',{class:'inp',type:'text',value:S.say[k]||'',maxlength:200,style:'width:300px'});
+  const ph=h('div',{class:'cap',style:'margin-top:6px;font-size:10px;opacity:.85;max-width:320px;white-space:normal'});
+  const show=()=>{const P=D.spCompile(inp.value);ph.textContent='Sounds: '+P.ids.map(i=>D.SP_NAMES[i]).filter(n=>!/^(PC|TC|KC|BC|DC|GC|ASP|IX|UX)$/.test(n)).join(' ').replace(/(P|T|K|B|D|G)B/g,'$1').replace(/SHs/g,'SH').replace(/ZHs/g,'ZH')+'  ('+P.segW.length+' words, '+P.segS.length+' syllables)';};
+  const pop=h('div',{class:'saypop','data-k':k,style:'position:fixed;z-index:60;padding:10px;border-radius:9px;background:var(--panel,#1c1f27);border:1px solid var(--acc,#e0a040);box-shadow:0 8px 28px #0009'},[
+    h('div',{class:'row',style:'align-items:center;gap:6px;margin-bottom:6px'},[h('b',{text:'Speech words, OSC '+k.toUpperCase(),style:'font-size:12px'}),h('span',{class:'sp'}),h('button',{class:'btn sm',text:'OK',onclick:()=>{setSay(k,inp.value);pop.remove();}})]),inp,ph]);
+  inp.addEventListener('input',show);inp.addEventListener('keydown',e=>{if(e.key==='Enter'){setSay(k,inp.value);pop.remove();}if(e.key==='Escape')pop.remove();});
+  document.body.appendChild(pop);const r=at.getBoundingClientRect();pop.style.left=Math.max(4,Math.min(innerWidth-340,r.left))+'px';pop.style.top=Math.max(4,Math.min(innerHeight-120,r.bottom+4))+'px';show();inp.focus();inp.select();}

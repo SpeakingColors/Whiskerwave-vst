@@ -223,6 +223,9 @@ class Voice{
       for(let o=0;o<6;o++){const k=OSK[o];const rnd=E.pv[k+'.rnd'],ph=E.pv[k+'.ph'];
         const fr=E.pv[k+'.frn']===1&&E.fph;for(let u=0;u<16;u++){this.ph[o][u]=fr?E.fph[o*16+u]:(ph+Math.random()*rnd)%1;this.spos[o][u]=0;}
         this.diveT[o]=0;this.grains[o].length=0;(this.alg||(this.alg=[]))[o]=algInit(this.alg[o],this.note,o);
+        if(E.pv[k+'.eng']===3&&(E.pv[k+'.alg']|0)===7){if(!E.spProg)for(let q=0;q<6;q++)E.setSay(q,'hello world');const P=E.spProg[o],md=E.pv[k+'.spm']|0;let seg=null; // Speech: pick what this key says
+          if(P){if(md===0)seg=P.segA[0];else{const L=md===1?P.segW:P.segS;if(L.length){if(E.pv[k+'.spr']===1&&E.spIdle>2*E.sr)E.spCnt[o]=0;seg=L[E.spCnt[o]%L.length];E.spCnt[o]++;}}}
+          (this.sp||(this.sp=[]))[o]=this.sp[o]||spNew();spStart(this.sp[o],P,seg,this.note,o);}
         {(this.trp||(this.trp=new Float64Array(6)))[o]=0;const ck=E.pv[k+'.ck']|0;this.ckz[o]=0;if(this.ckh)this.ckh[o]=0;if(ck>0&&E.pv[k+'.on']){if(!E.clicks)E.clicks=makeClicks(E.sr);this.ckp[o]=0;this.ckb[o]=E.clicks[ck];this.ckr[o]=clickKeyed(ck)?Math.pow(2,(this.note-60)/12):1;}else this.ckp[o]=-1;}}
     }else{for(const e of this.env){if(e.st===5)e.on();}}
     this.fade=0;this.pfresh=true;this.kf=1;this.kfd=0;}
@@ -438,7 +441,8 @@ class Voice{
               this.spos[o][u]=pos;const i0=pos|0,fq=pos-i0,s=buf.d[i0]*(1-fq)+buf.d[Math.min(bl-1,i0+1)]*fq;
               sumL+=s*gL[u];sumR+=s*gR[u];}}
         }else if(c.eng===3){
-          if(this.alg&&this.alg[o]){const s=algTick(this.alg[o],c.alg,c.ash,c.amd,inc[0],sr);sumL+=s*gL[0];sumR+=s*gR[0];this.fbs[o]=s;}
+          if(c.alg===7){if(this.sp&&this.sp[o]&&E.spProg){const s=spTick(this.sp[o],E.spProg[o],c.ash,c.amd,inc[0],sr,this.gate);sumL+=s*gL[0];sumR+=s*gR[0];this.fbs[o]=s;}}
+          else if(this.alg&&this.alg[o]){const s=algTick(this.alg[o],c.alg,c.ash,c.amd,inc[0],sr);sumL+=s*gL[0];sumR+=s*gR[0];this.fbs[o]=s;}
         }else{
           const buf=E.smp[o];
           if(buf){const bl=buf.d.length,G_=this.grains[o];

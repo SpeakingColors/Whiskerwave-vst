@@ -7,6 +7,7 @@
 #include "ParamIdx.h"
 #include "Clicks.h"
 #include "Alg.h"
+#include "Speech.h"
 namespace whisker {
 inline double fromNorm(int k, double n) {
   const ParamSpec& p = kParams[k]; n = clampd(n, 0, 1);
@@ -36,6 +37,7 @@ struct Track { float l[kBlock] = {}, r[kBlock] = {}; };
 inline const double kSyncDiv[13] = {0, 4, 2, 1, .5, .25, .125, 2.0 / 3, 1.0 / 3, 1.0 / 6, 1.5, .75, .375};
 inline const double kESyncB[9] = {0, .25, .5, 1, 2, 4, 8, 16, 32}; // beats per drawn-shape length (esync list)
 struct Shared {
+  const SpProg* sp[6] = {}; int spCnt[6] = {}; double spIdle = 0; // Speech: the words of each oscillator, which word is next, time with no key held
   double sr = 44100; double fph[96] = {}; bool fphSet = false; // Free phase: where each oscillator was, the next note carries on from there
   double pv[kNumParams] = {}, bn[kNumParams] = {};
   Slot slots[64]; int nSlots = 0;
@@ -130,7 +132,7 @@ public:
   Env env[16]; Lfo elfo[16], lfo[4]; Env sen[8]; double senV[8] = {}, senP[8] = {};
   double sv[kNumSrc] = {};
   double ph[6][16] = {}, inc[6][16] = {}, gl[6][16] = {}, gr[6][16] = {}, spos[6][16] = {}; int nU[6] = {1, 1, 1, 1, 1, 1};
-  AlgState alg[6]; double ckp[6] = {-1, -1, -1, -1, -1, -1}, ckr[6] = {1, 1, 1, 1, 1, 1}, ckz[6] = {}, ckh[6] = {}, trp[6] = {}, kph[16] = {}; const std::vector<float>* ckb[6] = {};
+  AlgState alg[6]; SpVoice sp[6]; double ckp[6] = {-1, -1, -1, -1, -1, -1}, ckr[6] = {1, 1, 1, 1, 1, 1}, ckz[6] = {}, ckh[6] = {}, trp[6] = {}, kph[16] = {}; const std::vector<float>* ckb[6] = {};
   double last[8] = {}, fbs[6] = {}, oh[6][512] = {}; int ow[6][16] = {};
   double diveT[6] = {};
   Grain grains[6][24]; int ngr[6] = {}; double gacc[6] = {};
@@ -164,6 +166,9 @@ public:
         const OscIdx& x = I.osc[o]; const double rn = E.pv[x.rnd], p0 = E.pv[x.ph];
         const bool fr = x.frn >= 0 && E.pv[x.frn] == 1 && E.fphSet; for (int u = 0; u < 16; u++) { ph[o][u] = fr ? E.fph[o * 16 + u] : std::fmod(p0 + gRng.next() * rn, 1.0); spos[o][u] = 0; }
         diveT[o] = 0; ngr[o] = 0;
+        if ((int)E.pv[x.eng] == 3 && (int)E.pv[x.alg] == 7) { const SpProg* P = E.sp[o]; const int md = (int)E.pv[x.spm]; const SpSeg* seg = nullptr; // Speech: pick what this key says
+          if (P) { if (md == 0) seg = &P->segA[0]; else { const auto& L = md == 1 ? P->segW : P->segS; if (! L.empty()) { if (E.pv[x.spr] == 1 && E.spIdle > 2 * E.sr) E.spCnt[o] = 0; seg = &L[(size_t)(E.spCnt[o] % (int)L.size())]; E.spCnt[o]++; } } }
+          sp[o].start(P, seg, n, o); }
         { alg[o].init(n, o); trp[o] = 0; const int ck = (int)E.pv[x.ck]; ckz[o] = 0; ckh[o] = 0; if (ck > 0 && ck < kClickCount && E.clicks && E.pv[x.on] != 0 && E.clicks->d[ck].size() > 2) { ckp[o] = 0; ckb[o] = &E.clicks->d[ck]; ckr[o] = clickKeyed(ck) ? std::pow(2.0, (n - 60) / 12.0) : 1; } else ckp[o] = -1; }
       }
     } else { for (auto& e : env) if (e.st == 5) e.on(); }
@@ -427,7 +432,7 @@ inline void Voice::render(int n) {
           }
         }
       } else if (c.eng == 3) {
-        const double s = alg[o].tick(c.alg, c.ash, c.amd, inc_[0]); sumL += s * gL[0]; sumR += s * gR[0]; fbs[o] = s;
+        const double s = c.alg == 7 ? sp[o].tick(E.sp[o], c.ash, c.amd, inc_[0], E.sr, gate) : alg[o].tick(c.alg, c.ash, c.amd, inc_[0]); sumL += s * gL[0]; sumR += s * gR[0]; fbs[o] = s;
       } else {
         const Sample* buf = E.smp[o];
         if (buf && buf->d.size() > 2) {

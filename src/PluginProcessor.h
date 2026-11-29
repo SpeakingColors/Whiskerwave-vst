@@ -47,6 +47,10 @@ public:
     std::vector<float> custom[20]; std::vector<float> draw[16]; whisker::ArpSeq seq; juce::var envpts;
     // ---- Wave Lab: a table the user made for an oscillator (32 frames of 2048 samples, empty = the factory table), and a sample for the Sample and Granular modes
     std::vector<int16_t> userTab[6]; juce::String userTabName[6]; int userTabVer[6] {};
+    // ---- Speech: the words each oscillator says (Algorithm Speech). Compiled here on the message thread; the audio thread only reads the pointer.
+    juce::String sayText[6] { "hello world", "hello world", "hello world", "hello world", "hello world", "hello world" };
+    std::vector<std::unique_ptr<whisker::SpProg>> spKeep; std::atomic<const whisker::SpProg*> spPtr[6] {};
+    void setSay(int osc, const juce::String& text);
     void setUserTable(int osc, std::vector<int16_t> frames, const juce::String& name); void clearUserTable(int osc);
     const int16_t* tableData(int osc) const; juce::String tableName(int osc) const;
     std::shared_ptr<whisker::Sample> smp[6]; juce::String smpPath[6];

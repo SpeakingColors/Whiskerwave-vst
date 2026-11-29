@@ -33,7 +33,8 @@ public:
   ChainFn chainFn = nullptr; void* chainCtx = nullptr; void (*preFn)(void*) = nullptr; int curM = 32; // samples in the block being processed
   double wheelT = 0, bendT = 0, atT = 0;
 
-  explicit Engine(double sr) { S.sr = sr; for (int i = 0; i < kStartVoices; i++) voices[i] = std::make_unique<Voice>(S, i); mlim = std::make_unique<LookLim>(sr); clickBank = makeClicks(sr); S.clicks = clickBank.get(); }
+  SpProg spDef[6]; // the default words ("hello world") until the plugin sets its own
+  explicit Engine(double sr) { S.sr = sr; for (int o = 0; o < 6; ++o) { spDef[o] = spCompile("hello world"); S.sp[o] = &spDef[o]; } for (int i = 0; i < kStartVoices; i++) voices[i] = std::make_unique<Voice>(S, i); mlim = std::make_unique<LookLim>(sr); clickBank = makeClicks(sr); S.clicks = clickBank.get(); }
   void setSampleRate(double sr) { S.sr = sr; for (auto& v : vs()) v->ks = 1 - std::exp(-1 / (sr * .00035)); mlim = std::make_unique<LookLim>(sr); }
   const Idx& I() const { return idx(); }
   double pv(int k) const { return S.pv[k]; }
@@ -160,6 +161,7 @@ public:
     { const Voice* b = nullptr; for (auto& v : vs()) if (v->active && !v->kfd && (!b || v->serial > b->serial)) b = v.get(); curPitch = (b ? b->noteCur : lastNote) + S.bend * pv(ix.bendr); } // pitch of the newest voice, for the Autotune and Vocoder FX
     curM = m; if (preFn) preFn(chainCtx);
     for (int t = 0; t < kNTk; t++) { std::fill(S.tk[t].l, S.tk[t].l + m, 0.f); std::fill(S.tk[t].r, S.tk[t].r + m, 0.f); }
+    { bool g = false; for (auto& v : vs()) if (v->active && v->gate) { g = true; break; } S.spIdle = g ? 0 : S.spIdle + m; } // Speech restart after a pause
     for (auto& v : vs()) if (v->active) { if (v->control(m)) v->render(m); }
     mixdown(m); beat += bb;
   }

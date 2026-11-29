@@ -166,6 +166,7 @@ void Ed::Widget::paint(juce::Graphics& g)
         {
             const int id = c->a; juce::String t = juce::String::fromUTF8(c->label); bool lit = t == "Save"; float a2 = 1.f; auto& P = ed.proc;
             if (id == 40) lit = ed.fLink; else if (id == 27) { lit = P.demoOn.load(); t = lit ? "Stop demo" : "Play demo"; } else if (id == 28) lit = P.muted[juce::jlimit(0, 10, c->b)].load(); else if (id == 29) lit = P.solo[juce::jlimit(0, kNTk - 1, c->b)].load();
+            else if (id == 42) t = "Say: " + P.sayText[ed.oscOf(c->grp)];
             else if (id == 21) a2 = P.histPos > 0 ? 1.f : .35f; else if (id == 22) a2 = P.histPos + 1 < (int) P.hist.size() ? 1.f : .35f;
             paintBox(g, r, lit ? (id == 28 ? cPink.withAlpha(.35f) : id == 29 ? cGold.withAlpha(.3f) : cSelBg) : cBtn, lit ? (id == 28 ? cPink : id == 29 ? cGold : cLilac) : cLine);
             const float cx = r.getCentreX(), cy = r.getCentreY();
@@ -266,6 +267,17 @@ void Ed::Widget::paintDisplay(juce::Graphics& g, juce::Rectangle<float> r)
         for (auto f : { 100.0, 1000.0, 10000.0 }) { g.setColour(cGrid); g.fillRect(xf(f), r.getY() + 3, 1.f, r.getHeight() - 14); g.setColour(cDim); g.drawText(f >= 1000 ? juce::String((int) (f / 1000)) + "k" : juce::String((int) f), juce::Rectangle<float>(xf(f) - 12, r.getBottom() - 10, 24, 9), juce::Justification::centred, false); }
         juce::Path p; bool st = false; for (int k = 1; k < 512; ++k) { const double f = k * sr / 1024.0; if (f < 30 || f > 20000) continue; const double db = toDb(buf[k] / 256.0); const float x = xf(f), y = yd(db); if (st) p.lineTo(x, y); else { p.startNewSubPath(x, y); st = true; } }
         g.setColour(cPurple); g.strokePath(p, juce::PathStrokeType(1.2f));
+    }
+    else if (kind == 4 && (int) P.paramValue(idx().osc[ed.oscOf(c->grp)].eng) == 3 && (int) P.paramValue(idx().osc[ed.oscOf(c->grp)].alg) == 7) // Speech: the loudness of the whole text said once at a low note (real engine code)
+    {
+        const int o = ed.oscOf(c->grp); const auto& I = idx(); const double sh = P.paramValue(I.osc[o].ash), md = P.paramValue(I.osc[o].amd); const juce::String key = P.sayText[o] + "|" + juce::String(sh, 3) + "|" + juce::String(md, 3);
+        static thread_local juce::String lastKey[6]; static thread_local std::vector<float> cache[6];
+        if (lastKey[o] != key || cache[o].empty()) { lastKey[o] = key; const double sr = 44100, f = sr / 256; auto Pg = spCompile(P.sayText[o].toStdString()); SpVoice V; V.start(&Pg, &Pg.segA[0], 48, 0); std::vector<float> w(512, 0.f); int n = 0;
+            for (int i = 0; i < (int) (sr * 4) && V.i < V.b; ++i) { const float v = (float) std::abs(V.tick(&Pg, sh, md, f / sr, sr, false)); ++n; const int j = std::min(511, (int) std::floor(i / (sr * 4) * 512)); if (v > w[(size_t) j]) w[(size_t) j] = v; }
+            const int used = std::max(1, (int) std::ceil(n / (sr * 4) * 512)); std::vector<float> out(512); float m = 1e-9f; for (int i = 0; i < 512; ++i) { out[(size_t) i] = w[(size_t) std::min(used - 1, i * used / 512)]; m = std::max(m, out[(size_t) i]); } for (auto& v : out) v /= m; cache[o] = out; }
+        g.setColour(cAcc); const float bw = std::max(1.f, (r.getWidth() - 12) / 512.f);
+        for (int i = 0; i < 512; ++i) { const float hh = cache[o][(size_t) i] * (r.getHeight() / 2 - 14); g.fillRect(r.getX() + 6 + i * (r.getWidth() - 12) / 512.f, r.getCentreY() - hh, bw, std::max(1.f, hh * 2)); }
+        g.setColour(cText.withAlpha(.6f)); g.setFont(font(9)); g.drawText("Speech: " + P.sayText[o], r.withTrimmedLeft(5).withHeight(14), juce::Justification::centredLeft);
     }
     else if (kind == 4 && (int) P.paramValue(idx().osc[ed.oscOf(c->grp)].eng) == 3) // engine Algorithm: what it plays, run with the real engine code (4 cycles at a low note; String and Modal show their decay)
     {
@@ -1008,6 +1020,10 @@ void Ed::action(int id, int grp)
     auto stepParam = [&](const juce::String& pid, int delta, int n) { if (auto* p = proc.apvts.getParameter(pid)) { const float v = p->convertFrom0to1(p->getValue()); p->setValueNotifyingHost(p->convertTo0to1((float) juce::jlimit(0, n, (int) std::lround(v) + delta))); } };
     switch (id)
     {
+        case 42: { auto* w = new juce::AlertWindow("Speech words, OSC " + juce::String::charToString((juce::juce_wchar) "ABCDEF"[o]), "Plain English works. For an exact sound type ARPAbet in brackets, like [HH AX L OW]. Commas and full stops make short pauses.", juce::MessageBoxIconType::NoIcon);
+            w->addTextEditor("t", proc.sayText[o], "Words"); w->addButton("OK", 1, juce::KeyPress(juce::KeyPress::returnKey)); w->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+            juce::Component::SafePointer<WhiskerwaveEditor> self(this);
+            w->enterModalState(true, juce::ModalCallbackFunction::create([self, w, o](int r) { if (r == 1 && self != nullptr) { self->proc.setSay(o, w->getTextEditorContents("t")); self->proc.histCommit("Speech words"); self->stage->repaint(); } }), true); return; } // Speech: type the words
         case 41: { const juce::String k = juce::String::charToString((juce::juce_wchar) "abcdef"[o]); auto* src = stage->getComponentAt(getMouseXYRelative()); juce::Rectangle<int> r(getMouseXYRelative().x - 8, getMouseXYRelative().y - 8, 16, 16); juce::ignoreUnused(src);
             juce::CallOutBox::launchAsynchronously(std::make_unique<WaveEnvEd>(proc.apvts, k), localAreaToGlobal(r), nullptr); return; } // wave envelope editor of this oscillator
         case 40: fLink = !fLink; stage->repaint(); return; // FILTER module ALL: one knob moves the same knob on the three filters
@@ -1053,7 +1069,7 @@ int Ed::envMode() const { return juce::jlimit(0, 3, (int) proc.paramValue(pidx((
 bool Ed::varOn(int var, int grp) const
 {
     if (var == 0) return true;
-    if (var & 0x100) { if (grp < 1 || grp > 3) return true; const int eng = (int) proc.paramValue(pidx(std::string(1, "abcdef"[oscOf(grp)]) + ".eng")); return (var & (eng == 0 ? 1 : eng == 3 ? 4 : 2)) != 0; }
+    if (var & 0x100) { if (grp < 1 || grp > 3) return true; const int eng = (int) proc.paramValue(pidx(std::string(1, "abcdef"[oscOf(grp)]) + ".eng")); return (var & (eng == 0 ? 1 : eng == 3 ? ((int) proc.paramValue(idx().osc[oscOf(grp)].alg) == 7 ? 8 : 4) : 2)) != 0; }
     if (var & 0x1000) return (var & (1 << envMode())) != 0;
     return true;
 }

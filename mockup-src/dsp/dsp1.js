@@ -39,7 +39,9 @@ G.PR=PR;G.toN=toN;G.fromN=fromN;G.def=def;
 
 const LISTS={
  eng:['Wavetable','Sample','Granular','Algorithm'],
- alg:['FM 2-op','FM 4-op','FM 6-op','String','Modal','Vowel','Additive'],
+ alg:['FM 2-op','FM 4-op','FM 6-op','String','Modal','Vowel','Additive','Speech'],
+ spm:['Whole text','Word per key','Syllable per key'],
+ spr:['Never','After a pause'],
  warp:['Off','Sync','Bend +','Bend -','Bend +/-','PWM','Mirror','Asym','Quantize','Fold','Clip','Crush','Flip','Shape','Sine Fold','Rectify','Ring','Cubic','Phase Dist','Formant'],
  ustyle:['Classic','Supersaw','JP Super','Octaves','Power','Minor'],
  rt:['Dry','F1','F2','F1+F2'],
@@ -90,7 +92,9 @@ for(const o of ['a','b','c','d','e','f']){
   const nm=o.toUpperCase();
   def(o+'.on','OSC '+nm,0,1,o==='a'?1:0,{k:'int',tip:'Turn this oscillator on or off.'});
   def(o+'.eng','Engine',0,3,0,{k:'list',list:'eng',tip:'Wavetable plays a morphing wavetable. Sample plays a loaded sound across the keys. Granular plays grains from the loaded sound. Algorithm plays one of the sound algorithms (FM, String, Modal, Vowel, Additive); pick them in the wavetable browser under Algorithms.'});
-  def(o+'.alg','Algorithm',0,6,0,{k:'list',list:'alg',tip:'Sound algorithm (engine Algorithm). FM 2-op, 4-op and 6-op: Shape sets the operator ratios, Mod the FM depth. String: a plucked string, Shape brightness, Mod sustain. Modal: struck modes from harmonic to bell or bar, Shape inharmonic, Mod decay. Vowel: a voice through three formants, Shape A E I O U, Mod breath. Additive: 24 harmonics, Shape brightness, Mod takes out the even harmonics (hollow, square-like).'});
+  def(o+'.alg','Algorithm',0,7,0,{k:'list',list:'alg',tip:'Sound algorithm (engine Algorithm). FM 2-op, 4-op and 6-op: Shape sets the operator ratios, Mod the FM depth. String: a plucked string, Shape brightness, Mod sustain. Modal: struck modes from harmonic to bell or bar, Shape inharmonic, Mod decay. Vowel: a voice through three formants, Shape A E I O U, Mod breath. Additive: 24 harmonics, Shape brightness, Mod takes out the even harmonics (hollow, square-like). Speech: says the words you type at the pitch of the key, Shape speed, Mod voice size.'});
+  def(o+'.spm','Plays',0,2,0,{k:'list',list:'spm',tip:'Speech: what each key says. Whole text: every key says all of it. Word per key: each new key says the next word. Syllable per key: each new key sings the next syllable, so you can play lyrics one note at a time (best in Mono). While the key is held the vowel is held.'});
+  def(o+'.spr','Restart',0,1,1,{k:'list',list:'spr',tip:'Speech, Word or Syllable per key: After a pause starts the text again from the first word when no key was held for 2 seconds. Never keeps going round.'});
   def(o+'.ash','Shape',0,1,.5,{vo:true,tip:'Algorithm Shape: its job changes per algorithm (see the Algorithm menu tip). Modulate it like any knob.'});
   def(o+'.amd','Mod',0,1,.3,{vo:true,tip:'Algorithm Mod: its job changes per algorithm (see the Algorithm menu tip). Modulate it like any knob.'});
   def(o+'.pos','Wave Position',0,1,0,{vo:true,tip:'Scans through the frames of the wavetable. Modulate it for movement.'});

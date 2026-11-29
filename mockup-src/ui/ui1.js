@@ -9,7 +9,7 @@ const clamp=(x,a,b)=>x<a?a:x>b?b:x;
 const store={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{localStorage.setItem(k,v);}catch(e){}}};
 const mem={}; // fallback when storage is blocked
 /* ---------- state ---------- */
-const S={p:{},slots:[],chains:D.defaultChains(),tabs:{a:'Sine to Saw',b:'Sine to Saw',c:'Sine to Saw',d:'Sine to Saw',e:'Sine to Saw',f:'Sine to Saw'},user:{},frames:{},seq:{len:16,on:[],vel:[],semi:[],rat:[]},draw:{0:[],1:[],2:[],3:[],4:[],5:[],6:[],7:[],8:[],9:[],10:[],11:[],12:[],13:[],14:[],15:[]},mnames:['Macro 1','Macro 2','Macro 3','Macro 4','Macro 5','Macro 6','Macro 7','Macro 8'],custom:[],page:'sound',theme:'b',tips:true,sel:{bus:'mst',node:null},idx:{},knobs:new Set(),binds:{},muted:{},solo:{},V:null,name:'Init',pid:null,hist:[]};
+const S={p:{},slots:[],chains:D.defaultChains(),tabs:{a:'Sine to Saw',b:'Sine to Saw',c:'Sine to Saw',d:'Sine to Saw',e:'Sine to Saw',f:'Sine to Saw'},say:{a:'hello world',b:'hello world',c:'hello world',d:'hello world',e:'hello world',f:'hello world'},user:{},frames:{},seq:{len:16,on:[],vel:[],semi:[],rat:[]},draw:{0:[],1:[],2:[],3:[],4:[],5:[],6:[],7:[],8:[],9:[],10:[],11:[],12:[],13:[],14:[],15:[]},mnames:['Macro 1','Macro 2','Macro 3','Macro 4','Macro 5','Macro 6','Macro 7','Macro 8'],custom:[],page:'sound',theme:'b',tips:true,sel:{bus:'mst',node:null},idx:{},knobs:new Set(),binds:{},muted:{},solo:{},V:null,name:'Init',pid:null,hist:[]};
 for(const k in PR)S.p[k]=PR[k].d;
 for(let i=0;i<16;i++){S.seq.on.push(1);S.seq.vel.push(1);S.seq.semi.push(0);S.seq.rat.push(1);}
 for(let i=0;i<32;i++){for(const j of [0,1,2,4,5,6,7])S.draw[j].push(Math.exp(-i/8));S.draw[3].push(i/31);}
@@ -44,7 +44,7 @@ function sendChains(){histMark('FX changed');send({t:'chains',c:JSON.parse(JSON.
 /* ---------- engine link ---------- */
 let eng=null,actx=null,vlocal=null;const queue=[];
 function send(m){if(eng)eng.post(m);}
-function syncAll(){send({t:'setm',p:S.p});sendSlots();sendChains();for(const o of [0,1,2,3,4,5]){const k='abcdef'[o],fr=S.frames[k];if(fr)send({t:'frames',o,name:S.tabs[k],frames:fr.map(f=>Array.from(f)),sw:S.p[k+'.sw'],sk:S.p[k+'.sk']});else send({t:'table',o,name:S.tabs[k],sw:S.p[k+'.sw'],sk:S.p[k+'.sk']});}
+function syncAll(){send({t:'setm',p:S.p});sendSlots();sendChains();for(const o of [0,1,2,3,4,5])send({t:'say',o,text:S.say['abcdef'[o]]});for(const o of [0,1,2,3,4,5]){const k='abcdef'[o],fr=S.frames[k];if(fr)send({t:'frames',o,name:S.tabs[k],frames:fr.map(f=>Array.from(f)),sw:S.p[k+'.sw'],sk:S.p[k+'.sk']});else send({t:'table',o,name:S.tabs[k],sw:S.p[k+'.sw'],sk:S.p[k+'.sk']});}
   for(let i=0;i<16;i++)if(S.draw[i]&&S.draw[i].length)send({t:'draw',i,pts:S.draw[i]});for(let i=0;i<20;i++)send({t:'custom',i,pts:S.custom[i]});send({t:'seq',seq:S.seq});
   if(S.samples)for(const o in S.samples)send({t:'sample',o:+o,d:S.samples[o].d,sr:S.samples[o].sr});}
 let startP=null;function startAudio(){if(!startP)startP=startAudio_();return startP;}

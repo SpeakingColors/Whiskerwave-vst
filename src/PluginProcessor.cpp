@@ -78,6 +78,7 @@ void WhiskerwaveProcessor::syncParams(bool all)
         else if (v != lastP[(size_t) i]) { engine->setSmooth(i, v); lastP[(size_t) i] = v; }
     }
     for (int o = 0; o < 6; ++o) { engine->S.tab[o] = tabPtr[o].load(); engine->S.smp[o] = smpPtr[o].load(); }
+    for (int o = 0; o < 6; ++o) if (auto* sp = spPtr[o].load()) if (engine->S.sp[o] != sp) { engine->S.sp[o] = sp; engine->S.spCnt[o] = 0; } // Speech words
 }
 
 void WhiskerwaveProcessor::processBlock(juce::AudioBuffer<float>& buf, juce::MidiBuffer& midi)
@@ -206,6 +207,7 @@ void WhiskerwaveProcessor::applyPatch(const juce::var& st, const juce::String& n
     auto* po = st["p"].getDynamicObject();
     for (int i = 0; i < kNumParams; ++i) { const auto& ps = kParams[i]; float v = ps.def; if (po != nullptr && po->hasProperty(ps.key)) v = (float) (double) po->getProperty(ps.key); setParamValue(ps.id, v); }
     for (int o = 0; o < 6; ++o) { const auto k = juce::String("abcdef").substring(o, o + 1); setParamValue(k + "_tab", (float) tableIndex(st["tabs"].getProperty(juce::Identifier(k), "Sine to Saw").toString())); }
+    for (int o = 0; o < 6; ++o) setSay(o, st["say"].getProperty(juce::Identifier(juce::String("abcdef").substring(o, o + 1)), "hello world").toString()); // Speech words
     // modulation routes
     slots.clear();
     if (auto* a = st["slots"].getArray()) for (auto& s : *a) { SlotDesc d; d.s = s["s"].toString(); d.d = s["d"].toString(); d.a = (double) s["a"]; d.u = juce::jlimit(0, 2, (int) s["u"]); d.c = s.hasProperty("c") ? juce::jlimit(0, 3, (int) s["c"]) : 0; d.sm = s.hasProperty("sm") ? juce::jlimit(0.0, 2000.0, (double) s["sm"]) : 0.0; d.b = s.hasProperty("b") && (int) s["b"] != 0; d.v = s.hasProperty("v") ? s["v"].toString() : juce::String(); slots.push_back(d); }
@@ -247,6 +249,7 @@ juce::var WhiskerwaveProcessor::capturePatch() const
     auto* p = new juce::DynamicObject();
     for (int i = 0; i < kNumParams; ++i) { const float val = rawP[(size_t) i]->load(); if (std::fabs(val - kParams[i].def) > 1.0e-7f) p->setProperty(kParams[i].key, (double) val); }
     o->setProperty("p", juce::var(p));
+    { auto* sy = new juce::DynamicObject(); for (int k = 0; k < 6; ++k) sy->setProperty(juce::Identifier(juce::String("abcdef").substring(k, k + 1)), sayText[k]); o->setProperty("say", juce::var(sy)); }
     auto* tb = new juce::DynamicObject(); for (int k = 0; k < 6; ++k) tb->setProperty(juce::Identifier(juce::String("abcdef").substring(k, k + 1)), kTableNames[juce::jlimit(0, kNumTables - 1, (int) rawTab[k]->load())]); o->setProperty("tabs", juce::var(tb));
     juce::Array<juce::var> sl; for (auto& s : slots) { auto* so = new juce::DynamicObject(); so->setProperty("s", s.s); so->setProperty("d", s.d); so->setProperty("a", s.a); so->setProperty("u", s.u); if (s.c) so->setProperty("c", s.c); if (s.sm > 0) so->setProperty("sm", s.sm); if (s.b) so->setProperty("b", 1); if (s.v.isNotEmpty()) so->setProperty("v", s.v); sl.add(juce::var(so)); } o->setProperty("slots", sl);
     auto* ch = new juce::DynamicObject(); for (int c = 0; c < kNChain; ++c) { juce::Array<juce::var> l; for (auto& n : chains[c]) l.add(nodeToVar(n)); ch->setProperty(busName(c), l); } o->setProperty("chains", juce::var(ch));
@@ -357,3 +360,10 @@ void WhiskerwaveProcessor::setStateInformation(const void* d, int s)
     if (auto xml = getXmlFromBinary(d, s)) { loadFactory(0); apvts.replaceState(juce::ValueTree::fromXml(*xml)); refreshTables(); wantHard = true; }
 }
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new WhiskerwaveProcessor(); }
+
+// Speech: compile the words once here; old programs stay alive (they are small) so the audio thread never reads freed memory
+void WhiskerwaveProcessor::setSay(int osc, const juce::String& text)
+{
+    if (osc < 0 || osc > 5) return; const juce::String t = text.substring(0, 200); if (t == sayText[osc] && spPtr[osc].load() != nullptr) return;
+    sayText[osc] = t; auto p = std::make_unique<whisker::SpProg>(whisker::spCompile(t.toStdString())); spPtr[osc].store(p.get()); spKeep.push_back(std::move(p));
+}

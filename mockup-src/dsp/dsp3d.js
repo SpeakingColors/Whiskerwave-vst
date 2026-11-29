@@ -75,6 +75,8 @@ class Engine{
   gsrc(name,v){return v.sv[name]||0;}
   /* ---- parameters ---- */
   setParam(k,v){const p=PR[k];if(!p)return;this.pv[k]=v;this.bn[k]=toN(k,v);}
+  /* Speech: the words of each oscillator (compiled once here, then every voice reads them) */
+  setSay(o,text){if(!this.spProg){this.spProg=[];this.spText=[];this.spCnt=new Int32Array(6);}this.spText[o]=String(text||'');this.spProg[o]=spCompile(this.spText[o]);this.spCnt[o]=0;}
   setTable(o,name,sw,sk){const t=G.makeTable(name,32);if(!t)return;t.build(sw||0,sk||0);this.tab[o]=t;}
   setFrames(o,name,frames,sw,sk){const fr=frames.map(f=>f instanceof Float32Array?f:Float32Array.from(f));const t=new WT(name,'User',fr);t.build(sw||0,sk||0);this.tab[o]=t;}
   setSlots(s){this.slots=(s||[]).filter(x=>x&&!x.b); // bypassed routes are ignored
@@ -185,6 +187,7 @@ class Engine{
     {let b=null;for(const v of this.voices)if(v.active&&!v.kfd&&(!b||v.serial>b.serial))b=v;this.curPitch=(b?b.noteCur:this.lastNote)+this.bend*pv.bendr;} // pitch of the newest voice, for the Autotune and Vocoder FX
     this.applyFxMod(dt);
     for(let t=0;t<8;t++){this.tk[t].l.fill(0,0,m);this.tk[t].r.fill(0,0,m);}
+    {let g=false;for(const v of this.voices)if(v.active&&v.gate){g=true;break;}this.spIdle=g?0:(this.spIdle||0)+m;} // Speech restart after a pause
     for(let i=0;i<this.voices.length;i++){const v=this.voices[i];if(v.active){if(v.control(m))v.render(m);}}
     this.mixdown(m);this.beat+=bb;}
   wswap(name,v){const w=this.wd||(this.wd={});const o=w[name]===undefined?v:w[name];w[name]=v;return [o,v];} // width of a channel, ramped over the block
@@ -241,7 +244,7 @@ class Engine{
     case 'set':this.setSmooth(m.k,m.v);break;case 'setm':for(const k in m.p)this.setParam(k,m.p[k]);break;
     case 'slots':this.setSlots(m.s);break;case 'chains':this.setChains(m.c);break;
     case 'wheel':this.wheelT=m.v;break;case 'bend':this.bendT=m.v;break;case 'at':this.atT=m.v;break;
-    case 'table':this.setTable(m.o,m.name,m.sw,m.sk);break;case 'frames':this.setFrames(m.o,m.name,m.frames,m.sw,m.sk);break;
+    case 'table':this.setTable(m.o,m.name,m.sw,m.sk);break;case 'frames':this.setFrames(m.o,m.name,m.frames,m.sw,m.sk);break;case 'say':this.setSay(m.o,m.text);break;
     case 'sample':this.smp[m.o]={d:m.d instanceof Float32Array?m.d:Float32Array.from(m.d),sr:m.sr};break;
     case 'draw':this.draw[m.i]=m.pts;break;case 'custom':this.custom[m.i]=m.pts;break;case 'seq':Object.assign(this.seq,m.seq);break;
     case 'beat':this.beat=m.v;break;}}
