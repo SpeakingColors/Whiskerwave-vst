@@ -9,7 +9,7 @@ function decodeFile(file,cb){const r=new FileReader();r.onload=()=>{const C=wind
   ctx.decodeAudioData(r.result,buf=>{const d=buf.getChannelData(0);let m=new Float32Array(d.length);if(buf.numberOfChannels>1){const e=buf.getChannelData(1);for(let i=0;i<d.length;i++)m[i]=(d[i]+e[i])*.5;}else m.set(d);cb(m,buf.sampleRate);},()=>toast('Could not read that audio file'));};r.readAsArrayBuffer(file);}
 function waveLabPage(){const pg=h('div',{class:'page','data-page':'wave'});let showSec=null;
   const k=()=>'abcdef'[wlOsc];
-  const big=cv(470,262),fr=cv(470,190),hm=cv(376,168),strip=cv(470,40);const NH=64;const keysOf=()=>(wlKeys[k()]=wlKeys[k()]||new Set());
+  const big=cv(622,250),fr=cv(622,206),hm=cv(376,214),strip=cv(622,44);const NH=64;const keysOf=()=>(wlKeys[k()]=wlKeys[k()]||new Set());
   const osel=h('div',{class:'seg'},[0,1,2,3,4,5].map(o=>h('b',{text:OSCN['abcdef'[o]],class:o===wlOsc?'on':'',onclick:()=>{wlOsc=o;wlFrame=0;upd();}})));
   const slider=h('input',{type:'range',class:'rg',min:0,max:31,value:0,style:'width:200px','data-tip':'Pick the frame to look at or edit.'});slider.oninput=()=>{wlFrame=+slider.value;};
   const info=h('span',{class:'cap',text:''});
@@ -87,6 +87,10 @@ function waveLabPage(){const pg=h('div',{class:'page','data-page':'wave'});let s
     h('button',{class:'btn sm',text:'Set to sine','data-tip':'Replace this frame with a plain sine wave, a clean start for drawing.',onclick:()=>{const f=ensureUser(k())[wlFrame];for(let j=0;j<2048;j++)f[j]=Math.sin(2*Math.PI*j/2048);pushFrames(wlOsc);}}),
     h('button',{class:'btn sm',text:'Export WAV','data-tip':'Save every frame of this oscillator as a wavetable WAV (2048 samples per frame) you can load in other synths.',onclick:exportWav}),
     h('button',{class:'btn sm',text:'Reset','data-tip':'Forget edits and reload the recipe.',onclick:()=>{const n=S.tabs[k()];if(S.frames[k()]){S.tabs[k()]=RECIPE_LIST.find(r=>r.name===n)?n:'Sine to Saw';}loadTable(wlOsc,S.tabs[k()]);upd();}})]);
+  {const kids=[...tools.children],by=t=>kids.find(e=>e.textContent===t),rw=kids.filter(e=>e.classList.contains('row'));
+   const row=(...ts)=>{const r=h('div',{class:'row',style:'gap:4px'},ts.map(by));for(const b of r.children)b.classList.add('tl');return r;};
+   const fixRow=r=>{r.style.gap='4px';for(const b of r.children)b.classList.add('tl');return r;};
+   tools.innerHTML='';tools.style.gap='8px';const selRow=h('div',{class:'row',style:'gap:4px'},[...rw[0].querySelectorAll('select')]);tools.append(by('Build'),row('Fill between keys','Key on/off'),by('Shape this frame'),row('Normalize','Reverse','Smooth'),fixRow(rw[0]),selRow,by('Whole table'),fixRow(rw[1]),row('Copy to all','Set to sine'),row('Export WAV','Reset'));}
   /* import */
   const fl=h('select',{class:'sel','data-tip':'Samples per cycle in the file. 2048 is the common wavetable size. Other values let you cut a long sound into cycles.'},[256,512,1024,2048,4096].map(n=>h('option',{value:n,text:n+' per frame'})));fl.value=2048;
   const wavIn=h('input',{type:'file',accept:'audio/*',style:'display:none'});wavIn.onchange=()=>{const f=wavIn.files[0];if(!f)return;decodeFile(f,(d)=>{const fr=D.splitFrames(d,+fl.value);applyFrames(wlOsc,fr,f.name.replace(/\.[^.]+$/,'').slice(0,18));upd();});wavIn.value='';};
@@ -115,11 +119,11 @@ function waveLabPage(){const pg=h('div',{class:'page','data-page':'wave'});let s
   const leftA=panel('1  START FROM',[secTabs,secNote,secBody],'width:400px;flex:1');showSec();
   const harm=panel('4  HARMONICS OF THIS FRAME',[hm,hTools],'width:400px');
   const left=h('div',{class:'col',style:'gap:8px;width:400px;align-self:stretch'},[leftA,harm]);
-  const mid=panel('2  EDIT THE FRAMES',[h('div',{class:'row',style:'align-items:center;gap:8px'},[slider,h('span',{class:'cap',style:'text-transform:none',text:'Click a frame in the strip, then draw on the wave below.'})]),strip,big,fr],'width:496px');
+  const mid=panel('2  EDIT THE FRAMES',[h('div',{class:'row',style:'align-items:center;gap:8px'},[slider,h('span',{class:'cap',style:'text-transform:none',text:'Click a frame in the strip, then draw on the wave below.'})]),strip,big,fr],'width:640px');
   const how=h('span',{class:'cap',style:'white-space:normal;text-transform:none;line-height:12px',text:'How it works: pick the oscillator on top. Start from a recipe, an import, text or a morph. Then edit: click a frame in the strip, draw on the white wave, or drag a harmonic bar. Mark key frames and press Fill between keys to build all frames in between. Everything you do is heard right away on the oscillator you picked.'});
-  const right=panel('3  TOOLS',[tools,how],'flex:1;min-width:0');
+  const right=panel('3  TOOLS',[tools,how],'flex:1;min-width:0;align-self:stretch');
   const bar=panel(null,[h('div',{class:'row',style:'align-items:center;gap:12px;width:100%'},[h('span',{class:'cap',text:'Editing'}),osel,info])],'width:100%');
-  pg.append(h('div',{class:'col',style:'width:100%;gap:8px'},[bar,h('div',{class:'row',style:'gap:8px;align-items:flex-start;width:100%'},[left,mid,right])]));
+  pg.append(h('div',{class:'col',style:'width:100%;gap:8px'},[bar,h('div',{class:'row',style:'gap:8px;align-items:stretch;width:100%'},[left,mid,right])]));
   animators.push({draw:()=>{if(S.page!=='wave')return;const kk=k();const frs=framesOf(kk);wlFrame=Math.min(wlFrame,frs.length-1);
     drawWaterfall(big,kk);{const g3=strip.g,W3=strip.W,H3=strip.H,n=frs.length,cw=W3/n,K=keysOf();g3.clearRect(0,0,W3,H3);g3.fillStyle=cssv('--disp');g3.fillRect(0,0,W3,H3);for(let q=0;q<n;q++){const x0=q*cw;if(q===wlFrame){g3.fillStyle=cssv('--selbg');g3.fillRect(x0,0,cw,H3);}if(K.has(q)){g3.fillStyle=cssv('--acc2');g3.fillRect(x0,H3-3,cw,3);}g3.strokeStyle=q===wlFrame?cssv('--acc'):cssv('--acc3');g3.lineWidth=1;g3.beginPath();for(let x=0;x<cw-2;x++){const v=frs[q][Math.floor(x/(cw-2)*2047)];const y=H3/2-v*(H3/2-5);x?g3.lineTo(x0+1+x,y):g3.moveTo(x0+1,y);}g3.stroke();}}const g=fr.g,W=fr.W,H=fr.H;g.clearRect(0,0,W,H);g.fillStyle=cssv('--disp');g.fillRect(0,0,W,H);g.strokeStyle=cssv('--grid');g.beginPath();g.moveTo(0,H/2);g.lineTo(W,H/2);g.stroke();g.beginPath();const f=frs[wlFrame];for(let x=0;x<W;x++){const v=f[Math.floor(x/W*2047)];const y=H/2-v*(H/2-6);x?g.lineTo(x,y):g.moveTo(x,y);}g.strokeStyle=cssv('--acc');g.lineWidth=2;g.stroke();
     const g2=hm.g,W2=hm.W,H2=hm.H;g2.clearRect(0,0,W2,H2);g2.fillStyle=cssv('--disp');g2.fillRect(0,0,W2,H2);const re=Float64Array.from(f),im=new Float64Array(2048);D.fft(re,im);const bw=W2/NH;

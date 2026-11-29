@@ -61,6 +61,7 @@ inline void dispText(juce::Graphics& g, const juce::String& s, float x, float y,
 inline bool& freqAxisDrawn() { static bool b = false; return b; } // set while a display draws a frequency grid (message thread only)
 inline void freqGrid(juce::Graphics& g, const EqGeom& G) { freqAxisDrawn() = true; for (double f : { 50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0 }) { const float X = G.fx(f); g.setColour(cGrid); g.fillRect(X, G.r.getY() + 1, 1.f, G.r.getHeight() - 12); dispText(g, hzText(f), X - 12, G.r.getBottom() - 5, cDim, 24, juce::Justification::centred); } }
 
+#include "EditorFxNew.inc"
 // The picture of one effect. hot is the EQ band under the mouse (or -1).
 void paintFxDisplay(juce::Graphics& g, juce::Rectangle<float> r, const NodeP& n, WhiskerwaveEditor& ed, int hot)
 {
@@ -102,7 +103,8 @@ void paintFxDisplay(juce::Graphics& g, juce::Rectangle<float> r, const NodeP& n,
         cap(c); foot(f);
     };
     const int t = n->type;
-    if (isEqType(t) || t == FX_deq)
+    if (paintFxNew(g, r, n, ed)) {}
+    else if (isEqType(t) || t == FX_deq)
     {
         EqGeom G; G.r = r; EqBand B[6]; const int nb = eqBands(t, B); const bool dyn = t == FX_deq; freqGrid(g, G);
         for (int db : { -12, -6, 0, 6, 12 }) { const float y = G.toY(db); g.setColour(cGrid); g.fillRect(X0 + 30, y, W - 34, 1.f); dispText(g, (db > 0 ? "+" : "") + juce::String(db), X0 + 2, y, db ? cDim : cGold, 24, juce::Justification::centredRight); }

@@ -1,6 +1,8 @@
 #include "PluginEditor.h"
 #include <juce_dsp/juce_dsp.h>
 #include <set>
+#include <map>
+#include <functional>
 #include <cstring>
 using namespace whisker; using namespace wwui; using namespace wwl;
 namespace {
@@ -884,7 +886,8 @@ Ed::WhiskerwaveEditor(WhiskerwaveProcessor& p) : juce::AudioProcessorEditor(&p),
             auto setP = [&](const char* id, float v) { if (auto* q = self->proc.apvts.getParameter(id)) q->setValueNotifyingHost(q->convertTo0to1(v)); };
             self->envSel = 3; setP("e3_mode", 1); self->rebindAll(); self->stage->syncVars(); shot("sound_draw"); setP("e3_mode", 2); self->stage->syncVars(); shot("sound_lfo"); setP("e3_mode", 3); self->stage->syncVars(); shot("sound_random"); setP("e3_mode", 0); setP("a_eng", 1); self->stage->syncVars(); shot("sound_sample"); setP("a_eng", 0); self->stage->syncVars();
             self->showShapeEditor("e2"); shot("shape_editor"); self->stage->over->close(); self->showGuide(); shot("guide"); self->stage->over->close();
-            { auto& fxp = *self->stage->fx; self->proc.chains[10].clear(); for (auto ty : { "deq", "mbc", "purr", "mbw", "wider", "voc", "dmaster", "mbdist", "squeeze", "fatcat", "chorus", "phaser" }) if (auto nd = self->proc.makeNode(ty)) self->proc.chains[10].push_back(nd); self->proc.commitChains(); self->setPage(3); fxp.bus = 6; fxp.rebuild(); shot("fx_rack"); fxp.vp.setViewPosition(0, 560); shot("fx_rack2"); fxp.vp.setViewPosition(0, 1150); shot("fx_rack3"); }
+            { auto& fxp = *self->stage->fx; self->proc.chains[10].clear(); for (auto ty : { "deq", "mbc", "purr", "mbw", "wider", "voc", "dmaster", "mbdist", "squeeze", "fatcat", "chorus", "phaser" }) if (auto nd = self->proc.makeNode(ty)) self->proc.chains[10].push_back(nd); self->proc.commitChains(); self->setPage(3); fxp.bus = 10; fxp.rebuild(); shot("fx_rack"); fxp.vp.setViewPosition(0, 560); shot("fx_rack2"); fxp.vp.setViewPosition(0, 1150); shot("fx_rack3"); }
+            { auto& fxp = *self->stage->fx; self->proc.chains[10].clear(); for (auto ty : { "envf", "freeze", "fshift", "gate", "gran", "haas", "pitch", "purrvc", "ring", "rotary", "stutter", "subx", "talk", "trans", "tune", "unison", "util", "vocal", "xdelay" }) if (auto nd = self->proc.makeNode(ty)) self->proc.chains[10].push_back(nd); self->proc.commitChains(); self->setPage(3); fxp.bus = 10; fxp.rebuild(); for (int k = 0; k < 8; ++k) { fxp.vp.setViewPosition(0, k * 570); shot("fx_new" + juce::String(k + 1)); } }
             self->stage->wave->click({ {}, {}, {}, Ed::WavePage::bSine, false }); self->stage->wave->frame = 31; self->stage->wave->click({ {}, {}, {}, Ed::WavePage::bFill, false }); self->setPage(6); shot("wave_user"); self->setPage(4); shot("mixer2");
             self->proc.setSay(0, "I love you baby, tonight we dance"); setP("a_alg", 7); setP("a_eng", 3); self->setPage(0); self->rebindAll(); self->stage->syncVars(); self->repaint(); shot("sound_speech"); setP("a_eng", 0); self->stage->syncVars(); // Speech oscillator
             Theme::get().apply("c"); self->setPage(0); self->repaint(); shot("theme_synthwave"); Theme::get().apply("b");

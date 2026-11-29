@@ -45,38 +45,55 @@ struct Ed::WavePage : public juce::Component, public juce::TooltipClient
     enum { bRecipe = 1, bMorphA, bMorphB, bMorph, bSize, bLoadWav, bLoadImg, bTextMode, bText, bSample, bSampleClear, bNorm, bRev, bSmooth, bOdd, bDark, bBright, bFill, bKey, bCopy, bSine, bScatter, bExport, bReset, bInv, bMirror, bFold, bOct, bDc, bRand, bBasic, bVar, bSpecFill, bNormAll, bBlur, bBake };
     explicit WavePage(Ed& e) : ed(e)
     {
-        setBounds((int) kPageX, (int) kPageY, (int) kPageW, (int) kPageH); mA = tableIndex("Hoover PWM"); mB = 0;
-        addAndMakeVisible(word); word.setBounds(900, 318, 150, 24); word.setText("meow", false); word.setInputRestrictions(16); word.setFont(font(13)); word.setTooltip("Type a word. Each letter becomes one frame from vowel formants or noise bands.");
+        setBounds((int) kPageX, (int) kPageY, 1452, 672); setTransform(juce::AffineTransform::scale(kPageW / 1452.f)); mA = tableIndex("Hoover PWM"); mB = 0; for (int i = 0; i < kNumTables; ++i) if (!cats.contains(kTableCats[i])) { cats.add(kTableCats[i]); catLabels.add(kTableCats[i]); }
+        addAndMakeVisible(word); word.setBounds(19, 130, 160, 22); word.setText("meow", false); word.setInputRestrictions(16); word.setFont(font(13)); word.setTooltip("Type a word. Each letter becomes one frame from vowel formants or noise bands.");
         word.setColour(juce::TextEditor::backgroundColourId, cDisp); word.setColour(juce::TextEditor::textColourId, cText); word.setColour(juce::TextEditor::outlineColourId, cLine); word.setColour(juce::TextEditor::focusedOutlineColourId, cLilac);
         layoutButtons(); reload();
     }
     static int tableIndex(const char* name) { for (int i = 0; i < kNumTables; ++i) if (juce::String(kTableNames[i]) == name) return i; return 0; }
-    // ---- areas
-    juce::Rectangle<float> oscCell(int i) const { return rc(110 + i * 34.f, 12, 34, 20); }
-    juce::Rectangle<float> bigR() const { return rc(14, 42, 470, 232); } juce::Rectangle<float> stripR() const { return rc(14, 296, 470, 36); } juce::Rectangle<float> drawR() const { return rc(14, 354, 470, 196); }
-    juce::Rectangle<float> harmR() const { return rc(498, 58, 376, 200); }
+    // ---- areas (the page is laid out in the mockup's own units, 1452 by 672, and scaled to fit)
+    juce::Rectangle<float> oscCell(int i) const { return rc(65 + i * 38.f, 16, 38, 17); }
+    juce::Rectangle<float> bigR() const { return rc(427, 143, 622, 250); } juce::Rectangle<float> stripR() const { return rc(427, 94, 622, 44); } juce::Rectangle<float> drawR() const { return rc(427, 398, 622, 206); }
+    juce::Rectangle<float> harmR() const { return rc(19, 368, 376, 214); } juce::Rectangle<float> sliderR() const { return rc(427, 76, 206, 14); }
+    juce::StringArray cats, catLabels; int startTab = 0, cat = 0; static constexpr int kTab = 500, kChip = 600, kRec = 700;
     void layoutButtons()
     {
-        btns.clear(); auto add = [&](float x, float y, float w, const char* l, int id, const char* tip, bool lit = false) { btns.push_back({ rc(x, y, w, 22), l, tip, id, lit }); };
-        float y = 286; // middle column, under the harmonics
-        add(498, y, 70, "Normalize", bNorm, "Make this frame as loud as possible without clipping."); add(572, y, 60, "Reverse", bRev, "Flip this frame left to right."); add(636, y, 58, "Smooth", bSmooth, "Soften the edges of this frame (a gentle low pass)."); add(698, y, 62, "Odd only", bOdd, "Removes the even harmonics of this frame: hollow, square-like."); add(764, y, 52, "Darker", bDark, "Tilts this frame down by 3 dB per octave above the fundamental: softer, less buzzy."); add(820, y, 54, "Brighter", bBright, "Tilts this frame up by 3 dB per octave: more edge and air.");
-        y = 340; add(498, y, 112, "Fill between keys", bFill, "Draw a few key frames (for example the first and the last), then press this. Every frame between two keys becomes a smooth blend of them. With fewer than two keys it blends frame 1 into frame 32.", true); add(614, y, 76, "Key on/off", bKey, "Mark or unmark this frame as a key frame for Fill between keys.");
-        y = 394; add(498, y, 74, "Copy to all", bCopy, "Copy this frame over every frame (makes a single cycle wave)."); add(576, y, 74, "Set to sine", bSine, "Replace this frame with a plain sine wave, a clean start for drawing."); add(654, y, 90, "Phase scatter", bScatter, "Gives harmonic 4 and up fixed random phases on every frame (the same offsets on all frames, so morphs stay smooth). The harmonic levels do not change, only the wave shape. Harmonics 1 to 3 keep their phase so the low end stays punchy. Judge by ear; Undo goes back."); add(748, y, 76, "Export WAV", bExport, "Save every frame of this oscillator as a wavetable WAV (2048 samples per frame) you can load in other synths."); add(828, y, 46, "Reset", bReset, "Forget your edits and go back to the factory wavetable.");
-        y = 446; add(498, y, 52, "Invert", bInv, "Turn this frame upside down."); add(554, y, 54, "Mirror", bMirror, "The second half becomes the first half upside down: a symmetric wave with only odd harmonics."); add(612, y, 40, "Fold", bFold, "Folds the peaks of this frame back down: more harmonics, a brassy edge."); add(656, y, 72, "Octave up", bOct, "Squeezes two cycles into this frame: it plays an octave higher."); add(732, y, 74, "Remove DC", bDc, "Centres this frame around zero."); add(810, y, 64, "Random", bRand, "New random harmonic levels for this frame (1 to 64, falling with height). Press again for another one.");
-        add(498, 474, 110, "Basic wave...", bBasic, "Replace this frame with a basic wave.");
-        add(612, 474, 110, "Variations...", bVar, "Variations: builds a whole wavetable from this frame with a warp that grows from nothing (first frame) to full (last frame). Move Wave Pos to sweep through it. The same warps are live in Warp 1 and Warp 2.");
-        y = 528; add(498, y, 92, "Spectral fill", bSpecFill, "Like Fill between keys, but blends the harmonics instead of the samples: the frames in between morph smoothly with no hollow dip in the middle.", true); add(594, y, 90, "Normalize all", bNormAll, "Every frame as loud as possible without clipping, so the level stays even while the position moves."); add(688, y, 80, "Blur frames", bBlur, "Each frame becomes a blend with its neighbours: smoother morphs when the position moves."); add(772, y, 80, "Bake warps", bBake, "Writes the two warps of this oscillator into the table itself and turns the warps off: same sound, and the warp slots are free again.");
-        // right column: start from
-        add(900, 58, 200, "Factory wavetable...", bRecipe, "Load a factory wavetable into the selected oscillator. This replaces your own table.", true);
-        add(900, 112, 150, "", bMorphA, "First table of the morph (it is the first frame)."); add(1090, 112, 150, "", bMorphB, "Second table of the morph (it is the last frame)."); add(900, 140, 70, "Morph", bMorph, "Spectral morph from the first table (first frame) to the second (last frame), 32 frames.", true);
-        add(900, 196, 120, "", bSize, "Samples per cycle in the file. 2048 is the common wavetable size. Other values let you cut a long sound into cycles."); add(1026, 196, 150, "Load WAV as wavetable", bLoadWav, "Pick an audio file (for example your own WaveEdit tables). It becomes frames of the chosen size."); add(900, 224, 84, "Load image", bLoadImg, "Brightness columns of the picture become the frames.");
-        add(1056, 319, 184, "", bTextMode, "Where the letters go."); add(900, 348, 92, "Text to wave", bText, "Builds frames from the letters. Pick where they go: replace all frames, write them from the selected frame on (keeps the others), or spread them over all frames as key frames with a smooth blend between.", true);
-        add(900, 404, 92, "Load sample", bSample, "Load a sample for the Sample and Granular engines of the selected oscillator.", true); add(996, 404, 50, "Clear", bSampleClear, "Remove the sample of this oscillator.");
+        btns.clear(); word.setVisible(startTab == 2);
+        auto add = [&](float x, float y, float w, float h, const juce::String& l, int id, const juce::String& tip, bool lit = false) { btns.push_back({ rc(x, y, w, h), l, tip, id, lit }); };
+        // start from: four tabs
+        { static const char* tn[4] = { "Recipes", "Import", "Text", "Morph" }; static const char* tt[4] = { "Pick a ready made wavetable for the selected oscillator.", "Bring in a WAV, a picture or a sample.", "Turn letters into frames.", "Blend two tables into 32 frames." }; float x = 20; const float tw[4] = { 47, 42, 32, 39 }; for (int i = 0; i < 4; ++i) { add(x, 78, tw[i], 17, tn[i], kTab + i, tt[i], startTab == i); x += tw[i]; } }
+        if (startTab == 0)
+        {
+            { float x = 19, y = 119; for (int c = 0; c < cats.size(); ++c) { juce::GlyphArrangement ga; ga.addLineOfText(font(11, 400), cats[c], 0, 0); const float w = ga.getBoundingBox(0, -1, true).getWidth() + 18; if (x + w > 401) { x = 19; y += 21; } add(x + 1, y, w, 17, catLabels[c], kChip + c, "Show the wavetables of this group.", c == cat); x += w + 4; } }
+            int n = 0; const int cur = ed.proc.userTab[osc].empty() ? ed.proc.tableOf(osc) : -1; for (int i = 0; i < kNumTables; ++i) if (cats[cat] == juce::String(kTableCats[i])) { add(19 + (n % 3) * 128.5f, 164 + (n / 3) * 22, 125, 19, kTableNames[i], kRec + i, "Load this wavetable into the selected oscillator. This replaces your own table (Undo goes back).", i == cur); ++n; }
+        }
+        else if (startTab == 1)
+        {
+            add(19, 130, 150, 22, "", bSize, "Samples per cycle in the file. 2048 is the common wavetable size. Other values let you cut a long sound into cycles."); add(175, 130, 130, 22, "Load WAV as wavetable", bLoadWav, "Pick an audio file (for example your own WaveEdit tables). It becomes frames of the chosen size."); add(19, 162, 70, 22, "Load image", bLoadImg, "Brightness columns of the picture become the frames."); add(93, 162, 80, 22, "Load sample", bSample, "Load a sample for the Sample and Granular engines of the selected oscillator."); add(177, 162, 50, 22, "Clear", bSampleClear, "Remove the sample of this oscillator.");
+        }
+        else if (startTab == 2)
+        {
+            word.setBounds(19, 130, 160, 22); add(19, 158, 170, 22, "", bTextMode, "Where the letters go."); add(195, 158, 92, 22, "Text to wave", bText, "Builds frames from the letters. Pick where they go: replace all frames, write them from the selected frame on (keeps the others), or spread them over all frames as key frames with a smooth blend between.", true);
+        }
+        else
+        {
+            add(19, 118, 170, 22, "", bMorphA, "First table of the morph (it is the first frame)."); add(19, 176, 170, 22, "", bMorphB, "Second table of the morph (it is the last frame)."); add(19, 208, 382, 22, "Morph", bMorph, "Spectral morph from the first table (first frame) to the second (last frame), 32 frames.", true);
+        }
+        // harmonics
+        add(19, 586, 46, 19, "Odd only", bOdd, "Removes the even harmonics of this frame: hollow, square-like."); add(69, 586, 39, 19, "Darker", bDark, "Tilts this frame down by 3 dB per octave above the fundamental: softer, less buzzy."); add(112, 586, 44, 19, "Brighter", bBright, "Tilts this frame up by 3 dB per octave: more edge and air."); add(160, 586, 66, 19, "Phase scatter", bScatter, "Gives harmonic 4 and up fixed random phases on every frame (the same offsets on all frames, so morphs stay smooth). The harmonic levels do not change, only the wave shape. Harmonics 1 to 3 keep their phase so the low end stays punchy. Judge by ear; Undo goes back.", true);
+        // tools
+        add(1075, 97, 177, 38, "Fill between keys", bFill, "Draw a few key frames (for example the first and the last), then press this. Every frame between two keys becomes a smooth blend of them. With fewer than two keys it blends frame 1 into frame 32.", true); add(1256, 97, 177, 38, "Key on/off", bKey, "Mark or unmark this frame as a key frame for Fill between keys.");
+        add(1075, 163, 117, 38, "Normalize", bNorm, "Make this frame as loud as possible without clipping."); add(1196, 163, 117, 38, "Reverse", bRev, "Flip this frame left to right."); add(1316, 163, 117, 38, "Smooth", bSmooth, "Soften the edges of this frame (a gentle low pass).");
+        add(1075, 209, 56, 38, "Invert", bInv, "Turn this frame upside down."); add(1135, 209, 56, 38, "Mirror", bMirror, "The second half becomes the first half upside down: a symmetric wave with only odd harmonics."); add(1196, 209, 56, 38, "Fold", bFold, "Folds the peaks of this frame back down: more harmonics, a brassy edge."); add(1256, 209, 56, 38, "Octave up", bOct, "Squeezes two cycles into this frame: it plays an octave higher."); add(1316, 209, 56, 38, "Remove DC", bDc, "Centres this frame around zero."); add(1377, 209, 56, 38, "Random", bRand, "New random harmonic levels for this frame (1 to 64, falling with height). Press again for another one.");
+        add(1075, 255, 150, 38, "Basic wave...", bBasic, "Replace this frame with a basic wave."); add(1229, 255, 150, 38, "Variations...", bVar, "Variations: builds a whole wavetable from this frame with a warp that grows from nothing (first frame) to full (last frame). Move Wave Pos to sweep through it. The same warps are live in Warp 1 and Warp 2.");
+        add(1075, 321, 87, 38, "Spectral fill", bSpecFill, "Like Fill between keys, but blends the harmonics instead of the samples: the frames in between morph smoothly with no hollow dip in the middle.", true); add(1166, 321, 87, 38, "Normalize all", bNormAll, "Every frame as loud as possible without clipping, so the level stays even while the position moves."); add(1256, 321, 87, 38, "Blur frames", bBlur, "Each frame becomes a blend with its neighbours: smoother morphs when the position moves."); add(1347, 321, 87, 38, "Bake warps", bBake, "Writes the two warps of this oscillator into the table itself and turns the warps off: same sound, and the warp slots are free again.");
+        add(1075, 367, 177, 38, "Copy to all", bCopy, "Copy this frame over every frame (makes a single cycle wave)."); add(1256, 367, 177, 38, "Set to sine", bSine, "Replace this frame with a plain sine wave, a clean start for drawing."); add(1075, 413, 177, 38, "Export WAV", bExport, "Save every frame of this oscillator as a wavetable WAV (2048 samples per frame) you can load in other synths."); add(1256, 413, 177, 38, "Reset", bReset, "Forget your edits and go back to the factory wavetable.");
+        repaint();
     }
     juce::String getTooltip() override
     {
         const auto p = getMouseXYRelative().toFloat(); for (auto& b : btns) if (b.r.contains(p)) return b.tip;
-        if (stripR().contains(p)) return "Pick the frame to look at or edit."; if (drawR().contains(p)) return "Draw the wave of the selected frame with the mouse."; if (harmR().contains(p)) return "Drag a bar to set the level of that harmonic in the selected frame (dB scale on the left).";
+        if (sliderR().contains(p)) return "Drag to pick the frame to look at or edit."; if (stripR().contains(p)) return "Pick the frame to look at or edit."; if (drawR().contains(p)) return "Draw the wave of the selected frame with the mouse."; if (harmR().contains(p)) return "Drag a bar to set the level of that harmonic in the selected frame (dB scale on the left).";
         return {};
     }
     // ---- data
@@ -155,6 +172,9 @@ struct Ed::WavePage : public juce::Component, public juce::TooltipClient
     }
     void click(const Btn& b)
     {
+        if (b.id >= kTab && b.id < kChip) { startTab = b.id - kTab; note.clear(); layoutButtons(); return; }
+        if (b.id >= kChip && b.id < kRec) { cat = b.id - kChip; layoutButtons(); return; }
+        if (b.id >= kRec) { const int i = b.id - kRec; ed.proc.clearUserTable(osc); keys[osc].clear(); if (auto* p = ed.proc.apvts.getParameter(juce::String("abcdef").substring(osc, osc + 1) + "_tab")) p->setValueNotifyingHost(p->convertTo0to1((float) i)); setEngine(0); juce::Component::SafePointer<WavePage> self(this); juce::Timer::callAfterDelay(120, [self] { if (self != nullptr) { self->reload(); self->layoutButtons(); } }); return; }
         double* f = F(frame); static const std::vector<double> PHS = [] { std::vector<double> a(1024); juce::int64 sd = 12345; for (auto& v : a) { sd = (sd * 16807) % 2147483647; v = (double) sd / 2147483647.0 * kTau; } return a; }();
         switch (b.id)
         {
@@ -214,39 +234,51 @@ struct Ed::WavePage : public juce::Component, public juce::TooltipClient
         }
     }
     // ---- drawing
+    void panel(juce::Graphics& g, float x, float y, float w, float h) { paintBox(g, rc(x, y, w, h), cPanel, cLine, 7); }
+    void cap(juce::Graphics& g, const juce::String& s, float x, float y, float w = 380) { paintText(g, s, rc(x, y, w, 14), cDim, font(10, 400, false, .4f), juce::Justification::centredLeft); }
+    void title(juce::Graphics& g, const juce::String& s, float x, float y) { paintText(g, s, rc(x, y, 300, 16), cMist, font(12, 700, false, 1.f), juce::Justification::centredLeft); }
     void paint(juce::Graphics& g) override
     {
-        paintBox(g, getLocalBounds().toFloat().withTrimmedTop(4), cPanel, cLine, 7); paintText(g, "WAVE LAB", rc(14, 12, 90, 20), cMist, font(13, 700, false, 1.f), juce::Justification::centredLeft);
-        static const char* on[6] = {"A", "B", "C", "D", "E", "F"}; for (int i = 0; i < 6; ++i) { const bool sel = i == osc; paintBox(g, oscCell(i).reduced(1, 0), sel ? cSelBg : cBtn, sel ? cLilac : cLine, 4); paintText(g, on[i], oscCell(i), sel ? cMist : cDim, font(12, 600)); }
-        const bool user = !ed.proc.userTab[osc].empty(); paintText(g, "OSC " + juce::String(on[osc]) + ":  " + ed.proc.tableName(osc) + (user ? "  (your own table, saved in the preset)" : "  (factory table, any edit makes it your own)"), rc(330, 12, 560, 20), cGold, font(12), juce::Justification::centredLeft);
-        // all frames, stacked towards the back
-        { const auto r = bigR(); paintBox(g, r, cDisp, cLine, 4); g.saveState(); g.reduceClipRegion(r.reduced(1).toNearestInt()); const float W = r.getWidth(), H = r.getHeight(), A = H * .2f, base = H - 6 - A - 3, rise = H - 12 - 2 * A - 8, w = W * .78f, sx = W * .18f;
-            for (int f = kWF - 1; f >= 0; --f) { if (f == frame) continue; const float ox = r.getX() + 8 + ((float) f / kWF) * sx, oy = r.getY() + base - ((float) f / kWF) * rise; juce::Path p; for (int i = 0; i <= 128; ++i) { const float x = ox + i / 128.f * w, y = oy - (float) F(f)[(i * 2047) / 128] * A; if (i) p.lineTo(x, y); else p.startNewSubPath(x, y); } g.setColour((keys[osc].count(f) ? cGold : cLilac).withAlpha(.25f + .4f * f / kWF)); g.strokePath(p, juce::PathStrokeType(1.f)); }
-            const float ox = r.getX() + 8 + ((float) frame / kWF) * sx, oy = r.getY() + base - ((float) frame / kWF) * rise; juce::Path p; for (int i = 0; i <= 128; ++i) { const float x = ox + i / 128.f * w, y = oy - (float) F(frame)[(i * 2047) / 128] * A; if (i) p.lineTo(x, y); else p.startNewSubPath(x, y); } g.setColour(cAcc.withAlpha(.2f)); g.strokePath(p, juce::PathStrokeType(6.f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded)); g.setColour(cAcc); g.strokePath(p, juce::PathStrokeType(1.8f));
-            g.restoreState(); paintText(g, "frame " + juce::String(frame + 1) + "/32", r.reduced(6, 2).withHeight(14), cDim, font(9, 400, true), juce::Justification::centredRight); }
-        // frame strip
-        paintText(g, "FRAMES: click one to edit it. Gold = key frame.", rc(14, 278, 470, 14), cDim, font(10, 400, false, .4f), juce::Justification::centredLeft);
-        { const auto r = stripR(); const float cw = r.getWidth() / kWF; for (int f = 0; f < kWF; ++f) { const auto cr = rc(r.getX() + f * cw, r.getY(), cw - 1, r.getHeight()); const bool sel = f == frame, key = keys[osc].count(f) > 0; g.setColour(sel ? cSelBg : cDisp); g.fillRect(cr); juce::Path p; for (int i = 0; i <= 12; ++i) { const float x = cr.getX() + 1 + i / 12.f * (cr.getWidth() - 2), y = cr.getCentreY() - (float) F(f)[(i * 2047) / 12] * (cr.getHeight() / 2 - 3); if (i) p.lineTo(x, y); else p.startNewSubPath(x, y); } g.setColour(sel ? cAcc : key ? cGold : cLilac.withAlpha(.7f)); g.strokePath(p, juce::PathStrokeType(1.f)); g.setColour(sel ? cAcc : key ? cGold : cLine); g.drawRect(cr, 1.f); } }
-        // the selected frame, to draw on
-        paintText(g, "FRAME " + juce::String(frame + 1) + ": draw the wave with the mouse", rc(14, 336, 470, 14), cDim, font(10, 400, false, .4f), juce::Justification::centredLeft);
-        { const auto r = drawR(); paintBox(g, r, cDisp, cLine, 4); g.setColour(cGrid); g.fillRect(r.getX(), r.getCentreY(), r.getWidth(), 1.f); for (int i = 1; i < 4; ++i) g.fillRect(r.getX() + r.getWidth() * i / 4, r.getY(), 1.f, r.getHeight()); juce::Path p; const int n = (int) r.getWidth() - 4; for (int i = 0; i < n; ++i) { const float x = r.getX() + 2 + i, y = r.getCentreY() - (float) juce::jlimit(-1.0, 1.0, F(frame)[(i * (kWN - 1)) / (n - 1)]) * (r.getHeight() / 2 - 6); if (i) p.lineTo(x, y); else p.startNewSubPath(x, y); } g.setColour(cText); g.strokePath(p, juce::PathStrokeType(1.6f)); }
-        // harmonics with a dB scale
-        paintText(g, "HARMONICS 1 TO 64 OF THIS FRAME: drag a bar", rc(498, 40, 376, 14), cDim, font(10, 400, false, .4f), juce::Justification::centredLeft);
+        static const char* on[6] = { "A", "B", "C", "D", "E", "F" }; const bool user = !ed.proc.userTab[osc].empty();
+        // header: which oscillator is edited
+        panel(g, 10, 8, 1432, 33); paintText(g, "Editing", rc(19, 16, 44, 18), cDim, font(10, 400, false, .4f), juce::Justification::centredLeft);
+        paintBox(g, rc(64, 15, 230, 19), cBtn, cLine, 5); for (int i = 0; i < 6; ++i) { const bool sel = i == osc; const auto c = oscCell(i); paintBox(g, c, sel ? cSelBg : cBtn, sel ? cLilac : cLine, 0); paintText(g, "OSC " + juce::String(on[i]), c, sel ? cMist : cDim, font(11, 600)); }
+        paintText(g, ed.proc.tableName(osc) + ", frame " + juce::String(frame + 1) + " of 32" + (user ? "  (your own table, saved in the preset)" : ""), rc(305, 16, 700, 18), cGold, font(10, 400, false, .4f), juce::Justification::centredLeft);
+        // 1 start from
+        panel(g, 10, 49, 400, 283); title(g, "1  START FROM", 19, 55); paintBox(g, rc(19, 77, 382, 19), cBtn, cLine, 5);
+        { static const char* hint[4] = { "Pick a ready made table.", "Bring in a WAV, a picture or a sample.", "Turn letters into frames.", "Blend two tables into 32 frames." }; paintText(g, juce::String(hint[startTab]) + " This replaces all frames of OSC " + on[osc] + " (use Undo to go back).", rc(19, 100, 382, 26), cDim, font(10), juce::Justification::topLeft);
+          if (startTab == 1) { paintText(g, "Third party wavetables are not bundled: import the ones you own.", rc(19, 192, 382, 14), cDim, font(10), juce::Justification::centredLeft); const auto sp = ed.proc.smpPath[osc]; paintText(g, sp.isNotEmpty() ? "Sample: " + juce::File(sp).getFileName() : juce::String("No sample loaded for this oscillator."), rc(19, 212, 382, 16), sp.isNotEmpty() ? cGold : cDim, font(11), juce::Justification::centredLeft); if (note.isNotEmpty()) paintText(g, note, rc(19, 232, 382, 16), cAcc, font(11), juce::Justification::centredLeft); }
+          if (startTab == 2 && note.isNotEmpty()) paintText(g, note, rc(19, 188, 382, 16), cAcc, font(11), juce::Justification::centredLeft);
+          if (startTab == 3) paintText(g, "morph into", rc(19, 150, 200, 14), cDim, font(10, 400, false, .4f), juce::Justification::centredLeft); }
+        // 4 harmonics
+        panel(g, 10, 340, 400, 271); title(g, "4  HARMONICS OF THIS FRAME", 19, 347);
         { const auto r = harmR(); paintBox(g, r, cDisp, cLine, 4); const float x0 = r.getX() + 26, w = r.getWidth() - 30, top = r.getY() + 6, h = r.getHeight() - 20; g.setFont(font(8, 400, true));
             for (int db : { 0, -12, -24, -36, -48, -60 }) { const float y = top + (float) (-db / 60.0) * h; g.setColour(cGrid); g.fillRect(x0, y, w, 1.f); g.setColour(cDim); g.drawText(juce::String(db), juce::Rectangle<float>(r.getX() + 1, y - 5, 22, 10), juce::Justification::centredRight, false); }
             const auto mg = harmonics(); const float bw = w / 64; for (int k = 1; k <= 64; ++k) { const double db = 20 * std::log10(std::max(mg[(size_t) k], 1.0e-6)); const float lv = (float) juce::jlimit(0.0, 1.0, (db + 60) / 60); g.setColour(k % 2 ? cPurple : cAcc); g.fillRect(x0 + (k - 1) * bw + .5f, top + h * (1 - lv), bw - 1, h * lv); }
             g.setColour(cDim); for (int k : { 1, 8, 16, 32, 64 }) g.drawText(juce::String(k), juce::Rectangle<float>(x0 + (k - 1) * bw - 8, r.getBottom() - 12, 16 + bw, 10), juce::Justification::centred, false); }
-        paintText(g, "SHAPE THIS FRAME", rc(498, 268, 200, 14), cDim, font(10, 400, false, .4f), juce::Justification::centredLeft); paintText(g, "BUILD", rc(498, 322, 200, 14), cDim, font(10, 400, false, .4f), juce::Justification::centredLeft); paintText(g, "WHOLE TABLE", rc(498, 376, 200, 14), cDim, font(10, 400, false, .4f), juce::Justification::centredLeft); paintText(g, "MORE SHAPES FOR THIS FRAME", rc(498, 428, 300, 14), cDim, font(10, 400, false, .4f), juce::Justification::centredLeft); paintText(g, "MORE FOR THE WHOLE TABLE", rc(498, 510, 300, 14), cDim, font(10, 400, false, .4f), juce::Justification::centredLeft);
-        paintText(g, "START FROM A FACTORY TABLE", rc(900, 40, 300, 14), cDim, font(10, 400, false, .4f), juce::Justification::centredLeft); paintText(g, "MORPH TWO TABLES", rc(900, 94, 300, 14), cDim, font(10, 400, false, .4f), juce::Justification::centredLeft); paintText(g, "into", rc(1054, 112, 34, 22), cDim, font(11));
-        paintText(g, "IMPORT", rc(900, 178, 300, 14), cDim, font(10, 400, false, .4f), juce::Justification::centredLeft); paintText(g, "Third party wavetables are not bundled: import the ones you own.", rc(900, 250, 345, 14), cDim, font(10), juce::Justification::centredLeft);
-        paintText(g, "TEXT TO WAVE", rc(900, 300, 300, 14), cDim, font(10, 400, false, .4f), juce::Justification::centredLeft); paintText(g, "SAMPLE FOR THE SAMPLE AND GRANULAR ENGINES", rc(900, 386, 345, 14), cDim, font(10, 400, false, .4f), juce::Justification::centredLeft);
-        { const auto sp = ed.proc.smpPath[osc]; paintText(g, sp.isNotEmpty() ? juce::File(sp).getFileName() : juce::String("No sample loaded for this oscillator."), rc(900, 430, 345, 16), sp.isNotEmpty() ? cGold : cDim, font(11), juce::Justification::centredLeft); }
-        if (note.isNotEmpty()) paintText(g, note, rc(900, 452, 345, 16), cAcc, font(11), juce::Justification::centredLeft);
-        static const char* tm[3] = {"Replace all frames", "From selected frame on", "Spread over all frames"};
-        for (int i = 0; i < (int) btns.size(); ++i) { auto& b = btns[(size_t) i]; juce::String l = b.label; bool sel = false; if (b.id == bMorphA) { l = kTableNames[mA]; sel = true; } else if (b.id == bMorphB) { l = kTableNames[mB]; sel = true; } else if (b.id == bSize) { l = juce::String(frameSize) + " per frame"; sel = true; } else if (b.id == bTextMode) { l = tm[textMode]; sel = true; }
-            const bool lit = b.lit || (b.id == bKey && keys[osc].count(frame) > 0); paintBox(g, b.r, lit ? cSelBg : cBtn, i == hotBtn ? cLilac : lit ? cLilac : cLine);
-            if (sel) { paintText(g, l, b.r.withTrimmedLeft(8).withTrimmedRight(16), cText, font(12), juce::Justification::centredLeft); juce::Path ch; const float ax = b.r.getRight() - 11, ay = b.r.getCentreY() - 2; ch.startNewSubPath(ax - 4, ay); ch.lineTo(ax, ay + 4); ch.lineTo(ax + 4, ay); g.setColour(cText); g.strokePath(ch, juce::PathStrokeType(1.6f)); } else paintText(g, l, b.r, lit ? cMist : cText, font(12)); }
-        g.setColour(cDim); g.setFont(font(11)); g.drawFittedText("How it works: pick the oscillator on top. Start from a factory table, an import, text or a morph. Then edit: click a frame in the strip, draw on the white wave, or drag a harmonic bar. Mark key frames and press Fill between keys to build all frames in between. Everything you do is heard right away on the oscillator you picked, and Undo in the header goes back.", 900, 470, 345, 120, juce::Justification::topLeft, 9, 1.f);
+        // 2 edit the frames
+        panel(g, 418, 49, 640, 562); title(g, "2  EDIT THE FRAMES", 427, 55); paintText(g, "Click a frame in the strip, then draw on the wave below.", rc(639, 71, 400, 14), cDim, font(10), juce::Justification::centredLeft);
+        { const auto r = sliderR(); g.setColour(cBtn); g.fillRoundedRectangle(r.getX(), r.getCentreY() - 2.5f, r.getWidth(), 5.f, 2.5f); const float kx = r.getX() + (float) frame / (kWF - 1) * (r.getWidth() - 12) + 6; g.setColour(cAcc); g.fillEllipse(kx - 6, r.getCentreY() - 6, 12, 12); }
+        { const auto r = stripR(); const float cw = r.getWidth() / kWF; for (int f = 0; f < kWF; ++f) { const auto cr = rc(r.getX() + f * cw, r.getY(), cw - 1, r.getHeight()); const bool sel = f == frame, key = keys[osc].count(f) > 0; g.setColour(sel ? cSelBg : cDisp); g.fillRect(cr); juce::Path p; for (int i = 0; i <= 12; ++i) { const float x = cr.getX() + 1 + i / 12.f * (cr.getWidth() - 2), y = cr.getCentreY() - (float) F(f)[(i * 2047) / 12] * (cr.getHeight() / 2 - 3); if (i) p.lineTo(x, y); else p.startNewSubPath(x, y); } g.setColour(sel ? cAcc : key ? cGold : cLilac.withAlpha(.7f)); g.strokePath(p, juce::PathStrokeType(1.f)); g.setColour(sel ? cAcc : key ? cGold : cLine); g.drawRect(cr, 1.f); } }
+        { const auto r = bigR(); paintBox(g, r, cDisp, cLine, 4); g.saveState(); g.reduceClipRegion(r.reduced(1).toNearestInt()); const float W = r.getWidth(), H = r.getHeight(), A = H * .2f, base = H - 6 - A - 3, rise = H - 12 - 2 * A - 8, w = W * .78f, sx = W * .18f;
+            for (int f = kWF - 1; f >= 0; --f) { if (f == frame) continue; const float ox = r.getX() + 8 + ((float) f / kWF) * sx, oy = r.getY() + base - ((float) f / kWF) * rise; juce::Path p; for (int i = 0; i <= 128; ++i) { const float x = ox + i / 128.f * w, y = oy - (float) F(f)[(i * 2047) / 128] * A; if (i) p.lineTo(x, y); else p.startNewSubPath(x, y); } g.setColour((keys[osc].count(f) ? cGold : cLilac).withAlpha(.25f + .4f * f / kWF)); g.strokePath(p, juce::PathStrokeType(1.f)); }
+            const float ox = r.getX() + 8 + ((float) frame / kWF) * sx, oy = r.getY() + base - ((float) frame / kWF) * rise; juce::Path p; for (int i = 0; i <= 128; ++i) { const float x = ox + i / 128.f * w, y = oy - (float) F(frame)[(i * 2047) / 128] * A; if (i) p.lineTo(x, y); else p.startNewSubPath(x, y); } g.setColour(cAcc.withAlpha(.2f)); g.strokePath(p, juce::PathStrokeType(6.f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded)); g.setColour(cAcc); g.strokePath(p, juce::PathStrokeType(1.8f));
+            g.restoreState(); paintText(g, ed.proc.tableName(osc) + juce::String(juce::CharPointer_UTF8("   frame ")) + juce::String(frame + 1) + "/32", r.reduced(6, 2).withHeight(14), cDim, font(9, 400, true), juce::Justification::centredRight); }
+        { const auto r = drawR(); paintBox(g, r, cDisp, cLine, 4); g.setColour(cGrid); g.fillRect(r.getX(), r.getCentreY(), r.getWidth(), 1.f); for (int i = 1; i < 4; ++i) g.fillRect(r.getX() + r.getWidth() * i / 4, r.getY(), 1.f, r.getHeight()); juce::Path p; const int n = (int) r.getWidth() - 4; for (int i = 0; i < n; ++i) { const float x = r.getX() + 2 + i, y = r.getCentreY() - (float) juce::jlimit(-1.0, 1.0, F(frame)[(i * (kWN - 1)) / (n - 1)]) * (r.getHeight() / 2 - 6); if (i) p.lineTo(x, y); else p.startNewSubPath(x, y); } g.setColour(cText); g.strokePath(p, juce::PathStrokeType(1.6f)); }
+        // 3 tools
+        panel(g, 1066, 49, 376, 562); title(g, "3  TOOLS", 1075, 55); cap(g, "BUILD", 1075, 77, 200); cap(g, "SHAPE THIS FRAME", 1075, 143, 200); cap(g, "WHOLE TABLE", 1075, 301, 200);
+        static const char* tm[3] = { "Replace all frames", "From selected frame on", "Spread over all frames" };
+        for (int i = 0; i < (int) btns.size(); ++i)
+        {
+            auto& b = btns[(size_t) i]; juce::String l = b.label; bool sel = false; const bool chip = b.id >= kChip && b.id < kRec, tab = b.id >= kTab && b.id < kChip;
+            if (b.id == bMorphA) { l = kTableNames[mA]; sel = true; } else if (b.id == bMorphB) { l = kTableNames[mB]; sel = true; } else if (b.id == bSize) { l = juce::String(frameSize) + " per frame"; sel = true; } else if (b.id == bTextMode) { l = tm[textMode]; sel = true; } else if (b.id == bBasic || b.id == bVar) sel = true;
+            const bool lit = b.lit || (b.id == bKey && keys[osc].count(frame) > 0) || (b.id == bScatter && false); const bool hot = i == hotBtn;
+            if (tab) { if (lit) { g.setColour(cSelBg); g.fillRect(b.r); g.setColour(cLilac); g.drawRect(b.r, 1.f); } else if (hot) { g.setColour(cBtn); g.fillRect(b.r); } paintText(g, l, b.r, lit ? cMist : cDim, font(11, 600)); continue; }
+            if (chip) { paintBox(g, b.r, lit ? cSelBg : juce::Colours::transparentBlack, lit ? cLilac : hot ? cLilac : cLine, 8.5f); paintText(g, l, b.r, lit ? cMist : cText, font(11)); continue; }
+            paintBox(g, b.r, lit ? cSelBg : cBtn, hot ? cLilac : lit ? cLilac : cLine);
+            if (sel) { paintText(g, l, b.r.withTrimmedLeft(8).withTrimmedRight(16), cText, font(12), juce::Justification::centredLeft); juce::Path ch; const float ax = b.r.getRight() - 11, ay = b.r.getCentreY() - 2; ch.startNewSubPath(ax - 4, ay); ch.lineTo(ax, ay + 4); ch.lineTo(ax + 4, ay); g.setColour(cText); g.strokePath(ch, juce::PathStrokeType(1.6f)); } else paintText(g, l, b.r, lit ? cMist : cText, font(b.r.getHeight() > 30 ? 12 : 11));
+        }
+        g.setColour(cDim); g.setFont(font(10)); g.drawFittedText("How it works: pick the oscillator on top. Start from a recipe, an import, text or a morph. Then edit: click a frame in the strip, draw on the white wave, or drag a harmonic bar. Mark key frames and press Fill between keys to build all frames in between. Everything you do is heard right away on the oscillator you picked, and Undo in the header goes back.", 1075, 456, 345, 70, juce::Justification::topLeft, 7, 1.f);
     }
     std::vector<double> harmonics() { std::vector<double> re(F(frame), F(frame) + kWN), im((size_t) kWN, 0.0); fftInPlace(re, im, false); std::vector<double> m(65, 0.0); for (int k = 1; k <= 64; ++k) m[(size_t) k] = 2.0 * std::hypot(re[(size_t) k], im[(size_t) k]) / kWN; return m; }
     void drawAt(juce::Point<float> p)
@@ -266,7 +298,8 @@ struct Ed::WavePage : public juce::Component, public juce::TooltipClient
     void mouseDown(const juce::MouseEvent& e) override
     {
         const auto p = e.position; dragKind = 0; note.clear();
-        for (int i = 0; i < 6; ++i) if (oscCell(i).contains(p)) { osc = i; frame = 0; reload(); return; }
+        for (int i = 0; i < 6; ++i) if (oscCell(i).contains(p)) { osc = i; frame = 0; reload(); layoutButtons(); return; }
+        if (sliderR().expanded(0, 4).contains(p)) { dragKind = 4; mouseDrag(e); return; }
         for (auto& b : btns) if (b.r.contains(p)) { const Btn copy = b; click(copy); return; }
         if (stripR().contains(p)) { dragKind = 3; mouseDrag(e); return; }
         if (drawR().contains(p)) { dragKind = 1; lastDraw = p; drawAt(p); return; }
@@ -276,6 +309,7 @@ struct Ed::WavePage : public juce::Component, public juce::TooltipClient
     void mouseDrag(const juce::MouseEvent& e) override
     {
         if (dragKind == 1) drawAt(e.position); else if (dragKind == 2) harmAt(e.position);
+        else if (dragKind == 4) { const auto r = sliderR(); frame = juce::jlimit(0, kWF - 1, (int) std::lround((e.position.x - r.getX() - 6) / (r.getWidth() - 12) * (kWF - 1))); repaint(); }
         else if (dragKind == 3) { const auto r = stripR(); frame = juce::jlimit(0, kWF - 1, (int) ((e.position.x - r.getX()) / (r.getWidth() / kWF))); repaint(); }
     }
     void mouseUp(const juce::MouseEvent&) override { const int k = dragKind; dragKind = 0; if ((k == 1 || k == 2) && dirty) push(); }

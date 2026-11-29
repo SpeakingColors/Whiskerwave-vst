@@ -291,3 +291,13 @@ select.sel:focus,select.sel:focus-visible{outline:none;box-shadow:none}
 
 .pbdet{display:flex;flex-direction:column;gap:6px}
 .pb3{flex:none;width:300px;border-left:1px solid var(--line);padding-left:14px} /* details and Generate inside the preset browser */
+
+/* knob rows of the modulator bank are centred in the wider panel */
+.envk{justify-content:center}
+
+/* Wave Lab: tools fill their column */
+.pg-wave .tl,.page[data-page=wave] .tl{flex:1;min-height:38px;font-size:12px;white-space:nowrap;padding:1px 4px}
+.page[data-page=wave] .row>select.sel{flex:1 1 0;min-width:0;width:auto !important}
+.page[data-page=wave] select.sel{min-height:38px}
+.fxg{max-width:100%;box-sizing:border-box}.fxg>.row{flex-wrap:wrap}
+.fxg select.sel{max-width:78px}
