@@ -52,7 +52,7 @@ story += [Paragraph('What this build is', H2),
   Paragraph('How it works: our own formant synthesiser (a cascade of five resonators for the voice and a noise branch for s, sh, f and t sounds) driven by our own English letter to sound rules and a small word list. It is robot-like by design and spells some words wrong; use the brackets for those. Nothing of it has been checked by ear yet.', P)]
 if os.path.exists('docs/tour/sound_speech.png'): story.append(RLImage('docs/tour/sound_speech.png', width=W * .6, height=W * .6 * 1013 / 1520))
 story += [PageBreak()]
-PAGES = [('sound', 'Sound'), ('filter', 'Filter'), ('mod', 'Matrix'), ('fx', 'FX'), ('mixer', 'Mixer'), ('arp', 'Arp'), ('wave', 'Wave Lab'), ('presets', 'Presets')]
+PAGES = [('sound', 'Sound'), ('mod', 'Matrix'), ('fx', 'FX'), ('mixer', 'Mixer'), ('arp', 'Arp'), ('wave', 'Wave Lab'), ('presets', 'Presets')]
 NOTE = {'sound': 'Three oscillator panels. Each holds two oscillators (A and D, B and E, C and F): the small switch beside OSC chooses which one you see. Sub, Noise, the two filters and the modulators are below. The display shows every frame of the wavetable, with the playing frame in front.',
         'filter': 'Both filters with all their controls. The curves are measured from the real filter code and show level in dB against frequency in Hz; drag in a curve to move the cutoff. The middle shows both filters together, and a pad that sets cutoff and resonance in one move.', 'mod': 'The four global LFOs at the top. Sources on the left: drag any of them onto a knob on any page. The matrix shows every source against every group of controls: click a cell to add or remove a route, scroll to change its amount. List shows the same routes one per row with amount, one way or two way, bypass and remove.',
         'fx': 'Pick the track at the top (Main is the master, FX 1 and FX 2 are the send buses). The list on the left is the chain, top to bottom. The Band Split effect holds its own chains per band: click a band to go inside.',
@@ -64,7 +64,8 @@ os.makedirs('/tmp/wwtour', exist_ok=True)
 try: fnt = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 11)
 except Exception: fnt = ImageFont.load_default()
 for pg, title in PAGES:
-    src = 'docs/tour/%s.png' % ('mod_more' if pg == 'mod' and os.path.exists('docs/tour/mod_more.png') else pg)
+    alt = {'mod': 'mod_more', 'fx': 'fx_preset', 'mixer': 'mixer2', 'wave': 'wave_user'}.get(pg)  # pictures with content in them
+    src = 'docs/tour/%s.png' % (alt if alt and os.path.exists('docs/tour/%s.png' % alt) else pg)
     if not os.path.exists(src): continue
     im = Image.open(src).convert('RGB'); dr = ImageDraw.Draw(im); rows = [[Paragraph('#', SB), Paragraph('Control', SB), Paragraph('Range', SB), Paragraph('Default', SB), Paragraph('What it does', SB)]]
     items = []
