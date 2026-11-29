@@ -166,18 +166,19 @@ public:
     const float* A = T->frame(m, f0); const float* B = T->frame(m, f1);
     const double a = A[i0] + (A[i0 + 1] - A[i0]) * fq, b = B[i0] + (B[i0 + 1] - B[i0]) * fq; return a + (b - a) * ff;
   }
-  double nzGen(NzState& S, int nt, const SubNzCache& c, double sr) {
-    const double w = gRng.bi(); double x = 0;
+  double nzGen(NzState& S, int nt, const SubNzCache& c, double sr) { return nzGenR(S, nt, c, sr, gRng); }
+  static double nzGenR(NzState& S, int nt, const SubNzCache& c, double sr, Rng& R) { // R: the audio uses gRng, the noise display its own
+    const double w = R.bi(); double x = 0;
     switch (nt) {
       case 0: x = w; break;
       case 1: S.a = .97 * S.a + .03 * w; S.b = .9 * S.b + .1 * S.a; x = (S.a + S.b) * 3; break;
       case 2: S.c = (S.c + .02 * w) / 1.02; x = S.c * 14; break;
-      case 3: x = gRng.next() < .002 + .04 * c.nd ? w * 2 : 0; break;
+      case 3: x = R.next() < .002 + .04 * c.nd ? w * 2 : 0; break;
       case 4: x = (w - S.pw) * .7; S.pw = w; break;
       case 5: { const double d = w - S.pw; x = (d - S.pd) * .5; S.pd = d; S.pw = w; break; }
-      case 6: x = gRng.next() < .001 + .03 * c.nd ? (gRng.next() < .5 ? -1 : 1) * (1 + gRng.next()) * 1.5 : 0; break;
+      case 6: x = R.next() < .001 + .03 * c.nd ? (R.next() < .5 ? -1 : 1) * (1 + R.next()) * 1.5 : 0; break;
       case 7: if (--S.cnt <= 0) { S.sh = w; S.cnt = std::max(1.0, c.nrp); } x = S.sh; break;
-      case 8: S.a = .97 * S.a + .03 * w; x = S.a * 1.2 + (gRng.next() < .0008 + .02 * c.nd ? w * 3 : 0); break;
+      case 8: S.a = .97 * S.a + .03 * w; x = S.a * 1.2 + (R.next() < .0008 + .02 * c.nd ? w * 3 : 0); break;
       default: S.a = .97 * S.a + .03 * w; S.b = .9 * S.b + .1 * S.a; S.gp += kTau * .31 / sr; if (S.gp > kTau) S.gp -= kTau; x = (S.a + S.b) * 3 * (.45 + .55 * std::sin(S.gp) * std::sin(S.gp * .37 + 1));
     }
     if (c.lpc > 0) { S.lp1 += c.lpc * (x - S.lp1); S.lp2 += c.lpc * (S.lp1 - S.lp2); x = S.lp2; }

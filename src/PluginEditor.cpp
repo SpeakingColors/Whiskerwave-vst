@@ -323,6 +323,26 @@ void Ed::Widget::paintDisplay(juce::Graphics& g, juce::Rectangle<float> r)
         }
         else paintText(g, "No envelope", r, cDim, font(10));
     }
+    else if (kind == 12 || kind == 13) // sub wave (1.5 cycles of the real sub code) or a stretch of the real noise code with its HP, LP and tone
+    {
+        const float H = r.getHeight(), W = r.getWidth(); g.setColour(cGrid); g.fillRect(r.getX(), r.getCentreY(), W, 1.f);
+        if (kind == 12)
+        {
+            const int w = (int) pvk("s.sw"); const double pw = w == 2 ? .5 : pvk("s.spw"), th = pvk("s.sth"), dr = pvk("s.sdr"), ph = pvk("s.sph"); const bool on = pvk("s.sub") >= .5; juce::Path p;
+            for (int x = 0; x < (int) W; ++x) { const double q = x / (double) W * 1.5; double v = subWave(w, std::fmod(q + ph + 4, 1.0), .004, pw); if (th > .001) { const double gg = th * .7; v = (v + gg * subWave(w, std::fmod(q * 1.004 + ph + 4, 1.0), .004, pw)) / (1 + gg); } if (dr > .001) { const double k = 1 + dr * 6; v = std::tanh(v * k) / std::tanh(k); }
+                const float y = r.getCentreY() + 4 - (float) v * (H / 2 - 9); if (x) p.lineTo(r.getX() + x, y); else p.startNewSubPath(r.getX(), y); }
+            g.setColour(on ? cAcc : cDim); g.strokePath(p, juce::PathStrokeType(2.f)); g.setColour(cDim); g.setFont(font(9)); g.drawText(juce::String(kList_subw[juce::jlimit(0, 8, w)]) + (on ? "" : "  (off)"), r.reduced(4, 1), juce::Justification::topLeft, false);
+        }
+        else
+        {
+            const int nt = (int) pvk("s.nt"); const double sr = 48000, nlp = pvk("s.nlp"), nhp = pvk("s.nhp"), nf = std::min(.45, (pvk("s.ntn") > 0 ? 1200.0 : 1000.0) / sr); const bool on = pvk("s.nz") >= .5;
+            SubNzCache c{}; c.nd = pvk("s.nd"); c.nrp = sr / std::max(1.0, pvk("s.nr")); c.lpc = nlp >= 19000 ? 0 : 1 - std::exp(-kTau * nlp / sr); c.hpc = nhp <= 25 ? 0 : 1 - std::exp(-kTau * nhp / sr); c.ntn = pvk("s.ntn"); c.ng = 2 * std::sin(kPi * nf); c.tc = .25 / std::sqrt(std::max(1e-5, 2 * std::sin(kPi * nf) * .04));
+            NzState S{}; Rng R; const int n = (int) W * 24; std::vector<float> buf((size_t) n); float pk = 1e-6f; for (int i = 0; i < 2000; ++i) Voice::nzGenR(S, nt, c, sr, R); for (int i = 0; i < n; ++i) { buf[(size_t) i] = (float) Voice::nzGenR(S, nt, c, sr, R); pk = std::max(pk, std::abs(buf[(size_t) i])); }
+            const float sc = (H / 2 - 4) / std::max(.25f, pk); g.setColour((on ? cPink : cDim).withAlpha(.85f));
+            for (int x = 0; x < (int) W; ++x) { float lo = 1e9f, hi = -1e9f; for (int j = 0; j < 24; ++j) { const float v = buf[(size_t) (x * 24 + j)]; lo = std::min(lo, v); hi = std::max(hi, v); } g.fillRect(r.getX() + x, r.getCentreY() - hi * sc, 1.f, std::max(1.f, (hi - lo) * sc)); }
+            g.setColour(cDim); g.setFont(font(9)); g.drawText(juce::String(kList_nzt[juce::jlimit(0, 9, nt)]) + (on ? "" : "  (off)"), r.reduced(4, 1), juce::Justification::topLeft, false);
+        }
+    }
     else if (kind == 11) // FILTER module: the filter being edited bright, the other two faint
     {
         const float W = r.getWidth(), H = r.getHeight(); auto toY = [&](double v) { return r.getY() + juce::jlimit(0.f, H, (float) (H - 10 - (v + 48) / 66.0 * (H - 14))); };
@@ -384,6 +404,8 @@ double Ed::Widget::dispSig() const
 {
     auto& P = ed.proc; double sg = c->a * 1000.0 + ed.envSel * 7 + ed.oscSel[0] + ed.oscSel[1] * 2 + ed.oscSel[2] * 4;
     if (c->a == 4) { const int o = ed.oscOf(c->grp); const auto& I = idx(); sg += P.tableOf(o) * 13 + P.userTabVer[o] * 7.5 + P.paramValue(I.osc[o].pos) * 311 + P.paramValue(I.osc[o].sw) * 17 + P.paramValue(I.osc[o].sk) * 19 + P.paramValue(I.osc[o].on) + P.paramValue(I.osc[o].w1) * 23 + P.paramValue(I.osc[o].w1a) * 29 + P.paramValue(I.osc[o].w2) * 31 + P.paramValue(I.osc[o].w2a) * 37 + P.paramValue(I.osc[o].uv) * 41 + P.paramValue(I.osc[o].ud) * 43 + (P.paramValue(I.osc[o].uv) > 1 ? std::fmod(juce::Time::getMillisecondCounterHiRes() * .01, 1000.0) : 0) + (P.voicesOn.load() > 0 ? std::round(P.outL.load() * 40) : 0); }
+    else if (c->a == 12) { for (auto k : { "s.sw", "s.spw", "s.sph", "s.sth", "s.sdr", "s.sub" }) sg = sg * 1.0001 + pvk(k); }
+    else if (c->a == 13) { for (auto k : { "s.nt", "s.nd", "s.nhp", "s.nlp", "s.ntn", "s.nr", "s.nz" }) sg = sg * 1.0001 + pvk(k); }
     else if (c->a == 5 || c->a == 10) { const int en = c->a == 5 ? ed.envSel : (int) pvk("f" + juce::String(c->b) + ".es"); sg += en * 3; if (c->a == 5) { const juce::String e = "e" + juce::String(en) + "."; sg += ed.envMode() * 31 + ed.shapeVer * 17 + pvk(e + "lsh") * 5 + pvk(e + "rsh") * 3 + pvk(e + "lph"); } if (en >= 1) { const juce::String e = "e" + juce::String(en) + "."; for (auto k : { "a", "h", "d", "s", "r", "ca", "c", "tb" }) sg = sg * 1.0001 + pvk(e + k); sg += pvk("bpm") * .001 + envHov * 7; } }
     else { for (auto k : { "f1.type", "f1.cut", "f1.res", "f1.sh", "f2.type", "f2.cut", "f2.res", "f2.sh", "frt" }) sg = sg * 1.0001 + pvk(k); sg += ed.padSel; }
     return sg;

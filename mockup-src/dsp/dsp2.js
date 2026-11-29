@@ -442,4 +442,4 @@ function wamp(id,a,s,p){
 function mcurve(c,x){return c===1?x*x:c===2?1-(1-x)*(1-x):c===3?x*x*(3-2*x):x;}
 function mshape(s,v,st,i,dt){const u=s.u|0,c=s.c|0;if(u)v=(v+1)*.5;if(c){const a=Math.min(1,Math.abs(v));v=Math.sign(v)*mcurve(c,a);}if(u===2)v=-v;
   const sm=s.sm||0;if(sm>0){const y=st[i]===undefined?v:st[i];st[i]=y+(v-y)*(1-Math.exp(-dt*1000/sm));return st[i];}st[i]=v;return v;}
-G.Voice=Voice;G.wph=wph;G.wamp=wamp;G.mcurve=mcurve;G.mshape=mshape; // the warps, also used by the wave display
+G.Voice=Voice;G.subWave=subWave;G.wph=wph;G.wamp=wamp;G.mcurve=mcurve;G.mshape=mshape; // the warps, also used by the wave display

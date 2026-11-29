@@ -133,7 +133,7 @@ def emit(page, items, glob):
         elif t == 'canvas':
             kind = 0; idx = 0
             if glob: kind = [1, 2, 3][min(ncanvas, 2)]
-            elif page == 'sound': kind = 4 if g in (1, 2, 3) else 11 if g == 5 else 5
+            elif page == 'sound': kind = 12 if i.get('disp') == 'sub' else 13 if i.get('disp') == 'noise' else 4 if g in (1, 2, 3) else 11 if g == 5 else 5
             elif page == 'filter': idx = 1 if r[0] < 600 else 2; kind = 8 if r[3] > 195 else 6 if r[3] > 165 else 9 if r[3] > 100 else 10
             elif page == 'mixer': kind = 7; idx = ebus(bus(r))
             ncanvas += 1

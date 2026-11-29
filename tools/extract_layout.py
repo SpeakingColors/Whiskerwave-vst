@@ -14,7 +14,7 @@ JS = r"""
   if(cl.contains('knob')){const c=e.querySelector('canvas');const le=e.querySelector('.l'),ve=e.querySelector('.v'),lc=getComputedStyle(le),vc=getComputedStyle(ve);items.push({t:'knob',k:e.dataset.p,r:R(e),c:R(c),l:le.textContent,lr:R(le),vr:R(ve),lfs:parseFloat(lc.fontSize),vfs:parseFloat(vc.fontSize),lcol:rgb(lc.color),vcol:rgb(vc.color),sm:cl.contains('sm')?1:0,tip:e.dataset.tip||'',op,pg:inPg(e)});return;}
   if(e.tagName==='SELECT'){items.push({pg:inPg(e),eid:eid(e),t:'sel',k:e.dataset.p||'',r:R(e),tip:e.dataset.tip||'',txt:e.options[e.selectedIndex]?e.options[e.selectedIndex].text:'',opts:e.dataset.p?null:[...e.options].map(o=>o.text),op});return;}
   if(cl.contains('seg')){items.push({pg:inPg(e),eid:eid(e),t:'seg',k:e.dataset.p||'',r:R(e),tip:e.dataset.tip||'',cells:[...e.children].map(b=>({txt:b.textContent,r:R(b),on:b.classList.contains('on')?1:0})),op});return;}
-  if(e.tagName==='CANVAS'){items.push({pg:inPg(e),eid:eid(e),t:'canvas',r:R(e),cls:e.className,id:e.id||'',op});return;}
+  if(e.tagName==='CANVAS'){items.push({pg:inPg(e),eid:eid(e),t:'canvas',r:R(e),cls:e.className,id:e.id||'',disp:e.dataset.disp||'',op});return;}
   if(e.tagName==='BUTTON'||cl.contains('btn')){items.push({pg:inPg(e),eid:eid(e),t:'btn',k:e.dataset.p||'',r:R(e),txt:e.textContent.trim(),tip:e.dataset.tip||'',on:cl.contains('on')?1:0,cls:e.className,id:e.id||'',page:e.dataset.page||'',osc:e.dataset.osc||'',op});return;}
   if(e.tagName==='INPUT'){items.push({pg:inPg(e),eid:eid(e),t:'input',r:R(e),ph:e.placeholder||'',op});return;}
   // boxes with a visible background or border
