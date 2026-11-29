@@ -207,8 +207,9 @@ struct VFilt {
     if (rs > 0) ramp();
     const double yl = one(0, l), yr = one(1, rr);
     if (type >= 23 && type <= 28) ci = (ci + 1) & 2047;
-    out[0] = l + (yl - l) * mix; out[1] = rr + (yr - rr) * mix;
+    out[0] = l + (yl * rcg - l) * mix; out[1] = rr + (yr * rcg - rr) * mix; // rcg: resonance compensation
   }
+  double rcg = 1;
   void reset() { fresh = true; rs = 0; std::memset(s, 0, sizeof s); std::memset(cb, 0, sizeof cb); hc.reset(); lc.reset(); }
 };
 } // namespace whisker

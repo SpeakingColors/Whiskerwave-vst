@@ -311,7 +311,7 @@ inline bool Voice::control(int n) {
     const double fc = std::min(20000.0, R(x.cut) * std::pow(2.0, keyOct * pv[x.kt] + 5 * R(x.env) * envv) * (anl > 0 && hasAn ? 1 + anl * .03 * an.c[f & 1] : 1));
     const double res = R(x.res), drv = R(x.drv), mix = R(x.mix), sh = R(x.sh); const int dm = (int)pv[x.dm]; const double hpf = R(x.hpf), lpf = R(x.lpf); const int hps = (int)pv[x.hps], lps = (int)pv[x.lps];
     for (int s = 0; s < 8; s++) { if (f == 0) { const int oi = s < 3 ? s : s - 2; srcAct[s] = s == 3 ? pv[I.sub] != 0 : s == 4 ? pv[I.nz] != 0 : nU[oi] > 0; if (srcAct[s]) srcIdle[s] = false; }
-      if (!srcIdle[s]) { flt[s][f].set(type, fc, res, drv, mix, sr, sh, dm, n); flt[s][f].cuts(hpf, hps, lpf, lps, sr); } }
+      if (!srcIdle[s]) { flt[s][f].set(type, fc, res, drv, mix, sr, sh, dm, n); flt[s][f].cuts(hpf, hps, lpf, lps, sr); flt[s][f].rcg = x.rc >= 0 && pv[x.rc] >= .5 ? 1 + res * 1.2 : 1; } }
   }
   // sub and noise
   {

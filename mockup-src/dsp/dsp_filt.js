@@ -45,6 +45,7 @@ for(const f of ['f1','f2','f3']){
   def(f+'.hps','HP slope',0,6,0,{k:'list',list:'cutslope',tip:'Steepness of the extra high-pass, 6 to 96 dB per octave. Off skips it.'});
   def(f+'.lpf','LP cut',20,20000,20000,{k:'exp',u:' Hz',vo:true,tip:'An extra low-pass on this filter, whatever its type: cuts the highs above this frequency. Pick the slope next to it.'});
   def(f+'.lps','LP slope',0,6,0,{k:'list',list:'cutslope',tip:'Steepness of the extra low-pass, 6 to 96 dB per octave. Off skips it.'});
+  def(f+'.rc','Res comp',0,1,0,{k:'int',tip:'Resonance compensation: turns the filter up as you raise the resonance, so the bass does not thin out (like the gain makeup on some analog filters). Off is the classic behaviour.'});
 }
 /* extra high-pass and low-pass after a filter: Butterworth, 1 to 16 poles (6 to 96 dB per octave), same maths as CutChain in Filters.h */
 const CUTN=[0,1,2,3,4,8,16];
@@ -221,7 +222,7 @@ class VFilt{
     if(this.rs>0)this.ramp();
     const yl=this.one(0,l),yr=this.one(1,r);
     if(this.type>=23&&this.type<=28)this.ci=(this.ci+1)&2047;
-    const m=this.mix;out[0]=l+(yl-l)*m;out[1]=r+(yr-r)*m;}
+    const m=this.mix,g=this.rcg||1;out[0]=l+(yl*g-l)*m;out[1]=r+(yr*g-r)*m;} // rcg: resonance compensation, gives back the level the resonance takes away
   reset(){this.fresh=true;this.rs=0;this.s.fill(0);this.cb[0].fill(0);this.cb[1].fill(0);if(this.hc){this.hc.reset();this.lc.reset();}}
 }
 VFilt.shape=(x,dg,dm)=>{const mk=1/Math.sqrt(dg);switch(dm){

@@ -692,10 +692,11 @@ inline const Ctl kCtls[] = {
   {0, 'k', "f1.mix", 1046.1f, 652.3f, 46.4f, 64.4f, 1052.4f, 652.3f, 33.8f, 33.8f, "Mix", "Dry and filtered mix. Drag a modulator onto it.", 5, 338, 528, 9.0f, 9.0f, 0},
   {0, 's', "f1.es", 615.4f, 726.8f, 88.7f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Which envelope moves this filter (Env amount knob sets how far).", 5, 0, 0, 9.0f, 9.0f, 0},
   {0, 's', "f1.dm", 615.4f, 752.1f, 88.7f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Warm saturates softly. Clean keeps the level steady with gentle limiting. Hard clips. Fold wavefolds.", 5, 0, 0, 9.0f, 9.0f, 0},
-  {0, 'k', "f1.hpf", 745.2f, 718.8f, 46.4f, 64.4f, 751.6f, 718.8f, 33.8f, 33.8f, "HP cut", "An extra high-pass on this filter, whatever its type: cuts the lows below this frequency. Pick the slope next to it. Drag a modulator onto it.", 5, 338, 528, 9.0f, 9.0f, 0},
-  {0, 's', "f1.hps", 832.8f, 739.4f, 65.4f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Steepness of the extra high-pass, 6 to 96 dB per octave. Off skips it.", 5, 0, 0, 9.0f, 9.0f, 0},
-  {0, 'k', "f1.lpf", 939.4f, 718.8f, 46.4f, 64.4f, 945.8f, 718.8f, 33.8f, 33.8f, "LP cut", "An extra low-pass on this filter, whatever its type: cuts the highs above this frequency. Pick the slope next to it. Drag a modulator onto it.", 5, 338, 528, 9.0f, 9.0f, 0},
-  {0, 's', "f1.lps", 1027.1f, 739.4f, 65.4f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Steepness of the extra low-pass, 6 to 96 dB per octave. Off skips it.", 5, 0, 0, 9.0f, 9.0f, 0},
+  {0, 'k', "f1.hpf", 726.3f, 718.8f, 46.4f, 64.4f, 732.7f, 718.8f, 33.8f, 33.8f, "HP cut", "An extra high-pass on this filter, whatever its type: cuts the lows below this frequency. Pick the slope next to it. Drag a modulator onto it.", 5, 338, 528, 9.0f, 9.0f, 0},
+  {0, 's', "f1.hps", 795.1f, 739.4f, 65.4f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Steepness of the extra high-pass, 6 to 96 dB per octave. Off skips it.", 5, 0, 0, 9.0f, 9.0f, 0},
+  {0, 'k', "f1.lpf", 882.8f, 718.8f, 46.4f, 64.4f, 889.1f, 718.8f, 33.8f, 33.8f, "LP cut", "An extra low-pass on this filter, whatever its type: cuts the highs above this frequency. Pick the slope next to it. Drag a modulator onto it.", 5, 338, 528, 9.0f, 9.0f, 0},
+  {0, 's', "f1.lps", 951.5f, 739.4f, 65.4f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Steepness of the extra low-pass, 6 to 96 dB per octave. Off skips it.", 5, 0, 0, 9.0f, 9.0f, 0},
+  {0, 't', "f1.rc", 1039.2f, 742.1f, 53.3f, 17.9f, 0.0f, 0.0f, 0.0f, 0.0f, "Res comp", "Resonance compensation: turns the filter up as you raise the resonance, so the bass does not thin out (like the gain makeup on some analog filters). Off is the classic behaviour.", 5, 0, 0, 9.0f, 9.0f, 0},
   {0, 'N', "", 1119.9f, 567.9f, 308.2f, 21.1f, 0.0f, 0.0f, 0.0f, 0.0f, "", "", 4, 20, 36, 9.0f, 9.0f, 0},
   {0, 'c', "", 1119.9f, 594.3f, 289.2f, 88.7f, 0.0f, 0.0f, 0.0f, 0.0f, "", "", 4, 5, 0, 9.0f, 9.0f, 17},
   {0, 'k', "e1.dly", 1119.9f, 685.1f, 35.9f, 54.9f, 1121.0f, 685.1f, 33.8f, 33.8f, "Delay", "Wait this long after the note starts before the attack begins (a DADSR envelope). Drag a modulator onto it.", 4, 337, 432, 8.5f, 8.5f, 17},
@@ -1051,5 +1052,5 @@ inline const Key kKeys[] = {
   {1218.9f, 893.0f, 32.9f, 109.8f, 0, 95},
   {1251.7f, 893.0f, 32.9f, 109.8f, 0, 96}
 };
-constexpr int kNumBoxes = 152, kNumTexts = 252, kNumCtls = 517, kNumCells = 50, kNumKeys = 61;
+constexpr int kNumBoxes = 152, kNumTexts = 252, kNumCtls = 518, kNumCells = 50, kNumKeys = 61;
 }

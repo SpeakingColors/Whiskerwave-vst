@@ -315,7 +315,7 @@ class Voice{
       const type=pv[k+'type'];
       let fc=Math.min(20000,R(k+'cut')*Math.pow(2,keyOct*pv[k+'kt']+5*R(k+'env')*envv)*(anl>0&&AN?1+anl*.03*AN.c[f&1]:1));
       const hpf=R(k+'hpf'),hps=pv[k+'hps']|0,lpf=R(k+'lpf'),lps=pv[k+'lps']|0;
-      for(let s=0;s<8;s++){this.flt[s][f].set(type,fc,R(k+'res'),R(k+'drv'),R(k+'mix'),E.sr,R(k+'sh'),pv[k+'dm'],n);this.flt[s][f].cuts(hpf,hps,lpf,lps,E.sr);}}
+      for(let s=0;s<8;s++){this.flt[s][f].set(type,fc,R(k+'res'),R(k+'drv'),R(k+'mix'),E.sr,R(k+'sh'),pv[k+'dm'],n);this.flt[s][f].cuts(hpf,hps,lpf,lps,E.sr);this.flt[s][f].rcg=pv[k+'rc']?1+R(k+'res')*1.2:1;}}
     // sub / noise
     {const kt=pv['s.skt'],th=R('s.sth');const f0=kt?mtof(this.noteCur+pv['s.so']*12+bend+R('s.sfn')/100):R('s.sfh')*Math.pow(2,R('s.sfn')/1200);
       const nlp=R('s.nlp'),nhp=R('s.nhp'),sr_=E.sr,nf=Math.min(.45,mtof(this.noteCur+bend)/sr_);
