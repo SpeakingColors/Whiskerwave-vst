@@ -520,7 +520,7 @@ void Ed::Widget::mouseDown(const juce::MouseEvent& e)
         case 'a': if (c->a == 23) ed.historyMenu(this); else if (c->a == 26) ed.settingsMenu(this); else if (c->a == 30) ed.shapesMenu(this, drawKeyOf());
             else if (c->a == 28) { auto& m = ed.proc.muted[juce::jlimit(0, 10, c->b)]; m.store(!m.load()); repaint(); } else if (c->a == 29) { auto& m = ed.proc.solo[juce::jlimit(0, kNTk - 1, c->b)]; m.store(!m.load()); repaint(); } else ed.action(c->a, c->grp); break;
         case 'b': ed.setPage(c->a); break;
-        case 'n': ed.showPresetMenu(this); break;
+        case 'n': ed.showPresetBrowser(); break;
         case 'q': { auto& sq = ed.proc.seq; const int i = c->b; if (c->a == 0) sq.on[i] = sq.on[i] >= .5 ? 0 : 1; else if (c->a == 3) sq.rat[i] = sq.rat[i] >= 4 ? 1 : sq.rat[i] + 1; else mouseDrag(e); ed.proc.commitShapes(); repaint(); break; }
         case 'w': mouseDrag(e); break;
         default: break;
@@ -770,34 +770,8 @@ struct Ed::MatrixPage : public juce::Component
     }
 };
 
-// ================================================================= presets page
-struct Ed::PresetPage : public juce::Component
-{
-    Ed& ed; int filter = 0; juce::Array<juce::File> user; int first = 0; static constexpr int kPer = 72;
-    explicit PresetPage(Ed& e) : ed(e) { setBounds((int) kPageX, (int) kPageY, (int) kPageW, (int) kPageH); }
-    juce::StringArray types() const { return { "All", "Lead", "Pluck", "Bass", "Keys", "Pad", "Arp", "FX", "My presets" }; }
-    juce::Rectangle<float> typeRect(int i) const { return rc(14 + i * 86.f, 34, 82, 22); }
-    juce::Rectangle<float> cell(int i) const { return rc(14 + (i / 18) * 312.f, 70 + (i % 18) * 31.f, 304, 27); }
-    std::vector<int> shown() const { std::vector<int> v; const auto t = types()[filter]; for (int i = 0; i < ed.proc.numFactory(); ++i) if (filter == 0 || ed.proc.factoryInfo(i)["type"].toString() == t) v.push_back(i); return v; }
-    void refreshUser() { user = ed.proc.userPresetDir().findChildFiles(juce::File::findFiles, false, "*.wwpreset"); user.sort(); }
-    void paint(juce::Graphics& g) override
-    {
-        paintBox(g, getLocalBounds().toFloat().withTrimmedTop(4), cPanel, cLine, 7); paintText(g, "PRESETS", rc(14, 12, 200, 16), cMist, font(13, 700, false, 1.f), juce::Justification::centredLeft);
-        paintText(g, "Click a preset to load it. Save keeps your own sound in My presets. Presets use the same format as the web mockup.", rc(220, 12, 760, 16), cDim, font(11), juce::Justification::centredLeft);
-        const auto ty = types(); for (int i = 0; i < ty.size(); ++i) { const bool on = i == filter; paintBox(g, typeRect(i), on ? cSelBg : cBtn, on ? cLilac : cLine); paintText(g, ty[i], typeRect(i), on ? cMist : cDim, font(11, 600)); }
-        if (filter == 8) { if (user.isEmpty()) paintText(g, "No own presets yet. Press Save at the top to keep the current sound.", rc(14, 76, 600, 20), cDim, font(12), juce::Justification::centredLeft);
-            for (int i = 0; i < juce::jmin(kPer, user.size() - first); ++i) { const auto r = cell(i); const auto nm = user[first + i].getFileNameWithoutExtension(); const bool on = nm == ed.proc.patchName; paintBox(g, r, on ? cSelBg : cBtn, on ? cAcc : cLine); paintText(g, nm, r.reduced(10, 0), on ? cGold : cText, font(12, 600), juce::Justification::centredLeft); } return; }
-        const auto v = shown(); for (int i = 0; i < juce::jmin(kPer, (int) v.size()); ++i) { const auto r = cell(i); const auto info = ed.proc.factoryInfo(v[(size_t) i]); const bool on = info["name"].toString() == ed.proc.patchName; paintBox(g, r, on ? cSelBg : cBtn, on ? cAcc : cLine);
-            paintText(g, info["name"].toString(), r.reduced(10, 0).withTrimmedRight(110), on ? cGold : cText, font(12, 600), juce::Justification::centredLeft); paintText(g, info["type"].toString() + "  " + info["genre"].toString(), r.reduced(10, 0), cDim, font(10), juce::Justification::centredRight); }
-    }
-    void mouseDown(const juce::MouseEvent& e) override
-    {
-        const auto p = e.position; for (int i = 0; i < types().size(); ++i) if (typeRect(i).contains(p)) { filter = i; first = 0; if (i == 8) refreshUser(); repaint(); return; }
-        if (filter == 8) { for (int i = 0; i < juce::jmin(kPer, user.size() - first); ++i) if (cell(i).contains(p)) { ed.proc.loadUserPreset(user[first + i]); repaint(); return; } return; }
-        const auto v = shown(); for (int i = 0; i < juce::jmin(kPer, (int) v.size()); ++i) if (cell(i).contains(p)) { ed.proc.setCurrentProgram(v[(size_t) i]); repaint(); return; }
-    }
-};
 #include "EditorWave.inc"
+#include "EditorPresets.inc"
 
 // ================================================================= the stage: static look of the mockup plus the live controls
 struct Ed::Stage : public juce::Component
@@ -825,16 +799,16 @@ struct Ed::Stage : public juce::Component
         if (!polyArea().contains(e.position) || w.deltaY == 0) return; wheelAcc += w.deltaY; if (std::abs(wheelAcc) < .12f) return; stepPoly(wheelAcc > 0 ? 1 : -1); wheelAcc = 0; // trackpads send many small steps: add them up
     }
     void mouseMove(const juce::MouseEvent& e) override { setMouseCursor(polyArea().contains(e.position) ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::NormalCursor); }
-    Ed& ed; juce::OwnedArray<Widget> widgets; std::unique_ptr<juce::Drawable> logo; std::unique_ptr<Keyboard> kb; std::unique_ptr<FxPage> fx; std::unique_ptr<MatrixPage> matrix; std::unique_ptr<PresetPage> presets; std::unique_ptr<WavePage> wave; std::unique_ptr<Overlay> over;
+    Ed& ed; juce::OwnedArray<Widget> widgets; std::unique_ptr<juce::Drawable> logo; std::unique_ptr<Keyboard> kb; std::unique_ptr<FxPage> fx; std::unique_ptr<MatrixPage> matrix; std::unique_ptr<WavePage> wave; std::unique_ptr<PresetBrowser> pbrowser; std::unique_ptr<Overlay> over;
     explicit Stage(Ed& e) : ed(e)
     {
         setBounds(0, 0, (int) kW, (int) kH); setOpaque(true); logo = juce::Drawable::createFromImageData(WhiskerBinary::logo_svg, (size_t) WhiskerBinary::logo_svgSize);
         for (int i = 0; i < kNumCtls; ++i) { auto* w = widgets.add(new Widget(ed, &kCtls[i])); addChildComponent(w); }
-        kb = std::make_unique<Keyboard>(ed); addAndMakeVisible(*kb); fx = std::make_unique<FxPage>(ed); addChildComponent(*fx); matrix = std::make_unique<MatrixPage>(ed); addChildComponent(*matrix); presets = std::make_unique<PresetPage>(ed); addChildComponent(*presets); wave = std::make_unique<WavePage>(ed); addChildComponent(*wave); over = std::make_unique<Overlay>(ed); addChildComponent(*over);
+        kb = std::make_unique<Keyboard>(ed); addAndMakeVisible(*kb); fx = std::make_unique<FxPage>(ed); addChildComponent(*fx); matrix = std::make_unique<MatrixPage>(ed); addChildComponent(*matrix); wave = std::make_unique<WavePage>(ed); addChildComponent(*wave); pbrowser = std::make_unique<PresetBrowser>(ed); addChildComponent(*pbrowser); over = std::make_unique<Overlay>(ed); addChildComponent(*over);
         showPage();
     }
     void syncVars() { for (auto* w : widgets) w->setVisible((w->c->page < 0 || w->c->page == ed.page) && ed.varOn(w->c->var, w->c->grp)); repaint(); }
-    void showPage() { for (auto* w : widgets) w->setVisible((w->c->page < 0 || w->c->page == ed.page) && ed.varOn(w->c->var, w->c->grp)); fx->setVisible(ed.page == 3); matrix->setVisible(ed.page == 2); matrix->toFront(false); presets->setVisible(ed.page == 7); wave->setVisible(ed.page == 6); if (ed.page == 3) fx->rebuild(); if (ed.page == 7) presets->refreshUser(); repaint(); }
+    void showPage() { for (auto* w : widgets) w->setVisible((w->c->page < 0 || w->c->page == ed.page) && ed.varOn(w->c->var, w->c->grp)); fx->setVisible(ed.page == 3); matrix->setVisible(ed.page == 2); matrix->toFront(false); wave->setVisible(ed.page == 6); if (ed.page == 3) fx->rebuild(); repaint(); }
     bool dimmed(int grp) const { return grp >= 1 && grp <= 3 && ed.proc.paramValue(pidx(std::string(1, "abcdef"[ed.oscOf(grp)]) + ".on")) < .5f; }
     void paint(juce::Graphics& g) override
     {
@@ -881,7 +855,8 @@ Ed::WhiskerwaveEditor(WhiskerwaveProcessor& p) : juce::AudioProcessorEditor(&p),
             if (self == nullptr) return; self->tip.setMillisecondsBeforeTipAppears(10000000); self->tip.hideTip(); juce::File dir(snapDir); dir.createDirectory(); self->setSize((int) (kW + 2 * kCheek), (int) kH);
             auto shot = [&](const juce::String& name) { const auto img = self->createComponentSnapshot(self->getLocalBounds(), true, 1.f); juce::FileOutputStream os(dir.getChildFile(name + ".png")); if (os.openedOk()) { os.setPosition(0); os.truncate(); juce::PNGImageFormat().writeImageToStream(img, os); } };
             static const char* names[8] = {"sound", "filter", "mod", "fx", "mixer", "arp", "wave", "presets"};
-            for (int i = 0; i < 8; ++i) { self->setPage(i); shot(names[i]); }
+            for (int i = 0; i < 7; ++i) { self->setPage(i); shot(names[i]); }
+            self->setPage(0); self->showPresetBrowser(); shot("presets"); self->stage->pbrowser->close();
             self->proc.setCurrentProgram(4); self->rebindAll(); self->setPage(3); self->stage->fx->bus = 0; self->stage->fx->rebuild(); shot("fx_preset"); self->setPage(0); shot("sound_preset"); self->setPage(1); shot("filter_preset"); self->addRoute("l1", "f1.cut", .4); self->addRoute("e2", "a.pos", -.6); self->addRoute("m1", "f1.res", .3); self->setPage(2); shot("mod_preset"); self->matrixList = true; self->setPage(2); shot("mod_list"); { auto& sl = self->proc.slots; if (sl.size() >= 2) { sl[1].u = 2; sl[1].c = 1; sl[1].sm = 80; self->proc.commitSlots(); } self->stage->matrix->open = { 0, 1 }; self->stage->matrix->repaint(); shot("mod_more"); self->stage->matrix->open.clear(); } self->dragMove("l2", { 400.f, 300.f }); self->matrixList = false; self->setPage(0); shot("sound_routes"); self->dragSrc.clear();
             auto setP = [&](const char* id, float v) { if (auto* q = self->proc.apvts.getParameter(id)) q->setValueNotifyingHost(q->convertTo0to1(v)); };
             self->envSel = 3; setP("e3_mode", 1); self->rebindAll(); self->stage->syncVars(); shot("sound_draw"); setP("e3_mode", 2); self->stage->syncVars(); shot("sound_lfo"); setP("e3_mode", 3); self->stage->syncVars(); shot("sound_random"); setP("e3_mode", 0); setP("a_eng", 1); self->stage->syncVars(); shot("sound_sample"); setP("a_eng", 0); self->stage->syncVars();
@@ -977,15 +952,7 @@ juce::String Ed::keyFor(const char* key, int grp) const
     if (grp == 5 && k.length() > 3 && k[0] == 'f' && k[1] == '1' && k[2] == '.') return "f" + juce::String(fSel) + k.substring(2); // FILTER module: the filter picked with 1, 2, 3
     return k;
 }
-void Ed::showPresetMenu(juce::Component* at)
-{
-    juce::PopupMenu m; juce::StringArray types { "Lead", "Pluck", "Bass", "Keys", "Pad", "Arp", "FX" };
-    for (auto& t : types) { juce::PopupMenu sub; for (int i = 0; i < proc.numFactory(); ++i) if (proc.factoryInfo(i)["type"].toString() == t) sub.addItem(i + 1, proc.factoryName(i), true, proc.factoryName(i) == proc.patchName); if (sub.getNumItems() > 0) m.addSubMenu(t, sub); }
-    { juce::PopupMenu fm; for (int i = 0; i < proc.numFactory(); ++i) if (proc.isFav(proc.factoryName(i))) fm.addItem(i + 1, proc.factoryName(i), true, proc.factoryName(i) == proc.patchName); if (fm.getNumItems() > 0) { m.addSeparator(); m.addSubMenu("Favourites", fm); } }
-    juce::PopupMenu um; auto files = proc.userPresetDir().findChildFiles(juce::File::findFiles, false, "*.wwpreset"); files.sort(); for (int i = 0; i < files.size(); ++i) um.addItem(5000 + i, files[i].getFileNameWithoutExtension()); if (um.getNumItems() > 0) m.addSubMenu("My presets", um);
-    juce::Component::SafePointer<Ed> self(this);
-    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(at), [self, files](int r) { if (self == nullptr || r <= 0) return; if (r >= 5000) self->proc.loadUserPreset(files[r - 5000]); else self->proc.setCurrentProgram(r - 1); });
-}
+void Ed::showPresetBrowser() { stage->pbrowser->open(); }
 // the 6 point wave envelope editor (Travel Env Once / Env Loop), opened by the Env button; same as waveEnvPop in the mockup
 struct WaveEnvEd : juce::Component, juce::Timer
 {

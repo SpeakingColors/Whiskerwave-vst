@@ -13,7 +13,7 @@ public:
     ~WhiskerwaveEditor() override;
     void paint(juce::Graphics&) override;
     void resized() override;
-    struct Stage; struct Widget; struct FxPage; struct MatrixPage; struct PresetPage; struct WavePage; struct Keyboard; struct Overlay; struct ShapeEdit;
+    struct Stage; struct Widget; struct FxPage; struct MatrixPage; struct PresetBrowser; struct WavePage; struct Keyboard; struct Overlay; struct ShapeEdit;
     void mouseDoubleClick(const juce::MouseEvent&) override; bool keyPressed(const juce::KeyPress&) override; bool keyStateChanged(bool isKeyDown) override;
     void focusLost(FocusChangeType) override { for (int c = 0; c < 128; ++c) if (qDown[c] >= 0) { proc.noteFromUi(qDown[c], 0, false); qDown[c] = -1; } } // no stuck notes when the window loses focus
     int qOct = 4; float qVel = .8f; int qDown[128]; // computer keys as a keyboard, same map as the mockup: A W S E D F T G Y H U J K O L P ; '
@@ -33,7 +33,7 @@ public:
     void setPage(int p); void rebindAll(); void action(int id, int grp);
     juce::String keyFor(const char* key, int grp) const;
     int oscOf(int grp) const { return grp >= 1 && grp <= 3 ? (grp - 1) + (oscSel[grp - 1] ? 3 : 0) : 0; }
-    void showPresetMenu(juce::Component* at);
+    void showPresetBrowser();
 private:
     void timerCallback() override; void changeListenerCallback(juce::ChangeBroadcaster*) override;
     catui::CatLookAndFeel laf; std::unique_ptr<Stage> stage; juce::TooltipWindow tip { this, 500 };

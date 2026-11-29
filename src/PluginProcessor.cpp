@@ -238,7 +238,7 @@ void WhiskerwaveProcessor::applyPatch(const juce::var& st, const juce::String& n
         const auto ut = st["utab"][k]; if (ut.isObject()) { juce::MemoryOutputStream mo; if (juce::Base64::convertFromBase64(mo, ut["d"].toString()) && mo.getDataSize() == (size_t) kTableFrames * kTableLen * 2) { userTab[o].resize((size_t) kTableFrames * kTableLen); std::memcpy(userTab[o].data(), mo.getData(), mo.getDataSize()); userTabName[o] = ut["name"].toString(); } }
         const auto sp = st["smp"][k].toString(); if (sp.isNotEmpty() && sp != smpPath[o]) { if (!loadSample(o, juce::File(sp))) clearSample(o); } else if (sp.isEmpty() && smp[o]) clearSample(o);
     }
-    patchName = name; loadedOnce = true;
+    patchName = name; loadedOnce = true; if (!histBusy) { recent.removeString(name); recent.insert(0, name); while (recent.size() > 8) recent.remove(recent.size() - 1); }
     refreshTables(); commitShapes(); commitSlots(); wantHard = true;
     if (!histBusy) histCommit("Load " + name);
     patchChanged.sendChangeMessage();
@@ -339,6 +339,75 @@ void WhiskerwaveProcessor::setSetting(const juce::Identifier& k, const juce::var
 bool WhiskerwaveProcessor::isFav(const juce::String& name) const { if (auto* a = settings["fav"].getArray()) return a->contains(juce::var(name)); return false; }
 void WhiskerwaveProcessor::toggleFav(const juce::String& name)
 { juce::Array<juce::var> a; if (auto* old = settings["fav"].getArray()) a = *old; if (a.contains(juce::var(name))) a.removeAllInstancesOf(juce::var(name)); else a.add(name); setSetting("fav", a); }
+
+
+// ---------------------------------------------------------------- preset library
+static juce::StringArray autoTagsOf(const juce::var& f)
+{
+    juce::StringArray t; auto add = [&](const char* s) { t.addIfNotAlreadyThere(s); };
+    juce::StringArray ty; if (auto* o = f["chains"].getDynamicObject()) for (auto& kv : o->getProperties()) if (auto* a = kv.value.getArray()) for (auto& n : *a) ty.add(n["type"].toString());
+    auto has = [&](const char* s) { return ty.contains(s); };
+    const auto P = f["p"]; auto pv = [&](const char* k, double d) { return P.hasProperty(k) ? (double) P[k] : d; };
+    const juce::String gen = f["genre"].toString(), nm = f["name"].toString(), type = f["type"].toString();
+    auto gAny = [&](std::initializer_list<const char*> l) { for (auto* s : l) if (gen.contains(s)) return true; return false; };
+    if (pv("vmode", 0) == 1) add("Mono"); if (pv("a.uv", 1) >= 5 || has("image")) add("Wide");
+    if (auto* sl = f["slots"].getArray()) for (auto& s : *sl) { const auto sid = s["s"].toString(), d = s["d"].toString(); if (sid.length() == 2 && sid[0] == 'l' && juce::CharacterFunctions::isDigit(sid[1]) && (d.contains("pos") || d.contains("w1a") || d.contains("w2a"))) { add("Evolving"); break; } }
+    if (P.hasProperty("f1.cut")) { const double c = P["f1.cut"]; if (c > 4000) add("Bright"); if (c < 1500) add("Dark"); }
+    if (has("dist") || has("crush") || gAny({ "Rawstyle", "Dubstep", "Hardstyle", "Industrial" })) add("Aggressive");
+    if (pv("e1.a", 0) > 200) add("Soft"); if (type == "Pluck") add("Plucky"); if (pv("s.sub", 0) != 0) add("Sub");
+    if (has("tgate") || type == "Arp") add("Rhythmic"); if (has("verb")) add("Spacey"); if (has("delay")) add("Echo");
+    if (has("vowel") || gen.contains("Vocal")) add("Vocal"); if ((gen + nm).contains("Lo-Fi") || (gen + nm).contains("Vintage")) add("Lo-Fi");
+    if (gen.contains("Ambient") || gen.contains("Cinematic")) add("Cinematic");
+    return t;
+}
+std::vector<WhiskerwaveProcessor::PresetRow> WhiskerwaveProcessor::allPresets() const
+{
+    std::vector<PresetRow> out; const auto M = settings["meta"];
+    for (int i = 0; i < numFactory(); ++i)
+    {
+        const auto f = factory[i]; const auto m = M[juce::Identifier(f["name"].toString())]; PresetRow r; r.name = f["name"].toString(); r.idx = i;
+        r.type = m.hasProperty("type") ? m["type"].toString() : f["type"].toString(); r.genre = m.hasProperty("genre") ? m["genre"].toString() : f["genre"].toString();
+        if (auto* a = m["tags"].getArray()) { for (auto& v : *a) r.tags.add(v.toString()); } else r.tags = autoTagsOf(f);
+        r.rating = m.hasProperty("rating") ? (int) m["rating"] : ((r.name == "Pulse Sweep Arp" || r.name == "Simple Wonder") ? 5 : 0); r.note = m.hasProperty("note") ? m["note"].toString() : (r.name == "Simple Wonder" ? juce::String("Init with the wavetable at 26% (a little way from sine toward saw) and 3 unison voices. Simple, warm and wide. A good starting point for leads, pads and chords.") : juce::String());
+        r.start = (bool) f["start"]; r.fav = isFav(r.name) || (! settings.hasProperty("fav") && (r.name == "Pulse Sweep Arp" || r.name == "Simple Wonder")); out.push_back(r);
+    }
+    auto files = userPresetDir().findChildFiles(juce::File::findFiles, false, "*.wwpreset"); files.sort();
+    for (int i = 0; i < files.size(); ++i)
+    {
+        PresetRow r; r.name = files[i].getFileNameWithoutExtension(); r.user = true; r.idx = i; r.file = files[i]; r.added = files[i].getCreationTime().toMilliseconds(); const auto m = M[juce::Identifier(r.name)];
+        r.type = m.hasProperty("type") ? m["type"].toString() : "Lead"; r.genre = m.hasProperty("genre") ? m["genre"].toString() : "My preset";
+        if (auto* a = m["tags"].getArray()) for (auto& v : *a) r.tags.add(v.toString());
+        r.rating = (int) m["rating"]; r.note = m["note"].toString(); r.fav = isFav(r.name); out.push_back(r);
+    }
+    return out;
+}
+void WhiskerwaveProcessor::setMetaProp(const juce::String& name, const juce::Identifier& key, const juce::var& v)
+{
+    auto* so = settings.getDynamicObject(); if (so == nullptr) return;
+    juce::var meta = settings["meta"]; if (! meta.isObject()) meta = juce::var(new juce::DynamicObject());
+    juce::var one = meta[juce::Identifier(name)]; auto* oo = new juce::DynamicObject(); if (auto* old = one.getDynamicObject()) for (auto& kv : old->getProperties()) oo->setProperty(kv.name, kv.value);
+    oo->setProperty(key, v); meta.getDynamicObject()->setProperty(name, juce::var(oo)); setSetting("meta", meta);
+}
+bool WhiskerwaveProcessor::deleteUserPreset(const juce::String& name)
+{
+    const auto f = userPresetDir().getChildFile(juce::File::createLegalFileName(name) + ".wwpreset"); const bool ok = f.deleteFile();
+    if (auto* m = settings["meta"].getDynamicObject()) { m->removeProperty(name); saveSettings(); }
+    if (isFav(name)) toggleFav(name); return ok;
+}
+bool WhiskerwaveProcessor::renameUserPreset(const juce::String& from, const juce::String& to)
+{
+    const auto d = userPresetDir(); const auto f = d.getChildFile(juce::File::createLegalFileName(from) + ".wwpreset"), g2 = d.getChildFile(juce::File::createLegalFileName(to) + ".wwpreset");
+    if (! f.existsAsFile() || g2.existsAsFile() || to.trim().isEmpty()) return false;
+    auto v = juce::JSON::parse(f.loadFileAsString()); if (auto* o = v.getDynamicObject()) o->setProperty("name", to);
+    if (! g2.replaceWithText(juce::JSON::toString(v, true))) return false; f.deleteFile();
+    const auto m = settings["meta"][juce::Identifier(from)]; if (m.isObject()) { if (auto* d2 = m.getDynamicObject()) for (auto& kv : d2->getProperties()) setMetaProp(to, kv.name, kv.value); if (auto* mm = settings["meta"].getDynamicObject()) { mm->removeProperty(from); saveSettings(); } }
+    if (isFav(from)) { toggleFav(from); toggleFav(to); } if (patchName == from) { patchName = to; patchChanged.sendChangeMessage(); } return true;
+}
+juce::String WhiskerwaveProcessor::freshUserName(const juce::String& base) const
+{
+    auto taken = [&](const juce::String& n) { return userPresetDir().getChildFile(juce::File::createLegalFileName(n) + ".wwpreset").existsAsFile(); };
+    juce::String n = base; for (int i = 2; taken(n); ++i) n = base + " " + juce::String(i); return n;
+}
 
 juce::AudioProcessorEditor* WhiskerwaveProcessor::createEditor() { return new WhiskerwaveEditor(*this); }
 void WhiskerwaveProcessor::getStateInformation(juce::MemoryBlock& d)

@@ -67,6 +67,13 @@ public:
     // ---- settings shared by every instance: favourites, colour theme, info bubbles, window size
     juce::var settings; void loadSettings(); void saveSettings();
     bool isFav(const juce::String& name) const; void toggleFav(const juce::String& name);
+    // ---- preset library: factory and own presets with type, genre, tags, rating and notes (kept in settings.json by name, like the web mockup)
+    struct PresetRow { juce::String name, type, genre, note; juce::StringArray tags; int rating = 0; bool fav = false, start = false, user = false; int idx = -1; juce::File file; juce::int64 added = 0; };
+    std::vector<PresetRow> allPresets() const;
+    void setMetaProp(const juce::String& name, const juce::Identifier& key, const juce::var& v);
+    bool deleteUserPreset(const juce::String& name); bool renameUserPreset(const juce::String& from, const juce::String& to);
+    juce::String freshUserName(const juce::String& base) const;
+    juce::StringArray recent; // names of presets loaded in this session, newest first
     juce::String theme() const { return settings.getProperty("theme", "b").toString(); } void setSetting(const juce::Identifier& k, const juce::var& v);
     bool tipsOn() const { return (bool) settings.getProperty("tips", true); }
     bool qwertyOn() const { return (bool) settings.getProperty("qwerty", true); } // computer keys play notes while the window has focus
