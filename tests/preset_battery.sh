@@ -11,3 +11,6 @@ while [ $i -lt $n ]; do
   [ "$res" = ok ] || fail=1; echo "$res  $i $name  js[$a] c++[$b]"; i=$((i+1))
 done
 [ $fail = 0 ] && echo "ALL PRESETS OK" || echo "SOME PRESETS DIFFER"
+# Matrix routes to mixer and master values (level, pan, sends, master), C++ against JS
+for i in 0 1 2 3; do a=$(node tools/preset_parity_js.js "$JS" tests/mix_routes.json $i /tmp/preset_flat.txt | tail -1); b=$(/tmp/preset_parity data/ww_tables.bin /tmp/preset_flat.txt)
+  res=$(echo "$a $b" | awk '{d=$2-$5; if(d<0)d=-d; if(d>1.5||$3>0||$6>0) print "DIFF"; else print "ok"}'); echo "$res  mix route $i  js[$a] c++[$b]"; done

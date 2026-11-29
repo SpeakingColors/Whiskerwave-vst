@@ -49,7 +49,7 @@ struct FxNode {
 
 struct FxRoute { int src; const FxNode* node; int pi; float amt; int uni; int curve; double sm; mutable double y = 0; mutable bool init = false; };
 struct ChainSet {
-  std::vector<NodeP> chains[7]; std::vector<const FxNode*> all; std::vector<FxRoute> routes; uint64_t gen = 0;
+  std::vector<NodeP> chains[7]; std::vector<const FxNode*> all; std::vector<FxRoute> routes, groutes; uint64_t gen = 0; // groutes: mixer and master targets (node null, pi = parameter index)
 };
 struct FxRouteDesc { int src; std::string id; std::string key; float amt; int uni; int curve = 0; double sm = 0; };
 
@@ -69,7 +69,7 @@ public:
   void publish(const std::vector<NodeP> chains[7], const std::vector<FxRouteDesc>& routes) {
     auto cs = std::make_unique<ChainSet>(); for (int c = 0; c < 7; c++) cs->chains[c] = chains[c];
     for (int c = 0; c < 7; c++) collect(cs->chains[c], cs->all);
-    for (const auto& r : routes) for (const FxNode* nd : cs->all) if (nd->id == r.id) { const FxSpec& sp = kFx[nd->type]; for (int i = 0; i < sp.np; i++) if (r.key == sp.ps[i].key) cs->routes.push_back({r.src, nd, i, r.amt, r.uni, r.curve, r.sm}); }
+    for (const auto& r : routes) { if (r.id == "#mix") { const int pi = pidx(r.key); if (pi >= 0) cs->groutes.push_back({r.src, nullptr, pi, r.amt, r.uni, r.curve, r.sm}); continue; } for (const FxNode* nd : cs->all) if (nd->id == r.id) { const FxSpec& sp = kFx[nd->type]; for (int i = 0; i < sp.np; i++) if (r.key == sp.ps[i].key) cs->routes.push_back({r.src, nd, i, r.amt, r.uni, r.curve, r.sm}); } }
     cs->gen = ++generation; ChainSet* raw = cs.get(); sets.push_back(std::move(cs)); pending.store(raw);
     // free snapshots the audio thread has moved past
     const uint64_t seen = adopted.load(); for (size_t i = 0; i < sets.size();) { if (sets[i]->gen < seen) sets.erase(sets.begin() + (long)i); else ++i; }
@@ -112,9 +112,11 @@ inline double FxHost::srcValue(int s) const {
   return 0;
 }
 inline void FxHost::applyMod() {
+  const double dt = eng.curM / eng.S.sr;
+  eng.gmN = 0; for (const FxRoute& r : cur->groutes) { const double v = mshapeV(r.uni, r.curve, r.sm, srcValue(r.src), r.y, r.init, dt) * r.amt; int j = 0; while (j < eng.gmN && eng.gmK[j] != r.pi) ++j; if (j == eng.gmN) { if (eng.gmN >= 64) continue; eng.gmK[j] = r.pi; eng.gmV[j] = 0; ++eng.gmN; } eng.gmV[j] += v; }
   if (cur->routes.empty()) { return; }
   for (const FxNode* n : cur->all) for (int i = 0; i < kMaxFxParams; i++) n->st->m[i] = 0.f;
-  const double dt = eng.curM / eng.S.sr; for (const FxRoute& r : cur->routes) { double v = mshapeV(r.uni, r.curve, r.sm, srcValue(r.src), r.y, r.init, dt); r.node->st->m[r.pi] += (float)(v * r.amt); }
+  for (const FxRoute& r : cur->routes) { double v = mshapeV(r.uni, r.curve, r.sm, srcValue(r.src), r.y, r.init, dt); r.node->st->m[r.pi] += (float)(v * r.amt); }
 }
 inline void FxHost::runList(const std::vector<NodeP>& list, float* L, float* R, int n, int depth) {
   if (depth > 7) return;

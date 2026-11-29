@@ -2759,7 +2759,7 @@ G.defaultChains=()=>({t0:[],t1:[],t2:[],t3:[],x1:[G.newNode('verb',{mix:1})],x2:
 G.FXCATS=['Dynamics','Tone','Filter','Voice','Distort','Modulation','Time','Space','Tools','Routing'];
 
 /* ================= Engine ================= */
-const TNAMES=['t0','t1','t2','t3'];
+const TNAMES=['t0','t1','t2','t3'];const GMODKEY=/^(bus\.[a-z0-9]+\.(vol|pan|s1|s2)|master)$/; // mixer and master targets of the matrix
 class Engine{
   constructor(sr){
     this.sr=sr;this.pv={};this.bn={};for(const k in PR){this.pv[k]=PR[k].d;this.bn[k]=toN(k,PR[k].d);}
@@ -2788,7 +2788,7 @@ class Engine{
   setTable(o,name,sw,sk){const t=G.makeTable(name,32);if(!t)return;t.build(sw||0,sk||0);this.tab[o]=t;}
   setFrames(o,name,frames,sw,sk){const fr=frames.map(f=>f instanceof Float32Array?f:Float32Array.from(f));const t=new WT(name,'User',fr);t.build(sw||0,sk||0);this.tab[o]=t;}
   setSlots(s){this.slots=(s||[]).filter(x=>x&&!x.b); // bypassed routes are ignored
-   this.fxSlots=[];for(const x of this.slots){if(x&&x.d&&x.d.slice(0,3)==='fx:'){const q=x.d.split(':');this.fxSlots.push({s:x,id:q[1],key:q[2]});}}}
+   this.fxSlots=[];this.gSlots=[];for(const x of this.slots){if(x&&x.d&&!x.b&&x.d.slice(0,3)==='fx:'){const q=x.d.split(':');this.fxSlots.push({s:x,id:q[1],key:q[2]});}else if(x&&x.d&&!x.b&&GMODKEY.test(x.d))this.gSlots.push(x);}}
   setChains(c){this.chains=Object.assign({t0:[],t1:[],t2:[],t3:[],x1:[],x2:[],mst:[]},c);
     const map={};const walk=list=>{for(const nd of list){map[nd.id]=nd;if(nd.bands)for(const b of nd.bands)walk(b);}};
     for(const k in this.chains)walk(this.chains[k]);this.nodeById=map;
@@ -2812,13 +2812,19 @@ class Engine{
   applyFxMod(dt){dt=dt||128/this.sr;
     for(const id in this.nodeById){const m=this.nodeById[id].m;if(m)for(const k in m)m[k]=0;}
     for(const f of this.fxSlots){const nd=this.nodeById[f.id];if(!nd||!FXDEF[nd.type]||!FXDEF[nd.type].ps[f.key])continue;
-      const s=f.s;let v=0;
-      switch(s.s){case 'l1':case 'l2':case 'l3':case 'l4':v=this.gl[+s.s[1]-1];break;
-        case 'm1':case 'm2':case 'm3':case 'm4':case 'm5':case 'm6':case 'm7':case 'm8':v=this.pv[s.s];break;case 'wheel':v=this.wheel;break;case 'bend':v=this.bend;break;case 'at':v=this.at;break;
-        case 'vel':v=this.lastVel;break;case 'key':v=this.lastKey;break;case 'rnd':v=this.lastRnd;break;
-        case 'e1':case 'e2':case 'e3':case 'e4':case 'e5':case 'e6':case 'e7':case 'e8':case 'e9':case 'e10':case 'e11':case 'e12':case 'e13':case 'e14':case 'e15':case 'e16':{let mx=0;for(const vo of this.voices)if(vo.active&&vo.sv[s.s]>mx)mx=vo.sv[s.s];v=mx;break;}}
+      const s=f.s;let v=this.gsrc(s.s);
       v=G.mshape(s,v,this.fxsm||(this.fxsm=[]),this.fxSlots.indexOf(f),dt);
-      nd.m=nd.m||{};nd.m[f.key]=(nd.m[f.key]||0)+v*s.a;}}
+      nd.m=nd.m||{};nd.m[f.key]=(nd.m[f.key]||0)+v*s.a;}
+    /* mixer and master routes: pan, level and sends of every track and bus can be modulated too (same sources as the FX routes) */
+    const gm=this.gm||(this.gm={});for(const k in gm)delete gm[k];this.gSlots=this.gSlots||[];
+    for(let i=0;i<this.gSlots.length;i++){const s=this.gSlots[i];const v=G.mshape(s,this.gsrc(s.s),this.gsm||(this.gsm=[]),i,dt);gm[s.d]=(gm[s.d]||0)+v*s.a;}}
+  gsrc(id){let v=0;
+      switch(id){case 'l1':case 'l2':case 'l3':case 'l4':v=this.gl[+id[1]-1];break;
+        case 'm1':case 'm2':case 'm3':case 'm4':case 'm5':case 'm6':case 'm7':case 'm8':v=this.pv[id];break;case 'wheel':v=this.wheel;break;case 'bend':v=this.bend;break;case 'at':v=this.at;break;
+        case 'vel':v=this.lastVel;break;case 'key':v=this.lastKey;break;case 'rnd':v=this.lastRnd;break;
+        case 'e1':case 'e2':case 'e3':case 'e4':case 'e5':case 'e6':case 'e7':case 'e8':case 'e9':case 'e10':case 'e11':case 'e12':case 'e13':case 'e14':case 'e15':case 'e16':{let mx=0;for(const vo of this.voices)if(vo.active&&vo.sv[id]>mx)mx=vo.sv[id];v=mx;break;}}
+      return v;}
+  gv(k){const a=this.gm&&this.gm[k];return a===undefined?this.pv[k]:fromN(k,this.bn[k]+a);} // a mixer or master value with its modulation
   /* ---- notes, voices, arp ---- */
   alloc(poly){const vs=this.voices;let live=0;for(const v of vs)if(v.active&&!v.kfd)live++;
     const free=()=>{for(const v of vs)if(!v.active)return v;return null;};
@@ -2891,8 +2897,8 @@ class Engine{
       const me=this.meter[name];me.l=Math.max(me.l*.92,pl);me.r=Math.max(me.r*.92,pr);};
     for(let t=0;t<4;t++){const tk=this.tk[t],nm=TNAMES[t],P='bus.'+nm+'.';
       this.runChain(this.chains[nm],tk.l,tk.r,m,0);
-      const s1=pv[P+'s1'],s2=pv[P+'s2'];
-      const v=pv[P+'vol'],pn=pv[P+'pan'],tv=v<=-59.9?0:dbv(v),tl=tv*Math.cos((pn*.5+.5)*PI/2)*1.414,tr=tv*Math.sin((pn*.5+.5)*PI/2)*1.414;
+      const s1=this.gv(P+'s1'),s2=this.gv(P+'s2');
+      const v=this.gv(P+'vol'),pn=this.gv(P+'pan'),tv=v<=-59.9?0:dbv(v),tl=tv*Math.cos((pn*.5+.5)*PI/2)*1.414,tr=tv*Math.sin((pn*.5+.5)*PI/2)*1.414;
       const [pl,pr]=this.swap(nm,tl,tr);
       let dest=pv[P+'dest'];let target=null;if(dest>=3){const tt=dest-2;if(tt>t)target=this.tk[tt];else dest=0;}
       const a1=this.aux[0],a2=this.aux[1];
@@ -2902,16 +2908,16 @@ class Engine{
       peak(nm,tk.l,tk.r);}
     for(let x=0;x<2;x++){const a=this.aux[x],nm='x'+(x+1),P='bus.'+nm+'.';
       this.runChain(this.chains[nm],a.l,a.r,m,0);
-      const v=pv[P+'vol'],pn=pv[P+'pan'],tv=v<=-59.9?0:dbv(v),tl=tv*Math.cos((pn*.5+.5)*PI/2)*1.414,tr=tv*Math.sin((pn*.5+.5)*PI/2)*1.414;
+      const v=this.gv(P+'vol'),pn=this.gv(P+'pan'),tv=v<=-59.9?0:dbv(v),tl=tv*Math.cos((pn*.5+.5)*PI/2)*1.414,tr=tv*Math.sin((pn*.5+.5)*PI/2)*1.414;
       const [pl,pr]=this.swap(nm,tl,tr);
       const xd=x===0?pv['bus.x1.dest']:(pv['bus.x2.dest']===1?2:0);
       for(let i=0;i<m;i++){const w=(i+1)/m,l=a.l[i]*(pl+(tl-pl)*w),r=a.r[i]*(pr+(tr-pr)*w);a.l[i]=l;a.r[i]=r;if(xd===1){this.aux[1].l[i]+=l;this.aux[1].r[i]+=r;}else if(xd===2){mt.l[i]+=l;mt.r[i]+=r;}else{this.fxo.l[i]+=l;this.fxo.r[i]+=r;}}
       peak(nm,a.l,a.r);}
-    {const fo=this.fxo,v=pv['bus.fx.vol'],pn=pv['bus.fx.pan'],tv=v<=-59.9?0:dbv(v),tl=tv*Math.cos((pn*.5+.5)*PI/2)*1.414,tr=tv*Math.sin((pn*.5+.5)*PI/2)*1.414;const [pl,pr]=this.swap('fx',tl,tr);
+    {const fo=this.fxo,v=this.gv('bus.fx.vol'),pn=this.gv('bus.fx.pan'),tv=v<=-59.9?0:dbv(v),tl=tv*Math.cos((pn*.5+.5)*PI/2)*1.414,tr=tv*Math.sin((pn*.5+.5)*PI/2)*1.414;const [pl,pr]=this.swap('fx',tl,tr);
       for(let i=0;i<m;i++){const w=(i+1)/m,l=fo.l[i]*(pl+(tl-pl)*w),r=fo.r[i]*(pr+(tr-pr)*w);fo.l[i]=l;fo.r[i]=r;mt.l[i]+=l;mt.r[i]+=r;}
       peak('fx',fo.l,fo.r);}
     this.runChain(this.chains.mst,mt.l,mt.r,m,0);
-    {const v=pv['bus.mst.vol']+pv.master,pn=pv['bus.mst.pan'],tv=v<=-59.9?0:dbv(v),tl=tv*Math.cos((pn*.5+.5)*PI/2)*1.414,tr=tv*Math.sin((pn*.5+.5)*PI/2)*1.414;
+    {const v=this.gv('bus.mst.vol')+this.gv('master'),pn=this.gv('bus.mst.pan'),tv=v<=-59.9?0:dbv(v),tl=tv*Math.cos((pn*.5+.5)*PI/2)*1.414,tr=tv*Math.sin((pn*.5+.5)*PI/2)*1.414;
       const [pl,pr]=this.swap('mst',tl,tr);
       const lim=pv.lim,ce=dbv(pv.ceil);
       for(let i=0;i<m;i++){const w=(i+1)/m;let l=mt.l[i]*(pl+(tl-pl)*w),r=mt.r[i]*(pr+(tr-pr)*w);

@@ -1,4 +1,5 @@
 #include "PluginProcessor.h"
+#include <regex>
 #include "PluginEditor.h"
 #include "WhiskerBinary.h"
 
@@ -183,6 +184,8 @@ void WhiskerwaveProcessor::commitSlots()
 void WhiskerwaveProcessor::commitChains()
 {
     std::vector<FxRouteDesc> routes;
+    static const std::regex gk("^(bus\\.[a-z0-9]+\\.(vol|pan|s1|s2)|master)$"); // mixer and master targets go to the FX host, which evaluates them once per block
+    for (auto& s : slots) if (!s.b && std::regex_match(s.d.toStdString(), gk)) { const int src = srcIndex(s.s); if (src >= 0) routes.push_back({src, "#mix", s.d.toStdString(), (float) s.a, s.u, s.c, s.sm}); }
     for (auto& s : slots) if (!s.b && s.d.startsWith("fx:")) { const int src = srcIndex(s.s); if (src < 0) continue; const auto rest = s.d.substring(3); routes.push_back({src, rest.upToFirstOccurrenceOf(":", false, false).toStdString(), rest.fromFirstOccurrenceOf(":", false, false).toStdString(), (float) s.a, s.u, s.c, s.sm}); }
     fx->publish(chains, routes);
 }

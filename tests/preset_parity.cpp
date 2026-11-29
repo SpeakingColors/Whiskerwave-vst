@@ -20,8 +20,9 @@ int main(int argc, char** argv) {
     if (tag == "P") { std::string k; double v; ss >> k >> v; const int i = pidx(k); if (i < 0) { std::printf("bad key %s\n", k.c_str()); return 2; } e.setParam(i, v); }
     else if (tag == "T") { int o, t; ss >> o >> t; tabs[o] = t; }
     else if (tag == "S") { std::string s, d; double a; int u; ss >> s >> d >> a >> u; int si = -1; for (int i = 0; i < kNumSrc; i++) if (s == SRC[i]) si = i;
-      if (d.rfind("fx:", 0) == 0) { const auto rest = d.substr(3); const auto c = rest.find(':'); routes.push_back({si, rest.substr(0, c), rest.substr(c + 1), (float)a, u != 0}); }
-      else { Slot q; q.src = si; q.dst = pidx(d); q.amt = a; q.uni = u != 0; e.S.slots[e.S.nSlots++] = q; } }
+      if (d == "master" || (d.rfind("bus.", 0) == 0 && (d.find(".vol") != std::string::npos || d.find(".pan") != std::string::npos || d.find(".s1") != std::string::npos || d.find(".s2") != std::string::npos))) routes.push_back({si, "#mix", d, (float)a, u});
+      else if (d.rfind("fx:", 0) == 0) { const auto rest = d.substr(3); const auto c = rest.find(':'); routes.push_back({si, rest.substr(0, c), rest.substr(c + 1), (float)a, u}); }
+      else { Slot q; q.src = si; q.dst = pidx(d); q.amt = a; q.uni = u; e.S.slots[e.S.nSlots++] = q; } }
     else if (tag == "N") { std::string where, type, id, ps; int on, nb; ss >> where >> type >> id >> on >> nb; std::getline(ss, ps); if (!ps.empty() && ps[0] == ' ') ps = ps.substr(1);
       const int t = fxTypeByName(type); if (t < 0) { std::printf("bad fx %s\n", type.c_str()); return 2; }
       auto n = std::make_shared<FxNode>(*host.newNode(t, id.c_str())); n->st->on = on != 0; n->st->nb = nb; const FxSpec& sp = kFx[t];

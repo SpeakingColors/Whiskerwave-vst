@@ -37,6 +37,8 @@ public:
   void setSampleRate(double sr) { S.sr = sr; for (auto& v : vs()) v->ks = 1 - std::exp(-1 / (sr * .00035)); mlim = std::make_unique<LookLim>(sr); }
   const Idx& I() const { return idx(); }
   double pv(int k) const { return S.pv[k]; }
+  int gmN = 0, gmK[64] = {}; double gmV[64] = {}; // matrix modulation of mixer and master values, set each block by the FX host
+  double pvm(int k) const { for (int j = 0; j < gmN; j++) if (gmK[j] == k) return fromNorm(k, S.bn[k] + gmV[j]); return S.pv[k]; }
   void setParam(int k, double v) { S.setParam(k, v); }
   void setSmooth(int k, double v) {
     const ParamSpec& p = kParams[k];
@@ -152,10 +154,10 @@ public:
     const Idx& ix = I();
     std::fill(mst.l, mst.l + m, 0.f); std::fill(mst.r, mst.r + m, 0.f); std::fill(fxo.l, fxo.l + m, 0.f); std::fill(fxo.r, fxo.r + m, 0.f);
     for (auto& a : aux) { std::fill(a.l, a.l + m, 0.f); std::fill(a.r, a.r + m, 0.f); }
-    auto gains = [&](int vi, int pi, double& tl, double& tr) { const double v = pv(vi), pn = pv(pi), tv = v <= -59.9 ? 0 : dbv(v); tl = tv * std::cos((pn * .5 + .5) * kPi / 2) * 1.414; tr = tv * std::sin((pn * .5 + .5) * kPi / 2) * 1.414; };
+    auto gains = [&](int vi, int pi, double& tl, double& tr) { const double v = pvm(vi), pn = pvm(pi), tv = v <= -59.9 ? 0 : dbv(v); tl = tv * std::cos((pn * .5 + .5) * kPi / 2) * 1.414; tr = tv * std::sin((pn * .5 + .5) * kPi / 2) * 1.414; };
     for (int t = 0; t < 4; t++) {
       Track& tk = S.tk[t]; runChain(t, tk.l, tk.r, m);
-      const double s1 = pv(ix.busS1[t]), s2 = pv(ix.busS2[t]); double tl, tr, pl, pr; gains(ix.busVol[t], ix.busPan[t], tl, tr); swapG(t, tl, tr, pl, pr);
+      const double s1 = pvm(ix.busS1[t]), s2 = pvm(ix.busS2[t]); double tl, tr, pl, pr; gains(ix.busVol[t], ix.busPan[t], tl, tr); swapG(t, tl, tr, pl, pr);
       int dest = (int)pv(ix.busDest[t]); Track* target = nullptr; if (dest >= 3) { const int tt = dest - 2; if (tt > t) target = &S.tk[tt]; else dest = 0; }
       Track& a1 = aux[0]; Track& a2 = aux[1];
       for (int i = 0; i < m; i++) {
@@ -176,7 +178,7 @@ public:
       for (int i = 0; i < m; i++) { const double w = (i + 1.0) / m, l = fxo.l[i] * (pl + (tl - pl) * w), r = fxo.r[i] * (pr + (tr - pr) * w); fxo.l[i] = (float)l; fxo.r[i] = (float)r; mst.l[i] += (float)l; mst.r[i] += (float)r; }
       peak(6, fxo.l, fxo.r, m); }
     runChain(6, mst.l, mst.r, m);
-    { static const int mv = pidx("bus.mst.vol"), mp = pidx("bus.mst.pan"); double tv = pv(mv) + pv(ix.master), pn = pv(mp); tv = tv <= -59.9 ? 0 : dbv(tv);
+    { static const int mv = pidx("bus.mst.vol"), mp = pidx("bus.mst.pan"); double tv = pvm(mv) + pvm(ix.master), pn = pvm(mp); tv = tv <= -59.9 ? 0 : dbv(tv);
       const double tl = tv * std::cos((pn * .5 + .5) * kPi / 2) * 1.414, tr = tv * std::sin((pn * .5 + .5) * kPi / 2) * 1.414; double pl, pr; swapG(7, tl, tr, pl, pr);
       const bool lim = pv(ix.lim) != 0; const double ce = dbv(pv(ix.ceil));
       for (int i = 0; i < m; i++) { const double w = (i + 1.0) / m; double l = mst.l[i] * (pl + (tl - pl) * w), r = mst.r[i] * (pr + (tr - pr) * w); if (!(l > -40 && l < 40)) l = 0; if (!(r > -40 && r < 40)) r = 0; mst.l[i] = (float)l; mst.r[i] = (float)r; }

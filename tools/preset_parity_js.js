@@ -7,7 +7,7 @@ for (const o of 'abcdef') { pv[o + '.anl'] = 0; pv[o + '.rnd'] = 0; } pv['s.sph'
 for (const k in pv) e.setParam(k, pv[k]);
 let flat = ''; for (const k in pv) flat += `P ${k} ${pv[k]}\n`;
 'abcdef'.split('').forEach((o, i) => { e.setTable(i, P.tabs[o], pv[o + '.sw'], pv[o + '.sk']); flat += `T ${i} ${TN.indexOf(P.tabs[o])}\n`; });
-for (const s of P.slots) flat += `S ${s.s} ${s.d} ${s.a} ${s.u ? 1 : 0}\n`;
+for (const s of P.slots) flat += `S ${s.s} ${s.d} ${s.a} ${s.u | 0}\n`;
 const walk = (l, where) => { for (const n of l) { flat += `N ${where} ${n.type} ${n.id} ${n.on ? 1 : 0} ${n.n || 3} ${Object.keys(n.p).map(k => k + '=' + n.p[k]).join(',')}\n`; if (n.bands) n.bands.forEach((b, j) => walk(b, n.id + ':' + j)); } };
 for (const b of ['t0', 't1', 't2', 't3', 'x1', 'x2', 'mst']) walk(P.chains[b] || [], b);
 fs.writeFileSync(process.argv[5], flat);
