@@ -447,6 +447,7 @@ const LISTS={
  travel:['Off','Loop','Once','Ping-pong'],
  flm:['Together','Opposite','Half'],
  frn:['Retrig','Free'],
+ vin:['Off','8-bit','Stepped','Lo-fi'],
  lmode:['Retrigger','Free (global)','Envelope (once)'],
  sync:['Hz','1/1','1/2','1/4','1/8','1/16','1/32','1/4T','1/8T','1/16T','1/4.','1/8.','1/16.'],
  vmode:['Poly','Mono','Legato'],stki:['Unison','Octave up','Fifth','Octave and fifth','Octave down','Octaves up (1, 2, 3)','Fifths and octaves','Octave down and up','Power (fifth, sub)','Fourths and octaves','Wide octaves'],
@@ -505,6 +506,7 @@ for(const o of ['a','b','c','d','e','f']){
   def(o+'.anl','Analog',0,1,0,{tip:'Analog life for this oscillator. Each voice and unison voice gets a tiny fixed pitch offset plus a slow drift, like a real analog poly; filter cutoff and envelope times of the voice get a small spread too (the highest Analog of the playing oscillators sets that part). Chords and unison breathe and sound wider and warmer. At 100%: about 5 cents fixed, 3 cents drift, 3% cutoff, 5% envelope times. 0% is exact and digital.'});
   def(o+'.mm','Mod type',0,3,0,{k:'list',list:'mmode',tip:'How another sound source modulates this oscillator. FM bends its pitch at audio rate (bells, growls, metal). AM changes its level (tremolo to buzz). Ring mod multiplies the two (clangy, robotic). Pick who does it in the menu on the right, and how much with Mod amt.'});
   def(o+'.ms','Mod from',0,7,o==='a'?1:0,{k:'list',list:'msrc',tip:'Which source does the modulating: any of the six oscillators, the sub or the noise. The source does not need to be heard: turn its Level down and it still modulates.'});
+  def(o+'.vin','Vintage',0,3,0,{k:'list',list:'vin',tip:'Old wavetable synth modes: 8-bit rounds the wave to 8 bits and steps from frame to frame (no smooth morph), Stepped only steps the frames, Lo-fi adds a coarse 128 point wave for extra grit. Off is the clean modern sound.'});
   def(o+'.frn','Phase mode',0,1,0,{k:'list',list:'frn',tip:'Retrig: every note starts the wave at the Phase knob (plus Rand), so the attack is the same each time. Free: the oscillator keeps running between notes and a new note starts wherever it is, like an analog synth.'});
   def(o+'.tr','Travel',0,3,0,{k:'list',list:'travel',tip:'Wave travel: the wavetable position moves by itself with each note. Loop wraps around the table, Once runs from Wave Pos to the end and stays there, Ping-pong goes to the end and back. Off: the position only moves with the knob and modulation.'});
   def(o+'.trr','Travel rate',.01,20,.5,{k:'exp',u:' Hz',tip:'Speed of the wave travel (when Travel sync is Hz): 0.5 Hz crosses the table in 2 seconds.'});
@@ -1332,7 +1334,7 @@ class Voice{
       for(let u=0;u<nU;u++){g[u]*=gg[u]*nrm;gr[u]*=gg[u]*nrm;}
       const pc=this.pcache||(this.pcache=[{},{},{},{},{},{}]);const c=pc[o];
       c.posP=c.pos;c.w1aP=c.w1a;c.w2aP=c.w2a;c.maP=c.ma;c.fbP=c.fb;c.lvlP=c.lvl;
-      c.pos=R(k+'.pos');{const tr=pv[k+'.tr']|0;if(tr>0){const tp=this.trp||(this.trp=new Float64Array(6)),ts=pv[k+'.trs']|0,rate=ts>0?pv.bpm/60/SYNCDIV[ts]:R(k+'.trr');tp[o]+=rate*dt; // wave travel: the position moves by itself
+      c.vin=pv[k+'.vin']|0;c.pos=R(k+'.pos');{const tr=pv[k+'.tr']|0;if(tr>0){const tp=this.trp||(this.trp=new Float64Array(6)),ts=pv[k+'.trs']|0,rate=ts>0?pv.bpm/60/SYNCDIV[ts]:R(k+'.trr');tp[o]+=rate*dt; // wave travel: the position moves by itself
         const q=tp[o],u=tr===1?q-Math.floor(q):tr===2?Math.min(1,q):(q%2<1?q%2:2-q%2);c.pos=tr===1?(c.pos+u)%1:c.pos+u*(1-c.pos);}}c.w1=pv[k+'.w1'];c.w1a=R(k+'.w1a');c.w2=pv[k+'.w2'];c.w2a=R(k+'.w2a');c.lvl=R(k+'.lvl');
       c.ckl=pv[k+'.ckl'];c.ckk=1-Math.exp(-TAU*pv[k+'.ckt']/E.sr);c.ckhk=1-Math.exp(-TAU*(pv[k+'.ckh']||20)/E.sr);c.mm=pv[k+'.mm'];c.ms=pv[k+'.ms'];c.ma=R(k+'.ma');c.fb=R(k+'.fb');c.eng=eng;c.os=eng===0&&((c.w1>0&&c.w1a>0)||(c.w2>0&&c.w2a>0)||(c.mm>0&&c.ma>0)||c.fb>0);c.fmax=this.inc[o][0]*E.sr;
       if(c.posP===undefined||this.pfresh){c.posP=c.pos;c.w1aP=c.w1a;c.w2aP=c.w2a;c.maP=c.ma;c.fbP=c.fb;c.lvlP=c.lvl;}
@@ -1384,9 +1386,11 @@ class Voice{
     const lv=T.lv;if(!lv)return 0;
     const maxH=Math.max(1,Math.floor(this.E.sr*.5/c.fmax));let m=0;if(maxH<1024)m=Math.min(10,Math.ceil(Math.log2(1024/maxH)));
     const fr=lv[m],fi=(c.pi!==undefined?c.pi:c.pos)*(T.nf-1),f0=Math.min(T.nf-1,fi|0),f1=Math.min(T.nf-1,f0+1),ff=fi-f0;
-    const idx=p*2048,i0=idx|0,fq=idx-i0;
+    const idx=p*2048;let i0=idx|0,fq=idx-i0;const vn=c.vin|0;
+    if(vn===3){i0=(i0>>4)<<4;fq=0;} // Lo-fi: a coarse 128 point wave, no smoothing between points
     const A=fr[f0],B=fr[f1];
-    const a=A[i0]+(A[i0+1]-A[i0])*fq,b=B[i0]+(B[i0+1]-B[i0])*fq;return a+(b-a)*ff;}
+    const a=A[i0]+(A[i0+1]-A[i0])*fq,b=B[i0]+(B[i0+1]-B[i0])*fq;let y=vn?a:a+(b-a)*ff; // Vintage modes step from frame to frame like the old wavetable synths
+    if(vn===1||vn===3)y=Math.round(y*127)/127;return y;}
   render(n){this.pfresh=false;if(this.kfd&&this.kf<=0){this.kill();return;}
     const E=this.E,pv=E.pv,sr=E.sr,pcs=this.pcs,R=this.R;
     const velg=(1-pv.vel)+pv.vel*this.vel;
@@ -3972,7 +3976,7 @@ function oscPanel(o){const k='abcdef'[o],p=k+'.';
   const semiStep=d=>h('button',{class:'btn sm stp',text:d<0?'<':'>','data-tip':(d<0?'Down':'Up')+' one octave (12 semitones). Tip: hold Ctrl, Cmd or Alt while dragging or scrolling the Semi knob to do the same.',onclick:()=>{const sp=specOf(p+'semi');setV(p+'semi',clamp(S.p[p+'semi']+12*d,sp.min,sp.max));}});
   const pitchSG=h('div',{class:'sg',style:'width:172px'},[h('div',{class:'sgh'},[h('span',{class:'cap gc',text:'Pitch'})]),h('div',{class:'row',style:'gap:0;align-items:flex-start'},[h('span',{style:'margin-top:10px'},[semiStep(-1)]),knob(p+'semi',{sm:true,label:'Semi',coarse:true}),h('span',{style:'margin-top:10px'},[semiStep(1)]),kn(['fine','Fine']),kn(['pit','Pitch'])])]);
   const pn=panel(null,[
-    h('div',{class:'row',style:'align-items:center'},[oscPower(p+'on'),h('h3',{text:'OSC',style:'margin:0;font-size:14px'}),oscSwitch(o%3),engSel,h('span',{class:'sp'}),h('span',{class:'cap',text:'To'}),sel(p+'rt')]),
+    h('div',{class:'row',style:'align-items:center'},[oscPower(p+'on'),h('h3',{text:'OSC',style:'margin:0;font-size:14px'}),oscSwitch(o%3),engSel,h('span',{class:'sp'}),h('span',{class:'cap',text:'Vintage'}),(()=>{const e=sel(p+'vin');e.style.width='62px';e.classList.add('vinsel');return e;})(),h('span',{class:'cap',text:'To'}),sel(p+'rt')]),
     disp,
     h('div',{class:'row',style:'gap:0;align-items:flex-start'},[h('div',{class:'col',style:'gap:0'},[wtRow,smpRow]),C1(p+'mm',62,'ma','Mod amt'),C1(p+'ms',66,'fb','Fdbk',{prefix:'by '})]),
     h('div',{class:'sgrow'},[SG(['Unison',selStep(p+'us',58)],[['uv','Voices'],['ud','Detune'],['ub','Blend'],['usp','Spread']],4,'',42),

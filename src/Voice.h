@@ -81,7 +81,7 @@ struct NzState { double a = 0, b = 0, c = 0, pw = 0, pd = 0, sh = 0, cnt = 0, gp
 struct Grain { double pos, age, len, pan, rate; };
 struct OscCache {
   bool init = false; double pos = 0, posP = 0, w1a = 0, w1aP = 0, w2a = 0, w2aP = 0, ma = 0, maP = 0, fb = 0, fbP = 0, lvl = 0, lvlP = 0;
-  double ckl = 0, ckk = 1, ckhk = 0; int w1 = 0, w2 = 0, mm = 0, ms = 0, eng = 0, loop = 0; bool os = false, jp = false; int mip = 0; double fmax = 0, jg = 0, gp = 0, gs = 0, gd = 0, gj = 0, root = 60, pr = 1;
+  int vin = 0; double ckl = 0, ckk = 1, ckhk = 0; int w1 = 0, w2 = 0, mm = 0, ms = 0, eng = 0, loop = 0; bool os = false, jp = false; int mip = 0; double fmax = 0, jg = 0, gp = 0, gs = 0, gd = 0, gj = 0, root = 60, pr = 1;
   double pi = 0, a1i = 0, a2i = 0, mai = 0, fbi = 0, lvi = 0;
 };
 struct SubNzCache { double sl, nl, sf, sf2, sf3, th, spn, sph, spw, sfm, sdr, npn, nw, lpc, hpc, ntn, ng, tc, nd, nrp; };
@@ -162,9 +162,11 @@ public:
     const OscCache& c = pc[o]; const Table* T = E.tab[o]; if (!T) return 0;
     const int m = c.mip;
     const double fi = c.pi * (kTableFrames - 1); const int f0 = std::min(kTableFrames - 1, (int)fi), f1 = std::min(kTableFrames - 1, f0 + 1); const double ff = fi - f0;
-    const double ix = p * 2048; const int i0 = (int)ix; const double fq = ix - i0;
+    const double ix = p * 2048; int i0 = (int)ix; double fq = ix - i0; const int vn = c.vin;
+    if (vn == 3) { i0 = (i0 >> 4) << 4; fq = 0; } // Lo-fi: coarse 128 point wave
     const float* A = T->frame(m, f0); const float* B = T->frame(m, f1);
-    const double a = A[i0] + (A[i0 + 1] - A[i0]) * fq, b = B[i0] + (B[i0 + 1] - B[i0]) * fq; return a + (b - a) * ff;
+    const double a = A[i0] + (A[i0 + 1] - A[i0]) * fq, b = B[i0] + (B[i0 + 1] - B[i0]) * fq; double y = vn ? a : a + (b - a) * ff; // Vintage modes step from frame to frame
+    if (vn == 1 || vn == 3) y = std::round(y * 127) / 127; return y;
   }
   double nzGen(NzState& S, int nt, const SubNzCache& c, double sr) { return nzGenR(S, nt, c, sr, gRng); }
   static double nzGenR(NzState& S, int nt, const SubNzCache& c, double sr, Rng& R) { // R: the audio uses gRng, the noise display its own
@@ -290,7 +292,7 @@ inline bool Voice::control(int n) {
     for (int u = 0; u < nu; u++) { gl[o][u] *= gg[u] * nrm; gr[o][u] *= gg[u] * nrm; }
     OscCache& c = pc[o];
     c.posP = c.pos; c.w1aP = c.w1a; c.w2aP = c.w2a; c.maP = c.ma; c.fbP = c.fb; c.lvlP = c.lvl;
-    c.pos = R(x.pos);
+    c.vin = x.vin >= 0 ? (int)pv[x.vin] : 0; c.pos = R(x.pos);
     { const int tr = x.tr >= 0 ? (int)pv[x.tr] : 0; if (tr > 0) { const int ts = (int)pv[x.trs]; const double rate = ts > 0 ? pv[I.bpm] / 60 / kSyncDiv[ts] : R(x.trr); trp[o] += rate * dt; // wave travel
         const double q = trp[o], u = tr == 1 ? q - std::floor(q) : tr == 2 ? std::min(1.0, q) : (std::fmod(q, 2.0) < 1 ? std::fmod(q, 2.0) : 2 - std::fmod(q, 2.0)); c.pos = tr == 1 ? std::fmod(c.pos + u, 1.0) : c.pos + u * (1 - c.pos); } }
     c.w1 = (int)pv[x.w1]; c.w1a = R(x.w1a); c.w2 = (int)pv[x.w2]; c.w2a = R(x.w2a); c.lvl = R(x.lvl);

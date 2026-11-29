@@ -8,7 +8,7 @@ inline int pidx(const std::string& key) {
   static const std::unordered_map<std::string, int> m = [] { std::unordered_map<std::string, int> r; for (int i = 0; i < kNumParams; i++) r[kParams[i].key] = i; return r; }();
   auto it = m.find(key); return it == m.end() ? -1 : it->second;
 }
-struct OscIdx { int ck, ckl, ckt, ckh, tr, trr, trs, frn, on, eng, pos, w1, w1a, w2, w2a, sw, sk, oct, semi, fine, lvl, pan, ph, rnd, uv, ud, us, ub, usp, anl, mm, ms, ma, dv, dt, fb, rt, sroot, sloop, gp, gs, gd, gj, pit, ea, ed, es, er, env, eo; };
+struct OscIdx { int ck, ckl, ckt, ckh, tr, trr, trs, frn, vin, on, eng, pos, w1, w1a, w2, w2a, sw, sk, oct, semi, fine, lvl, pan, ph, rnd, uv, ud, us, ub, usp, anl, mm, ms, ma, dv, dt, fb, rt, sroot, sloop, gp, gs, gd, gj, pit, ea, ed, es, er, env, eo; };
 struct EnvIdx { int a, h, d, s, r, c, ca, mode, lr, lsy, lsh, rsh, lph, lsm, lfd, len, sync, loop, ls, le, slew, tb, em, lmd, ldl, elp; };
 struct LfoIdx { int shape, rate, sync, ph, fade, mode, sm, dly; };
 struct FiltIdx { int type, cut, res, drv, kt, env, es, mix, sh, dm, hpf, hps, lpf, lps; };
@@ -26,7 +26,7 @@ inline const Idx& idx() {
     for (int o = 0; o < 6; o++) {
       const std::string k = std::string(1, O[o]) + "."; OscIdx& x = r.osc[o];
       #define G(n) x.n = pidx(k + #n);
-      G(ckh) G(tr) G(trr) G(trs) G(frn) G(on) G(eng) G(pos) G(w1) G(w1a) G(w2) G(w2a) G(sw) G(sk) G(oct) G(semi) G(fine) G(lvl) G(pan) G(ph) G(rnd) G(uv) G(ud) G(us) G(ub) G(usp) G(anl) G(mm) G(ms) G(ma) G(dv) G(dt) G(fb) G(rt) G(sroot) G(sloop) G(gp) G(gs) G(gd) G(gj) G(pit) G(ea) G(ed) G(es) G(er) G(env) G(eo) G(ck) G(ckl) G(ckt)
+      G(ckh) G(tr) G(trr) G(trs) G(frn) G(vin) G(on) G(eng) G(pos) G(w1) G(w1a) G(w2) G(w2a) G(sw) G(sk) G(oct) G(semi) G(fine) G(lvl) G(pan) G(ph) G(rnd) G(uv) G(ud) G(us) G(ub) G(usp) G(anl) G(mm) G(ms) G(ma) G(dv) G(dt) G(fb) G(rt) G(sroot) G(sloop) G(gp) G(gs) G(gd) G(gj) G(pit) G(ea) G(ed) G(es) G(er) G(env) G(eo) G(ck) G(ckl) G(ckt)
       #undef G
     }
     for (int i = 0; i < 16; i++) {

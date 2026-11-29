@@ -182,6 +182,7 @@ inline const Text kTexts[] = {
   {-1, 1395.0f, 846.0f, 30.3f, 12.7f, "voices", 10.0f, 400, 0xffa9adb8, 0, 1, 0.8f, 1.00f, 0, 0, 0},
   {-1, 1399.1f, 858.7f, 22.2f, 12.7f, "of 32", 10.0f, 400, 0xffa9adb8, 0, 0, 0.8f, 1.00f, 0, 8, 0},
   {0, 47.5f, 111.4f, 21.0f, 17.9f, "OSC", 14.0f, 700, 0xfff4f5f7, 0, 0, 0.2f, 1.00f, 1, 0, 0},
+  {0, 283.1f, 114.0f, 35.6f, 12.7f, "Vintage", 10.0f, 400, 0xffa9adb8, 0, 1, 0.8f, 1.00f, 1, 0, 0},
   {0, 396.8f, 114.0f, 10.7f, 12.7f, "To", 10.0f, 400, 0xffa9adb8, 0, 1, 0.8f, 1.00f, 1, 0, 0},
   {0, 24.3f, 348.3f, 32.6f, 12.7f, "Unison", 10.0f, 600, 0xff02ebba, 0, 1, 0.8f, 1.00f, 1, 0, 0},
   {0, 202.7f, 348.3f, 32.8f, 12.7f, "Travel", 10.0f, 600, 0xff02ebba, 0, 1, 0.8f, 1.00f, 1, 0, 0},
@@ -192,6 +193,7 @@ inline const Text kTexts[] = {
   {0, 247.0f, 440.2f, 16.5f, 12.7f, "Atk", 10.0f, 600, 0xff02ebba, 0, 1, 0.8f, 1.00f, 1, 0, 0},
   {0, 386.3f, 440.2f, 17.3f, 12.7f, "Out", 10.0f, 600, 0xff02ebba, 0, 1, 0.8f, 1.00f, 1, 0, 0},
   {0, 524.6f, 111.4f, 21.0f, 17.9f, "OSC", 14.0f, 700, 0xfff4f5f7, 0, 0, 0.2f, 1.00f, 2, 0, 0},
+  {0, 760.2f, 114.0f, 35.6f, 12.7f, "Vintage", 10.0f, 400, 0xffa9adb8, 0, 1, 0.8f, 1.00f, 2, 0, 0},
   {0, 873.9f, 114.0f, 10.7f, 12.7f, "To", 10.0f, 400, 0xffa9adb8, 0, 1, 0.8f, 1.00f, 2, 0, 0},
   {0, 501.4f, 348.3f, 32.6f, 12.7f, "Unison", 10.0f, 600, 0xff02ebba, 0, 1, 0.8f, 1.00f, 2, 0, 0},
   {0, 679.8f, 348.3f, 32.8f, 12.7f, "Travel", 10.0f, 600, 0xff02ebba, 0, 1, 0.8f, 1.00f, 2, 0, 0},
@@ -202,6 +204,7 @@ inline const Text kTexts[] = {
   {0, 724.1f, 440.2f, 16.5f, 12.7f, "Atk", 10.0f, 600, 0xff02ebba, 0, 1, 0.8f, 1.00f, 2, 0, 0},
   {0, 863.4f, 440.2f, 17.3f, 12.7f, "Out", 10.0f, 600, 0xff02ebba, 0, 1, 0.8f, 1.00f, 2, 0, 0},
   {0, 1001.7f, 111.4f, 21.0f, 17.9f, "OSC", 14.0f, 700, 0xfff4f5f7, 0, 0, 0.2f, 1.00f, 3, 0, 0},
+  {0, 1237.3f, 114.0f, 35.6f, 12.7f, "Vintage", 10.0f, 400, 0xffa9adb8, 0, 1, 0.8f, 1.00f, 3, 0, 0},
   {0, 1351.0f, 114.0f, 10.7f, 12.7f, "To", 10.0f, 400, 0xffa9adb8, 0, 1, 0.8f, 1.00f, 3, 0, 0},
   {0, 978.5f, 348.3f, 32.6f, 12.7f, "Unison", 10.0f, 600, 0xff02ebba, 0, 1, 0.8f, 1.00f, 3, 0, 0},
   {0, 1156.9f, 348.3f, 32.8f, 12.7f, "Travel", 10.0f, 600, 0xff02ebba, 0, 1, 0.8f, 1.00f, 3, 0, 0},
@@ -475,6 +478,7 @@ inline const Ctl kCtls[] = {
   {0, 'P', "a.eng", 133.6f, 108.7f, 16.9f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Previous: Engine.", 1, -1, 0, 9.0f, 9.0f, 0},
   {0, 's', "a.eng", 151.5f, 108.7f, 67.6f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Wavetable plays a morphing wavetable. Sample plays a loaded sound across the keys. Granular plays grains from the loaded sound.", 1, 0, 0, 9.0f, 9.0f, 0},
   {0, 'P', "a.eng", 220.1f, 108.7f, 16.9f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Next: Engine.", 1, 1, 0, 9.0f, 9.0f, 0},
+  {0, 's', "a.vin", 325.0f, 108.7f, 65.4f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Old wavetable synth modes: 8-bit rounds the wave to 8 bits and steps from frame to frame (no smooth morph), Stepped only steps the frames, Lo-fi adds a coarse 128 point wave for extra grit. Off is the clean modern sound.", 1, 0, 0, 9.0f, 9.0f, 0},
   {0, 's', "a.rt", 413.8f, 108.7f, 55.9f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Send this oscillator to filter 1, filter 2, both or neither (dry).", 1, 0, 0, 9.0f, 9.0f, 0},
   {0, 'c', "", 20.1f, 137.2f, 443.3f, 109.8f, 0.0f, 0.0f, 0.0f, 0.0f, "", "", 1, 4, 0, 9.0f, 9.0f, 0},
   {0, 'T', "", 24.3f, 252.8f, 97.1f, 20.1f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Wavetable of this oscillator.", 1, 0, 0, 9.0f, 9.0f, 257},
@@ -530,6 +534,7 @@ inline const Ctl kCtls[] = {
   {0, 'P', "b.eng", 610.4f, 108.7f, 16.9f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Previous: Engine.", 2, -1, 0, 9.0f, 9.0f, 0},
   {0, 's', "b.eng", 628.3f, 108.7f, 67.6f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Wavetable plays a morphing wavetable. Sample plays a loaded sound across the keys. Granular plays grains from the loaded sound.", 2, 0, 0, 9.0f, 9.0f, 0},
   {0, 'P', "b.eng", 696.9f, 108.7f, 16.9f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Next: Engine.", 2, 1, 0, 9.0f, 9.0f, 0},
+  {0, 's', "b.vin", 802.1f, 108.7f, 65.4f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Old wavetable synth modes: 8-bit rounds the wave to 8 bits and steps from frame to frame (no smooth morph), Stepped only steps the frames, Lo-fi adds a coarse 128 point wave for extra grit. Off is the clean modern sound.", 2, 0, 0, 9.0f, 9.0f, 0},
   {0, 's', "b.rt", 890.9f, 108.7f, 55.9f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Send this oscillator to filter 1, filter 2, both or neither (dry).", 2, 0, 0, 9.0f, 9.0f, 0},
   {0, 'c', "", 497.2f, 137.2f, 443.3f, 109.8f, 0.0f, 0.0f, 0.0f, 0.0f, "", "", 2, 4, 0, 9.0f, 9.0f, 0},
   {0, 'T', "", 501.4f, 252.8f, 97.1f, 20.1f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Wavetable of this oscillator.", 2, 0, 0, 9.0f, 9.0f, 257},
@@ -585,6 +590,7 @@ inline const Ctl kCtls[] = {
   {0, 'P', "c.eng", 1087.2f, 108.7f, 16.9f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Previous: Engine.", 3, -1, 0, 9.0f, 9.0f, 0},
   {0, 's', "c.eng", 1105.1f, 108.7f, 67.6f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Wavetable plays a morphing wavetable. Sample plays a loaded sound across the keys. Granular plays grains from the loaded sound.", 3, 0, 0, 9.0f, 9.0f, 0},
   {0, 'P', "c.eng", 1173.7f, 108.7f, 16.9f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Next: Engine.", 3, 1, 0, 9.0f, 9.0f, 0},
+  {0, 's', "c.vin", 1279.2f, 108.7f, 65.4f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Old wavetable synth modes: 8-bit rounds the wave to 8 bits and steps from frame to frame (no smooth morph), Stepped only steps the frames, Lo-fi adds a coarse 128 point wave for extra grit. Off is the clean modern sound.", 3, 0, 0, 9.0f, 9.0f, 0},
   {0, 's', "c.rt", 1368.0f, 108.7f, 55.9f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Send this oscillator to filter 1, filter 2, both or neither (dry).", 3, 0, 0, 9.0f, 9.0f, 0},
   {0, 'c', "", 974.3f, 137.2f, 443.3f, 109.8f, 0.0f, 0.0f, 0.0f, 0.0f, "", "", 3, 4, 0, 9.0f, 9.0f, 0},
   {0, 'T', "", 978.5f, 252.8f, 97.1f, 20.1f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Wavetable of this oscillator.", 3, 0, 0, 9.0f, 9.0f, 257},
@@ -1044,5 +1050,5 @@ inline const Key kKeys[] = {
   {1218.9f, 893.0f, 32.9f, 109.8f, 0, 95},
   {1251.7f, 893.0f, 32.9f, 109.8f, 0, 96}
 };
-constexpr int kNumBoxes = 153, kNumTexts = 249, kNumCtls = 513, kNumCells = 49, kNumKeys = 61;
+constexpr int kNumBoxes = 153, kNumTexts = 252, kNumCtls = 516, kNumCells = 49, kNumKeys = 61;
 }
