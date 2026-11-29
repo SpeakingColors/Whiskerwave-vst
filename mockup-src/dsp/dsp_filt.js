@@ -11,7 +11,8 @@ const FT=[
  ['Phaser 4','Phase'],['Phaser 8','Phase'],['Phaser 12','Phase'],['Disperser','Phase'],
  ['Dual Peak','Creative'],['Dual Notch','Creative'],['Harmonic Bank','Creative'],['Odd Bank','Creative'],['DJ Filter','Creative'],
  ['Rate Crush','Creative'],['Fold LP','Creative'],['Scream','Creative'],['Wah','Creative'],['Tilt','Creative'],
- ['MG Ladder 24','Analog'],['MS-style 12','Analog'],['Jupiter-style 24','Analog'],['JP-style 24','Digital'],['SEM-style 12','Analog'],['Prophet-style 24','Analog'],['Digital 24','Digital']
+ ['MG Ladder 24','Analog'],['MS-style 12','Analog'],['Jupiter-style 24','Analog'],['JP-style 24','Digital'],['SEM-style 12','Analog'],['Prophet-style 24','Analog'],['Digital 24','Digital'],
+ ['Morph LP-BP-HP','Clean'],['Vocal','Voice']
 ];
 G.FT=FT;LISTS.ftype=FT.map(f=>f[0]);LISTS.dmode=['Warm','Clean','Hard','Fold'];
 const FTIP=[
@@ -32,7 +33,9 @@ const FTIP=[
  'Clean digital four pole low-pass in the style of late 90s virtual analog: precise, bright resonance, no saturation.',
  'Two pole state variable low-pass in the style of the 70s American poly module: soft, open, vocal resonance.',
  'Four pole low-pass in the style of the 80s American poly chip: punchy, bass thins out as resonance rises.',
- 'Pure digital Butterworth 24 dB: no colour at all, resonance only sharpens the corner.'
+ 'Pure digital Butterworth 24 dB: no colour at all, resonance only sharpens the corner.',
+ 'Morphing state variable filter: Shape sweeps it from low-pass through band-pass to high-pass, so a modulator on Shape morphs the filter type.',
+ 'Vocal filter: three formants make a vowel. Shape moves through A, E, I, O, U; Cutoff shifts the voice up or down (1 kHz is natural); Resonance makes it sharper.'
 ];
 G.FTIP=FTIP;
 const fastTanh=x=>{if(x>3)return 1;if(x<-3)return -1;const x2=x*x;return x*(27+x2)/(27+9*x2);};
@@ -79,7 +82,7 @@ class VFilt{
     this.set0(type,fc,res,drv,mix,sr,sh,dm);this.fresh=false;
     if(!same){this.rs=0;return;}
     nb=nb||32;const inv=1/nb;
-    const t=type;this.nc=(t>=2&&t<=4)||t===6||t===7||t===8||t===9||t===10||t===11||t===12||t===13||t===19||(t>=29&&t<=32)||(t>=37&&t<=41)||t>=43&&t<=45||t===20||t===48||t===50||t===51||t===53?16:0;
+    const t=type;this.nc=(t>=2&&t<=4)||t===6||t===7||t===8||t===9||t===10||t===11||t===12||t===13||t===19||(t>=29&&t<=32)||(t>=37&&t<=41)||t>=43&&t<=45||t===20||t===48||t===50||t===51||t===53||t===54||t===55?16:0;
     this.nap=(t>=33&&t<=36)?12:0;this.nw=(t===39||t===40)?4:0;
     for(let i=0;i<this.nc;i++){this.tc[i]=this.c[i];this.dc[i]=(this.c[i]-this.oc[i])*inv;this.c[i]=this.oc[i];}
     for(let i=0;i<ns;i++){this.ts[i]=this[SC[i]];this.ds[i]=(this.ts[i]-this.os[i])*inv;this[SC[i]]=this.os[i];}
@@ -127,6 +130,9 @@ class VFilt{
     else if(t===48){this.su(0,fc,1.35);}
     else if(t===50){this.su(0,fc,1.848);this.su(1,fc,Math.max(.04,.765*(1-res*.97)));}
     else if(t===51){this.su(0,fc,Math.max(.05,2-1.9*res));}
+    else if(t===54){this.su(0,fc,q);}
+    else if(t===55){const p=clamp(this.sh,0,1)*4,i=Math.min(3,Math.floor(p)),f=p-i,k=Math.max(.08,2-1.85*res),sf=clamp(fc/1000,.4,2.5);
+      for(let j=0;j<3;j++)this.su(j,clamp(sf*(FORMANTS[i][j]*(1-f)+FORMANTS[i+1][j]*f),40,sr*.45),k);}
     else if(t===53){this.su(0,fc,1.848);this.su(1,fc,Math.max(.12,.765*(1-res*.8)));}
   }
   uu(ch,i,x){const c=this.c,s=this.s,j=i*4,so=ch*24+i*2,a1=c[j],a2=c[j+1],a3=c[j+2],k=c[j+3];
@@ -204,6 +210,8 @@ class VFilt{
       case 51:{const y=this.u(ch,0,xi,0);return fastTanh(y*(1+.3*res)*.9)*1.11;}
       case 52:{this.lad(ch,xi,true);return s[o+19];}
       case 53:return this.u(ch,1,this.u(ch,0,xi,0),0);
+      case 54:{this.uu(ch,0,xi);const r=this.r,c=this.c,k=c[3],lp=r[0],bp=r[1]*k,hp=r[2],m=clamp(this.sh,0,1);return m<.5?lp*(1-2*m)+bp*2*m:bp*(2-2*m)+hp*(2*m-1);}
+      case 55:return (this.u(ch,0,xi,4)+.8*this.u(ch,1,xi,4)+.55*this.u(ch,2,xi,4))*.7;
     }
     return xi;}
   cuts(hpf,hps,lpf,lps,sr){if(!this.hc){this.hc=new CutChain();this.lc=new CutChain();}this.hc.set(true,hpf,hps,sr);this.lc.set(false,lpf,lps,sr);this.cutOn=this.hc.n>0||this.lc.n>0;}

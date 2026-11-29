@@ -55,7 +55,7 @@ struct VFilt {
     set0(t, fcut, rs_, drv, mx, sr_, shp, dmode); fresh = false;
     if (!same) { rs = 0; return; }
     if (nb < 1) nb = 32; const double inv = 1.0 / nb;
-    nc = ((t >= 2 && t <= 4) || (t >= 6 && t <= 13) || t == 19 || (t >= 29 && t <= 32) || (t >= 37 && t <= 41) || (t >= 43 && t <= 45) || t == 20 || t == 48 || t == 50 || t == 51 || t == 53) ? 16 : 0;
+    nc = ((t >= 2 && t <= 4) || (t >= 6 && t <= 13) || t == 19 || (t >= 29 && t <= 32) || (t >= 37 && t <= 41) || (t >= 43 && t <= 45) || t == 20 || t == 48 || t == 50 || t == 51 || t == 53 || t == 54 || t == 55) ? 16 : 0;
     nap = (t >= 33 && t <= 36) ? 12 : 0; nw = (t == 39 || t == 40) ? 4 : 0;
     for (int i = 0; i < nc; i++) { tc[i] = c[i]; dc[i] = (c[i] - oc[i]) * inv; c[i] = oc[i]; }
     for (int i = 0; i < kNS; i++) { ts[i] = *scp[i]; ds[i] = (ts[i] - os[i]) * inv; *scp[i] = os[i]; }
@@ -76,6 +76,9 @@ struct VFilt {
     else if (t == 48) su(0, fcut, 1.35);
     else if (t == 50) { su(0, fcut, 1.848); su(1, fcut, std::max(.04, .765 * (1 - res * .97))); }
     else if (t == 51) su(0, fcut, std::max(.05, 2 - 1.9 * res));
+    else if (t == 54) su(0, fcut, q);
+    else if (t == 55) { const double p = clampd(sh, 0, 1) * 4; const int i = std::min(3, (int)std::floor(p)); const double f = p - i, k = std::max(.08, 2 - 1.85 * res), sf = clampd(fcut / 1000, .4, 2.5);
+      for (int j = 0; j < 3; j++) su(j, clampd(sf * (kFormants[i][j] * (1 - f) + kFormants[i + 1][j] * f), 40, sr * .45), k); }
     else if (t == 53) { su(0, fcut, 1.848); su(1, fcut, std::max(.12, .765 * (1 - res * .8))); }
     else if (t == 2 || t == 6 || t == 8 || t == 10 || t == 20) su(0, fcut, q);
     else if (t == 3 || t == 7) { su(0, fcut, 1.4); su(1, fcut, q); }
@@ -191,6 +194,8 @@ struct VFilt {
       case 51: { const double y = u(ch, 0, xi, 0); return fastTanh(y * (1 + .3 * res) * .9) * 1.11; }
       case 52: lad(ch, xi, true); return s[o + 19];
       case 53: return u(ch, 1, u(ch, 0, xi, 0), 0);
+      case 54: { const double k = uu(ch, 0, xi), lp = r[0], bp = r[1] * k, hp = r[2], m = clampd(sh, 0, 1); return m < .5 ? lp * (1 - 2 * m) + bp * 2 * m : bp * (2 - 2 * m) + hp * (2 * m - 1); }
+      case 55: return (u(ch, 0, xi, 4) + .8 * u(ch, 1, xi, 4) + .55 * u(ch, 2, xi, 4)) * .7;
     }
     return xi;
   }
