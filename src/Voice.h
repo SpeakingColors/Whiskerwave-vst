@@ -19,10 +19,10 @@ inline double toNorm(int k, double v) {
   const double d = (double)p.mx - p.mn; return (v - p.mn) / (d == 0 ? 1 : d);
 }
 // sources: e1..e16, l1..l4, m1..m8, vel, key, wheel, bend, at, rnd
-enum Src { S_E1 = 0, S_L1 = 16, S_M1 = 20, S_VEL = 28, S_KEY, S_WHEEL, S_BEND, S_AT, S_RND, kNumSrc };
+enum Src { S_E1 = 0, S_L1 = 16, S_M1 = 20, S_VEL = 28, S_KEY, S_WHEEL, S_BEND, S_AT, S_RND, S_OUT, kNumSrc }; // S_OUT: Audio Out, the synth's own output level
 // mixer: kNTk channels t0..t7 (A, B, C, Sub, D, E, F, Noise); FX chains 0..7 = channels, 8 = FX 1, 9 = FX 2, 10 = master
 constexpr int kNTk = 8, kNChain = 11;
-struct Slot { int src = 0, dst = -1; double amt = 0; int uni = 0, curve = 0; double sm = 0; }; // uni: 0 both ways, 1 up only, 2 down only
+struct Slot { int src = 0, dst = -1; double amt = 0; int uni = 0, curve = 0; double sm = 0; int via = -1; }; // via: a second source that scales the amount (-1 none) // uni: 0 both ways, 1 up only, 2 down only
 // one matrix route, same maths as mshape() in the mockup: direction, curve (0 linear, 1 exponential, 2 logarithmic, 3 S-curve), smoothing in ms with state y
 inline double mcurveV(int c, double x) { return c == 1 ? x * x : c == 2 ? 1 - (1 - x) * (1 - x) : c == 3 ? x * x * (3 - 2 * x) : x; }
 inline double mshapeV(int u, int c, double sm, double v, double& y, bool& init, double dt)
@@ -40,7 +40,7 @@ struct Shared {
   Slot slots[64]; int nSlots = 0;
   float custom[20][256] = {}; int customN[20] = {}; float draw[16][512] = {}; int drawN[16] = {};
   const Table* tab[6] = {}; const Sample* smp[6] = {}; const ClickBank* clicks = nullptr;
-  double wheel = 0, bend = 0, at = 0, gl[4] = {0, 0, 0, 0};
+  double wheel = 0, bend = 0, at = 0, gl[4] = {0, 0, 0, 0}, outLev = 0;
   Track tk[kNTk]; int serial = 0; bool hasGlide = false; double glideFrom = 0;
   Shared() {
     for (int k = 0; k < kNumParams; k++) { pv[k] = kParams[k].def; bn[k] = toNorm(k, pv[k]); }
@@ -158,6 +158,7 @@ public:
   }
   bool control(int n);
   void render(int n);
+  double viaV(int src) const { return (src >= S_L1 && src < S_L1 + 4 && E.pv[idx().lfo[src - S_L1].mode] == 1) ? E.gl[src - S_L1] : sv[src]; } // a route's Via source: its current value scales the amount
   double tableRead(int o, double p) {
     const OscCache& c = pc[o]; const Table* T = E.tab[o]; if (!T) return 0;
     const int m = c.mip;
@@ -210,7 +211,7 @@ inline bool Voice::control(int n) {
     double v = (s.src >= S_L1 && s.src < S_L1 + 4 && E.pv[I.lfo[s.src - S_L1].mode] == 1) ? E.gl[s.src - S_L1] : sv[s.src];
     v = mshapeV(s.uni, s.curve, s.sm, v, msm[i], msmInit[i], dt);
     if (!accSet[s.dst]) { accSet[s.dst] = true; acc[s.dst] = 0; if (nAcc < 256) accList[nAcc++] = s.dst; }
-    acc[s.dst] += v * s.amt;
+    acc[s.dst] += v * s.amt * (s.via >= 0 ? viaV(s.via) : 1.0);
   }
   auto R = [&](int k) -> double { return accSet[k] ? fromNorm(k, E.bn[k] + acc[k]) : E.pv[k]; };
   const double* pv = E.pv;
@@ -244,7 +245,7 @@ inline bool Voice::control(int n) {
     if (pv[x.mode] == 1) sv[S_L1 + i] = E.gl[i]; else { lfo[i].os = pv[x.mode] == 2; lfo[i].dl = x.dly >= 0 ? R(x.dly) : 0; sv[S_L1 + i] = lfo[i].tick(dt, rate, (int)R(x.shape), R(x.sm), R(x.fade), E.custom[i], E.customN[i]); }
   }
   for (int i = 0; i < 8; i++) sv[S_M1 + i] = R(I.m[i]);
-  sv[S_VEL] = vel; sv[S_KEY] = clampd((note - 36) / 60.0, 0, 1); sv[S_WHEEL] = E.wheel; sv[S_BEND] = E.bend; sv[S_AT] = E.at; sv[S_RND] = rnd;
+  sv[S_VEL] = vel; sv[S_KEY] = clampd((note - 36) / 60.0, 0, 1); sv[S_WHEEL] = E.wheel; sv[S_BEND] = E.bend; sv[S_AT] = E.at; sv[S_RND] = rnd; sv[S_OUT] = E.outLev;
   evP = ev; ev = env[0].v;
   for (int i = 0; i < 16; i++) { envP[i] = envV[i]; envV[i] = sv[S_E1 + i]; }
   // liveness

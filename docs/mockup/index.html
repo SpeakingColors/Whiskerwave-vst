@@ -1092,9 +1092,9 @@ for(let i=1;i<=16;i++){
 LISTS.emode=['ADSR','Draw','LFO','Random'];LISTS.etb=['ms','BPM'];LISTS.ltrig=['Retrig','Env'];LISTS.eem=['Digital','Analog','PPG'];LISTS.elp=['Off','AD loop','ADSR loop'];LISTS.rshape=['S&H','Smooth','Steps 4','Steps 8','Slew','Walk','Noise','Gate','Ramp'];G.RSHAPE=[5,6,8,9,10,11,12,13,14];LISTS.esync=['Off','1/16','1/8','1/4','1/2','1 bar','2 bars','4 bars','8 bars'];LISTS.eloop=['Once (envelope)','Loop','Hold at marker','Loop markers'];G.ESYNCB=[0,.25,.5,1,2,4,8,16,32];LISTS.envsel=[];for(let i=1;i<=16;i++)LISTS.envsel.push('Env '+i);LISTS.fenvsel=['None'].concat(LISTS.envsel);
 for(const k in PR){if(/^(e(1[0-6]|[1-9])|l[1-4])\.(a|h|d|s|r|c|ca|rate|ph|fade|sm|len|lr|lph|lsm|lfd)$/.test(k))PR[k].vo=true;}
 for(const k of ['glide'])PR[k].vo=false;
-const SRCS=['e1','e2','e3','e4','e5','e6','e7','e8','e9','e10','e11','e12','e13','e14','e15','e16','l1','l2','l3','l4','m1','m2','m3','m4','m5','m6','m7','m8','vel','key','wheel','bend','at','rnd'];
-const SRCNAME={e9:'Env 9',e10:'Env 10',e11:'Env 11',e12:'Env 12',e13:'Env 13',e14:'Env 14',e15:'Env 15',e16:'Env 16',e1:'Env 1',e2:'Env 2',e3:'Env 3',e4:'Env 4',e5:'Env 5',e6:'Env 6',e7:'Env 7',e8:'Env 8',l1:'LFO 1',l2:'LFO 2',l3:'LFO 3',l4:'LFO 4',m1:'Macro 1',m2:'Macro 2',m3:'Macro 3',m4:'Macro 4',m5:'Macro 5',m6:'Macro 6',m7:'Macro 7',m8:'Macro 8',vel:'Velocity',key:'Key',wheel:'Mod Wheel',bend:'Pitch Bend',at:'Aftertouch',rnd:'Random'};
-const SRCGLOBAL={l1:1,l2:1,l3:1,l4:1,m1:1,m2:1,m3:1,m4:1,m5:1,m6:1,m7:1,m8:1,vel:1,key:1,wheel:1,bend:1,at:1};
+const SRCS=['e1','e2','e3','e4','e5','e6','e7','e8','e9','e10','e11','e12','e13','e14','e15','e16','l1','l2','l3','l4','m1','m2','m3','m4','m5','m6','m7','m8','vel','key','wheel','bend','at','rnd','out'];
+const SRCNAME={e9:'Env 9',e10:'Env 10',e11:'Env 11',e12:'Env 12',e13:'Env 13',e14:'Env 14',e15:'Env 15',e16:'Env 16',e1:'Env 1',e2:'Env 2',e3:'Env 3',e4:'Env 4',e5:'Env 5',e6:'Env 6',e7:'Env 7',e8:'Env 8',l1:'LFO 1',l2:'LFO 2',l3:'LFO 3',l4:'LFO 4',m1:'Macro 1',m2:'Macro 2',m3:'Macro 3',m4:'Macro 4',m5:'Macro 5',m6:'Macro 6',m7:'Macro 7',m8:'Macro 8',vel:'Velocity',key:'Key',wheel:'Mod Wheel',bend:'Pitch Bend',at:'Aftertouch',rnd:'Random',out:'Audio Out'};
+const SRCGLOBAL={l1:1,l2:1,l3:1,l4:1,m1:1,m2:1,m3:1,m4:1,m5:1,m6:1,m7:1,m8:1,vel:1,key:1,wheel:1,bend:1,at:1,out:1};
 G.SRCS=SRCS;G.SRCNAME=SRCNAME;G.SRCGLOBAL=SRCGLOBAL;
 
 const g_=(x,k)=>Math.abs(k)<1e-3?x:(1-Math.exp(-k*x))/(1-Math.exp(-k));
@@ -1282,7 +1282,8 @@ class Voice{
     for(let i=0;i<sl.length;i++){const s=sl[i];if(!s.d||s.d.charCodeAt(0)===102&&s.d.charCodeAt(1)===120&&s.d.charCodeAt(2)===58)continue;if(!PR[s.d])continue;
       let v=SRCGLOBAL[s.s]&&s.s[0]==='l'&&pv[s.s+'.mode']===1?E.gl[+s.s[1]-1]:SRCGLOBAL[s.s]&&s.s[0]!=='l'?E.gsrc(s.s,this):this.sv[s.s];
       v=mshape(s,v,this.msm,i,dt);
-      acc[s.d]=(acc[s.d]||0)+v*s.a;}
+      let va=1;if(s.v){const w=s.v;va=SRCGLOBAL[w]&&w[0]==='l'&&pv[w+'.mode']===1?E.gl[+w[1]-1]:SRCGLOBAL[w]&&w[0]!=='l'?E.gsrc(w,this):this.sv[w];if(va===undefined)va=0;} // Via: a second source scales the amount
+      acc[s.d]=(acc[s.d]||0)+v*s.a*va;}
     const R=k=>{const a=acc[k];return a===undefined?pv[k]:fromN(k,bn[k]+a);};
     this.R=R;
     // glide
@@ -1305,7 +1306,7 @@ class Voice{
       if(pv[k+'mode']===1){this.sv['l'+(i+1)]=E.gl[i];}
       else{const lf=this.lfo[i];lf.os=pv[k+'mode']===2;lf.dl=R(k+'dly');this.sv['l'+(i+1)]=lf.tick(dt,rate,R(k+'shape'),R(k+'sm'),R(k+'fade'),E.custom[i]);}}
     for(let i=1;i<=8;i++)this.sv['m'+i]=R('m'+i);
-    this.sv.vel=this.vel;this.sv.key=clamp((this.note-36)/60,0,1);this.sv.wheel=E.wheel;this.sv.bend=E.bend;this.sv.at=E.at;this.sv.rnd=this.rnd;
+    this.sv.vel=this.vel;this.sv.key=clamp((this.note-36)/60,0,1);this.sv.wheel=E.wheel;this.sv.bend=E.bend;this.sv.at=E.at;this.sv.rnd=this.rnd;this.sv.out=E.outLev||0;
     this.evP=this.ev;this.ev=this.env[0].v;
     if(!this.envV){this.envV=new Float64Array(16);this.envP=new Float64Array(16);}
     for(let i=0;i<16;i++){this.envP[i]=this.envV[i];this.envV[i]=this.sv['e'+(i+1)];}
@@ -3354,7 +3355,7 @@ class Engine{
   gsrc(id){let v=0;
       switch(id){case 'l1':case 'l2':case 'l3':case 'l4':v=this.gl[+id[1]-1];break;
         case 'm1':case 'm2':case 'm3':case 'm4':case 'm5':case 'm6':case 'm7':case 'm8':v=this.pv[id];break;case 'wheel':v=this.wheel;break;case 'bend':v=this.bend;break;case 'at':v=this.at;break;
-        case 'vel':v=this.lastVel;break;case 'key':v=this.lastKey;break;case 'rnd':v=this.lastRnd;break;
+        case 'vel':v=this.lastVel;break;case 'key':v=this.lastKey;break;case 'rnd':v=this.lastRnd;break;case 'out':v=this.outLev||0;break;
         case 'e1':case 'e2':case 'e3':case 'e4':case 'e5':case 'e6':case 'e7':case 'e8':case 'e9':case 'e10':case 'e11':case 'e12':case 'e13':case 'e14':case 'e15':case 'e16':{let mx=0;for(const vo of this.voices)if(vo.active&&vo.sv[id]>mx)mx=vo.sv[id];v=mx;break;}}
       return v;}
   gv(k){const a=this.gm&&this.gm[k];return a===undefined?this.pv[k]:fromN(k,this.bn[k]+a);} // a mixer or master value with its modulation
@@ -3469,7 +3470,7 @@ class Engine{
       this.limGR=this.mlim.gr;
       for(let i=0;i<m;i++){let l=mt.l[i],r=mt.r[i];if(l>ce)l=ce;else if(l<-ce)l=-ce;if(r>ce)r=ce;else if(r<-ce)r=-ce;if(!lim){if(l>1)l=1;else if(l<-1)l=-1;if(r>1)r=1;else if(r<-1)r=-1;}
         mt.l[i]=l;mt.r[i]=r;this.ml[i]=l;this.mr[i]=r;this.scope[this.sp]=(l+r)*.5;this.sp=(this.sp+1)&2047;}
-      peak('mst',mt.l,mt.r);}}
+      peak('mst',mt.l,mt.r);{const pk=Math.max(this.meter.mst.l,this.meter.mst.r);this.outLev=pk>1e-6?Math.min(1,Math.max(0,(20*Math.log10(pk)+48)/48)):0;}}} // Audio Out source: the synth's own output level, -48 to 0 dB as 0 to 1
   process(oL,oR,n){let pos=0;
     while(pos<n){const m=Math.min(BLK,n-pos);this.block(m);for(let i=0;i<m;i++){oL[pos+i]=this.ml[i];oR[pos+i]=this.mr[i];}pos+=m;}}
   vis(){let nv=0,nw=null;for(const x of this.voices)if(x.active){nv++;if(!nw||x.serial>nw.serial)nw=x;}
@@ -3548,7 +3549,7 @@ function setV(key,v,quiet){const f=parseKey(key),sp=specOf(key);if(!sp)return;v=
     try{for(const o of ['1','2','3'])if(o!==m[1]){const ok='f'+o+'.'+m[2],osp=specOf(ok);if(!osp)continue;const cur=getV(ok);const lm=S.p.flm|0,ex=lm===1?-1:lm===2?.5:1;setV(ok,clamp(/cut|hpf|lpf/.test(m[2])?cur*Math.pow(v/Math.max(old,1e-6),ex):cur+(v-old)*ex,osp.min,osp.max));}}finally{setV.linking=false;}}}
   if(f){const n=S.idx[f.id];if(!n)return;n.p[f.pk]=v;markChains();}else{S.p[key]=v;send({t:'set',k:key,v});}
   if(!quiet)refresh(key);for(const k of S.knobs)if(k.dataset.p===key&&k.isConnected)k.draw();histMark('Changed '+(sp.l||key));}
-function sendSlots(){histMark('Modulation changed');send({t:'slots',s:S.slots.map(x=>({s:x.s,d:x.d,a:x.a,u:x.u,b:x.b?1:0}))});}
+function sendSlots(){histMark('Modulation changed');send({t:'slots',s:S.slots.map(x=>({s:x.s,d:x.d,a:x.a,u:x.u,c:x.c|0,sm:x.sm||0,v:x.v||'',b:x.b?1:0}))});}
 function sendChains(){histMark('FX changed');send({t:'chains',c:JSON.parse(JSON.stringify(S.chains))});}
 /* ---------- engine link ---------- */
 let eng=null,actx=null,vlocal=null;const queue=[];
@@ -4287,7 +4288,9 @@ function routeDetails(sl,chg){const box=h('div',{class:'mdet'});
   let pic=curvePic(sl.c|0);cs.onchange=()=>{sl.c=+cs.value;const np=curvePic(sl.c);pic.replaceWith(np);pic=np;chg();};
   const smv=h('span',{class:'mono mval',text:(sl.sm|0)+' ms'});const sm=h('input',{type:'range',class:'rg',min:0,max:1000,step:5,value:sl.sm|0,style:'width:90px','data-tip':'Smoothing: the modulation glides to each new value over this time. 0 is instant. Good against steppy random or fast envelopes.'});
   sm.oninput=()=>{sl.sm=+sm.value;smv.textContent=sl.sm+' ms';chg();};sm.ondblclick=()=>{sl.sm=0;sm.value=0;smv.textContent='0 ms';chg();};
-  box.append(h('span',{class:'cap',text:'Curve'}),cs,pic,h('span',{class:'cap',text:'Smooth'}),sm,smv);
+  const vs=h('select',{class:'sel','data-tip':'Via: a second source that scales this route. With the Mod Wheel here, the wheel sets how much the main source moves the target (wheel down: nothing, wheel up: the full amount). None: the amount is fixed.'},[h('option',{value:'',text:'Via: none'})].concat(D.SRCS.filter(x=>x!==sl.s).map(x=>h('option',{value:x,text:'Via '+(SRCNAME[x]||x)}))));vs.value=sl.v||'';vs.style.width='118px';
+  vs.onchange=()=>{sl.v=vs.value||undefined;if(!sl.v)delete sl.v;chg();};
+  box.append(h('span',{class:'cap',text:'Curve'}),cs,pic,h('span',{class:'cap',text:'Smooth'}),sm,smv,vs);
   const m=/^e(\d+)$/.exec(sl.s);
   if(m){const k='e'+m[1]+'.';const src=h('div',{class:'row msrcset',style:'gap:4px;align-items:center'});
     const fill=()=>{src.innerHTML='';const md=getV(k+'mode')|0;src.append(h('span',{class:'cap',style:'color:'+srcColor(sl.s),text:SRCNAME[sl.s]}),sel(k+'mode'));

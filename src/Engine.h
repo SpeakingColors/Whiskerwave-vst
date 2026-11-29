@@ -203,7 +203,7 @@ public:
       for (int i = 0; i < m; i++) { double l = mst.l[i], r = mst.r[i]; if (l > ce) l = ce; else if (l < -ce) l = -ce; if (r > ce) r = ce; else if (r < -ce) r = -ce;
         if (!lim) { if (l > 1) l = 1; else if (l < -1) l = -1; if (r > 1) r = 1; else if (r < -1) r = -1; }
         mst.l[i] = (float)l; mst.r[i] = (float)r; ml[i] = (float)l; mr[i] = (float)r; scope[sp] = (float)((l + r) * .5); scL[sp] = (float)l; scR[sp] = (float)r; sp = (sp + 1) & 2047; }
-      peak(11, mst.l, mst.r, m); }
+      peak(11, mst.l, mst.r, m); { const double pk = std::max(meter[11].l, meter[11].r); S.outLev = pk > 1e-6 ? std::min(1.0, std::max(0.0, (20 * std::log10(pk) + 48) / 48)) : 0; } } // Audio Out source
   }
   void process(float* oL, float* oR, int n) { int pos = 0; while (pos < n) { const int m = std::min(kBlock, n - pos); block(m); for (int i = 0; i < m; i++) { oL[pos + i] = ml[i]; oR[pos + i] = mr[i]; } pos += m; } }
 };

@@ -5,7 +5,7 @@
 
 using namespace whisker;
 namespace {
-const char* const kSrcIds[kNumSrc] = {"e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8", "e9", "e10", "e11", "e12", "e13", "e14", "e15", "e16", "l1", "l2", "l3", "l4", "m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8", "vel", "key", "wheel", "bend", "at", "rnd"};
+const char* const kSrcIds[kNumSrc] = {"e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8", "e9", "e10", "e11", "e12", "e13", "e14", "e15", "e16", "l1", "l2", "l3", "l4", "m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8", "vel", "key", "wheel", "bend", "at", "rnd", "out"};
 int srcIndex(const juce::String& s) { for (int i = 0; i < kNumSrc; ++i) if (s == kSrcIds[i]) return i; return -1; }
 int tableIndex(const juce::String& n) { for (int i = 0; i < kNumTables; ++i) if (n == kTableNames[i]) return i; return 0; }
 }
@@ -177,7 +177,7 @@ void WhiskerwaveProcessor::commitSlots()
     {
         if (s.b || s.d.startsWith("fx:")) continue;
         const int src = srcIndex(s.s), dst = pidx(s.d.toStdString()); if (src < 0 || dst < 0) continue;
-        Slot q; q.src = src; q.dst = dst; q.amt = s.a; q.uni = s.u; q.curve = s.c; q.sm = s.sm; c.slots.push_back(q);
+        Slot q; q.src = src; q.dst = dst; q.amt = s.a; q.uni = s.u; q.curve = s.c; q.sm = s.sm; q.via = s.v.isNotEmpty() ? srcIndex(s.v) : -1; c.slots.push_back(q);
     }
     { const juce::ScopedLock l(cfgLock); cfg.slots = c.slots; } cfgDirty = true;
     commitChains(); // FX routes live in the chain snapshot
@@ -208,7 +208,7 @@ void WhiskerwaveProcessor::applyPatch(const juce::var& st, const juce::String& n
     for (int o = 0; o < 6; ++o) { const auto k = juce::String("abcdef").substring(o, o + 1); setParamValue(k + "_tab", (float) tableIndex(st["tabs"].getProperty(juce::Identifier(k), "Sine to Saw").toString())); }
     // modulation routes
     slots.clear();
-    if (auto* a = st["slots"].getArray()) for (auto& s : *a) { SlotDesc d; d.s = s["s"].toString(); d.d = s["d"].toString(); d.a = (double) s["a"]; d.u = juce::jlimit(0, 2, (int) s["u"]); d.c = s.hasProperty("c") ? juce::jlimit(0, 3, (int) s["c"]) : 0; d.sm = s.hasProperty("sm") ? juce::jlimit(0.0, 2000.0, (double) s["sm"]) : 0.0; d.b = s.hasProperty("b") && (int) s["b"] != 0; slots.push_back(d); }
+    if (auto* a = st["slots"].getArray()) for (auto& s : *a) { SlotDesc d; d.s = s["s"].toString(); d.d = s["d"].toString(); d.a = (double) s["a"]; d.u = juce::jlimit(0, 2, (int) s["u"]); d.c = s.hasProperty("c") ? juce::jlimit(0, 3, (int) s["c"]) : 0; d.sm = s.hasProperty("sm") ? juce::jlimit(0.0, 2000.0, (double) s["sm"]) : 0.0; d.b = s.hasProperty("b") && (int) s["b"] != 0; d.v = s.hasProperty("v") ? s["v"].toString() : juce::String(); slots.push_back(d); }
     // FX chains
     for (int c = 0; c < kNChain; ++c) { chains[c].clear(); if (auto* l = st["chains"][busName(c)].getArray()) for (auto& nv : *l) if (auto n = nodeFromVar(nv)) chains[c].push_back(n); }
     if ((int) st.getProperty("v", 0) < 6) // older saves had 4 tracks (A+D, B+E, C+F, Sub+Noise): D, E, F and the noise get copies of the old track's effects and settings
@@ -248,7 +248,7 @@ juce::var WhiskerwaveProcessor::capturePatch() const
     for (int i = 0; i < kNumParams; ++i) { const float val = rawP[(size_t) i]->load(); if (std::fabs(val - kParams[i].def) > 1.0e-7f) p->setProperty(kParams[i].key, (double) val); }
     o->setProperty("p", juce::var(p));
     auto* tb = new juce::DynamicObject(); for (int k = 0; k < 6; ++k) tb->setProperty(juce::Identifier(juce::String("abcdef").substring(k, k + 1)), kTableNames[juce::jlimit(0, kNumTables - 1, (int) rawTab[k]->load())]); o->setProperty("tabs", juce::var(tb));
-    juce::Array<juce::var> sl; for (auto& s : slots) { auto* so = new juce::DynamicObject(); so->setProperty("s", s.s); so->setProperty("d", s.d); so->setProperty("a", s.a); so->setProperty("u", s.u); if (s.c) so->setProperty("c", s.c); if (s.sm > 0) so->setProperty("sm", s.sm); if (s.b) so->setProperty("b", 1); sl.add(juce::var(so)); } o->setProperty("slots", sl);
+    juce::Array<juce::var> sl; for (auto& s : slots) { auto* so = new juce::DynamicObject(); so->setProperty("s", s.s); so->setProperty("d", s.d); so->setProperty("a", s.a); so->setProperty("u", s.u); if (s.c) so->setProperty("c", s.c); if (s.sm > 0) so->setProperty("sm", s.sm); if (s.b) so->setProperty("b", 1); if (s.v.isNotEmpty()) so->setProperty("v", s.v); sl.add(juce::var(so)); } o->setProperty("slots", sl);
     auto* ch = new juce::DynamicObject(); for (int c = 0; c < kNChain; ++c) { juce::Array<juce::var> l; for (auto& n : chains[c]) l.add(nodeToVar(n)); ch->setProperty(busName(c), l); } o->setProperty("chains", juce::var(ch));
     juce::Array<juce::var> cu; for (int j = 0; j < 20; ++j) { juce::Array<juce::var> r; for (float x : custom[j]) r.add((double) x); cu.add(r); } o->setProperty("custom", cu);
     juce::Array<juce::var> dr; for (int j = 0; j < 16; ++j) { juce::Array<juce::var> r; for (float x : draw[j]) r.add((double) x); dr.add(r); } o->setProperty("draw", dr);

@@ -111,7 +111,7 @@ class Engine{
   gsrc(id){let v=0;
       switch(id){case 'l1':case 'l2':case 'l3':case 'l4':v=this.gl[+id[1]-1];break;
         case 'm1':case 'm2':case 'm3':case 'm4':case 'm5':case 'm6':case 'm7':case 'm8':v=this.pv[id];break;case 'wheel':v=this.wheel;break;case 'bend':v=this.bend;break;case 'at':v=this.at;break;
-        case 'vel':v=this.lastVel;break;case 'key':v=this.lastKey;break;case 'rnd':v=this.lastRnd;break;
+        case 'vel':v=this.lastVel;break;case 'key':v=this.lastKey;break;case 'rnd':v=this.lastRnd;break;case 'out':v=this.outLev||0;break;
         case 'e1':case 'e2':case 'e3':case 'e4':case 'e5':case 'e6':case 'e7':case 'e8':case 'e9':case 'e10':case 'e11':case 'e12':case 'e13':case 'e14':case 'e15':case 'e16':{let mx=0;for(const vo of this.voices)if(vo.active&&vo.sv[id]>mx)mx=vo.sv[id];v=mx;break;}}
       return v;}
   gv(k){const a=this.gm&&this.gm[k];return a===undefined?this.pv[k]:fromN(k,this.bn[k]+a);} // a mixer or master value with its modulation
@@ -226,7 +226,7 @@ class Engine{
       this.limGR=this.mlim.gr;
       for(let i=0;i<m;i++){let l=mt.l[i],r=mt.r[i];if(l>ce)l=ce;else if(l<-ce)l=-ce;if(r>ce)r=ce;else if(r<-ce)r=-ce;if(!lim){if(l>1)l=1;else if(l<-1)l=-1;if(r>1)r=1;else if(r<-1)r=-1;}
         mt.l[i]=l;mt.r[i]=r;this.ml[i]=l;this.mr[i]=r;this.scope[this.sp]=(l+r)*.5;this.sp=(this.sp+1)&2047;}
-      peak('mst',mt.l,mt.r);}}
+      peak('mst',mt.l,mt.r);{const pk=Math.max(this.meter.mst.l,this.meter.mst.r);this.outLev=pk>1e-6?Math.min(1,Math.max(0,(20*Math.log10(pk)+48)/48)):0;}}} // Audio Out source: the synth's own output level, -48 to 0 dB as 0 to 1
   process(oL,oR,n){let pos=0;
     while(pos<n){const m=Math.min(BLK,n-pos);this.block(m);for(let i=0;i<m;i++){oL[pos+i]=this.ml[i];oR[pos+i]=this.mr[i];}pos+=m;}}
   vis(){let nv=0,nw=null;for(const x of this.voices)if(x.active){nv++;if(!nw||x.serial>nw.serial)nw=x;}

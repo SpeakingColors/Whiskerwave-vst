@@ -555,6 +555,7 @@ struct Ed::MatrixPage : public juce::Component
         x += 32; paintText(g, "SMOOTH", rc(x, y, 46, 22), cDim, font(9, 400, false, .5f), juce::Justification::centredLeft); x += 50;
         const auto sb = rc(x, y + 7, 90, 8); g.setColour(cDisp); g.fillRoundedRectangle(sb, 4); const float sx = sb.getX() + (float) (s.sm / 1000.0) * sb.getWidth(); g.setColour(cAcc); g.fillEllipse(sx - 6, sb.getCentreY() - 6, 12, 12); hits.push_back({ Hit::Smooth, k, sb.expanded(4, 6), {} });
         paintText(g, juce::String((int) s.sm) + " ms", rc(sb.getRight() + 6, y, 56, 22), cText, font(11, 400, true), juce::Justification::centredLeft);
+        { int vi = -1; if (s.v.isNotEmpty()) for (int q = 0; q < kNumSrc; ++q) if (s.v == srcId(q)) vi = q; box(g, rc(d.getX() + 414, y, 130, 22), vi >= 0 ? juce::String("Via ") + srcName(vi) : juce::String("Via: none"), juce::Colour()); } // Via: a second source scales this route
         x = d.getX() + 22; y += 30;
         if (s.s.startsWithChar('e') && s.s.length() >= 2 && s.s.substring(1).containsOnly("0123456789"))
         {
@@ -644,6 +645,8 @@ struct Ed::MatrixPage : public juce::Component
         {
             if (!open.count(k)) continue; const auto d = rc(rr.getX() + 8, rr.getY() + kRowH - 2, rr.getWidth() - 8, detH(k) - 2); if (!d.contains(p)) continue; const auto& s = ed.proc.slots[(size_t) k];
             const float y1 = d.getY() + 6, y2 = y1 + 30; float x = d.getX() + 22 + 44;
+            if (rc(d.getX() + 414, y1, 130, 22).contains(p)) { juce::PopupMenu m; m.addItem(1, "Via: none", true, s.v.isEmpty()); for (int i = 0; i < kNumSrc; ++i) if (juce::String(srcId(i)) != s.s) m.addItem(100 + i, juce::String("Via ") + srcName(i), true, s.v == srcId(i));
+                menu(m, [this, k](int r) { if (k < (int) ed.proc.slots.size() && r > 0) { ed.proc.slots[(size_t) k].v = r == 1 ? juce::String() : juce::String(srcId(r - 100)); commit(); } }); return true; }
             if (rc(x, y1, 104, 22).contains(p)) { juce::PopupMenu m; const char* cn[4] = { "Linear", "Exponential", "Logarithmic", "S-curve" }; for (int i = 0; i < 4; ++i) m.addItem(i + 1, cn[i], true, s.c == i); menu(m, [this, k](int r) { if (k < (int) ed.proc.slots.size()) { ed.proc.slots[(size_t) k].c = r - 1; commit(); } }); return true; }
             if (s.s.startsWithChar('e') && s.s.length() >= 2 && s.s.substring(1).containsOnly("0123456789"))
             {

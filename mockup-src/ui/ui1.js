@@ -39,7 +39,7 @@ function setV(key,v,quiet){const f=parseKey(key),sp=specOf(key);if(!sp)return;v=
     try{for(const o of ['1','2','3'])if(o!==m[1]){const ok='f'+o+'.'+m[2],osp=specOf(ok);if(!osp)continue;const cur=getV(ok);const lm=S.p.flm|0,ex=lm===1?-1:lm===2?.5:1;setV(ok,clamp(/cut|hpf|lpf/.test(m[2])?cur*Math.pow(v/Math.max(old,1e-6),ex):cur+(v-old)*ex,osp.min,osp.max));}}finally{setV.linking=false;}}}
   if(f){const n=S.idx[f.id];if(!n)return;n.p[f.pk]=v;markChains();}else{S.p[key]=v;send({t:'set',k:key,v});}
   if(!quiet)refresh(key);for(const k of S.knobs)if(k.dataset.p===key&&k.isConnected)k.draw();histMark('Changed '+(sp.l||key));}
-function sendSlots(){histMark('Modulation changed');send({t:'slots',s:S.slots.map(x=>({s:x.s,d:x.d,a:x.a,u:x.u,b:x.b?1:0}))});}
+function sendSlots(){histMark('Modulation changed');send({t:'slots',s:S.slots.map(x=>({s:x.s,d:x.d,a:x.a,u:x.u,c:x.c|0,sm:x.sm||0,v:x.v||'',b:x.b?1:0}))});}
 function sendChains(){histMark('FX changed');send({t:'chains',c:JSON.parse(JSON.stringify(S.chains))});}
 /* ---------- engine link ---------- */
 let eng=null,actx=null,vlocal=null;const queue=[];

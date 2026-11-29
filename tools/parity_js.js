@@ -7,7 +7,7 @@ for (const k in G.PR) e.pv[k] = G.PR[k].d;
 e.pv.master = 3; e.pv.lim = 0; e.pv['a.anl'] = .2; e.pv['b.anl'] = .2; e.pv['c.anl'] = .2;
 let note = 57; const slots = [];
 for (const it of ov.split(';')) { if (!it) continue; const eq = it.indexOf('='), k = it.slice(0, eq), v = parseFloat(it.slice(eq + 1));
-  if (k === 'note') note = v; else if (k === 'slot') { const m = it.slice(5).match(/^(\w+)>([\w.]+):(-?[\d.]+)(?::(\d):(\d):([\d.]+))?$/); slots.push({ s: m[1], d: m[2], a: parseFloat(m[3]), u: m[4] ? +m[4] : 0, c: m[5] ? +m[5] : 0, sm: m[6] ? +m[6] : 0 }); } else { if (!(k in G.PR)) throw new Error('unknown ' + k); e.pv[k] = v; } }
+  if (k === 'note') note = v; else if (k === 'slot') { const vi = it.indexOf('@'), vsrc = vi >= 0 ? it.slice(vi + 1) : ''; const m = (vi >= 0 ? it.slice(5, vi) : it.slice(5)).match(/^(\w+)>([\w.]+):(-?[\d.]+)(?::(\d):(\d):([\d.]+))?$/); slots.push({ s: m[1], d: m[2], a: parseFloat(m[3]), u: m[4] ? +m[4] : 0, c: m[5] ? +m[5] : 0, sm: m[6] ? +m[6] : 0, v: vsrc }); } else { if (!(k in G.PR)) throw new Error('unknown ' + k); e.pv[k] = v; } }
 for (const k in e.pv) e.setParam(k, e.pv[k]);
 e.msg({ t: 'slots', s: slots }); e.msg({ t: 'on', n: note, v: .8 });
 const N = Math.floor(4 * 44100 / 2048) * 2048, L = new Float32Array(N), R = new Float32Array(N), bl = new Float32Array(2048), br = new Float32Array(2048);
