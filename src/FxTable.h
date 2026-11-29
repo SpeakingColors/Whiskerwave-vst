@@ -2,7 +2,7 @@
 #pragma once
 #include "ParamTable.h"
 namespace whisker {
-constexpr int kNumFxTypes = 50; constexpr int kMaxFxParams = 38;
+constexpr int kNumFxTypes = 53; constexpr int kMaxFxParams = 38;
 enum FxType : int {
   FX_eq = 0,
   FX_comp = 1,
@@ -53,7 +53,10 @@ enum FxType : int {
   FX_sdelay = 46,
   FX_thick = 47,
   FX_purrvc = 48,
-  FX_split = 49,
+  FX_unison = 49,
+  FX_rotary = 50,
+  FX_xdelay = 51,
+  FX_split = 52,
 };
 struct FxParamSpec { const char* key; const char* label; float mn, mx, def; PK kind; const char* unit; const char* tip; const char* const* items; int nItems; };
 struct FxSpec { const char* type; const char* name; const char* cat; const char* tip; int np; const FxParamSpec* ps; int mixIdx; bool special; };
@@ -233,6 +236,7 @@ inline const FxParamSpec kFxPs_chorus[] = {
   {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
 };
 inline const char* const kFxList_flanger_sync[] = {"Hz", "1/1", "1/2", "1/4", "1/8", "1/16", "1/32", "1/4T", "1/8T", "1/16T", "1/4.", "1/8.", "1/16."};
+inline const char* const kFxList_flanger_pol[] = {"Positive", "Negative"};
 inline const FxParamSpec kFxPs_flanger[] = {
   {"rate", "Rate", 0.02f, 10.0f, 0.25f, PK::Exp, " Hz", "Speed of the sweep.", nullptr, 0},
   {"sync", "Sync", 0.0f, 12.0f, 0.0f, PK::List, "", "Hz uses the Rate knob. Any other value locks the cycle to the tempo.", kFxList_flanger_sync, 13},
@@ -240,6 +244,7 @@ inline const FxParamSpec kFxPs_flanger[] = {
   {"delay", "Delay", 0.2f, 10.0f, 2.5f, PK::Exp, " ms", "Centre of the sweep. Shorter is higher and tighter.", nullptr, 0},
   {"fb", "Feedback", -0.95f, 0.95f, 0.6f, PK::Lin, "", "Ringing. Negative values give a hollow sound.", nullptr, 0},
   {"spread", "Stereo", 0.0f, 1.0f, 0.5f, PK::Lin, "", "Offset of the left and right sweeps.", nullptr, 0},
+  {"pol", "Polarity", 0.0f, 1.0f, 0.0f, PK::List, "", "Negative flips the delayed copy: at 50 % mix the lows thin out and the sweep sounds hollow and inside-out, the classic negative flange.", kFxList_flanger_pol, 2},
   {"mix", "Mix", 0.0f, 1.0f, 0.5f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
   {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
   {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
@@ -779,6 +784,39 @@ inline const FxParamSpec kFxPs_purrvc[] = {
   {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
   {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
 };
+inline const FxParamSpec kFxPs_unison[] = {
+  {"voices", "Voices", 2.0f, 8.0f, 4.0f, PK::Int, "", "How many copies.", nullptr, 0},
+  {"detune", "Detune", 0.0f, 50.0f, 15.0f, PK::Lin, " ct", "Spread of the detune between the outer copies, in cents.", nullptr, 0},
+  {"spread", "Width", 0.0f, 1.0f, 0.8f, PK::Lin, "", "How far the copies spread left and right.", nullptr, 0},
+  {"win", "Grain", 15.0f, 60.0f, 30.0f, PK::Lin, " ms", "Length of the pitch shifter grains: shorter is tighter on fast notes, longer is smoother on pads.", nullptr, 0},
+  {"mix", "Mix", 0.0f, 1.0f, 0.5f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+};
+inline const char* const kFxList_rotary_speed[] = {"Slow", "Fast"};
+inline const FxParamSpec kFxPs_rotary[] = {
+  {"speed", "Speed", 0.0f, 1.0f, 0.0f, PK::List, "", "Slow (chorale) or Fast (tremolo). Switching glides between them like the motor speeding up.", kFxList_rotary_speed, 2},
+  {"accel", "Ramp time", 0.1f, 5.0f, 1.2f, PK::Exp, " s", "How long the horn takes to change speed; the drum takes a little longer.", nullptr, 0},
+  {"drive", "Drive", 0.0f, 1.0f, 0.2f, PK::Lin, "", "Warm overdrive of the amplifier before the rotors.", nullptr, 0},
+  {"horn", "Horn / drum", 0.0f, 1.0f, 0.5f, PK::Lin, "", "Balance between the horn (highs) and the drum (lows).", nullptr, 0},
+  {"width", "Mic width", 0.0f, 1.0f, 0.8f, PK::Lin, "", "How far apart the two microphones are: 0 is mono.", nullptr, 0},
+  {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+};
+inline const char* const kFxList_xdelay_sync[] = {"Hz", "1/1", "1/2", "1/4", "1/8", "1/16", "1/32", "1/4T", "1/8T", "1/16T", "1/4.", "1/8.", "1/16."};
+inline const FxParamSpec kFxPs_xdelay[] = {
+  {"sync", "Time sync", 0.0f, 12.0f, 6.0f, PK::List, "", "Hz means use the free time below. Anything else locks the left time to the tempo.", kFxList_xdelay_sync, 13},
+  {"time", "Time", 1.0f, 2000.0f, 300.0f, PK::Exp, " ms", "Free left time, used when Time sync is Hz.", nullptr, 0},
+  {"ratio", "Right time", 0.25f, 2.0f, 0.75f, PK::Lin, "", "Right time as a part of the left time: 0.75 is three quarters, 1.5 is one and a half.", nullptr, 0},
+  {"fb", "Feedback", 0.0f, 0.95f, 0.45f, PK::Lin, "", "How many repeats.", nullptr, 0},
+  {"cross", "Cross", 0.0f, 1.0f, 0.7f, PK::Lin, "", "How much of each repeat goes to the other side. 0 is two separate delays, 1 is full ping-pong between the two times.", nullptr, 0},
+  {"lc", "Low cut", 20.0f, 2000.0f, 120.0f, PK::Exp, " Hz", "Removes lows from the repeats.", nullptr, 0},
+  {"hc", "High cut", 500.0f, 20000.0f, 7000.0f, PK::Exp, " Hz", "Darkens each repeat.", nullptr, 0},
+  {"mix", "Mix", 0.0f, 1.0f, 0.3f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+};
 inline const char* const kFxList_split_mode[] = {"Frequency", "Mid / Side"};
 inline const FxParamSpec kFxPs_split[] = {
   {"x1", "Split 1", 40.0f, 1000.0f, 150.0f, PK::Exp, " Hz", "First crossover. Modulate it to sweep the band edge.", nullptr, 0},
@@ -810,7 +848,7 @@ inline const FxSpec kFx[kNumFxTypes] = {
   {"vowel", "Vowel", "Filter", "Talking filter. Morphs through A, E, I, O, U.", 8, kFxPs_vowel, 5, false},
   {"filt", "Filter", "Filter", "All 47 filters from the synth, usable on any track or band.", 9, kFxPs_filt, 6, false},
   {"chorus", "Chorus", "Modulation", "Nine chorus modes: classic, ensemble, dimension, vibrato, BBD, Juno I, II and I+II style, and Virus style.", 11, kFxPs_chorus, 8, false},
-  {"flanger", "Flanger", "Modulation", "Short swept delay with feedback. Jet sweeps and metallic ringing.", 9, kFxPs_flanger, 6, false},
+  {"flanger", "Flanger", "Modulation", "Short swept delay with feedback. Jet sweeps and metallic ringing.", 10, kFxPs_flanger, 7, false},
   {"phaser", "Phaser", "Modulation", "Swirling notches. Four to twelve stages with feedback.", 10, kFxPs_phaser, 7, false},
   {"trem", "Tremolo / Pan", "Modulation", "Volume wobble or auto panning.", 9, kFxPs_trem, 6, false},
   {"delay", "Delay", "Delay", "Stereo, ping-pong, tape, dual, modulated, reverse and hold delay with tempo sync, filtered and saturated repeats (the Purrrverb delay types).", 13, kFxPs_delay, 10, false},
@@ -843,6 +881,9 @@ inline const FxSpec kFx[kNumFxTypes] = {
   {"sdelay", "Step Delay", "Delay", "A delay whose echoes run through two effect slots. Each slot has eight steps that move its effect in time with the song: filtered, panned, gated, crushed or ring modulated echoes that change from repeat to repeat.", 36, kFxPs_sdelay, 33, false},
   {"thick", "Thickener", "Dynamics", "Makes a sound fuller and more solid while it stays itself: an opto style leveller with a slow, smooth release, plus weight, density, body and silk. Turn it off for the open, transparent sound.", 11, kFxPs_thick, 8, false},
   {"purrvc", "Purrr Voice Channel", "Drive", "The tube channel of our Purrr Voice Channel plugin: ten tubes, Gain drives the tube harder, Colour and Voicing shape it, a four band EQ and a compressor. The output follows the gain down so cranking it adds tube, not level.", 17, kFxPs_purrvc, 14, false},
+  {"unison", "Unisoniser", "Modulation", "Turns any sound into a unison stack: two to eight pitch shifted copies, detuned and spread across the stereo field. Thickens leads, pads and even single voices.", 7, kFxPs_unison, 4, false},
+  {"rotary", "Rotary", "Modulation", "Rotating speaker: a spinning horn for the highs and a slower drum for the lows, with the speed-up and slow-down of the real thing. Organs, keys, leads.", 8, kFxPs_rotary, 5, false},
+  {"xdelay", "X-over Delay", "Delay", "Two delays whose repeats cross over: each echo feeds the other side, so the repeats weave left and right in two different times.", 10, kFxPs_xdelay, 7, false},
   {"split", "Band Split", "Tools", "Splits the sound into 2 to 4 frequency bands, or into mid and side. Each part gets its own effect chain and level. Parts can hold more splitters.", 11, kFxPs_split, 8, true},
 };
 namespace fxp {
@@ -862,7 +903,7 @@ namespace ring { enum { p_freq = 0, p_wave = 1, p_mix = 2, p_wmid = 3, p_wside =
 namespace vowel { enum { p_vowel = 0, p_shift = 1, p_res = 2, p_drive = 3, p_gain = 4, p_mix = 5, p_wmid = 6, p_wside = 7 }; }
 namespace filt { enum { p_type = 0, p_cut = 1, p_res = 2, p_drive = 3, p_shape = 4, p_dm = 5, p_mix = 6, p_wmid = 7, p_wside = 8 }; }
 namespace chorus { enum { p_mode = 0, p_rate = 1, p_sync = 2, p_depth = 3, p_delay = 4, p_fb = 5, p_spread = 6, p_hp = 7, p_mix = 8, p_wmid = 9, p_wside = 10 }; }
-namespace flanger { enum { p_rate = 0, p_sync = 1, p_depth = 2, p_delay = 3, p_fb = 4, p_spread = 5, p_mix = 6, p_wmid = 7, p_wside = 8 }; }
+namespace flanger { enum { p_rate = 0, p_sync = 1, p_depth = 2, p_delay = 3, p_fb = 4, p_spread = 5, p_pol = 6, p_mix = 7, p_wmid = 8, p_wside = 9 }; }
 namespace phaser { enum { p_stages = 0, p_rate = 1, p_sync = 2, p_freq = 3, p_depth = 4, p_fb = 5, p_spread = 6, p_mix = 7, p_wmid = 8, p_wside = 9 }; }
 namespace trem { enum { p_mode = 0, p_rate = 1, p_sync = 2, p_depth = 3, p_shape = 4, p_stereo = 5, p_mix = 6, p_wmid = 7, p_wside = 8 }; }
 namespace delay { enum { p_mode = 0, p_syncl = 1, p_timel = 2, p_syncr = 3, p_timer = 4, p_fb = 5, p_lc = 6, p_hc = 7, p_sat = 8, p_wow = 9, p_mix = 10, p_wmid = 11, p_wside = 12 }; }
@@ -895,10 +936,13 @@ namespace purr { enum { p_type = 0, p_decay = 1, p_size = 2, p_pre = 3, p_damp =
 namespace sdelay { enum { p_time = 0, p_fb = 1, p_pp = 2, p_lc = 3, p_hc = 4, p_at = 5, p_aamt = 6, p_asp = 7, p_amd = 8, p_agl = 9, p_apre = 10, p_a1 = 11, p_a2 = 12, p_a3 = 13, p_a4 = 14, p_a5 = 15, p_a6 = 16, p_a7 = 17, p_a8 = 18, p_bt = 19, p_bamt = 20, p_bsp = 21, p_bmd = 22, p_bgl = 23, p_bpre = 24, p_b1 = 25, p_b2 = 26, p_b3 = 27, p_b4 = 28, p_b5 = 29, p_b6 = 30, p_b7 = 31, p_b8 = 32, p_mix = 33, p_wmid = 34, p_wside = 35 }; }
 namespace thick { enum { p_amount = 0, p_rel = 1, p_char = 2, p_weight = 3, p_density = 4, p_body = 5, p_silk = 6, p_out = 7, p_mix = 8, p_wmid = 9, p_wside = 10 }; }
 namespace purrvc { enum { p_tube = 0, p_gain = 1, p_colour = 2, p_voicing = 3, p_variation = 4, p_volt = 5, p_low = 6, p_lmid = 7, p_hmid = 8, p_high = 9, p_thr = 10, p_ratio = 11, p_match = 12, p_out = 13, p_mix = 14, p_wmid = 15, p_wside = 16 }; }
+namespace unison { enum { p_voices = 0, p_detune = 1, p_spread = 2, p_win = 3, p_mix = 4, p_wmid = 5, p_wside = 6 }; }
+namespace rotary { enum { p_speed = 0, p_accel = 1, p_drive = 2, p_horn = 3, p_width = 4, p_mix = 5, p_wmid = 6, p_wside = 7 }; }
+namespace xdelay { enum { p_sync = 0, p_time = 1, p_ratio = 2, p_fb = 3, p_cross = 4, p_lc = 5, p_hc = 6, p_mix = 7, p_wmid = 8, p_wside = 9 }; }
 namespace split { enum { p_x1 = 0, p_x2 = 1, p_x3 = 2, p_g1 = 3, p_g2 = 4, p_g3 = 5, p_g4 = 6, p_mode = 7, p_mix = 8, p_wmid = 9, p_wside = 10 }; }
 }
 inline const char* const kFxCats[] = {"Drive", "EQ", "Dynamics", "Rhythm", "Filter", "Modulation", "Delay", "Reverb", "Width", "Pitch and texture", "Voice", "Tools"}; constexpr int kNumFxCats = 12;
 // families: the types of each family in menu order (first = what Add effect adds); kFxHidden: types that only load from old saves
-inline const char* const kFxFamTypes[] = {"fatcat dist fat tape purrvc crush folder mbdist exciter", "eq deq", "comp squeeze mbc dmaster thick maxi gate trans", "tgate pump stutter", "filt envf vowel", "chorus flanger phaser trem ring fshift", "delay taps sdelay", "verb purr", "wider image mbw disp haas", "pitch gran freeze", "voc talk tune", "util subx split"};
+inline const char* const kFxFamTypes[] = {"fatcat dist fat tape purrvc crush folder mbdist exciter", "eq deq", "comp squeeze mbc dmaster thick maxi gate trans", "tgate pump stutter", "filt envf vowel", "chorus unison flanger phaser rotary trem ring fshift", "delay xdelay taps sdelay", "verb purr", "wider image mbw disp haas", "pitch gran freeze", "voc talk tune", "util subx split"};
 inline const char* const kFxHidden = "haas";
 }

@@ -174,15 +174,16 @@ fx('chorus','Chorus','Modulation','Nine chorus modes: classic, ensemble, dimensi
 
 /* ================= Flanger ================= */
 class FxFlanger{constructor(E){this.E=E;const m=Math.floor(E.sr*.02);this.d=[new Delay(m),new Delay(m)];this.ph=0;this.y=[0,0];}
-  proc(L,R,n,P){const E=this.E,sr=E.sr,base=P('delay')*.001*sr,dep=P('depth'),fb=P('fb'),inc=rateOf(E,P)/sr,sp=P('spread')*.5;let ph=this.ph;
+  proc(L,R,n,P){const E=this.E,sr=E.sr,base=P('delay')*.001*sr,dep=P('depth'),fb=P('fb'),inc=rateOf(E,P)/sr,sp=P('spread')*.5,neg=Math.round(P('pol'))===1;let ph=this.ph;
     for(let i=0;i<n;i++){for(let c=0;c<2;c++){const X=c?R:L,x=X[i],lf=.5-.5*Math.cos(TAU*((ph+c*sp)%1)),d=Math.max(1,base*(.2+1.6*dep*lf)+base*.1);
-        this.d[c].write(x+Math.tanh(fb*this.y[c]));const y=this.d[c].read(d-1);this.y[c]=y;X[i]=y;}
+        this.d[c].write(x+Math.tanh(fb*this.y[c]));const y=this.d[c].read(d-1);this.y[c]=y;X[i]=neg?-y:y;}
       ph+=inc;if(ph>=1)ph-=1;}
     this.ph=ph;}}
 fx('flanger','Flanger','Modulation','Short swept delay with feedback. Jet sweeps and metallic ringing.',[
  ['rate','Rate',.02,10,.25,{k:'exp',u:' Hz',tip:'Speed of the sweep.'}],RSYNC,['depth','Depth',0,1,.7,{tip:'Width of the sweep.'}],['delay','Delay',.2,10,2.5,{k:'exp',u:' ms',tip:'Centre of the sweep. Shorter is higher and tighter.'}],
  ['fb','Feedback',-.95,.95,.6,{tip:'Ringing. Negative values give a hollow sound.'}],['spread','Stereo',0,1,.5,{tip:'Offset of the left and right sweeps.'}]
-],FxFlanger,.5);
+,
+ ['pol','Polarity',0,0,0,{list:['Positive','Negative'],tip:'Negative flips the delayed copy: at 50 % mix the lows thin out and the sweep sounds hollow and inside-out, the classic negative flange.'}]],FxFlanger,.5);
 
 /* ================= Phaser ================= */
 class FxPhaser{constructor(E){this.E=E;this.x1=new Float64Array(24);this.y1=new Float64Array(24);this.a=new Float64Array(12);this.ph=0;this.fb=[0,0];}

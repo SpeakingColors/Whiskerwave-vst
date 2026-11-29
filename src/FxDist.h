@@ -201,10 +201,10 @@ struct FxFlangerI : FxInst {
   DelayLine d[2]; double ph = 0, y[2] = {0, 0};
   void prepare(double sr) override { const int m = (int)std::floor(sr * .02); d[0].init(m); d[1].init(m); }
   void proc(float* L, float* R, int n, const FxPar& P, const FxNode&, int) override {
-    namespace q = fxp::flanger; const double sr = E->sr, base = P(q::p_delay) * .001 * sr, dep = P(q::p_depth), fb = P(q::p_fb), inc = rateOf(E, P.ix(q::p_sync), P(q::p_rate)) / sr, sp = P(q::p_spread) * .5; double p = ph;
+    namespace q = fxp::flanger; const double sr = E->sr, base = P(q::p_delay) * .001 * sr, dep = P(q::p_depth), fb = P(q::p_fb), inc = rateOf(E, P.ix(q::p_sync), P(q::p_rate)) / sr, sp = P(q::p_spread) * .5; const bool neg = P.ix(q::p_pol) == 1; double p = ph;
     for (int i = 0; i < n; i++) {
       for (int c = 0; c < 2; c++) { float* X = c ? R : L; const double x = X[i], lf = .5 - .5 * std::cos(kTau * std::fmod(p + c * sp, 1.0)), dd = std::max(1.0, base * (.2 + 1.6 * dep * lf) + base * .1);
-        d[c].write(x + std::tanh(fb * y[c])); const double yy = d[c].read(dd - 1); y[c] = yy; X[i] = (float)yy; }
+        d[c].write(x + std::tanh(fb * y[c])); const double yy = d[c].read(dd - 1); y[c] = yy; X[i] = (float)(neg ? -yy : yy); }
       p += inc; if (p >= 1) p -= 1;
     }
     ph = p;
