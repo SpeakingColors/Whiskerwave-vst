@@ -4,7 +4,17 @@ Free and open source wavetable synth by Studio 87. This is a **test build**: the
 
 **Download the one zip below.** Inside: installers for Windows (.exe), macOS (.pkg) and Linux (Flatpak extensions and a plain .vst3), the PDF manual with a numbered tour of every page, INSTALL.txt and SHA-256 sums. Everything works offline. It collects nothing.
 
-### In this build (v0.4.0)
+### In this build (v0.5.0)
+- Algorithms bank in the wavetable browser: FM 2-op, 4-op and 6-op, String (plucked), Modal (struck bells and bars), Vowel (a voice through three formants) and Additive (24 harmonics). Each has two knobs, Shape and Mod.
+- Wave envelope per oscillator: Travel Env Once or Env Loop follows your own 6 point envelope (Env button).
+- Formant warp: moves the formants of the wave while the pitch stays.
+- Modulators: Komplex (two step curves with blend and entropy) and Path (a point on a circle, figure 8, Lissajous, square, triangle, star or spiral, or where you drag it); a Path has two outputs, X and Y.
+- ARP page: Plays Arp, Sequencer or Both (Both is the old behaviour).
+- Effects: one EQ module with modes Standard, Analog, Digital, Paragraphic and Dynamic; the Drive family adds Dual Band Drive and Colour EQ (dynamic) next to mono and multiband drive. Switching a mode keeps every knob with the same name.
+- Wave Lab: Variations builds a whole table from one frame with any warp growing across the frames.
+- FX rack fits three modules without a scrollbar.
+
+### Earlier (v0.4.0)
 - Bigger window (1440 x 960 design). The FILTER module sits on the Sound page: filters 1, 2 and 3, ALL with link modes (Together, Opposite, Half), Serial or Parallel, an extra high-pass and low-pass per filter (6 to 96 dB), Res comp.
 - New filters: MG Ladder, MS-style, Jupiter-style, JP-style, SEM-style, Prophet-style, Digital 24, Morph (low to band to high on Shape) and Vocal (vowels).
 - Oscillators: Wave travel (Loop, Once, Ping-pong), Vintage (8-bit, Stepped, Lo-fi), Phase Trig or Free, six new warps (Shape, Sine Fold, Rectify, Ring, Cubic, Phase Dist), attack sound Low cut and High cut, snappier Piano body.
