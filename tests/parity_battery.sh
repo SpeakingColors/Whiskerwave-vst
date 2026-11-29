@@ -27,6 +27,8 @@ run "cut hp 24 lp 96" "a.pos=1;f1.type=3;f1.cut=9000;f1.hpf=400;f1.hps=4;f1.lpf=
 run "cut hp 18 only" "a.pos=1;f1.type=3;f1.hpf=800;f1.hps=3"
 run "cut lp 6 on f2" "a.pos=1;f2.type=3;a.rt=3;f2.lpf=1200;f2.lps=1"
 run "cut lp 48 moving" "a.pos=1;f1.type=3;f1.lpf=2000;f1.lps=5;slot=e2>f1.lpf:.5;e2.a=200;e2.d=500;e2.s=0"
+run "filter 3 serial" "a.pos=1;f1.type=3;f1.cut=4000;f3.type=6;f3.cut=300;f3.res=.4"
+run "filter 3 parallel" "a.pos=1;frt=1;a.rt=3;f1.type=3;f2.type=7;f2.cut=900;f3.type=14;f3.cut=2500;f3.res=.5;f3.env=.4"
 run "vel>lvl" "slot=vel>a.lvl:-.3"
 run "route down exp" "a.rt=1;f1.type=2;f1.cut=3000;slot=e2>f1.cut:.6:2:1:0;e2.a=300;e2.d=900;e2.s=.3"
 run "route up s-curve smooth" "e3.mode=2;e3.lr=5;slot=e3>a.pos:.5:1:3:120"

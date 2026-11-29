@@ -29,7 +29,7 @@ const FTIP=[
 G.FTIP=FTIP;
 const fastTanh=x=>{if(x>3)return 1;if(x<-3)return -1;const x2=x*x;return x*(27+x2)/(27+9*x2);};
 LISTS.cutslope=['Off','6 dB','12 dB','18 dB','24 dB','48 dB','96 dB'];
-for(const f of ['f1','f2']){
+for(const f of ['f1','f2','f3']){
   def(f+'.hpf','HP cut',20,20000,20,{k:'exp',u:' Hz',vo:true,tip:'An extra high-pass on this filter, whatever its type: cuts the lows below this frequency. Pick the slope next to it.'});
   def(f+'.hps','HP slope',0,6,0,{k:'list',list:'cutslope',tip:'Steepness of the extra high-pass, 6 to 96 dB per octave. Off skips it.'});
   def(f+'.lpf','LP cut',20,20000,20000,{k:'exp',u:' Hz',vo:true,tip:'An extra low-pass on this filter, whatever its type: cuts the highs above this frequency. Pick the slope next to it.'});
@@ -47,7 +47,7 @@ class CutChain{constructor(){this.n=0;this.b=[];this.z=new Float64Array(2*2*9);t
     for(let i=0;i<this.b.length;i++){const c=this.b[i],o=(ch*9+i)*2,y=c[0]*x+z[o];z[o]=c[1]*x-c[3]*y+z[o+1];z[o+1]=c[2]*x-c[4]*y;x=y;}return x;}
   reset(){this.z.fill(0);this.p1[0]=this.p1[1]=0;}}
 G.CutChain=CutChain;
-for(const f of ['f1','f2']){
+for(const f of ['f1','f2','f3']){
   PR[f+'.type'].max=FT.length-1;PR[f+'.type'].d=f==='f1'?14:0;
   def(f+'.sh','Shape',0,1,.5,{vo:true,tip:'Extra control used by some filter types: morph position, comb damping, stage spread, peak gap, harmonic tilt.'});
   def(f+'.dm','Drive mode',0,3,0,{k:'list',list:'dmode',tip:'Warm saturates softly. Clean keeps the level steady with gentle limiting. Hard clips. Fold wavefolds.'});

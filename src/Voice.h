@@ -100,7 +100,7 @@ public:
   Grain grains[6][24]; int ngr[6] = {}; double gacc[6] = {};
   double subph = 0, subph2 = .31, subph3 = .67, punch = 0, rnd = 0;
   NzState nzS[2];
-  VFilt flt[8][2];
+  VFilt flt[8][3];
   double ev = 0, evP = 0, envV[16] = {}, envP[16] = {};
   double kf = 1, kfd = 0; double fade = 1;
   OscCache pc[6]; SubNzCache pcs{};
@@ -286,9 +286,9 @@ inline bool Voice::control(int n) {
   }
   // filters
   const double keyOct = (note - 60) / 12.0;
-  for (int f = 0; f < 2; f++) {
+  for (int f = 0; f < 3; f++) {
     const FiltIdx& x = I.filt[f]; const int es = (int)pv[x.es]; const double envv = es ? sv[S_E1 + es - 1] : 0; const int type = (int)pv[x.type];
-    const double fc = std::min(20000.0, R(x.cut) * std::pow(2.0, keyOct * pv[x.kt] + 5 * R(x.env) * envv) * (anl > 0 && hasAn ? 1 + anl * .03 * an.c[f] : 1));
+    const double fc = std::min(20000.0, R(x.cut) * std::pow(2.0, keyOct * pv[x.kt] + 5 * R(x.env) * envv) * (anl > 0 && hasAn ? 1 + anl * .03 * an.c[f & 1] : 1));
     const double res = R(x.res), drv = R(x.drv), mix = R(x.mix), sh = R(x.sh); const int dm = (int)pv[x.dm]; const double hpf = R(x.hpf), lpf = R(x.lpf); const int hps = (int)pv[x.hps], lps = (int)pv[x.lps];
     for (int s = 0; s < 8; s++) { if (f == 0) { const int oi = s < 3 ? s : s - 2; srcAct[s] = s == 3 ? pv[I.sub] != 0 : s == 4 ? pv[I.nz] != 0 : nU[oi] > 0; if (srcAct[s]) srcIdle[s] = false; }
       if (!srcIdle[s]) { flt[s][f].set(type, fc, res, drv, mix, sr, sh, dm, n); flt[s][f].cuts(hpf, hps, lpf, lps, sr); } }
@@ -314,7 +314,7 @@ inline void Voice::render(int n) {
   int rt[8] = {(int)pv[I.osc[0].rt], (int)pv[I.osc[1].rt], (int)pv[I.osc[2].rt], (int)pv[I.srt_], (int)pv[I.srtn], (int)pv[I.osc[3].rt], (int)pv[I.osc[4].rt], (int)pv[I.osc[5].rt]};
   bool eo[8]; int eIdx[8];
   for (int q = 0; q < 8; q++) { eo[q] = pv[I.srcEnv[q][5]] != 0; eIdx[q] = (int)pv[I.srcEnv[q][4]] & 15; }
-  const bool serial_ = pv[I.frt] == 0; double out[2], o2[2]; double evS[8];
+  const bool serial_ = pv[I.frt] == 0, f3on = pv[I.filt[2].type] != 0; double out[2], o2[2]; double evS[8];
   const double e1a = evP, e1b = ev;
   const auto& FIR = fir4();
   double qpk[8] = {};
@@ -423,11 +423,12 @@ inline void Voice::render(int n) {
         else if (rr == 2) { f2.proc(l, r, out); l = out[0]; r = out[1]; }
         else if (serial_) { f1.proc(l, r, out); f2.proc(out[0], out[1], o2); l = o2[0]; r = o2[1]; }
         else { f1.proc(l, r, out); const double a = out[0], b = out[1]; f2.proc(l, r, out); l = (a + out[0]) * .707; r = (b + out[1]) * .707; }
+        if (f3on) { flt[s][2].proc(l, r, out); l = out[0]; r = out[1]; } // filter 3 comes after filters 1 and 2 on every filtered source
       }
       if (!srcAct[s]) { const double a = std::fabs(l) + std::fabs(r); if (a > qpk[s]) qpk[s] = a; }
       Track& T = E.tk[TKOF[s]]; T.l[i] += (float)(l * kg * pgL); T.r[i] += (float)(r * kg * pgR);
     }
   }
-  for (int s = 0; s < 8; s++) if (!srcAct[s] && !srcIdle[s] && qpk[s] < 1e-7) { srcIdle[s] = true; flt[s][0].reset(); flt[s][1].reset(); }
+  for (int s = 0; s < 8; s++) if (!srcAct[s] && !srcIdle[s] && qpk[s] < 1e-7) { srcIdle[s] = true; flt[s][0].reset(); flt[s][1].reset(); flt[s][2].reset(); }
 }
 } // namespace whisker

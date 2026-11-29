@@ -151,8 +151,8 @@ def('s.ntn','Noise tone',0,1,0,{vo:true,tip:'Turns the noise into a pitched whis
 def('s.nd','Density',0,1,.25,{vo:true,tip:'How many crackles, dust specks or pops per second.'});
 def('s.nr','S&H rate',50,20000,4000,{k:'exp',u:' Hz',vo:true,tip:'Step rate of the Sample and Hold noise.'});
 // filters
-for(const f of ['f1','f2']){
-  const n=f==='f1'?1:2;
+for(const f of ['f1','f2','f3']){
+  const n=+f[1];
   def(f+'.type','Filter '+n,0,12,f==='f1'?2:0,{k:'list',list:'ftype',tip:'Filter '+n+' type.'});
   def(f+'.cut','Cutoff',20,20000,f==='f1'?9000:12000,{k:'exp',u:' Hz',vo:true,tip:'Cutoff frequency (or comb pitch, formant vowel position).'});
   def(f+'.res','Reso',0,1,.2,{vo:true,tip:'Resonance. Ladder and acid types can self oscillate near the top.'});
