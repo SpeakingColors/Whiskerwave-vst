@@ -14,6 +14,18 @@ FXDISP.wider=x=>{const {g,W,H,c}=x;c.dataset.tip='A picture of the stereo field,
     g.fillStyle=cssv('--text');g.fillRect(mx+(corr+1)/2*mw-1.5,my-3,3,13);g.fillStyle=cssv('--dim');g.fillText('-1',mx-16,my+7);g.fillText('+1',mx+mw+3,my+7);
     x.cap(FXDEF.wider.ps.mode.list[md]+(md===1||md===4?'  (cancels in mono: safe)':md===2||md===3||md===5?'  (check it in mono)':''));
     const t=corr>.3?'mono: fine':corr>-.1?'mono: some loss':'mono: cancels';g.fillStyle=cssv(corr>.3?'--acc':corr>-.1?'--acc4':'--acc2');g.fillText(t,W/2-g.measureText(t).width/2,H-3);};};
+/* Imager: a stereo field picture. Live field: measured width (side against mid), lean (balance) and mono safety. Settings: what the knobs ask for. */
+FXDISP.image=x=>{const {g,W,H,c}=x;c.dataset.tip='Stereo field of the sound. The fan opens with the width and leans to the louder side; the bar below shows how it folds to mono (+1 safe, below 0 cancels). The Display menu switches between the live measurement and the settings.';
+  c.draw=()=>{x.clear();const live=Math.round(x.P('view'))===0,v=x.vis(),sg=Math.pow(10,x.P('side')/20)/Math.pow(10,x.P('mid')/20);
+    const wid=live?(v?v[1]:0):x.P('width')*sg,lean=live?(v?v[2]:0):x.P('pan'),corr=live?(v?v[0]:1):clamp(1-wid*wid,-1,1);
+    const cx=W/2,cy=H/2-6,rad=Math.min(W,H)*.3,open=clamp(wid/2+.04,.04,1),tilt=lean*.6;
+    g.strokeStyle=cssv('--grid');g.beginPath();g.arc(cx,cy,rad,0,7);g.moveTo(cx,cy-rad);g.lineTo(cx,cy+rad);g.stroke();
+    for(let k=0;k<9;k++){const an=((k/8-.5)*open+tilt*.5)*Math.PI;g.strokeStyle=cssv(k===4?'--text':k<4?'--m1':'--acc2');g.globalAlpha=k===4?.9:.65;g.lineWidth=k===4?2:1.3;g.beginPath();g.moveTo(cx,cy+rad*.9);g.lineTo(cx+Math.sin(an)*rad*1.5,cy+rad*.9-Math.cos(an)*rad*1.7);g.stroke();}g.globalAlpha=1;g.lineWidth=1;
+    g.fillStyle=cssv('--m1');g.fillText('L',cx-rad-12,cy+3);g.fillStyle=cssv('--acc2');g.fillText('R',cx+rad+6,cy+3);
+    const mx=34,mw=W-68,my=H-22,gr=g.createLinearGradient(mx,0,mx+mw,0);gr.addColorStop(0,cssv('--acc2'));gr.addColorStop(.5,cssv('--acc4'));gr.addColorStop(1,cssv('--acc'));g.fillStyle=cssv('--panel');g.fillRect(mx,my,mw,7);g.fillStyle=gr;g.fillRect(mx,my+2,mw,3);
+    g.fillStyle=cssv('--text');g.fillRect(mx+(corr+1)/2*mw-1.5,my-3,3,13);g.fillStyle=cssv('--dim');g.fillText('-1',mx-16,my+7);g.fillText('+1',mx+mw+3,my+7);
+    x.cap((live?'live field':'settings')+'   width '+Math.round(wid*100)+'%'+(Math.abs(lean)>.05?'   leans '+(lean<0?'left':'right'):''));
+    const t=corr>.3?'mono: fine':corr>-.1?'mono: some loss':'mono: cancels';g.fillStyle=cssv(corr>.3?'--acc':corr>-.1?'--acc4':'--acc2');g.fillText(t,W/2-g.measureText(t).width/2,H-3);};};
 FXDISP.voc=x=>{const {g,W,H,c}=x;c.dataset.tip='The eight zones of the vocoder bands, low to high. Drag a bar to set the level of that zone, double click to reset them all. The glow shows the sound in each zone.';
   const x0=30,bw=(W-36)/8,top=16,bot=H-14,gy=db=>bot-(clamp(db,-24,12)+24)/36*(bot-top);
   c.draw=()=>{x.clear();for(const db of [12,0,-12,-24]){g.strokeStyle=cssv('--grid');g.beginPath();g.moveTo(x0,gy(db));g.lineTo(W-6,gy(db));g.stroke();g.fillStyle=cssv(db?'--dim':'--acc4');g.fillText((db>0?'+':'')+db,4,gy(db)+3);}

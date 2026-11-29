@@ -9,7 +9,7 @@ run eq "hp=120;lg=6;m1g=-9;m1q=4;m2g=5;hg=-6;lp=6000"
 run comp "thr=-30;ratio=8;att=1;rel=40;knee=0;makeup=6;mix=.5"
 run maxi "gain=18;ceil=-1;soft=0"; run maxi "gain=12;soft=1;rel=20;mix=.6"
 run squeeze "depth=1;time=.3;lowg=6"
-run pump "div=4;depth=1;curve=-.8"; run tgate "div=5;swing=.5;smooth=10"
+run pump "div=4;depth=1;curve=-.8"; run tgate "div=5;swing=.5;smooth=10"; run tgate "decay=.6"
 run trans "attack=1;sustain=-1"; run trans "attack=-.7;sustain=.8"
 for k in 1 2 3 4 5 6 7 8 9; do run dist "type=$k;drive=24;bias=.4;pre=200;tone=4000"; done
 for k in 1 2 3 4 5 6 7; do run fat "mode=$k;drive=20;fat=1;tone=-.5"; done

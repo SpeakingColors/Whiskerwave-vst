@@ -75,8 +75,20 @@ function fxBands(x,o){const {g,W,H,c}=x;c.draw=()=>{x.clear();const nb=o.names.l
       if(o.thr){const ty=bot-(clamp(o.thr(b),-60,0)+60)/60*(bot-top);g.strokeStyle=cssv('--acc4');g.setLineDash([3,2]);g.beginPath();g.moveTo(X,ty);g.lineTo(X+bw-8,ty);g.stroke();g.setLineDash([]);}
       g.fillStyle=col;g.fillText(o.names[b],X+3,top+9);g.fillStyle=cssv('--text');g.fillText((gv>0?'+':'')+gv.toFixed(1),X+3,bot-3);
       if(b<nb-1){g.fillStyle=cssv('--dim');g.fillText(fmtHz(spl[b])+'Hz',X+bw-22,H-3);}}
-    g.fillStyle=cssv('--dim');g.fillText(o.note,W-g.measureText(o.note).width-6,10);};}
-FXDISP.squeeze=x=>fxBands(x,{names:['LOW','MID','HIGH'],splits:()=>[x.P('xlo'),x.P('xhi')],range:18,note:'up: quiet parts raised, down: loud parts lowered (dB)'});
+    if(o.lev)for(let b=0;b<nb;b++){const X=38+b*bw,lv=x.P(o.lev[b]),y=clamp(mid-lv*sc,top,bot);g.strokeStyle=cssv('--text');g.lineWidth=2;g.beginPath();g.moveTo(X+4,y);g.lineTo(X+bw-12,y);g.stroke();g.lineWidth=1;g.fillStyle=cssv('--text');g.beginPath();g.arc(X+(bw-8)/2,y,3.5,0,7);g.fill();}
+    if(o.spl)for(let b=0;b<nb-1;b++){const X=38+(b+1)*bw-4;g.strokeStyle=cssv('--acc4');g.setLineDash([2,3]);g.beginPath();g.moveTo(X,top);g.lineTo(X,bot);g.stroke();g.setLineDash([]);}
+    g.fillStyle=cssv('--dim');g.fillText(o.note,W-g.measureText(o.note).width-6,10);};
+  /* drag: up and down inside a band sets that band's level, left and right on a dotted border moves that split */
+  if(o.lev||o.spl){const nb=o.names.length;let dr=null;c.dataset.tip=(o.tip||'')+' Drag a band up or down to set its level; drag a dotted border left or right to move that split; double click a band to reset its level.';
+    const pos=e=>{const r=c.getBoundingClientRect();return [(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height];};
+    const hit=(px)=>{const bw=(W-50)/nb;if(o.spl)for(let b=0;b<nb-1;b++){if(Math.abs(px-(38+(b+1)*bw-4))<6)return {t:'s',b};}const b=clamp(Math.floor((px-38)/bw),0,nb-1);return o.lev?{t:'l',b}:null;};
+    c.addEventListener('pointerdown',e=>{const [px,py]=pos(e),hh=hit(px);if(!hh)return;dr=Object.assign(hh,{x0:px,y0:py,v0:x.P(hh.t==='s'?o.spl[hh.b]:o.lev[hh.b])});c.setPointerCapture(e.pointerId);e.preventDefault();});
+    c.addEventListener('pointermove',e=>{const [px,py]=pos(e);if(!dr){const hh=hit(px);c.style.cursor=hh?(hh.t==='s'?'ew-resize':'ns-resize'):'';return;}
+      if(dr.t==='s'){const k=o.spl[dr.b],sp=FXDEF[x.n.type].ps[k];x.set(k,clamp(dr.v0*Math.pow(2,(px-dr.x0)/40),sp.min,sp.max));}
+      else{const k=o.lev[dr.b],sp=FXDEF[x.n.type].ps[k];x.set(k,clamp(Math.round((dr.v0-(py-dr.y0)/4)*2)/2,sp.min,sp.max));}c.draw();});
+    const up=()=>{dr=null;};c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
+    c.addEventListener('dblclick',e=>{const hh=hit(pos(e)[0]);if(hh&&hh.t==='l'){x.set(o.lev[hh.b],FXDEF[x.n.type].ps[o.lev[hh.b]].d);c.draw();}});}}
+FXDISP.squeeze=x=>fxBands(x,{names:['LOW','MID','HIGH'],splits:()=>[x.P('xlo'),x.P('xhi')],range:18,lev:['lowg','midg','highg'],spl:['xlo','xhi'],tip:'Bars: what the squeeze does per band now. White line: the level of each band.',note:'bars: squeeze (dB), line: band level'});
 FXDISP.dmaster=x=>fxBands(x,{names:['LOW','MID','HIGH'],splits:()=>[x.P('xlo'),x.P('xhi')],range:18,down:true,note:'gain reduction per band (dB)'});
 FXDISP.mbc=x=>fxBands(x,{names:['LOW','LOW MID','HIGH MID','HIGH'],splits:()=>[x.P('x1'),x.P('x2'),x.P('x3')],range:18,down:true,thr:b=>x.P('t'+(b+1)),note:'gain reduction per band (dB), dashed: threshold'});
 /* ---- motion: what the modulation does over time ---- */

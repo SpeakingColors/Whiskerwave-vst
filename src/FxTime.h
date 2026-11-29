@@ -155,11 +155,14 @@ struct FxDispI : FxInst {
 };
 
 struct FxImageI : FxInst {
-  BiS hp;
+  BiS hp; double cm = 0, cx = 0, em = 0, es = 0, el = 0, er = 0; // live correlation, side to mid ratio and balance for the stereo field display
+  FxImageI() { nvb = 3; vb[0] = 1; }
   void proc(float* L, float* R, int n, const FxPar& P, const FxNode&, int) override {
     namespace q = fxp::image; const double sr = E->sr, w = P(q::p_width), bm = P(q::p_bass), pn = P(q::p_pan), mg = dbv(P(q::p_mid)), sg = dbv(P(q::p_side)), gl = std::cos((pn * .5 + .5) * kPi / 2) * 1.414, gr2 = std::sin((pn * .5 + .5) * kPi / 2) * 1.414;
     if (bm > 25) hp.set(BT::hp, bm, .7071, 0, sr);
-    for (int i = 0; i < n; i++) { const double m = (L[i] + R[i]) * .5; double s = (L[i] - R[i]) * .5; if (bm > 25) s = hp.p(0, s); s *= w * sg; L[i] = (float)((m * mg + s) * gl); R[i] = (float)((m * mg - s) * gr2); }
+    for (int i = 0; i < n; i++) { const double m = (L[i] + R[i]) * .5; double s = (L[i] - R[i]) * .5; if (bm > 25) s = hp.p(0, s); s *= w * sg; const double l = (m * mg + s) * gl, r = (m * mg - s) * gr2; L[i] = (float)l; R[i] = (float)r;
+      cm += (l * l + r * r - cm) * .0005; cx += (l * r - cx) * .0005; const double mm = (l + r) * .5, ss = (l - r) * .5; em += (mm * mm - em) * .0005; es += (ss * ss - es) * .0005; el += (l * l - el) * .0005; er += (r * r - er) * .0005; }
+    vb[0] = cm > 1e-9 ? (float)std::max(-1.0, std::min(1.0, 2 * cx / cm)) : 1.f; vb[1] = em > 1e-10 ? (float)std::min(3.0, std::sqrt(es / em)) : 0.f; vb[2] = el + er > 1e-10 ? (float)((er - el) / (el + er)) : 0.f;
   }
 };
 

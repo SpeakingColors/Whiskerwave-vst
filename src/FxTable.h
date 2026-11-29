@@ -121,6 +121,7 @@ inline const FxParamSpec kFxPs_tgate[] = {
   {"depth", "Depth", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much the closed steps are turned down.", nullptr, 0},
   {"smooth", "Smooth", 0.1f, 50.0f, 2.0f, PK::Exp, " ms", "Fade between steps. Low is chopped, high is soft.", nullptr, 0},
   {"swing", "Swing", 0.0f, 1.0f, 0.0f, PK::Lin, "", "Delays every second step.", nullptr, 0},
+  {"decay", "Decay", 0.0f, 1.0f, 0.0f, PK::Lin, "", "Every step fades out over its length: 0 is flat steps, more makes plucky, pumping gates. Adds to the decay drawn per step.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
   {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
   {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
@@ -353,12 +354,14 @@ inline const FxParamSpec kFxPs_disp[] = {
   {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
   {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
 };
+inline const char* const kFxList_image_view[] = {"Live field", "Settings"};
 inline const FxParamSpec kFxPs_image[] = {
   {"width", "Width", 0.0f, 2.0f, 1.0f, PK::Lin, "", "0 is mono, 1 is unchanged, 2 is extra wide.", nullptr, 0},
   {"bass", "Bass mono", 20.0f, 500.0f, 20.0f, PK::Exp, " Hz", "Makes everything below this mono. 20 Hz is off.", nullptr, 0},
   {"mid", "Mid level", -12.0f, 12.0f, 0.0f, PK::Lin, " dB", "Level of the centre of the sound.", nullptr, 0},
   {"side", "Side level", -12.0f, 12.0f, 0.0f, PK::Lin, " dB", "Level of the sides of the sound.", nullptr, 0},
   {"pan", "Balance", -1.0f, 1.0f, 0.0f, PK::Lin, "", "Moves the whole sound left or right.", nullptr, 0},
+  {"view", "Display", 0.0f, 1.0f, 0.0f, PK::List, "", "What the display shows: Live field measures the sound coming out (how wide it really is, where it leans, and how it folds to mono). Settings draws what the knobs ask for. It does not change the sound.", kFxList_image_view, 2},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
   {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
   {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
@@ -773,7 +776,7 @@ inline const FxSpec kFx[kNumFxTypes] = {
   {"maxi", "Maximizer", "Dynamics", "Loudness maximizer: push the level up against a ceiling with a soft clipper.", 7, kFxPs_maxi, 4, false},
   {"squeeze", "OTT Squeeze", "Dynamics", "Three band up and down compressor. Loud parts go down, quiet parts come up: dense and loud.", 12, kFxPs_squeeze, 9, false},
   {"pump", "Pump", "Dynamics", "Tempo locked volume pump, like sidechain from a kick. Needs no kick.", 8, kFxPs_pump, 5, false},
-  {"tgate", "Trance Gate", "Dynamics", "Step gate for rhythmic chopping. Draw the 16 steps on the page.", 7, kFxPs_tgate, 4, false},
+  {"tgate", "Trance Gate", "Dynamics", "Step gate for rhythmic chopping. Draw the 16 steps on the page: on or off, a level per step and a decay per step.", 8, kFxPs_tgate, 5, false},
   {"trans", "Transient", "Dynamics", "Shape the punch and the tail of a sound separately.", 5, kFxPs_trans, 2, false},
   {"dist", "Distortion", "Distort", "Ten distortion curves, oversampled so it stays smooth. Tone smooths the top.", 9, kFxPs_dist, 6, false},
   {"fat", "Fat Drive", "Distort", "Saturator that thickens: eight flavours plus a low band boost for weight. Warm to nasty.", 9, kFxPs_fat, 6, false},
@@ -792,7 +795,7 @@ inline const FxSpec kFx[kNumFxTypes] = {
   {"pitch", "Pitch Shift", "Time", "Shifts the pitch without changing the length. Can build rising or falling echoes with feedback.", 7, kFxPs_pitch, 4, false},
   {"verb", "Reverb", "Space", "Twenty four reverb characters: the ten of this engine (room, plate, hall, cathedral, chamber, spring, shimmer, gated, bloom, ambient), the nine Purrrverb rooms and the five Lexicat modes.", 14, kFxPs_verb, 11, false},
   {"disp", "Disperser", "Tools", "Phase smear: a chain of allpass filters that delays frequencies by different amounts. The level stays flat but transients turn into pitched chirps and zaps.", 9, kFxPs_disp, 6, false},
-  {"image", "Imager", "Space", "Stereo width, mid and side levels, balance and a bass mono maker.", 8, kFxPs_image, 5, false},
+  {"image", "Imager", "Space", "Stereo width, mid and side levels, balance and a bass mono maker.", 9, kFxPs_image, 6, false},
   {"haas", "Wide", "Space", "Widens a sound with a short delay on one side and smearing filters. Check it in mono.", 6, kFxPs_haas, 3, false},
   {"util", "Utility", "Tools", "Gain, pan, mono, polarity flip, channel swap and DC removal.", 6, kFxPs_util, -1, false},
   {"subx", "Bass Weight", "Tools", "Adds weight and harmonics to the low end so the bass is heard on small speakers and stays mono.", 7, kFxPs_subx, 4, false},
@@ -824,7 +827,7 @@ namespace comp { enum { p_thr = 0, p_ratio = 1, p_att = 2, p_rel = 3, p_knee = 4
 namespace maxi { enum { p_gain = 0, p_ceil = 1, p_rel = 2, p_soft = 3, p_mix = 4, p_wmid = 5, p_wside = 6 }; }
 namespace squeeze { enum { p_depth = 0, p_time = 1, p_xlo = 2, p_xhi = 3, p_lowg = 4, p_midg = 5, p_highg = 6, p_in = 7, p_out = 8, p_mix = 9, p_wmid = 10, p_wside = 11 }; }
 namespace pump { enum { p_div = 0, p_depth = 1, p_attack = 2, p_release = 3, p_curve = 4, p_mix = 5, p_wmid = 6, p_wside = 7 }; }
-namespace tgate { enum { p_div = 0, p_depth = 1, p_smooth = 2, p_swing = 3, p_mix = 4, p_wmid = 5, p_wside = 6 }; }
+namespace tgate { enum { p_div = 0, p_depth = 1, p_smooth = 2, p_swing = 3, p_decay = 4, p_mix = 5, p_wmid = 6, p_wside = 7 }; }
 namespace trans { enum { p_attack = 0, p_sustain = 1, p_mix = 2, p_wmid = 3, p_wside = 4 }; }
 namespace dist { enum { p_type = 0, p_drive = 1, p_bias = 2, p_pre = 3, p_tone = 4, p_level = 5, p_mix = 6, p_wmid = 7, p_wside = 8 }; }
 namespace fat { enum { p_mode = 0, p_drive = 1, p_fat = 2, p_bias = 3, p_tone = 4, p_out = 5, p_mix = 6, p_wmid = 7, p_wside = 8 }; }
@@ -843,7 +846,7 @@ namespace taps { enum { p_fb = 0, p_d1 = 1, p_x1 = 2, p_l1 = 3, p_p1 = 4, p_d2 =
 namespace pitch { enum { p_semi = 0, p_fine = 1, p_win = 2, p_fb = 3, p_mix = 4, p_wmid = 5, p_wside = 6 }; }
 namespace verb { enum { p_type = 0, p_size = 1, p_decay = 2, p_pre = 3, p_damp = 4, p_lc = 5, p_diff = 6, p_mod = 7, p_early = 8, p_width = 9, p_shim = 10, p_mix = 11, p_wmid = 12, p_wside = 13 }; }
 namespace disp { enum { p_amount = 0, p_freq = 1, p_pinch = 2, p_range = 3, p_fb = 4, p_spread = 5, p_mix = 6, p_wmid = 7, p_wside = 8 }; }
-namespace image { enum { p_width = 0, p_bass = 1, p_mid = 2, p_side = 3, p_pan = 4, p_mix = 5, p_wmid = 6, p_wside = 7 }; }
+namespace image { enum { p_width = 0, p_bass = 1, p_mid = 2, p_side = 3, p_pan = 4, p_view = 5, p_mix = 6, p_wmid = 7, p_wside = 8 }; }
 namespace haas { enum { p_time = 0, p_side = 1, p_decor = 2, p_mix = 3, p_wmid = 4, p_wside = 5 }; }
 namespace util { enum { p_gain = 0, p_pan = 1, p_mono = 2, p_invert = 3, p_swap = 4, p_dc = 5 }; }
 namespace subx { enum { p_freq = 0, p_amount = 1, p_harm = 2, p_level = 3, p_mix = 4, p_wmid = 5, p_wside = 6 }; }

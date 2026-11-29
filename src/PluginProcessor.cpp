@@ -147,7 +147,8 @@ NodeP WhiskerwaveProcessor::nodeFromVar(const juce::var& v)
     auto n = std::make_shared<FxNode>(*base); const FxSpec& sp = kFx[n->type]; auto& st = *n->st;
     st.on = !v.hasProperty("on") || (int) v["on"] != 0;
     if (auto* po = v["p"].getDynamicObject()) for (int i = 0; i < sp.np; ++i) if (po->hasProperty(sp.ps[i].key)) st.p[i] = (float) (double) po->getProperty(sp.ps[i].key);
-    if (auto* pa = v["pat"].getArray()) for (int i = 0; i < juce::jmin(16, pa->size()); ++i) st.pat[i] = (int) (*pa)[i];
+    if (auto* pa = v["pat"].getArray()) for (int i = 0; i < juce::jmin(16, pa->size()); ++i) st.pat[i] = juce::jlimit(0.f, 1.f, (float) (double) (*pa)[i]);
+    if (auto* da = v["dec"].getArray()) for (int i = 0; i < juce::jmin(16, da->size()); ++i) st.dec[i] = juce::jlimit(0.f, 1.f, (float) (double) (*da)[i]);
     if (v.hasProperty("n")) st.nb = juce::jlimit(2, 4, (int) v["n"]);
     if (auto* a = v["so"].getArray()) for (int i = 0; i < juce::jmin(4, a->size()); ++i) st.so[i] = (int) (*a)[i] != 0;
     if (auto* a = v["ms"].getArray()) for (int i = 0; i < juce::jmin(4, a->size()); ++i) st.ms[i] = (int) (*a)[i] != 0;
@@ -159,7 +160,7 @@ juce::var WhiskerwaveProcessor::nodeToVar(const NodeP& n) const
     auto* o = new juce::DynamicObject(); juce::var v(o); const FxSpec& sp = kFx[n->type]; const auto& st = *n->st;
     o->setProperty("id", juce::String(n->id)); o->setProperty("type", sp.type); o->setProperty("on", st.on.load() ? 1 : 0);
     auto* p = new juce::DynamicObject(); for (int i = 0; i < sp.np; ++i) p->setProperty(sp.ps[i].key, (double) st.p[i].load()); o->setProperty("p", juce::var(p));
-    if (n->type == FX_tgate) { juce::Array<juce::var> a; for (int i = 0; i < 16; ++i) a.add(st.pat[i].load()); o->setProperty("pat", a); }
+    if (n->type == FX_tgate) { juce::Array<juce::var> a, d; for (int i = 0; i < 16; ++i) { a.add((double) st.pat[i].load()); d.add((double) st.dec[i].load()); } o->setProperty("pat", a); o->setProperty("dec", d); }
     if (n->type == FX_split)
     {
         o->setProperty("n", st.nb.load()); juce::Array<juce::var> so, ms, bands;

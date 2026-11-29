@@ -13,7 +13,7 @@ function pickFx(list){const body=h('div',{class:'col',style:'width:640px;gap:8px
   let pv=null;const unprev=()=>{if(!pv)return;const i=list.indexOf(pv);if(i>=0)list.splice(i,1);pv=null;sendChains();};const prev=t=>{unprev();pv=D.newNode(t);list.push(pv);sendChains();};
   body.appendChild(h('span',{class:'cap',style:'text-transform:none;white-space:normal',text:'Rest the mouse on an effect to hear it on your sound (play the computer keys or the demo), click to add it.'}));
   body.addEventListener('mouseleave',unprev);
-  for(const cat of D.FXCATS){const types=Object.keys(FXDEF).filter(t=>FXDEF[t].cat===cat);if(!types.length)continue;
+  for(const cat of D.FXCATS){const types=Object.keys(FXDEF).filter(t=>FXDEF[t].cat===cat&&t!=='haas');if(!types.length)continue;
     body.appendChild(h('div',{class:'row',style:'align-items:flex-start;gap:6px'},[h('span',{class:'cap',style:'width:80px;padding-top:6px',text:cat}),h('div',{class:'row w',style:'flex:1'},types.map(t=>h('button',{class:'btn','data-tip':FXDEF[t].tip,text:FXDEF[t].name,onmouseenter:()=>prev(t),onclick:()=>{unprev();closeDlg();addFx(list,t);}})))]));}
   dialog('Add an effect',body,[['Cancel',unprev]]);}
 function nodeCard(n,list,i){const d=FXDEF[n.type];const el=h('div',{class:'node'+(S.sel.node===n.id?' sel':'')+(n.on?'':' off'),'data-tip':d.tip,onclick:e=>{if(e.target.closest('button'))return;S.sel.node=n.id;renderFx();}});
@@ -70,11 +70,17 @@ function fxDisplay0(n){const t=n.type,c=cv(320,150);c.dataset.fx=n.id;c.dataset.
         const X=8+i/200*(W-16),Y=cy-clamp(y,-1.2,1.2)*(H/2-10);i?g.lineTo(X,Y):g.moveTo(X,Y);}g.strokeStyle=cssv('--acc');g.lineWidth=2;g.stroke();g.fillStyle=cssv('--dim');g.fillText('transfer curve, input to output',12,12);};
   }else if(t==='tgate'||t==='pump'){
     c.draw=()=>{grid();const steps=16,pat=n.pat||[];g.beginPath();
-      if(t==='tgate'){const sw=W/steps;for(let i=0;i<steps;i++){const on=pat[i]?1:0;g.fillStyle=on?cssv('--acc'):cssv('--selbd');g.globalAlpha=on?1:.35;g.fillRect(i*sw+2,on?14:H-26,sw-4,on?H-30:12);}g.globalAlpha=1;const st=S.V?S.V.steps:0;if(st>=0){g.fillStyle=cssv('--acc2');g.fillRect((st%16)*sw+2,H-10,sw-4,4);}}
+      if(t==='tgate'){const sw=W/steps,dc=n.dec||[],gd=P('decay'),top=14,bot=H-14,hh=bot-top;for(let i=0;i<steps;i++){const lv=+pat[i]||0,d=clamp((+dc[i]||0)+gd,0,1);g.fillStyle=lv>0?cssv('--acc'):cssv('--selbd');g.globalAlpha=lv>0?.95:.35;
+          if(lv<=0){g.fillRect(i*sw+2,bot-6,sw-4,6);continue;}g.beginPath();const x0=i*sw+2,x1=x0+sw-4;g.moveTo(x0,bot);for(let k=0;k<=8;k++){const f=k/8;g.lineTo(x0+(x1-x0)*f,bot-hh*lv*Math.exp(-f*6*d));}g.lineTo(x1,bot);g.closePath();g.fill();}g.globalAlpha=1;const st=S.V?S.V.steps:0;if(st>=0){g.fillStyle=cssv('--acc2');g.fillRect((st%16)*sw+2,H-10,sw-4,4);}}
       else{for(let x=0;x<W;x++){const p=(x/W*2)%1,d=P('depth'),a=P('attack'),r=P('release');const v=p<a?1-d*(1-p/Math.max(a,1e-3)):1-d*Math.pow(Math.max(0,1-(p-a)/Math.max(r,.05)),2)*0+(-d)*Math.pow(1-Math.min(1,(p-a)/Math.max(r,.05)),1+P('curve')*1.5+1)*-1;
         const vv=clamp(1-d*Math.pow(clamp(1-p/Math.max(r,.05),0,1),1.5),0,1);const y=H-10-vv*(H-20);x?g.lineTo(x,y):g.moveTo(x,y);}g.strokeStyle=cssv('--acc4');g.lineWidth=2;g.stroke();g.fillStyle=cssv('--dim');g.fillText('gain over one beat, 2 beats shown',10,12);}};
-    if(t==='tgate'){let dr=false,val=1;const ed=e=>{const r=c.getBoundingClientRect(),i=clamp(Math.floor((e.clientX-r.left)/r.width*16),0,15);if(e.type==='pointerdown')val=n.pat[i]?0:1;n.pat[i]=val;chainChangedLite();};
-      c.addEventListener('pointerdown',e=>{dr=true;c.setPointerCapture(e.pointerId);ed(e);});c.addEventListener('pointermove',e=>{if(dr)ed(e);});c.addEventListener('pointerup',()=>dr=false);c.dataset.tip='Click or drag to draw the 16 step gate pattern.';}
+    if(t==='tgate'){let dr=false,dmode=false,moved=false,i0=-1;const ed=e=>{const r=c.getBoundingClientRect(),i=clamp(Math.floor((e.clientX-r.left)/r.width*16),0,15),y=clamp(1-((e.clientY-r.top)/r.height*H-14)/(H-28),0,1);
+        if(dmode){if(!n.dec)n.dec=new Array(16).fill(0);n.dec[i]=Math.round(y*20)/20;}
+        else if(e.type==='pointerdown'){i0=i;moved=false;return;}else{moved=true;n.pat[i]=Math.round(y*20)/20;}chainChangedLite();};
+      c.addEventListener('contextmenu',e=>e.preventDefault());
+      c.addEventListener('pointerdown',e=>{dr=true;dmode=e.shiftKey||e.button===2;c.setPointerCapture(e.pointerId);ed(e);});c.addEventListener('pointermove',e=>{if(dr)ed(e);});
+      c.addEventListener('pointerup',e=>{if(dr&&!dmode&&!moved&&i0>=0){n.pat[i0]=(+n.pat[i0]||0)>0?0:1;chainChangedLite();}dr=false;});
+      c.dataset.tip='Click a step to switch it on or off. Drag up and down to set each step\'s level. Shift-drag or right-drag sets each step\'s decay (the step fades out). The Decay knob adds decay to every step.';}
   }else if(t==='split'){
     c.draw=()=>{grid();const edges=[20,n.p.x1,n.p.x2,n.p.x3,20000],nb=n.n;for(let j=0;j<nb;j++){const lo=j===0?20:n.p['x'+j],hi=j===nb-1?20000:n.p['x'+(j+1)],x0=fx(lo),x1=fx(hi);const lv=S.V&&S.V.bands&&S.V.bands[n.id]?S.V.bands[n.id][j]:0;const gdb=n.p['g'+(j+1)];
       g.fillStyle=cssv('--m'+(1+(j%3)));g.globalAlpha=.25;g.fillRect(x0,6,x1-x0,H-18);g.globalAlpha=1;const hgt=clamp((toDb(lv||0)+60)/60,0,1)*(H-24);g.fillStyle=cssv('--m'+(1+(j%3)));g.fillRect(x0+2,H-12-hgt,Math.max(1,x1-x0-4),hgt);g.fillStyle=cssv('--text');g.fillText('B'+(j+1)+' '+(gdb>-59?gdb.toFixed(0)+'dB':'off'),x0+4,16);}

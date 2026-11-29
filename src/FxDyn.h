@@ -130,12 +130,12 @@ struct FxPump : FxInst {
 struct FxTGate : FxInst {
   double g = 1;
   void proc(float* L, float* R, int n, const FxPar& P, const FxNode& node, int) override {
-    namespace q = fxp::tgate; const double sr = E->sr, sl = SD(P.ix(q::p_div)), dep = P(q::p_depth), sm = 1 - std::exp(-1 / (sr * std::max(.0002, P(q::p_smooth) * .001))), sw = P(q::p_swing);
+    namespace q = fxp::tgate; const double sr = E->sr, sl = SD(P.ix(q::p_div)), dep = P(q::p_depth), sm = 1 - std::exp(-1 / (sr * std::max(.0002, P(q::p_smooth) * .001))), sw = P(q::p_swing), gd = P(q::p_decay);
     double gg = g; const double adv = E->bpm / 60 / sr / sl; double pos = E->beat / sl; const int len = 16;
     for (int i = 0; i < n; i++) {
       int idx = (int)std::floor(pos) % len; if (idx < 0) idx += len;
       const double fr = pos - std::floor(pos); if (idx % 2 == 1 && sw > 0 && fr < sw * .5) idx = (idx + len - 1) % len;
-      const double t = 1 - dep + dep * node.st->pat[idx].load(std::memory_order_relaxed); gg += (t - gg) * sm; L[i] = (float)(L[i] * gg); R[i] = (float)(R[i] * gg); pos += adv;
+      const double dd = std::clamp((double)node.st->dec[idx].load(std::memory_order_relaxed) + gd, 0.0, 1.0), t = 1 - dep + dep * node.st->pat[idx].load(std::memory_order_relaxed) * (dd > 0 ? std::exp(-fr * 6 * dd) : 1.0); gg += (t - gg) * sm; L[i] = (float)(L[i] * gg); R[i] = (float)(R[i] * gg); pos += adv;
     }
     g = gg;
   }

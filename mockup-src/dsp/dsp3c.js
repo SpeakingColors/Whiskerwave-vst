@@ -156,15 +156,18 @@ fx('disp','Disperser','Tools','Phase smear: a chain of allpass filters that dela
 ],FxDisp,1);
 
 /* ================= Imager ================= */
-class FxImage{constructor(E){this.E=E;this.hp=new BiS();}
+class FxImage{constructor(E){this.E=E;this.hp=new BiS();this.vb=[1,0,0];this.cm=0;this.cx=0;this.em=0;this.es=0;this.el=0;this.er=0;} // vb: live correlation, side to mid ratio, balance (for the stereo field display)
   proc(L,R,n,P){const sr=this.E.sr,w=P('width'),bm=P('bass'),pn=P('pan'),mg=dbv(P('mid')),sg=dbv(P('side')),gl=Math.cos((pn*.5+.5)*PI/2)*1.414,gr=Math.sin((pn*.5+.5)*PI/2)*1.414;
     if(bm>25)this.hp.set('hp',bm,.7071,0,sr);
     for(let i=0;i<n;i++){const m=(L[i]+R[i])*.5;let s=(L[i]-R[i])*.5;
       if(bm>25)s=this.hp.p(0,s);
-      s*=w*sg;L[i]=(m*mg+s)*gl;R[i]=(m*mg-s)*gr;}}}
+      s*=w*sg;const l=(m*mg+s)*gl,r=(m*mg-s)*gr;L[i]=l;R[i]=r;
+      this.cm+=(l*l+r*r-this.cm)*.0005;this.cx+=(l*r-this.cx)*.0005;const mm=(l+r)*.5,ss=(l-r)*.5;this.em+=(mm*mm-this.em)*.0005;this.es+=(ss*ss-this.es)*.0005;this.el+=(l*l-this.el)*.0005;this.er+=(r*r-this.er)*.0005;}
+    this.vb[0]=this.cm>1e-9?Math.max(-1,Math.min(1,2*this.cx/this.cm)):1;this.vb[1]=this.em>1e-10?Math.min(3,Math.sqrt(this.es/this.em)):0;this.vb[2]=this.el+this.er>1e-10?(this.er-this.el)/(this.el+this.er):0;}}
 fx('image','Imager','Space','Stereo width, mid and side levels, balance and a bass mono maker.',[
  ['width','Width',0,2,1,{tip:'0 is mono, 1 is unchanged, 2 is extra wide.'}],['bass','Bass mono',20,500,20,{k:'exp',u:' Hz',tip:'Makes everything below this mono. 20 Hz is off.'}],
- ['mid','Mid level',-12,12,0,{u:' dB',tip:'Level of the centre of the sound.'}],['side','Side level',-12,12,0,{u:' dB',tip:'Level of the sides of the sound.'}],['pan','Balance',-1,1,0,{tip:'Moves the whole sound left or right.'}]
+ ['mid','Mid level',-12,12,0,{u:' dB',tip:'Level of the centre of the sound.'}],['side','Side level',-12,12,0,{u:' dB',tip:'Level of the sides of the sound.'}],['pan','Balance',-1,1,0,{tip:'Moves the whole sound left or right.'}],
+ ['view','Display',0,0,0,{list:['Live field','Settings'],tip:'What the display shows: Live field measures the sound coming out (how wide it really is, where it leans, and how it folds to mono). Settings draws what the knobs ask for. It does not change the sound.'}]
 ],FxImage,1);
 
 /* ================= Haas widener ================= */

@@ -37,10 +37,10 @@ std::unique_ptr<FxInst> makeFxInst(int type, FxEnv* env);   // defined in FxFact
 // Mutable part of a node. Parameter values are atomics so the UI can edit them while audio runs. m[] is written by the audio thread only.
 struct FxState {
   std::atomic<float> p[kMaxFxParams]; float m[kMaxFxParams] = {};
-  std::atomic<bool> on { true }; std::atomic<int> pat[16]; std::atomic<int> nb { 3 }; std::atomic<bool> so[4], ms[4];
+  std::atomic<bool> on { true }; std::atomic<float> pat[16], dec[16]; std::atomic<int> nb { 3 }; std::atomic<bool> so[4], ms[4]; // trance gate: level and decay per step (0..1)
   std::atomic<float> meter { 0 }; std::atomic<float> bandMeter[4]; std::atomic<float> vis[8];
   std::unique_ptr<FxInst> inst; int type = 0;
-  FxState() { for (auto& x : p) x = 0.f; for (auto& x : pat) x = 1; for (auto& x : so) x = false; for (auto& x : ms) x = false; for (auto& x : bandMeter) x = 0.f; }
+  FxState() { for (auto& x : p) x = 0.f; for (auto& x : pat) x = 1.f; for (auto& x : dec) x = 0.f; for (auto& x : so) x = false; for (auto& x : ms) x = false; for (auto& x : bandMeter) x = 0.f; }
 };
 // Structure of a node. Immutable once published, so the audio thread can walk it without locks.
 struct FxNode {
@@ -61,7 +61,7 @@ public:
   NodeP newNode(int type, const char* id = nullptr) {
     auto n = std::make_shared<FxNode>(); n->type = type; n->id = id ? id : ("n" + std::to_string(++nid)); n->st = std::make_shared<FxState>(); n->st->type = type;
     const FxSpec& sp = kFx[type]; for (int i = 0; i < sp.np; i++) n->st->p[i] = sp.ps[i].def;
-    if (type == FX_tgate) { static const int dp[16] = {1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0}; for (int i = 0; i < 16; i++) n->st->pat[i] = dp[i]; }
+    if (type == FX_tgate) { static const int dp[16] = {1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0}; for (int i = 0; i < 16; i++) n->st->pat[i] = (float)dp[i]; }
     n->st->inst = makeFxInst(type, &env); if (n->st->inst) { n->st->inst->hostPtr = this; n->st->inst->prepare(env.sr); }
     return n;
   }

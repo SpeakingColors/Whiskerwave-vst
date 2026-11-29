@@ -1703,15 +1703,16 @@ fx('pump','Pump','Dynamics','Tempo locked volume pump, like sidechain from a kic
 
 /* ================= Trance gate ================= */
 class FxTGate{constructor(E){this.E=E;this.g=1;this.step=0;}
-  proc(L,R,n,P,node){const E=this.E,sr=E.sr,pat=node.pat||[1,0,1,1,0,1,0,1,1,0,1,1,0,1,1,0],len=pat.length,sl=SD(P('div')),dep=P('depth'),sm=1-Math.exp(-1/(sr*Math.max(.0002,P('smooth')*.001))),sw=P('swing');
+  proc(L,R,n,P,node){const E=this.E,sr=E.sr,pat=node.pat||[1,0,1,1,0,1,0,1,1,0,1,1,0,1,1,0],len=pat.length,sl=SD(P('div')),dep=P('depth'),sm=1-Math.exp(-1/(sr*Math.max(.0002,P('smooth')*.001))),sw=P('swing'),dc=node.dec,gd=P('decay');
     let g=this.g;const adv=E.pv.bpm/60/sr/sl;let pos=E.beat/sl;
     for(let i=0;i<n;i++){let idx=Math.floor(pos)%len;if(idx<0)idx+=len;
       let fr=pos-Math.floor(pos);if(idx%2===1&&sw>0&&fr<sw*.5)idx=(idx+len-1)%len;
-      const t=1-dep+dep*pat[idx];g+=(t-g)*sm;L[i]*=g;R[i]*=g;pos+=adv;this.step=idx;}
+      const dd=Math.min(1,Math.max(0,(dc?+dc[idx]||0:0)+gd)),t=1-dep+dep*(+pat[idx]||0)*(dd>0?Math.exp(-fr*6*dd):1);g+=(t-g)*sm;L[i]*=g;R[i]*=g;pos+=adv;this.step=idx;}
     this.g=g;}}
-fx('tgate','Trance Gate','Dynamics','Step gate for rhythmic chopping. Draw the 16 steps on the page.',[
+fx('tgate','Trance Gate','Dynamics','Step gate for rhythmic chopping. Draw the 16 steps on the page: on or off, a level per step and a decay per step.',[
  ['div','Step',0,11,4,{list:SYNCN,tip:'Length of one step.'}],['depth','Depth',0,1,1,{tip:'How much the closed steps are turned down.'}],
- ['smooth','Smooth',.1,50,2,{k:'exp',u:' ms',tip:'Fade between steps. Low is chopped, high is soft.'}],['swing','Swing',0,1,0,{tip:'Delays every second step.'}]
+ ['smooth','Smooth',.1,50,2,{k:'exp',u:' ms',tip:'Fade between steps. Low is chopped, high is soft.'}],['swing','Swing',0,1,0,{tip:'Delays every second step.'}],
+ ['decay','Decay',0,1,0,{tip:'Every step fades out over its length: 0 is flat steps, more makes plucky, pumping gates. Adds to the decay drawn per step.'}]
 ],FxTGate,1);
 
 /* ================= Transient shaper ================= */
@@ -2098,15 +2099,18 @@ fx('disp','Disperser','Tools','Phase smear: a chain of allpass filters that dela
 ],FxDisp,1);
 
 /* ================= Imager ================= */
-class FxImage{constructor(E){this.E=E;this.hp=new BiS();}
+class FxImage{constructor(E){this.E=E;this.hp=new BiS();this.vb=[1,0,0];this.cm=0;this.cx=0;this.em=0;this.es=0;this.el=0;this.er=0;} // vb: live correlation, side to mid ratio, balance (for the stereo field display)
   proc(L,R,n,P){const sr=this.E.sr,w=P('width'),bm=P('bass'),pn=P('pan'),mg=dbv(P('mid')),sg=dbv(P('side')),gl=Math.cos((pn*.5+.5)*PI/2)*1.414,gr=Math.sin((pn*.5+.5)*PI/2)*1.414;
     if(bm>25)this.hp.set('hp',bm,.7071,0,sr);
     for(let i=0;i<n;i++){const m=(L[i]+R[i])*.5;let s=(L[i]-R[i])*.5;
       if(bm>25)s=this.hp.p(0,s);
-      s*=w*sg;L[i]=(m*mg+s)*gl;R[i]=(m*mg-s)*gr;}}}
+      s*=w*sg;const l=(m*mg+s)*gl,r=(m*mg-s)*gr;L[i]=l;R[i]=r;
+      this.cm+=(l*l+r*r-this.cm)*.0005;this.cx+=(l*r-this.cx)*.0005;const mm=(l+r)*.5,ss=(l-r)*.5;this.em+=(mm*mm-this.em)*.0005;this.es+=(ss*ss-this.es)*.0005;this.el+=(l*l-this.el)*.0005;this.er+=(r*r-this.er)*.0005;}
+    this.vb[0]=this.cm>1e-9?Math.max(-1,Math.min(1,2*this.cx/this.cm)):1;this.vb[1]=this.em>1e-10?Math.min(3,Math.sqrt(this.es/this.em)):0;this.vb[2]=this.el+this.er>1e-10?(this.er-this.el)/(this.el+this.er):0;}}
 fx('image','Imager','Space','Stereo width, mid and side levels, balance and a bass mono maker.',[
  ['width','Width',0,2,1,{tip:'0 is mono, 1 is unchanged, 2 is extra wide.'}],['bass','Bass mono',20,500,20,{k:'exp',u:' Hz',tip:'Makes everything below this mono. 20 Hz is off.'}],
- ['mid','Mid level',-12,12,0,{u:' dB',tip:'Level of the centre of the sound.'}],['side','Side level',-12,12,0,{u:' dB',tip:'Level of the sides of the sound.'}],['pan','Balance',-1,1,0,{tip:'Moves the whole sound left or right.'}]
+ ['mid','Mid level',-12,12,0,{u:' dB',tip:'Level of the centre of the sound.'}],['side','Side level',-12,12,0,{u:' dB',tip:'Level of the sides of the sound.'}],['pan','Balance',-1,1,0,{tip:'Moves the whole sound left or right.'}],
+ ['view','Display',0,0,0,{list:['Live field','Settings'],tip:'What the display shows: Live field measures the sound coming out (how wide it really is, where it leans, and how it folds to mono). Settings draws what the knobs ask for. It does not change the sound.'}]
 ],FxImage,1);
 
 /* ================= Haas widener ================= */
@@ -3932,7 +3936,7 @@ function pickFx(list){const body=h('div',{class:'col',style:'width:640px;gap:8px
   let pv=null;const unprev=()=>{if(!pv)return;const i=list.indexOf(pv);if(i>=0)list.splice(i,1);pv=null;sendChains();};const prev=t=>{unprev();pv=D.newNode(t);list.push(pv);sendChains();};
   body.appendChild(h('span',{class:'cap',style:'text-transform:none;white-space:normal',text:'Rest the mouse on an effect to hear it on your sound (play the computer keys or the demo), click to add it.'}));
   body.addEventListener('mouseleave',unprev);
-  for(const cat of D.FXCATS){const types=Object.keys(FXDEF).filter(t=>FXDEF[t].cat===cat);if(!types.length)continue;
+  for(const cat of D.FXCATS){const types=Object.keys(FXDEF).filter(t=>FXDEF[t].cat===cat&&t!=='haas');if(!types.length)continue;
     body.appendChild(h('div',{class:'row',style:'align-items:flex-start;gap:6px'},[h('span',{class:'cap',style:'width:80px;padding-top:6px',text:cat}),h('div',{class:'row w',style:'flex:1'},types.map(t=>h('button',{class:'btn','data-tip':FXDEF[t].tip,text:FXDEF[t].name,onmouseenter:()=>prev(t),onclick:()=>{unprev();closeDlg();addFx(list,t);}})))]));}
   dialog('Add an effect',body,[['Cancel',unprev]]);}
 function nodeCard(n,list,i){const d=FXDEF[n.type];const el=h('div',{class:'node'+(S.sel.node===n.id?' sel':'')+(n.on?'':' off'),'data-tip':d.tip,onclick:e=>{if(e.target.closest('button'))return;S.sel.node=n.id;renderFx();}});
@@ -3989,11 +3993,17 @@ function fxDisplay0(n){const t=n.type,c=cv(320,150);c.dataset.fx=n.id;c.dataset.
         const X=8+i/200*(W-16),Y=cy-clamp(y,-1.2,1.2)*(H/2-10);i?g.lineTo(X,Y):g.moveTo(X,Y);}g.strokeStyle=cssv('--acc');g.lineWidth=2;g.stroke();g.fillStyle=cssv('--dim');g.fillText('transfer curve, input to output',12,12);};
   }else if(t==='tgate'||t==='pump'){
     c.draw=()=>{grid();const steps=16,pat=n.pat||[];g.beginPath();
-      if(t==='tgate'){const sw=W/steps;for(let i=0;i<steps;i++){const on=pat[i]?1:0;g.fillStyle=on?cssv('--acc'):cssv('--selbd');g.globalAlpha=on?1:.35;g.fillRect(i*sw+2,on?14:H-26,sw-4,on?H-30:12);}g.globalAlpha=1;const st=S.V?S.V.steps:0;if(st>=0){g.fillStyle=cssv('--acc2');g.fillRect((st%16)*sw+2,H-10,sw-4,4);}}
+      if(t==='tgate'){const sw=W/steps,dc=n.dec||[],gd=P('decay'),top=14,bot=H-14,hh=bot-top;for(let i=0;i<steps;i++){const lv=+pat[i]||0,d=clamp((+dc[i]||0)+gd,0,1);g.fillStyle=lv>0?cssv('--acc'):cssv('--selbd');g.globalAlpha=lv>0?.95:.35;
+          if(lv<=0){g.fillRect(i*sw+2,bot-6,sw-4,6);continue;}g.beginPath();const x0=i*sw+2,x1=x0+sw-4;g.moveTo(x0,bot);for(let k=0;k<=8;k++){const f=k/8;g.lineTo(x0+(x1-x0)*f,bot-hh*lv*Math.exp(-f*6*d));}g.lineTo(x1,bot);g.closePath();g.fill();}g.globalAlpha=1;const st=S.V?S.V.steps:0;if(st>=0){g.fillStyle=cssv('--acc2');g.fillRect((st%16)*sw+2,H-10,sw-4,4);}}
       else{for(let x=0;x<W;x++){const p=(x/W*2)%1,d=P('depth'),a=P('attack'),r=P('release');const v=p<a?1-d*(1-p/Math.max(a,1e-3)):1-d*Math.pow(Math.max(0,1-(p-a)/Math.max(r,.05)),2)*0+(-d)*Math.pow(1-Math.min(1,(p-a)/Math.max(r,.05)),1+P('curve')*1.5+1)*-1;
         const vv=clamp(1-d*Math.pow(clamp(1-p/Math.max(r,.05),0,1),1.5),0,1);const y=H-10-vv*(H-20);x?g.lineTo(x,y):g.moveTo(x,y);}g.strokeStyle=cssv('--acc4');g.lineWidth=2;g.stroke();g.fillStyle=cssv('--dim');g.fillText('gain over one beat, 2 beats shown',10,12);}};
-    if(t==='tgate'){let dr=false,val=1;const ed=e=>{const r=c.getBoundingClientRect(),i=clamp(Math.floor((e.clientX-r.left)/r.width*16),0,15);if(e.type==='pointerdown')val=n.pat[i]?0:1;n.pat[i]=val;chainChangedLite();};
-      c.addEventListener('pointerdown',e=>{dr=true;c.setPointerCapture(e.pointerId);ed(e);});c.addEventListener('pointermove',e=>{if(dr)ed(e);});c.addEventListener('pointerup',()=>dr=false);c.dataset.tip='Click or drag to draw the 16 step gate pattern.';}
+    if(t==='tgate'){let dr=false,dmode=false,moved=false,i0=-1;const ed=e=>{const r=c.getBoundingClientRect(),i=clamp(Math.floor((e.clientX-r.left)/r.width*16),0,15),y=clamp(1-((e.clientY-r.top)/r.height*H-14)/(H-28),0,1);
+        if(dmode){if(!n.dec)n.dec=new Array(16).fill(0);n.dec[i]=Math.round(y*20)/20;}
+        else if(e.type==='pointerdown'){i0=i;moved=false;return;}else{moved=true;n.pat[i]=Math.round(y*20)/20;}chainChangedLite();};
+      c.addEventListener('contextmenu',e=>e.preventDefault());
+      c.addEventListener('pointerdown',e=>{dr=true;dmode=e.shiftKey||e.button===2;c.setPointerCapture(e.pointerId);ed(e);});c.addEventListener('pointermove',e=>{if(dr)ed(e);});
+      c.addEventListener('pointerup',e=>{if(dr&&!dmode&&!moved&&i0>=0){n.pat[i0]=(+n.pat[i0]||0)>0?0:1;chainChangedLite();}dr=false;});
+      c.dataset.tip='Click a step to switch it on or off. Drag up and down to set each step\'s level. Shift-drag or right-drag sets each step\'s decay (the step fades out). The Decay knob adds decay to every step.';}
   }else if(t==='split'){
     c.draw=()=>{grid();const edges=[20,n.p.x1,n.p.x2,n.p.x3,20000],nb=n.n;for(let j=0;j<nb;j++){const lo=j===0?20:n.p['x'+j],hi=j===nb-1?20000:n.p['x'+(j+1)],x0=fx(lo),x1=fx(hi);const lv=S.V&&S.V.bands&&S.V.bands[n.id]?S.V.bands[n.id][j]:0;const gdb=n.p['g'+(j+1)];
       g.fillStyle=cssv('--m'+(1+(j%3)));g.globalAlpha=.25;g.fillRect(x0,6,x1-x0,H-18);g.globalAlpha=1;const hgt=clamp((toDb(lv||0)+60)/60,0,1)*(H-24);g.fillStyle=cssv('--m'+(1+(j%3)));g.fillRect(x0+2,H-12-hgt,Math.max(1,x1-x0-4),hgt);g.fillStyle=cssv('--text');g.fillText('B'+(j+1)+' '+(gdb>-59?gdb.toFixed(0)+'dB':'off'),x0+4,16);}
@@ -4591,8 +4601,20 @@ function fxBands(x,o){const {g,W,H,c}=x;c.draw=()=>{x.clear();const nb=o.names.l
       if(o.thr){const ty=bot-(clamp(o.thr(b),-60,0)+60)/60*(bot-top);g.strokeStyle=cssv('--acc4');g.setLineDash([3,2]);g.beginPath();g.moveTo(X,ty);g.lineTo(X+bw-8,ty);g.stroke();g.setLineDash([]);}
       g.fillStyle=col;g.fillText(o.names[b],X+3,top+9);g.fillStyle=cssv('--text');g.fillText((gv>0?'+':'')+gv.toFixed(1),X+3,bot-3);
       if(b<nb-1){g.fillStyle=cssv('--dim');g.fillText(fmtHz(spl[b])+'Hz',X+bw-22,H-3);}}
-    g.fillStyle=cssv('--dim');g.fillText(o.note,W-g.measureText(o.note).width-6,10);};}
-FXDISP.squeeze=x=>fxBands(x,{names:['LOW','MID','HIGH'],splits:()=>[x.P('xlo'),x.P('xhi')],range:18,note:'up: quiet parts raised, down: loud parts lowered (dB)'});
+    if(o.lev)for(let b=0;b<nb;b++){const X=38+b*bw,lv=x.P(o.lev[b]),y=clamp(mid-lv*sc,top,bot);g.strokeStyle=cssv('--text');g.lineWidth=2;g.beginPath();g.moveTo(X+4,y);g.lineTo(X+bw-12,y);g.stroke();g.lineWidth=1;g.fillStyle=cssv('--text');g.beginPath();g.arc(X+(bw-8)/2,y,3.5,0,7);g.fill();}
+    if(o.spl)for(let b=0;b<nb-1;b++){const X=38+(b+1)*bw-4;g.strokeStyle=cssv('--acc4');g.setLineDash([2,3]);g.beginPath();g.moveTo(X,top);g.lineTo(X,bot);g.stroke();g.setLineDash([]);}
+    g.fillStyle=cssv('--dim');g.fillText(o.note,W-g.measureText(o.note).width-6,10);};
+  /* drag: up and down inside a band sets that band's level, left and right on a dotted border moves that split */
+  if(o.lev||o.spl){const nb=o.names.length;let dr=null;c.dataset.tip=(o.tip||'')+' Drag a band up or down to set its level; drag a dotted border left or right to move that split; double click a band to reset its level.';
+    const pos=e=>{const r=c.getBoundingClientRect();return [(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height];};
+    const hit=(px)=>{const bw=(W-50)/nb;if(o.spl)for(let b=0;b<nb-1;b++){if(Math.abs(px-(38+(b+1)*bw-4))<6)return {t:'s',b};}const b=clamp(Math.floor((px-38)/bw),0,nb-1);return o.lev?{t:'l',b}:null;};
+    c.addEventListener('pointerdown',e=>{const [px,py]=pos(e),hh=hit(px);if(!hh)return;dr=Object.assign(hh,{x0:px,y0:py,v0:x.P(hh.t==='s'?o.spl[hh.b]:o.lev[hh.b])});c.setPointerCapture(e.pointerId);e.preventDefault();});
+    c.addEventListener('pointermove',e=>{const [px,py]=pos(e);if(!dr){const hh=hit(px);c.style.cursor=hh?(hh.t==='s'?'ew-resize':'ns-resize'):'';return;}
+      if(dr.t==='s'){const k=o.spl[dr.b],sp=FXDEF[x.n.type].ps[k];x.set(k,clamp(dr.v0*Math.pow(2,(px-dr.x0)/40),sp.min,sp.max));}
+      else{const k=o.lev[dr.b],sp=FXDEF[x.n.type].ps[k];x.set(k,clamp(Math.round((dr.v0-(py-dr.y0)/4)*2)/2,sp.min,sp.max));}c.draw();});
+    const up=()=>{dr=null;};c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
+    c.addEventListener('dblclick',e=>{const hh=hit(pos(e)[0]);if(hh&&hh.t==='l'){x.set(o.lev[hh.b],FXDEF[x.n.type].ps[o.lev[hh.b]].d);c.draw();}});}}
+FXDISP.squeeze=x=>fxBands(x,{names:['LOW','MID','HIGH'],splits:()=>[x.P('xlo'),x.P('xhi')],range:18,lev:['lowg','midg','highg'],spl:['xlo','xhi'],tip:'Bars: what the squeeze does per band now. White line: the level of each band.',note:'bars: squeeze (dB), line: band level'});
 FXDISP.dmaster=x=>fxBands(x,{names:['LOW','MID','HIGH'],splits:()=>[x.P('xlo'),x.P('xhi')],range:18,down:true,note:'gain reduction per band (dB)'});
 FXDISP.mbc=x=>fxBands(x,{names:['LOW','LOW MID','HIGH MID','HIGH'],splits:()=>[x.P('x1'),x.P('x2'),x.P('x3')],range:18,down:true,thr:b=>x.P('t'+(b+1)),note:'gain reduction per band (dB), dashed: threshold'});
 /* ---- motion: what the modulation does over time ---- */
@@ -4691,6 +4713,18 @@ FXDISP.wider=x=>{const {g,W,H,c}=x;c.dataset.tip='A picture of the stereo field,
     const mx=34,mw=W-68,my=H-22,gr=g.createLinearGradient(mx,0,mx+mw,0);gr.addColorStop(0,cssv('--acc2'));gr.addColorStop(.5,cssv('--acc4'));gr.addColorStop(1,cssv('--acc'));g.fillStyle=cssv('--panel');g.fillRect(mx,my,mw,7);g.fillStyle=gr;g.fillRect(mx,my+2,mw,3);
     g.fillStyle=cssv('--text');g.fillRect(mx+(corr+1)/2*mw-1.5,my-3,3,13);g.fillStyle=cssv('--dim');g.fillText('-1',mx-16,my+7);g.fillText('+1',mx+mw+3,my+7);
     x.cap(FXDEF.wider.ps.mode.list[md]+(md===1||md===4?'  (cancels in mono: safe)':md===2||md===3||md===5?'  (check it in mono)':''));
+    const t=corr>.3?'mono: fine':corr>-.1?'mono: some loss':'mono: cancels';g.fillStyle=cssv(corr>.3?'--acc':corr>-.1?'--acc4':'--acc2');g.fillText(t,W/2-g.measureText(t).width/2,H-3);};};
+/* Imager: a stereo field picture. Live field: measured width (side against mid), lean (balance) and mono safety. Settings: what the knobs ask for. */
+FXDISP.image=x=>{const {g,W,H,c}=x;c.dataset.tip='Stereo field of the sound. The fan opens with the width and leans to the louder side; the bar below shows how it folds to mono (+1 safe, below 0 cancels). The Display menu switches between the live measurement and the settings.';
+  c.draw=()=>{x.clear();const live=Math.round(x.P('view'))===0,v=x.vis(),sg=Math.pow(10,x.P('side')/20)/Math.pow(10,x.P('mid')/20);
+    const wid=live?(v?v[1]:0):x.P('width')*sg,lean=live?(v?v[2]:0):x.P('pan'),corr=live?(v?v[0]:1):clamp(1-wid*wid,-1,1);
+    const cx=W/2,cy=H/2-6,rad=Math.min(W,H)*.3,open=clamp(wid/2+.04,.04,1),tilt=lean*.6;
+    g.strokeStyle=cssv('--grid');g.beginPath();g.arc(cx,cy,rad,0,7);g.moveTo(cx,cy-rad);g.lineTo(cx,cy+rad);g.stroke();
+    for(let k=0;k<9;k++){const an=((k/8-.5)*open+tilt*.5)*Math.PI;g.strokeStyle=cssv(k===4?'--text':k<4?'--m1':'--acc2');g.globalAlpha=k===4?.9:.65;g.lineWidth=k===4?2:1.3;g.beginPath();g.moveTo(cx,cy+rad*.9);g.lineTo(cx+Math.sin(an)*rad*1.5,cy+rad*.9-Math.cos(an)*rad*1.7);g.stroke();}g.globalAlpha=1;g.lineWidth=1;
+    g.fillStyle=cssv('--m1');g.fillText('L',cx-rad-12,cy+3);g.fillStyle=cssv('--acc2');g.fillText('R',cx+rad+6,cy+3);
+    const mx=34,mw=W-68,my=H-22,gr=g.createLinearGradient(mx,0,mx+mw,0);gr.addColorStop(0,cssv('--acc2'));gr.addColorStop(.5,cssv('--acc4'));gr.addColorStop(1,cssv('--acc'));g.fillStyle=cssv('--panel');g.fillRect(mx,my,mw,7);g.fillStyle=gr;g.fillRect(mx,my+2,mw,3);
+    g.fillStyle=cssv('--text');g.fillRect(mx+(corr+1)/2*mw-1.5,my-3,3,13);g.fillStyle=cssv('--dim');g.fillText('-1',mx-16,my+7);g.fillText('+1',mx+mw+3,my+7);
+    x.cap((live?'live field':'settings')+'   width '+Math.round(wid*100)+'%'+(Math.abs(lean)>.05?'   leans '+(lean<0?'left':'right'):''));
     const t=corr>.3?'mono: fine':corr>-.1?'mono: some loss':'mono: cancels';g.fillStyle=cssv(corr>.3?'--acc':corr>-.1?'--acc4':'--acc2');g.fillText(t,W/2-g.measureText(t).width/2,H-3);};};
 FXDISP.voc=x=>{const {g,W,H,c}=x;c.dataset.tip='The eight zones of the vocoder bands, low to high. Drag a bar to set the level of that zone, double click to reset them all. The glow shows the sound in each zone.';
   const x0=30,bw=(W-36)/8,top=16,bot=H-14,gy=db=>bot-(clamp(db,-24,12)+24)/36*(bot-top);

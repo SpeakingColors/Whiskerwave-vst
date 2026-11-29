@@ -222,15 +222,16 @@ fx('pump','Pump','Dynamics','Tempo locked volume pump, like sidechain from a kic
 
 /* ================= Trance gate ================= */
 class FxTGate{constructor(E){this.E=E;this.g=1;this.step=0;}
-  proc(L,R,n,P,node){const E=this.E,sr=E.sr,pat=node.pat||[1,0,1,1,0,1,0,1,1,0,1,1,0,1,1,0],len=pat.length,sl=SD(P('div')),dep=P('depth'),sm=1-Math.exp(-1/(sr*Math.max(.0002,P('smooth')*.001))),sw=P('swing');
+  proc(L,R,n,P,node){const E=this.E,sr=E.sr,pat=node.pat||[1,0,1,1,0,1,0,1,1,0,1,1,0,1,1,0],len=pat.length,sl=SD(P('div')),dep=P('depth'),sm=1-Math.exp(-1/(sr*Math.max(.0002,P('smooth')*.001))),sw=P('swing'),dc=node.dec,gd=P('decay');
     let g=this.g;const adv=E.pv.bpm/60/sr/sl;let pos=E.beat/sl;
     for(let i=0;i<n;i++){let idx=Math.floor(pos)%len;if(idx<0)idx+=len;
       let fr=pos-Math.floor(pos);if(idx%2===1&&sw>0&&fr<sw*.5)idx=(idx+len-1)%len;
-      const t=1-dep+dep*pat[idx];g+=(t-g)*sm;L[i]*=g;R[i]*=g;pos+=adv;this.step=idx;}
+      const dd=Math.min(1,Math.max(0,(dc?+dc[idx]||0:0)+gd)),t=1-dep+dep*(+pat[idx]||0)*(dd>0?Math.exp(-fr*6*dd):1);g+=(t-g)*sm;L[i]*=g;R[i]*=g;pos+=adv;this.step=idx;}
     this.g=g;}}
-fx('tgate','Trance Gate','Dynamics','Step gate for rhythmic chopping. Draw the 16 steps on the page.',[
+fx('tgate','Trance Gate','Dynamics','Step gate for rhythmic chopping. Draw the 16 steps on the page: on or off, a level per step and a decay per step.',[
  ['div','Step',0,11,4,{list:SYNCN,tip:'Length of one step.'}],['depth','Depth',0,1,1,{tip:'How much the closed steps are turned down.'}],
- ['smooth','Smooth',.1,50,2,{k:'exp',u:' ms',tip:'Fade between steps. Low is chopped, high is soft.'}],['swing','Swing',0,1,0,{tip:'Delays every second step.'}]
+ ['smooth','Smooth',.1,50,2,{k:'exp',u:' ms',tip:'Fade between steps. Low is chopped, high is soft.'}],['swing','Swing',0,1,0,{tip:'Delays every second step.'}],
+ ['decay','Decay',0,1,0,{tip:'Every step fades out over its length: 0 is flat steps, more makes plucky, pumping gates. Adds to the decay drawn per step.'}]
 ],FxTGate,1);
 
 /* ================= Transient shaper ================= */
