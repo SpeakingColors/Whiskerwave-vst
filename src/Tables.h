@@ -175,6 +175,7 @@ inline double wph(int id, double a, double p)
         case 8: { const double st = std::max(2.0, std::round(66 - a * 64)); return p + (std::floor(p * st) / st - p) * std::min(1.0, a * 3); }
         case 17: { const double d = p - .5; return p * (1 - a) + (4 * d * d * d + .5) * a; }
         case 18: return p * (1 - a) + (.5 - .5 * std::cos(kPi * p)) * a;
+        case 19: { const double r = 1 + a * 7; return std::fmod(p * r, 1.0); }
         default: return p;
     }
 }
@@ -194,7 +195,9 @@ inline double wamp(int id, double a, double s, double p)
     }
 }
 // which warps move the read phase and which change the level (13 to 16 level, 17 and 18 phase); same as wIsPh / wIsAmp in the mockup
-inline bool wIsPh(int id) { return (id >= 1 && id <= 8) || id == 17 || id == 18; }
+inline bool wIsPh(int id) { return (id >= 1 && id <= 8) || id == 17 || id == 18 || id == 19; }
+// Formant (19): Sync style read plus a smooth window per cycle, so formants move and pitch stays (wwin in the mockup)
+inline double wwin(int id, double a, double p0) { return id == 19 ? (1 - a) + a * (.5 - .5 * std::cos(kTau * p0)) * 1.6 : 1.0; }
 inline bool wIsAmp(int id) { return id >= 9 && id <= 16; }
 
 // ---------------------------------------------------------------- envelope (Env.tick in JS)

@@ -232,12 +232,13 @@ class Voice{
   oscS(o,c,p,msrc){let q=p;
     if(c.mm===1)q+=c.mai*msrc*.8;
     if(c.fb>0)q+=c.fbi*this.fbs[o]*.5;
-    q-=Math.floor(q);
+    q-=Math.floor(q);const q0=q;
     if(wIsPh(c.w1))q=wph(c.w1,c.a1i,q);
     if(wIsPh(c.w2))q=wph(c.w2,c.a2i,q);
     let s=this.tableRead(o,q);
     if(wIsAmp(c.w1))s=wamp(c.w1,c.a1i,s,q);
     if(wIsAmp(c.w2))s=wamp(c.w2,c.a2i,s,q);
+    if(c.w1===19||c.w2===19)s*=wwin(c.w1,c.a1i,q0)*wwin(c.w2,c.a2i,q0);
     if(c.mm===2)s*=(1-c.mai)+c.mai*(msrc*.5+.5);else if(c.mm===3)s*=(1-c.ma)+c.mai*msrc;
     return s;}
   /* block control: modulation accumulation then params, sources */
@@ -412,12 +413,13 @@ class Voice{
             let q=p;
             if(c.mm===1)q+=c.mai*msrc*.8;
             if(c.fb>0)q+=c.fbi*this.fbs[o]*.5;
-            q-=Math.floor(q);
+            q-=Math.floor(q);const q0=q;
             if(wIsPh(c.w1))q=wph(c.w1,c.a1i,q);
             if(wIsPh(c.w2))q=wph(c.w2,c.a2i,q);
             let s=this.tableRead(o,q);
             if(wIsAmp(c.w1))s=wamp(c.w1,c.a1i,s,q);
             if(wIsAmp(c.w2))s=wamp(c.w2,c.a2i,s,q);
+            if(c.w1===19||c.w2===19)s*=wwin(c.w1,c.a1i,q0)*wwin(c.w2,c.a2i,q0);
             if(c.mm===2)s*=(1-c.mai)+c.mai*(msrc*.5+.5);else if(c.mm===3)s*=(1-c.ma)+c.mai*msrc;
             sumL+=s*gL[u];sumR+=s*gR[u];}
           this.fbs[o]=(sumL+sumR)*.5;
@@ -499,9 +501,12 @@ function wph(id,a,p){
     case 8:{const st=Math.max(2,Math.round(66-a*64));return p+(Math.floor(p*st)/st-p)*Math.min(1,a*3);}
     case 17:{const d=p-.5;return p*(1-a)+(4*d*d*d+.5)*a;}
     case 18:return p*(1-a)+(.5-.5*Math.cos(PI*p))*a;
+    case 19:{const r=1+a*7;return (p*r)%1;}
   }return p;}
+/* Formant (19): reads the wave faster inside each cycle like Sync, but fades each cycle in and out with a smooth window, so the formants move and the pitch stays */
+function wwin(id,a,p0){return id===19?(1-a)+a*(.5-.5*Math.cos(TAU*p0))*1.6:1;}
 /* which warps move the read phase and which change the level of the wave (13 to 16 are level warps, 17 and 18 phase warps) */
-function wIsPh(id){return (id>=1&&id<=8)||id===17||id===18;}
+function wIsPh(id){return (id>=1&&id<=8)||id===17||id===18||id===19;}
 function wIsAmp(id){return id>=9&&id<=16;}
 function wamp(id,a,s,p){
   switch(id){
@@ -518,4 +523,4 @@ function wamp(id,a,s,p){
 function mcurve(c,x){return c===1?x*x:c===2?1-(1-x)*(1-x):c===3?x*x*(3-2*x):x;}
 function mshape(s,v,st,i,dt){const u=s.u|0,c=s.c|0;if(u)v=(v+1)*.5;if(c){const a=Math.min(1,Math.abs(v));v=Math.sign(v)*mcurve(c,a);}if(u===2)v=-v;
   const sm=s.sm||0;if(sm>0){const y=st[i]===undefined?v:st[i];st[i]=y+(v-y)*(1-Math.exp(-dt*1000/sm));return st[i];}st[i]=v;return v;}
-G.Voice=Voice;G.subWave=subWave;G.wph=wph;G.wamp=wamp;G.wIsPh=wIsPh;G.wIsAmp=wIsAmp;G.mcurve=mcurve;G.mshape=mshape; // the warps, also used by the wave display
+G.Voice=Voice;G.subWave=subWave;G.wph=wph;G.wamp=wamp;G.wIsPh=wIsPh;G.wIsAmp=wIsAmp;G.wwin=wwin;G.mcurve=mcurve;G.mshape=mshape; // the warps, also used by the wave display

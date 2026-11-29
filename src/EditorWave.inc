@@ -190,7 +190,7 @@ struct Ed::WavePage : public juce::Component, public juce::TooltipClient
             case bBake: { auto& P = ed.proc; const juce::String k = juce::String("abcdef").substring(osc, osc + 1);
                 auto pv = [&](const char* s) { if (auto* p = P.apvts.getRawParameterValue(k + "_" + s)) return (double) p->load(); return 0.0; }; const int w1 = (int) pv("w1"), w2 = (int) pv("w2"); const double a1 = pv("w1a"), a2 = pv("w2a");
                 for (int q = 0; q < kWF; ++q) { std::vector<double> o(F(q), F(q) + kWN); for (int j = 0; j < kWN; ++j) { double ph = (double) j / kWN; if (wIsPh(w1) && a1 > 0) ph = wph(w1, a1, ph); if (wIsPh(w2) && a2 > 0) ph = wph(w2, a2, ph); ph -= std::floor(ph);
-                    double v = o[(size_t) ((int) std::floor(ph * kWN) % kWN)]; if (wIsAmp(w1) && a1 > 0) v = wamp(w1, a1, v, ph); if (wIsAmp(w2) && a2 > 0) v = wamp(w2, a2, v, ph); F(q)[j] = v; } }
+                    double v = o[(size_t) ((int) std::floor(ph * kWN) % kWN)]; if (wIsAmp(w1) && a1 > 0) v = wamp(w1, a1, v, ph); if (wIsAmp(w2) && a2 > 0) v = wamp(w2, a2, v, ph); v *= wwin(w1, a1, (double) j / kWN) * wwin(w2, a2, (double) j / kWN); F(q)[j] = v; } }
                 for (const char* s : { "w1", "w2" }) if (auto* p = P.apvts.getParameter(k + "_" + s)) p->setValueNotifyingHost(p->convertTo0to1(0.f)); push(); break; }
             case bExport: choose("Export the wavetable as WAV", "*.wav", true, [this](juce::File fl) { exportWav(fl.withFileExtension("wav")); }); break;
             case bReset: ed.proc.clearUserTable(osc); keys[osc].clear(); reload(); break;

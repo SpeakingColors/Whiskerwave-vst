@@ -436,7 +436,7 @@ G.PR=PR;G.toN=toN;G.fromN=fromN;G.def=def;
 
 const LISTS={
  eng:['Wavetable','Sample','Granular'],
- warp:['Off','Sync','Bend +','Bend -','Bend +/-','PWM','Mirror','Asym','Quantize','Fold','Clip','Crush','Flip','Shape','Sine Fold','Rectify','Ring','Cubic','Phase Dist'],
+ warp:['Off','Sync','Bend +','Bend -','Bend +/-','PWM','Mirror','Asym','Quantize','Fold','Clip','Crush','Flip','Shape','Sine Fold','Rectify','Ring','Cubic','Phase Dist','Formant'],
  ustyle:['Classic','Supersaw','JP Super','Octaves','Power','Minor'],
  rt:['Dry','F1','F2','F1+F2'],
  msrc:['Osc A','Osc B','Osc C','Sub','Osc D','Osc E','Osc F','Noise'],
@@ -486,9 +486,9 @@ for(const o of ['a','b','c','d','e','f']){
   def(o+'.on','OSC '+nm,0,1,o==='a'?1:0,{k:'int',tip:'Turn this oscillator on or off.'});
   def(o+'.eng','Engine',0,2,0,{k:'list',list:'eng',tip:'Wavetable plays a morphing wavetable. Sample plays a loaded sound across the keys. Granular plays grains from the loaded sound.'});
   def(o+'.pos','Wave Position',0,1,0,{vo:true,tip:'Scans through the frames of the wavetable. Modulate it for movement.'});
-  def(o+'.w1','Warp 1',0,18,0,{k:'list',list:'warp',tip:'First warp mode. Reshapes the wave in time.'});
+  def(o+'.w1','Warp 1',0,19,0,{k:'list',list:'warp',tip:'First warp mode. Reshapes the wave in time.'});
   def(o+'.w1a','Warp 1 amt',0,1,0,{vo:true,tip:'Amount of warp 1.'});
-  def(o+'.w2','Warp 2',0,18,0,{k:'list',list:'warp',tip:'Second warp mode, applied after warp 1.'});
+  def(o+'.w2','Warp 2',0,19,0,{k:'list',list:'warp',tip:'Second warp mode, applied after warp 1.'});
   def(o+'.w2a','Warp 2 amt',0,1,0,{vo:true,tip:'Amount of warp 2.'});
   def(o+'.sw','Spectral',-1,1,0,{tip:'Spectral warp of the whole table: negative stretches harmonics, positive shifts them. Static knob in this mockup.'});
   def(o+'.sk','Smear',0,1,0,{tip:'Spectral smear: blurs the harmonics together for a vocal, metallic or washed sound. Static knob in this mockup.'});
@@ -1280,12 +1280,13 @@ class Voice{
   oscS(o,c,p,msrc){let q=p;
     if(c.mm===1)q+=c.mai*msrc*.8;
     if(c.fb>0)q+=c.fbi*this.fbs[o]*.5;
-    q-=Math.floor(q);
+    q-=Math.floor(q);const q0=q;
     if(wIsPh(c.w1))q=wph(c.w1,c.a1i,q);
     if(wIsPh(c.w2))q=wph(c.w2,c.a2i,q);
     let s=this.tableRead(o,q);
     if(wIsAmp(c.w1))s=wamp(c.w1,c.a1i,s,q);
     if(wIsAmp(c.w2))s=wamp(c.w2,c.a2i,s,q);
+    if(c.w1===19||c.w2===19)s*=wwin(c.w1,c.a1i,q0)*wwin(c.w2,c.a2i,q0);
     if(c.mm===2)s*=(1-c.mai)+c.mai*(msrc*.5+.5);else if(c.mm===3)s*=(1-c.ma)+c.mai*msrc;
     return s;}
   /* block control: modulation accumulation then params, sources */
@@ -1460,12 +1461,13 @@ class Voice{
             let q=p;
             if(c.mm===1)q+=c.mai*msrc*.8;
             if(c.fb>0)q+=c.fbi*this.fbs[o]*.5;
-            q-=Math.floor(q);
+            q-=Math.floor(q);const q0=q;
             if(wIsPh(c.w1))q=wph(c.w1,c.a1i,q);
             if(wIsPh(c.w2))q=wph(c.w2,c.a2i,q);
             let s=this.tableRead(o,q);
             if(wIsAmp(c.w1))s=wamp(c.w1,c.a1i,s,q);
             if(wIsAmp(c.w2))s=wamp(c.w2,c.a2i,s,q);
+            if(c.w1===19||c.w2===19)s*=wwin(c.w1,c.a1i,q0)*wwin(c.w2,c.a2i,q0);
             if(c.mm===2)s*=(1-c.mai)+c.mai*(msrc*.5+.5);else if(c.mm===3)s*=(1-c.ma)+c.mai*msrc;
             sumL+=s*gL[u];sumR+=s*gR[u];}
           this.fbs[o]=(sumL+sumR)*.5;
@@ -1547,9 +1549,12 @@ function wph(id,a,p){
     case 8:{const st=Math.max(2,Math.round(66-a*64));return p+(Math.floor(p*st)/st-p)*Math.min(1,a*3);}
     case 17:{const d=p-.5;return p*(1-a)+(4*d*d*d+.5)*a;}
     case 18:return p*(1-a)+(.5-.5*Math.cos(PI*p))*a;
+    case 19:{const r=1+a*7;return (p*r)%1;}
   }return p;}
+/* Formant (19): reads the wave faster inside each cycle like Sync, but fades each cycle in and out with a smooth window, so the formants move and the pitch stays */
+function wwin(id,a,p0){return id===19?(1-a)+a*(.5-.5*Math.cos(TAU*p0))*1.6:1;}
 /* which warps move the read phase and which change the level of the wave (13 to 16 are level warps, 17 and 18 phase warps) */
-function wIsPh(id){return (id>=1&&id<=8)||id===17||id===18;}
+function wIsPh(id){return (id>=1&&id<=8)||id===17||id===18||id===19;}
 function wIsAmp(id){return id>=9&&id<=16;}
 function wamp(id,a,s,p){
   switch(id){
@@ -1566,7 +1571,7 @@ function wamp(id,a,s,p){
 function mcurve(c,x){return c===1?x*x:c===2?1-(1-x)*(1-x):c===3?x*x*(3-2*x):x;}
 function mshape(s,v,st,i,dt){const u=s.u|0,c=s.c|0;if(u)v=(v+1)*.5;if(c){const a=Math.min(1,Math.abs(v));v=Math.sign(v)*mcurve(c,a);}if(u===2)v=-v;
   const sm=s.sm||0;if(sm>0){const y=st[i]===undefined?v:st[i];st[i]=y+(v-y)*(1-Math.exp(-dt*1000/sm));return st[i];}st[i]=v;return v;}
-G.Voice=Voice;G.subWave=subWave;G.wph=wph;G.wamp=wamp;G.wIsPh=wIsPh;G.wIsAmp=wIsAmp;G.mcurve=mcurve;G.mshape=mshape; // the warps, also used by the wave display
+G.Voice=Voice;G.subWave=subWave;G.wph=wph;G.wamp=wamp;G.wIsPh=wIsPh;G.wIsAmp=wIsAmp;G.wwin=wwin;G.mcurve=mcurve;G.mshape=mshape; // the warps, also used by the wave display
 /* part 3a: FX helpers and the first half of the FX library */
 const SYNCL=LISTS.sync;const SYNCN=SYNCL.slice(1);const SD=i=>SYNCDIV[i+1];
 const dbv=d=>Math.pow(10,d/20);
@@ -3990,7 +3995,7 @@ const SPC={};function shownFrames(k){const base=framesOf(k),sw=S.p[k+'.sw']||0,s
   const t=D.WTfromFrames('x','',base.map(f=>Float64Array.from(f.length>2048?f.subarray(0,2048):f))).build(sw,sk);const fr=t.lv[0];SPC[k]={key,base,fr};return fr;}
 function warpRead(k,fr,i){const w1=S.p[k+'.w1']|0,a1=S.p[k+'.w1a']||0,w2=S.p[k+'.w2']|0,a2=S.p[k+'.w2a']||0;let q=i/128;if(q>=1)q=.99999;
   if(D.wIsPh(w1)&&a1>0)q=D.wph(w1,a1,q);if(D.wIsPh(w2)&&a2>0)q=D.wph(w2,a2,q);q-=Math.floor(q);let s=fr[Math.floor(q*2047)];
-  if(D.wIsAmp(w1)&&a1>0)s=D.wamp(w1,a1,s,q);if(D.wIsAmp(w2)&&a2>0)s=D.wamp(w2,a2,s,q);return s;}
+  if(D.wIsAmp(w1)&&a1>0)s=D.wamp(w1,a1,s,q);if(D.wIsAmp(w2)&&a2>0)s=D.wamp(w2,a2,s,q);if(D.wwin)s*=D.wwin(w1,a1,i/128)*D.wwin(w2,a2,i/128);return s;}
 function drawWaterfall(c,k){const g=c.g,W=c.W,H=c.H,fr=shownFrames(k),nf=fr.length;g.clearRect(0,0,W,H);g.fillStyle=cssv('--disp');g.fillRect(0,0,W,H);
   const t=performance.now()/1000,st=WFS[k]||(WFS[k]={p:S.p[k+'.pos'],l:0,ph:0});
   const pos=S.p[k+'.pos'],live=S.V&&S.V.nv>0&&S.V.pos&&S.V.pos['abcdef'.indexOf(k)]!==undefined;
@@ -5564,7 +5569,7 @@ function waveLabPage(){const pg=h('div',{class:'page','data-page':'wave'});let s
           D.ifft(re,im);const o=new Float64Array(2048);for(let i=0;i<2048;i++)o[i]=re[i];normFrame(o);a[fI]=o;}}pushFrames(wlOsc);}}),
       h('button',{class:'btn sm',text:'Normalize all','data-tip':'Every frame as loud as possible without clipping, so the level stays even while the position moves.',onclick:()=>{for(const f of ensureUser(k()))normFrame(f);pushFrames(wlOsc);}}),
       h('button',{class:'btn sm',text:'Blur frames','data-tip':'Each frame becomes a blend with its neighbours: smoother morphs when the position moves.',onclick:()=>{const a=ensureUser(k()),o=a.map(f=>Float64Array.from(f));for(let fI=0;fI<a.length;fI++){const p=o[Math.max(0,fI-1)],c=o[fI],n=o[Math.min(a.length-1,fI+1)];for(let i=0;i<2048;i++)a[fI][i]=(p[i]+2*c[i]+n[i])/4;}pushFrames(wlOsc);}}),
-      h('button',{class:'btn sm',text:'Bake warps','data-tip':'Writes the two warps of this oscillator into the table itself and turns the warps off: same sound, and the warp slots are free again.',onclick:()=>{const kk=k(),a=ensureUser(kk);for(let fI=0;fI<a.length;fI++){const o=Float64Array.from(a[fI]);for(let i=0;i<2048;i++){const w1=S.p[kk+'.w1']|0,a1=S.p[kk+'.w1a']||0,w2=S.p[kk+'.w2']|0,a2=S.p[kk+'.w2a']||0;let q=i/2048;if(w1>=1&&w1<=8&&a1>0)q=D.wph(w1,a1,q);if(w2>=1&&w2<=8&&a2>0)q=D.wph(w2,a2,q);q-=Math.floor(q);let v=o[Math.floor(q*2048)%2048];if(w1>=9&&a1>0)v=D.wamp(w1,a1,v,q);if(w2>=9&&a2>0)v=D.wamp(w2,a2,v,q);a[fI][i]=v;}}
+      h('button',{class:'btn sm',text:'Bake warps','data-tip':'Writes the two warps of this oscillator into the table itself and turns the warps off: same sound, and the warp slots are free again.',onclick:()=>{const kk=k(),a=ensureUser(kk);for(let fI=0;fI<a.length;fI++){const o=Float64Array.from(a[fI]);for(let i=0;i<2048;i++){const w1=S.p[kk+'.w1']|0,a1=S.p[kk+'.w1a']||0,w2=S.p[kk+'.w2']|0,a2=S.p[kk+'.w2a']||0;let q=i/2048;if(D.wIsPh(w1)&&a1>0)q=D.wph(w1,a1,q);if(D.wIsPh(w2)&&a2>0)q=D.wph(w2,a2,q);q-=Math.floor(q);let v=o[Math.floor(q*2048)%2048];if(D.wIsAmp(w1)&&a1>0)v=D.wamp(w1,a1,v,q);if(D.wIsAmp(w2)&&a2>0)v=D.wamp(w2,a2,v,q);v*=D.wwin(w1,a1,i/2048)*D.wwin(w2,a2,i/2048);a[fI][i]=v;}}
         setV(kk+'.w1',0);setV(kk+'.w2',0);pushFrames(wlOsc);toast('Warps written into the table');}})]),
 
     h('button',{class:'btn sm',text:'Copy to all','data-tip':'Copy this frame over every frame (makes a single cycle wave).',onclick:()=>{const a=ensureUser(k());for(let i=0;i<a.length;i++)if(i!==wlFrame)a[i]=Float64Array.from(a[wlFrame]);pushFrames(wlOsc);}}),
