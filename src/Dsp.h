@@ -85,4 +85,28 @@ struct OS16 {
   template <class F> double p(int ch, double x, F fn, double pa, double pb) { OS4& in = b; return a.p(ch, x, [&in, ch, &fn](double v, double qa, double qb) { return in.p(ch, v, fn, qa, qb); }, pa, pb); }
   double lin(int ch, double x) { OS4& in = tb; auto id = [](double v, double, double) { return v; }; return ta.p(ch, x, [&in, ch, &id](double v, double, double) { return in.p(ch, v, id, 0, 0); }, 0, 0); }
 };
+// Shaper as a table with first order antiderivative anti-aliasing (ADAA). The nodes follow the bits of a float, so the grid is
+// 32 points per octave from 1/4096 up: fine where saturation curves bend (near zero), coarse where they are flat.
+// Each node keeps the antiderivative and the curve; between nodes a cubic Hermite is used, so the two always agree.
+struct ShTab {
+  enum { K = 5, NOCT = 16, N = NOCT << K }; static constexpr double C = 1.0 / 4096;
+  double G[2][N + 2] = {}, g[2][N + 2] = {};
+  static double pos(int i) { return std::ldexp(1.0 + (i & 31) / 32.0, -12 + (i >> K)) - C; }
+  template <class F> void build(F fn) {
+    for (int s = 0; s < 2; s++) { const double sg = s ? -1 : 1; G[s][0] = 0; g[s][0] = sg * fn(0.0);
+      for (int i = 0; i <= N; i++) { const double a = pos(i), b = pos(i + 1), h = b - a, fb = sg * fn(sg * b), fm = sg * fn(sg * (a + h * .5)); g[s][i + 1] = fb; G[s][i + 1] = G[s][i] + h / 6 * (g[s][i] + 4 * fm + fb); } }
+  }
+  struct St { double v = 0, F = 0; };
+  double p(St& st, double v) const {
+    const int s = v < 0; const double a0 = s ? -v : v; const float x = (float)((a0 > 8 ? 8 : a0) + C); uint32_t u; std::memcpy(&u, &x, 4);
+    const int e = (int)(u >> 23) - 115, i = (e << K) + (int)((u >> 18) & 31); const double t = (u & 0x3FFFF) * (1.0 / 262144), h = std::ldexp(1.0, e - 12) * (1.0 / 32);
+    const double G0 = G[s][i], G1 = G[s][i + 1], d0 = g[s][i] * h, d1 = g[s][i + 1] * h, t2 = t * t, t3 = t2 * t;
+    const double F = (2 * t3 - 3 * t2 + 1) * G0 + (t3 - 2 * t2 + t) * d0 + (3 * t2 - 2 * t3) * G1 + (t3 - t2) * d1, vq = s ? C - (double)x : (double)x - C, dv = vq - st.v;
+    double y;
+    if (dv > 1e-6 || dv < -1e-6) y = (F - st.F) / dv;
+    else { const double dG = (6 * t2 - 6 * t) * (G0 - G1) / h + (3 * t2 - 4 * t + 1) * g[s][i] + (3 * t2 - 2 * t) * g[s][i + 1]; y = s ? -dG : dG; }
+    st.v = vq; st.F = F; return y;
+  }
+};
+inline const ShTab& tanhTab() { static const std::unique_ptr<ShTab> T = [] { auto t = std::make_unique<ShTab>(); t->build([](double v) { return std::tanh(v); }); return t; }(); return *T; }
 } // namespace whisker

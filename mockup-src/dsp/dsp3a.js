@@ -60,6 +60,18 @@ class OS4{ // 4x oversampling around a nonlinearity, steep elliptic up and down 
   lin(ch,x){if(!this.tw)this.tw=new OS4();return this.tw.p(ch,x,OSID);}
 }
 G.OS4=OS4;
+// Shaper as a table with first order antiderivative anti-aliasing (same as ShTab in the plugin's Dsp.h).
+const SHT_F=new Float32Array(1),SHT_U=new Uint32Array(SHT_F.buffer),SHT_C=1/4096,SHT_N=512;
+const shtPos=i=>(1+(i&31)/32)*Math.pow(2,-12+(i>>5))-SHT_C;
+class ShTab{constructor(fn){this.G=[new Float64Array(SHT_N+2),new Float64Array(SHT_N+2)];this.g=[new Float64Array(SHT_N+2),new Float64Array(SHT_N+2)];if(fn)this.build(fn);}
+  build(fn){for(let s=0;s<2;s++){const sg=s?-1:1,G=this.G[s],g=this.g[s];G[0]=0;g[0]=sg*fn(0);
+    for(let i=0;i<=SHT_N;i++){const a=shtPos(i),b=shtPos(i+1),h=b-a,fb=sg*fn(sg*b),fm=sg*fn(sg*(a+h*.5));g[i+1]=fb;G[i+1]=G[i]+h/6*(g[i]+4*fm+fb);}}}
+  p(st,v){const s=v<0?1:0,a0=s?-v:v;SHT_F[0]=(a0>8?8:a0)+SHT_C;const u=SHT_U[0],x=SHT_F[0],e=(u>>>23)-115,i=(e<<5)+((u>>>18)&31),t=(u&0x3FFFF)*(1/262144),h=Math.pow(2,e-12)*(1/32),G=this.G[s],g=this.g[s];
+    const G0=G[i],G1=G[i+1],d0=g[i]*h,d1=g[i+1]*h,t2=t*t,t3=t2*t;
+    const F=(2*t3-3*t2+1)*G0+(t3-2*t2+t)*d0+(3*t2-2*t3)*G1+(t3-t2)*d1,vq=s?SHT_C-x:x-SHT_C,dv=vq-st.v;let y;
+    if(dv>1e-6||dv<-1e-6)y=(F-st.F)/dv;else{const dG=(6*t2-6*t)*(G0-G1)/h+(3*t2-4*t+1)*g[i]+(3*t2-2*t)*g[i+1];y=s?-dG:dG;}
+    st.v=vq;st.F=F;return y;}}
+let TANHTAB=null;const tanhTab=()=>TANHTAB||(TANHTAB=new ShTab(Math.tanh));
 class OS16{ // 16x (4x inside 4x) for curves with hard corners: hard clip, fold, wavefolder
   constructor(){this.a=new OS4();this.b=new OS4();this.ta=new OS4();this.tb=new OS4();}
   prep(sr){}
@@ -173,7 +185,7 @@ fx('maxi','Maximizer','Dynamics','Loudness maximizer: push the level up against 
 ],FxMaxi,1);
 
 /* ================= Squeeze (3 band up/down compressor) ================= */
-class FxSqueeze{constructor(E){this.E=E;this.x=new XSplit(3);this.bb=[0,1,2].map(()=>({l:new Float32Array(64),r:new Float32Array(64)}));this.e=[-80,-80,-80];this.g=[0,0,0];this.gr=0;}
+class FxSqueeze{constructor(E){this.E=E;this.x=new XSplit(3);this.bb=[0,1,2].map(()=>({l:new Float32Array(64),r:new Float32Array(64)}));this.e=[-80,-80,-80];this.g=[0,0,0];this.gr=0;this.vb=this.g;}
   proc(L,R,n,P){const sr=this.E.sr,dep=P('depth'),tm=P('time'),ing=dbv(P('in')),og=dbv(P('out')),bg=[dbv(P('lowg')),dbv(P('midg')),dbv(P('highg'))];
     this.x.set([P('xlo'),P('xhi')],sr);for(let i=0;i<n;i++){L[i]*=ing;R[i]*=ing;}
     this.x.split(L,R,n,this.bb);
@@ -186,7 +198,7 @@ class FxSqueeze{constructor(E){this.E=E;this.x=new XSplit(3);this.bb=[0,1,2].map
         this.g[b]=sm*this.g[b]+(1-sm)*tg;const g=dbv(this.g[b])*bg[b]*og;ol+=bl*g;or+=br*g;if(this.g[b]<gmin)gmin=this.g[b];}
       L[i]=ol;R[i]=or;}
     this.gr=gmin;}}
-fx('squeeze','Squeeze','Dynamics','Three band up and down compressor. Loud parts go down, quiet parts come up: dense and loud.',[
+fx('squeeze','OTT Squeeze','Dynamics','Three band up and down compressor. Loud parts go down, quiet parts come up: dense and loud.',[
  ['depth','Depth',0,1,.6,{tip:'How much squeezing. 0 is off.'}],['time','Time',.2,4,1,{k:'exp',tip:'Speed of the squeeze. Lower is faster and grittier.'}],
  ['xlo','Low split',50,500,120,{k:'exp',u:' Hz',tip:'Border between low and mid band.'}],['xhi','High split',1000,10000,2500,{k:'exp',u:' Hz',tip:'Border between mid and high band.'}],
  ['lowg','Low level',-12,12,0,{u:' dB',tip:'Level of the low band after squeezing.'}],['midg','Mid level',-12,12,0,{u:' dB',tip:'Level of the mid band after squeezing.'}],['highg','High level',-12,12,0,{u:' dB',tip:'Level of the high band after squeezing.'}],

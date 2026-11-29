@@ -16,13 +16,34 @@ function shp(t,x){
 G.shp=shp;G.tri=tri;
 const DCB=.0007;
 /* ================= Distortion ================= */
-class FxDist{constructor(E){this.E=E;this.os=[new OS4(),new OS4()];this.ox=[new OS16(),new OS16()];this.hard=false;this.tl=[new BiS(),new BiS()];this.hp=new BiS();this.dc=[0,0];}
+// Antiderivatives of the curves, for first order antiderivative anti-aliasing (ADAA) on top of the oversampling.
+const lnCosh=x=>{x=Math.abs(x);return x+Math.log1p(Math.exp(-2*x))-0.6931471805599453;};
+function shpInt(t,x){switch(t){
+  case 0:return lnCosh(x);
+  case 1:{const a=Math.abs(x);return a<=1?x*x*.5:a-.5;}
+  case 2:return x>=0?lnCosh(x):lnCosh(x*.6)*(1.3/.6);
+  case 3:{const y=(((x+1)%4)+4)%4;return y<2?(y-1)*(y-1)*.5-.5:3*y-y*y*.5-4;}
+  case 4:return (x*Math.atan(x*1.5)-Math.log1p(2.25*x*x)/3)*.64;
+  case 5:return x>=0?x+Math.exp(-x)-1:-.7*x+Math.exp(x*.7)-1;
+  case 6:return (x<0?-1.2:1.2)*lnCosh(x)-.4*x;
+  case 7:return -Math.cos(x*1.5)/1.5;
+  case 8:{const a=Math.abs(x);return a+Math.exp(-3*a)/3-1/3;}
+  default:return x>=0?lnCosh(x*1.5)/1.5:-x*.5-Math.log1p(-2*x)*.25;}}
+function shpAd(s,t,x){const F=shpInt(t,x),dv=x-s.x,y=(dv>1e-5||dv<-1e-5)?(F-s.F)/dv:shp(t,(x+s.x)*.5);s.x=x;s.F=F;return y;}
+// The wavefolder curve repeats every 4 / 1.15, so one period is kept as a table together with its exact antiderivative.
+const FOLD_M=2048,FOLD_P=4/1.15,FOLDTABS=[];
+class FoldTab{constructor(st){const h=FOLD_P/FOLD_M,f=this.f=new Float64Array(FOLD_M+1),F=this.F=new Float64Array(FOLD_M+1);this.fv=0;
+    for(let i=0;i<=FOLD_M;i++){let y=i*h;for(let k=0;k<st;k++)y=tri(y*1.15);f[i]=y;}F[0]=0;for(let i=0;i<FOLD_M;i++)F[i+1]=F[i]+(f[i]+f[i+1])*h*.5;}
+  at(x){const u=x/FOLD_P,k=Math.floor(u),r=(u-k)*FOLD_M;let i=Math.trunc(r);if(i>=FOLD_M)i=FOLD_M-1;const h=FOLD_P/FOLD_M,d=(r-i)*h,f=this.f,sl=(f[i+1]-f[i])/h;this.fv=f[i]+sl*d;return this.F[i]+f[i]*d+sl*d*d*.5+k*this.F[FOLD_M];}
+  p(s,x){const Fx=this.at(x),dv=x-s.x;let y;if(dv>1e-5||dv<-1e-5)y=(Fx-s.F)/dv;else{this.at((x+s.x)*.5);y=this.fv;}s.x=x;s.F=Fx;return y;}}
+const foldTab=st=>{st=st<0?0:st>4?4:st;return FOLDTABS[st]||(FOLDTABS[st]=new FoldTab(st));};
+class FxDist{constructor(E){this.E=E;this.os=[new OS4(),new OS4()];this.ox=[new OS16(),new OS16()];this.hard=false;this.tl=[new BiS(),new BiS()];this.hp=new BiS();this.dc=[0,0];this.ad=[{x:0,F:0},{x:0,F:0}];this.afn=[(x,a,b)=>shpAd(this.ad[0],a,x+b),(x,a,b)=>shpAd(this.ad[1],a,x+b)];}
   proc(L,R,n,P){const sr=this.E.sr,t=P('type'),dg=dbv(P('drive')),bias=P('bias')*.5,og=dbv(P('level'));
     this.tl[0].set('lp',P('tone'),.7071,0,sr);this.tl[1].set('lp',P('tone'),.7071,0,sr);this.hp.set('hp',P('pre'),.7071,0,sr);
     for(const o of this.os)o.prep(sr);
     const fn=(x,a,b)=>shp(a,x+b),hard=t===1||t===3;this.hard=hard; // hard clip and fold run at 16x, the smooth curves at 4x
     for(let i=0;i<n;i++)for(let c=0;c<2;c++){const X=c?R:L;let x=this.hp.p(c,X[i])*dg;
-      let y=hard?this.ox[c].p(c,x,fn,t,bias):this.os[c].p(c,x,fn,t,bias);y=this.tl[c].p(c,y);this.dc[c]+=DCB*(y-this.dc[c]);X[i]=(y-this.dc[c])*og;}}
+      const fa=this.afn[c];let y=hard?this.ox[c].p(c,x,fa,t,bias):this.os[c].p(c,x,fa,t,bias);y=this.tl[c].p(c,y);this.dc[c]+=DCB*(y-this.dc[c]);X[i]=(y-this.dc[c])*og;}}
   alignDry(L,R,n){const o=this.hard?this.ox:this.os;for(let i=0;i<n;i++){L[i]=o[0].lin(0,L[i]);R[i]=o[1].lin(1,R[i]);}}}
 fx('dist','Distortion','Distort','Ten distortion curves, oversampled so it stays smooth. Tone smooths the top.',[
  ['type','Type',0,0,0,{list:['Soft','Hard','Tube','Fold','Tape','Diode','Rectify','Sine','Fuzz','Asym'],tip:'Shape of the distortion curve.'}],
@@ -32,14 +53,14 @@ fx('dist','Distortion','Distort','Ten distortion curves, oversampled so it stays
 ],FxDist,1);
 
 /* ================= Fat Drive ================= */
-class FxFat{constructor(E){this.E=E;this.os=[new OS4(),new OS4()];this.lp=new BiS();this.ls=new BiS();this.hs=new BiS();this.dc=[0,0];}
+class FxFat{constructor(E){this.E=E;this.os=[new OS4(),new OS4()];this.lp=new BiS();this.ls=new BiS();this.hs=new BiS();this.dc=[0,0];this.ad=[{x:0,F:0},{x:0,F:0}];this.afn=[(x,a,b)=>shpAd(this.ad[0],a,x+b),(x,a,b)=>shpAd(this.ad[1],a,x+b)];}
   proc(L,R,n,P){const sr=this.E.sr,mode=P('mode'),dg=dbv(P('drive')),fat=P('fat'),bias=P('bias')*.4,tone=P('tone'),og=dbv(P('out'));
     const map=[2,4,0,8,6,3,1,9],t=map[mode];
     this.lp.set('lp',260,.7071,0,sr);this.ls.set('ls',400,.7,-tone*6,sr);this.hs.set('hs',3500,.7,tone*6,sr);
     for(const o of this.os)o.prep(sr);
     const fn=(x,a,b)=>shp(a,x+b),hard=t===1||t===3;this.hard=hard; // hard clip and fold run at 16x, the smooth curves at 4x
     for(let i=0;i<n;i++)for(let c=0;c<2;c++){const X=c?R:L,x=X[i],low=this.lp.p(c,x);
-      let y=this.os[c].p(c,x*dg,fn,t,bias);
+      let y=this.os[c].p(c,x*dg,this.afn[c],t,bias);
       y+=fat*.8*(Math.tanh(low*dg*1.6)-low*Math.min(1,dg*.2));
       y=this.hs.p(c,this.ls.p(c,y));this.dc[c]+=DCB*(y-this.dc[c]);X[i]=(y-this.dc[c])*og;}}
   alignDry(L,R,n){for(let i=0;i<n;i++){L[i]=this.os[0].lin(0,L[i]);R[i]=this.os[1].lin(1,R[i]);}}}
@@ -63,11 +84,11 @@ fx('crush','Crusher','Distort','Bit depth and sample rate reducer for digital gr
 ],FxCrush,1);
 
 /* ================= Wavefolder ================= */
-class FxFolder{constructor(E){this.E=E;this.os=[new OS16(),new OS16()];this.tl=[new BiS(),new BiS()];this.dc=[0,0];}
+class FxFolder{constructor(E){this.E=E;this.os=[new OS16(),new OS16()];this.tl=[new BiS(),new BiS()];this.dc=[0,0];this.ad=[{x:0,F:0},{x:0,F:0}];this.T=foldTab(1);this.afn=[(x,a,b)=>this.T.p(this.ad[0],x+b),(x,a,b)=>this.T.p(this.ad[1],x+b)];}
   proc(L,R,n,P){const sr=this.E.sr,dg=dbv(P('drive')),st=P('stages'),sym=P('sym')*.5,og=dbv(P('level'));
     this.tl[0].set('lp',P('tone'),.7071,0,sr);this.tl[1].set('lp',P('tone'),.7071,0,sr);for(const o of this.os)o.prep(sr);
-    const fn=(x,a,b)=>{let y=x+b;for(let k=0;k<a;k++)y=tri(y*1.15);return y;};
-    for(let i=0;i<n;i++)for(let c=0;c<2;c++){const X=c?R:L;let y=this.os[c].p(c,X[i]*dg,fn,st,sym);y=this.tl[c].p(c,y);this.dc[c]+=DCB*(y-this.dc[c]);X[i]=(y-this.dc[c])*og;}}
+    this.T=foldTab(st);
+    for(let i=0;i<n;i++)for(let c=0;c<2;c++){const X=c?R:L;let y=this.os[c].p(c,X[i]*dg,this.afn[c],st,sym);y=this.tl[c].p(c,y);this.dc[c]+=DCB*(y-this.dc[c]);X[i]=(y-this.dc[c])*og;}}
   alignDry(L,R,n){for(let i=0;i<n;i++){L[i]=this.os[0].lin(0,L[i]);R[i]=this.os[1].lin(1,R[i]);}}}
 fx('folder','Wavefolder','Distort','Folds the wave back on itself: metallic, rich harmonics that move as the level changes.',[
  ['drive','Drive',0,30,10,{u:' dB',tip:'How far the wave is pushed into the fold.'}],['stages','Stages',1,4,1,{k:'int',tip:'Number of folds in a row. More is busier.'}],

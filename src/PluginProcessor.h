@@ -1,5 +1,6 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_audio_formats/juce_audio_formats.h>
 #include "FxFactory.h"
 #include "Params.h"
 
@@ -43,7 +44,28 @@ public:
 
     // ---- modulation and FX model (message thread). Call commitSlots()/commitChains() after editing.
     std::vector<SlotDesc> slots; std::vector<whisker::NodeP> chains[7]; juce::StringArray macroNames;
-    float custom[20][32] {}; std::vector<float> draw[16]; whisker::ArpSeq seq; juce::var envpts;
+    std::vector<float> custom[20]; std::vector<float> draw[16]; whisker::ArpSeq seq; juce::var envpts;
+    // ---- Wave Lab: a table the user made for an oscillator (32 frames of 2048 samples, empty = the factory table), and a sample for the Sample and Granular modes
+    std::vector<int16_t> userTab[6]; juce::String userTabName[6]; int userTabVer[6] {};
+    void setUserTable(int osc, std::vector<int16_t> frames, const juce::String& name); void clearUserTable(int osc);
+    const int16_t* tableData(int osc) const; juce::String tableName(int osc) const;
+    std::shared_ptr<whisker::Sample> smp[6]; juce::String smpPath[6];
+    bool loadSample(int osc, const juce::File& f); void clearSample(int osc);
+    // ---- mixer mute and solo (not part of a preset, like on a mixing desk)
+    std::atomic<bool> muted[7], solo[4]; bool busSilent(int b) const { bool any = false; for (auto& s : solo) any = any || s.load(); return muted[b].load() || (any && b < 4 && !solo[b].load()); }
+    // ---- demo player: plays a pattern on the sound that is loaded. It never touches the preset.
+    struct Demo { juce::String name; double bpm = 120; int len = 64; struct Ev { int step, dur, n; float vel; int notes[8]; }; std::vector<Ev> ev; };
+    std::vector<Demo> demos; std::atomic<int> demoSel { 0 }; std::atomic<bool> demoOn { false };
+    // ---- undo history (message thread)
+    struct Hist { juce::String label, time, name; juce::var st; juce::int64 key = 0; };
+    std::vector<Hist> hist; int histPos = -1;
+    void histCommit(const juce::String& label = {}); bool undo(); bool redo(); void histJump(int i);
+    // ---- settings shared by every instance: favourites, colour theme, info bubbles, window size
+    juce::var settings; void loadSettings(); void saveSettings();
+    bool isFav(const juce::String& name) const; void toggleFav(const juce::String& name);
+    juce::String theme() const { return settings.getProperty("theme", "b").toString(); } void setSetting(const juce::Identifier& k, const juce::var& v);
+    bool tipsOn() const { return (bool) settings.getProperty("tips", true); }
+    int editorW = 0, editorH = 0;
     void commitSlots(); void commitChains(); void commitShapes();
     whisker::NodeP makeNode(const juce::String& type, const juce::String& id = {});
     whisker::NodeP nodeFromVar(const juce::var&); juce::var nodeToVar(const whisker::NodeP&) const;
@@ -53,6 +75,7 @@ public:
     void panicFromUi() { wantPanic = true; }
     float paramValue(int i) const { return rawP[(size_t) i]->load(); }
     int tableOf(int osc) const { return (int) rawTab[osc]->load(); }
+    const whisker::Table* tablePtr(int osc) const { return tabPtr[osc].load(); } // the table that is playing (factory or made in the Wave Lab)
 
     juce::AudioProcessorValueTreeState apvts;
     whisker::TableCache tables;
@@ -66,7 +89,7 @@ private:
     void refreshTables();
     void syncParams(bool all);
     void applyPendingConfig();
-    struct Config { std::vector<whisker::Slot> slots; float custom[20][32] {}; float draw[16][128] {}; int drawN[16] {}; whisker::ArpSeq seq; };
+    struct Config { std::vector<whisker::Slot> slots; float custom[20][256] {}; int customN[20] {}; float draw[16][512] {}; int drawN[16] {}; whisker::ArpSeq seq; };
     void setParamValue(const juce::String& id, float v);
 
     juce::var factory; int program = 0; bool loadedOnce = false; int nodeCounter = 0;
@@ -77,6 +100,10 @@ private:
     juce::MidiBuffer uiNotes; juce::SpinLock uiLock;
     double sampleRate = 44100.0; int lastLatency = -1;
     bool sustain = false, keyDown[128] = {}, keySus[128] = {}; // sustain pedal (CC 64)
+    std::atomic<const whisker::Sample*> smpPtr[6] {}; std::vector<std::pair<std::shared_ptr<whisker::Sample>, uint64_t>> smpGrave;
+    int busOfParam[whisker::kNumParams]; juce::MidiBuffer blockMidi; juce::AudioFormatManager formats;
+    bool demoWas = false; int demoStep = 0, demoCur = -1, nDemoHeld = 0; double demoLeft = 0; struct DemoHeld { int n, end; } demoHeld[64];
+    bool histBusy = false;
     std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(WhiskerwaveProcessor)
 };

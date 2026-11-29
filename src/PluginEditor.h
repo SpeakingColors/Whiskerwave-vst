@@ -13,7 +13,12 @@ public:
     ~WhiskerwaveEditor() override;
     void paint(juce::Graphics&) override;
     void resized() override;
-    struct Stage; struct Widget; struct FxPage; struct MatrixPage; struct PresetPage; struct WavePage; struct Keyboard;
+    struct Stage; struct Widget; struct FxPage; struct MatrixPage; struct PresetPage; struct WavePage; struct Keyboard; struct Overlay; struct ShapeEdit;
+    void mouseDoubleClick(const juce::MouseEvent&) override; bool keyPressed(const juce::KeyPress&) override;
+    int shapeVer = 0, varSig = -1, histTick = 0;
+    bool varOn(int var, int grp) const; // is this variant of a panel showing right now (see Ctl::var in Layout.h)
+    void setTheme(const juce::String& id); void defaultSize(); void showGuide(); void showShapeEditor(const juce::String& key); void historyMenu(juce::Component* at); void settingsMenu(juce::Component* at); void shapesMenu(juce::Component* at, const juce::String& key);
+    int envMode() const;
     WhiskerwaveProcessor& proc;
     int page = 0, oscSel[3] = {0, 0, 0}, envSel = 1, padSel = 0; bool matrixList = false;
     juce::String dragSrc; juce::Point<float> dragPos; // a modulation source being dragged onto a knob

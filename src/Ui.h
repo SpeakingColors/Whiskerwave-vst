@@ -4,7 +4,33 @@
 #include "PluginProcessor.h"
 #include "WhiskerBinary.h"
 namespace wwui {
-inline const juce::Colour cBg(0xff0b0b0d), cPanel(0xff15161a), cDisp(0xff06080a), cText(0xfff4f5f7), cDim(0xffa9adb8), cAcc(0xff02EBBA), cPink(0xffFF1383), cPurple(0xffA43DFF), cGold(0xffFFD100), cGrid(0xff1b2523), cLine(0xff2b2d34), cSelBg(0xff241238), cLilac(0xffcd92fe), cMist(0xffe1cbf4), cBtn(0xff1c1d22);
+// The colours of the window. They are not const: the Theme button swaps them (see Theme below).
+inline juce::Colour cBg(0xff0b0b0d), cPanel(0xff15161a), cDisp(0xff06080a), cText(0xfff4f5f7), cDim(0xffa9adb8), cAcc(0xff02EBBA), cPink(0xffFF1383), cPurple(0xffA43DFF), cGold(0xffFFD100), cGrid(0xff1b2523), cLine(0xff2b2d34), cSelBg(0xff241238), cLilac(0xffcd92fe), cMist(0xffe1cbf4), cBtn(0xff1c1d22);
+// Colour themes, read from data/uiextra.json (the same twelve as the mockup). The layout holds the colours of the default theme; themed() swaps them.
+struct Theme
+{
+    juce::StringArray ids, names; std::vector<std::vector<juce::uint32>> cols; int cur = 0; juce::var shapes;
+    static Theme& get() { static Theme t; return t; }
+    Theme()
+    {
+        const juce::var v = juce::JSON::parse(juce::String::fromUTF8(WhiskerBinary::uiextra_json, WhiskerBinary::uiextra_jsonSize)); shapes = v["shapes"];
+        if (auto* a = v["themes"].getArray()) for (auto& t : *a) { ids.add(t["id"].toString()); names.add(t["name"].toString()); std::vector<juce::uint32> c; if (auto* cl = t["c"].getArray()) for (auto& x : *cl) c.push_back((juce::uint32) x.toString().getHexValue32() | 0xff000000u); cols.push_back(c); }
+        if (cols.empty()) { ids.add("b"); names.add("Purple Soda Pop"); cols.push_back({}); }
+    }
+    // order of the colours in a theme: bg panel panel2 line disp grid text dim acc acc2 acc3 acc4 selbg selbd seltx title m1 m2 m3 led
+    void apply(const juce::String& id)
+    {
+        cur = juce::jmax(0, ids.indexOf(id)); const auto& c = cols[(size_t) cur]; if (c.size() < 16) return;
+        cBg = juce::Colour(c[0]); cPanel = juce::Colour(c[1]); cBtn = juce::Colour(c[2]); cLine = juce::Colour(c[3]); cDisp = juce::Colour(c[4]); cGrid = juce::Colour(c[5]); cText = juce::Colour(c[6]); cDim = juce::Colour(c[7]);
+        cAcc = juce::Colour(c[8]); cPink = juce::Colour(c[9]); cPurple = juce::Colour(c[10]); cGold = juce::Colour(c[11]); cSelBg = juce::Colour(c[12]); cLilac = juce::Colour(c[13]); cMist = juce::Colour(c[14]);
+    }
+    juce::uint32 themed(juce::uint32 argb) const
+    {
+        if (cur == 0 || cols.empty()) return argb; const auto& base = cols[0]; const auto& c = cols[(size_t) cur]; const juce::uint32 rgb = argb & 0x00ffffffu;
+        for (size_t i = 0; i < base.size() && i < c.size(); ++i) if ((base[i] & 0x00ffffffu) == rgb) return (argb & 0xff000000u) | (c[i] & 0x00ffffffu);
+        return argb;
+    }
+};
 
 inline juce::Font font(float px, int weight = 400, bool mono = false, float letterSpacing = 0)
 {

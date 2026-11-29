@@ -4,15 +4,18 @@ L = json.load(open('data/layout_raw.json'))
 PAGES = ['sound', 'filter', 'mod', 'fx', 'mixer', 'arp', 'wave', 'presets']
 TABLES = re.findall(r'"([^"]+)"', open('src/TableNames.h').read().split('kTableNames[kNumTables] = {')[1].split('};')[0])
 BUS = ['t0', 't1', 't2', 't3', 'x1', 'x2', 'fx', 'mst']
-SKIP_BTN_ID = {'audiobtn', 'favbtn', 'undobtn', 'redobtn', 'demobtn'}
-SKIP_BTN_TXT = {'Theme', 'Guide', 'Settings', 'History', 'Mute', 'Solo'}
+SKIP_BTN_ID = {'audiobtn'}
+SKIP_BTN_TXT = set()
+BTN_ID_ACT = {'favbtn': 20, 'undobtn': 21, 'redobtn': 22, 'demobtn': 27}
+BTN_TXT_ACT = {'History': 23, 'Theme': 24, 'Guide': 25, 'Settings': 26, 'Shapes': 30, 'Edit': 31}
+CURVAR = 0  # which variant of a panel the item belongs to (0 = always); see Ctl::var in Layout.h
 boxes, texts, ctls, cells, keys = [], [], [], [], []
 def esc(s): return json.dumps(s, ensure_ascii=False)
 def col(c): return '0x' + (c if c else '00000000')
 def inside(r, p): return p[0] <= r[0] + r[2] / 2 <= p[0] + p[2] and p[1] <= r[1] + r[3] / 2 <= p[1] + p[3]
 def ctl(page, typ, key, r, c=None, label='', tip='', grp=0, a=0, b=0, lfs=9, vfs=9):
     c = c or [0, 0, 0, 0]
-    ctls.append('{%d, \'%s\', %s, %.1ff, %.1ff, %.1ff, %.1ff, %.1ff, %.1ff, %.1ff, %.1ff, %s, %s, %d, %d, %d, %.1ff, %.1ff}' % (page, typ, esc(key), r[0], r[1], r[2], r[3], c[0], c[1], c[2], c[3], esc(label), esc(tip), grp, a, b, lfs, vfs))
+    ctls.append('{%d, \'%s\', %s, %.1ff, %.1ff, %.1ff, %.1ff, %.1ff, %.1ff, %.1ff, %.1ff, %s, %s, %d, %d, %d, %.1ff, %.1ff, %d}' % (page, typ, esc(key), r[0], r[1], r[2], r[3], c[0], c[1], c[2], c[3], esc(label), esc(tip), grp, a, b, lfs, vfs, CURVAR))
 
 def emit(page, items, glob):
     pidx = -1 if glob else PAGES.index(page)
@@ -46,8 +49,9 @@ def emit(page, items, glob):
                 b = next(b for b in bkeys if abs((b[0] + b[2] / 2) - (w[0] + w[2])) < w[2] * .4); keys.append((b, 1, note + 1)); note += 2
             else: note += 1
             wi += 1
+    global CURVAR
     for i in its:
-        t = i['t']; r = i['r']; g = grp(r)
+        t = i['t']; r = i['r']; g = grp(r); CURVAR = i.get('var', 0)
         if t == 'box':
             c = i['cls']
             if i.get('eid') == 'tabs' and i.get('id') != 'tabs': continue
@@ -61,10 +65,11 @@ def emit(page, items, glob):
             if c.startswith('scell'):
                 row = ['on', 'vel', 'semi', 'rat'].index(c.split(' ')[1]); nq[row] = nq.get(row, 0) + 1; ctl(pidx, 'q', '', r, a=row, b=nq[row] - 1); continue
             if i.get('id') == 'pname': ctl(pidx, 'n', '', r); continue
-            boxes.append('{%d, %.1ff, %.1ff, %.1ff, %.1ff, %s, %s, %.1ff, %.1ff, %.2ff, %d}' % (pidx, r[0], r[1], r[2], r[3], col(i['bg']), col(i['bc']), i['bw'], min(i['rad'], min(r[2], r[3]) / 2), i['op'], g))
+            boxes.append('{%d, %.1ff, %.1ff, %.1ff, %.1ff, %s, %s, %.1ff, %.1ff, %.2ff, %d, %d}' % (pidx, r[0], r[1], r[2], r[3], col(i['bg']), col(i['bc']), i['bw'], min(i['rad'], min(r[2], r[3]) / 2), i['op'], g, CURVAR))
         elif t == 'text':
-            if i.get('eid') in ('tabs', 'zoomread', 'pname') or i['cls'] in ('wk', 'bk'): continue
+            if i.get('eid') in ('tabs', 'pname') or i['cls'] in ('wk', 'bk'): continue
             dyn = 0; s = i['txt']
+            if i.get('eid') == 'zoomread': dyn = 7
             if s.isdigit() and i['cls'] == '' and any(inside(r, b) for b in srcboxes): continue  # use count of a source chip: drawn live
             if page == 'mod' and not glob and re.fullmatch(r'\d+ / 64', s): dyn = 4
             if page == 'filter' and not glob and i['cls'].startswith('cap') and 344 <= r[1] <= 362: dyn = 5 if r[0] < 400 else 6
@@ -73,13 +78,14 @@ def emit(page, items, glob):
             elif i.get('eid', '').startswith('vol_'): dyn = 10 + BUS.index(i['eid'][4:])
             if s.startswith('Studio 87') and 'mockup' in s: s = 'Studio 87 · WhiskerWave'
             if re.fullmatch(r'C\d', s) and i['fs'] <= 9 and glob: continue
-            texts.append('{%d, %.1ff, %.1ff, %.1ff, %.1ff, %s, %.1ff, %d, %s, %d, %d, %.1ff, %.2ff, %d, %d}' % (pidx, r[0], r[1], r[2], r[3], esc(s), i['fs'], i['fw'], col(i['col']), i['mono'], i['up'], i['ls'], i['op'], g, dyn))
+            texts.append('{%d, %.1ff, %.1ff, %.1ff, %.1ff, %s, %.1ff, %d, %s, %d, %d, %.1ff, %.2ff, %d, %d, %d}' % (pidx, r[0], r[1], r[2], r[3], esc(s), i['fs'], i['fw'], col(i['col']), i['mono'], i['up'], i['ls'], i['op'], g, dyn, CURVAR))
         elif t == 'knob':
             ctl(pidx, 'k', i['k'], r, i['c'], i['l'], i['tip'], g, int(round((i['lr'][1] - r[1]) * 10)), int(round((i['vr'][1] - r[1]) * 10)), i['lfs'], i['vfs'])
         elif t == 'sel':
             if i['k']: ctl(pidx, 's', i['k'], r, tip=i['tip'], grp=g)
             elif i['txt'] in TABLES and page == 'sound': ctl(pidx, 'T', '', r, tip='Wavetable of this oscillator.', grp=g)
             elif i['txt'].startswith('Assign to'): ctl(pidx, 'D', '', r, tip='Send this modulator to a control: pick the destination here, or drag the circle onto a knob.', grp=g)
+            elif i.get('eid') == 'demosel' or (glob and len(i.get('opts') or []) > 20): ctl(pidx, 'd', '', r, tip='Pick what the demo plays. It plays on the sound that is loaded and never changes the preset.')
             elif page == 'mixer' and bus(r) >= 0: ctl(pidx, 's', 'bus.%s.dest' % BUS[bus(r)], r, tip='Where this track goes: Master, an FX bus or a later track.')
         elif t == 'seg':
             tx = [c['txt'] for c in i['cells']]; a = len(cells)
@@ -91,7 +97,9 @@ def emit(page, items, glob):
             tx = i['txt']
             if i.get('id') in SKIP_BTN_ID or tx in SKIP_BTN_TXT: continue
             if i['k']: ctl(pidx, 't', i['k'], r, label=tx, tip=i['tip'], grp=g); continue
-            act = 0
+            act = BTN_ID_ACT.get(i.get('id'), 0) or BTN_TXT_ACT.get(tx, 0)
+            if tx in ('Mute', 'Solo') and page == 'mixer': ctl(pidx, 'a', '', r, label=tx, tip=i['tip'], a=28 if tx == 'Mute' else 29, b=bus(r)); continue
+            if act: ctl(pidx, 'a', '', r, label=tx, tip=i['tip'], grp=g, a=act); continue
             if tx == '' and r[2] < 14 and g: ctl(pidx, 'l', 'abc'[g - 1] + '.on', r, tip='Switches this oscillator on or off.', grp=g); continue
             if tx in ('<', '>'):
                 if glob: act = 1 if tx == '<' else 2
@@ -120,15 +128,41 @@ def emit(page, items, glob):
             ncanvas += 1
             ctl(pidx, 'c', '', r, grp=g, a=kind, b=idx)
 
+# ---- variants of the Sound page. An item gets var = 0 (always) or a code with one bit per state it is shown in:
+#   oscillator panels: 0x100 | (1 wavetable mode, 2 sample or granular mode);  modulator panel: 0x10 | (1 ADSR, 2 Draw, 4 LFO, 8 Random)
+def sig(i): return (i['t'], i.get('k') or '', '' if (i.get('k') or i['t'] == 'canvas') else (i.get('txt') or ''), round(i['r'][0]), round(i['r'][1]), round(i['r'][2]), round(i['r'][3]), '' if i['t'] in ('btn', 'box') and i.get('k') else i.get('cls', '').replace(' on', ''))
+def region_boxes(items):
+    its = [i for i in items if i.get('pg', 0) != 0]
+    pns = sorted([i['r'] for i in its if i['t'] == 'box' and i['cls'].split(' ')[0] == 'pn'], key=lambda r: (round(r[1] / 50), r[0]))
+    modp = next((i['r'] for i in its if i['t'] == 'box' and i['cls'].startswith('pn') and any(t['t'] == 'text' and t['txt'] == 'MODULATORS' and inside(t['r'], i['r']) for t in its)), None)
+    return pns[:3], modp
+if 'sound_smp' in L:
+    base = L['sound']['items']; oscp, modp = region_boxes(base)
+    def in_osc(i): return i.get('pg', 0) != 0 and any(inside(i['r'], p) for p in oscp)
+    def in_mod(i): return i.get('pg', 0) != 0 and modp is not None and inside(i['r'], modp)
+    states = {'osc': [('sound', 1), ('sound_smp', 2)], 'mod': [('sound', 1), ('sound_m1', 2), ('sound_m2', 4), ('sound_m3', 8)]}
+    for reg, test, tag, full in (('osc', in_osc, 0x100, 3), ('mod', in_mod, 0x10, 15)):
+        seen = {}  # signature -> [item, mask]
+        for pg, bit in states[reg]:
+            for i in L[pg]['items']:
+                if not test(i): continue
+                s = sig(i)
+                if s in seen: seen[s][1] |= bit
+                else: seen[s] = [i, bit]
+        for s, (i, mask) in seen.items():
+            i['var'] = 0 if mask == full else (tag | mask)
+        extra = [i for s, (i, mask) in seen.items() if not any(i is b for b in base)]
+        base.extend(extra)
 emit('sound', L['sound']['items'], True)
 for p in PAGES:
     if p in L: emit(p, L[p]['items'], False)
 W = L['sound']['w']; H = L['sound']['h']
 h = '// Generated by tools/gen_layout.py from the mockup itself (tools/extract_layout.py). Do not edit by hand.\n#pragma once\n#include <cstdint>\nnamespace wwl {\n'
 h += 'constexpr float kW = %.1ff, kH = %.1ff;\n' % (W, H)
-h += 'struct Box { int page; float x, y, w, h; uint32_t bg, bc; float bw, rad, op; int grp; };\n'
-h += 'struct Text { int page; float x, y, w, h; const char* s; float fs; int fw; uint32_t col; int mono, up; float ls, op; int grp, dyn; };\n'
-h += 'struct Ctl { int page; char type; const char* key; float x, y, w, h, cx, cy, cw, ch; const char* label; const char* tip; int grp, a, b; float lfs, vfs; };\n'
+h += '// var: 0 = always shown; 0x100 | bits = oscillator panel (1 wavetable mode, 2 sample or granular mode); 0x10 | bits = modulator panel (1 ADSR, 2 Draw, 4 LFO, 8 Random)\n'
+h += 'struct Box { int page; float x, y, w, h; uint32_t bg, bc; float bw, rad, op; int grp, var; };\n'
+h += 'struct Text { int page; float x, y, w, h; const char* s; float fs; int fw; uint32_t col; int mono, up; float ls, op; int grp, dyn, var; };\n'
+h += 'struct Ctl { int page; char type; const char* key; float x, y, w, h, cx, cy, cw, ch; const char* label; const char* tip; int grp, a, b; float lfs, vfs; int var; };\n'
 h += 'struct Cell { float x, y, w, h; const char* s; };\nstruct Key { float x, y, w, h; int black, note; };\n'
 h += 'inline const Box kBoxes[] = {\n  ' + ',\n  '.join(boxes) + '\n};\n'
 h += 'inline const Text kTexts[] = {\n  ' + ',\n  '.join(texts) + '\n};\n'

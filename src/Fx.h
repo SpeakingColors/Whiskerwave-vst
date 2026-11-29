@@ -25,7 +25,7 @@ struct FxPar {
 
 class FxHost;
 struct FxInst {
-  FxEnv* E = nullptr; FxHost* hostPtr = nullptr; double gr = 0; bool hasGr = false; double pm = -1;
+  FxEnv* E = nullptr; FxHost* hostPtr = nullptr; double gr = 0; bool hasGr = false; double pm = -1; float vb[8] = {}; int nvb = 0; // vb: a few live values for the display of the effect (band gains in dB)
   virtual ~FxInst() {}
   virtual void prepare(double /*sr*/) {}
   virtual void proc(float* L, float* R, int n, const FxPar& P, const FxNode& node, int depth) = 0;
@@ -38,7 +38,7 @@ std::unique_ptr<FxInst> makeFxInst(int type, FxEnv* env);   // defined in FxFact
 struct FxState {
   std::atomic<float> p[kMaxFxParams]; float m[kMaxFxParams] = {};
   std::atomic<bool> on { true }; std::atomic<int> pat[16]; std::atomic<int> nb { 3 }; std::atomic<bool> so[4], ms[4];
-  std::atomic<float> meter { 0 }; std::atomic<float> bandMeter[4];
+  std::atomic<float> meter { 0 }; std::atomic<float> bandMeter[4]; std::atomic<float> vis[8];
   std::unique_ptr<FxInst> inst; int type = 0;
   FxState() { for (auto& x : p) x = 0.f; for (auto& x : pat) x = 1; for (auto& x : so) x = false; for (auto& x : ms) x = false; for (auto& x : bandMeter) x = 0.f; }
 };
@@ -128,6 +128,7 @@ inline void FxHost::runList(const std::vector<NodeP>& list, float* L, float* R, 
     if (wet) { inst->alignDry(dl, dr, n); for (int i = 0; i < n; i++) { const double a = pm + (mix - pm) * (i + 1) / n; L[i] = (float)(dl[i] * (1 - a) + L[i] * a); R[i] = (float)(dr[i] * (1 - a) + R[i] * a); } }
     inst->pm = mix;
     if (inst->hasGr) st.meter.store((float)inst->gr, std::memory_order_relaxed);
+    for (int k = 0; k < inst->nvb; k++) st.vis[k].store(inst->vb[k], std::memory_order_relaxed);
     for (int i = 0; i < n; i++) { const float l = L[i], r = R[i]; if (!(l > -8 && l < 8) || !(r > -8 && r < 8)) { std::fill(L, L + n, 0.f); std::fill(R, R + n, 0.f); inst->reset(); break; } }
   }
 }

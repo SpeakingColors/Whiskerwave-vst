@@ -29,13 +29,20 @@ async def main():
     async with async_playwright() as p:
         b=await p.chromium.launch(); pg=await b.new_page(viewport={'width':1351,'height':950})
         await pg.goto('file://'+sys.argv[1]); await pg.wait_for_timeout(1200)
-        await pg.evaluate("()=>{setV('b.on',1);setV('c.on',1);}"); await pg.wait_for_timeout(200)
+        await pg.evaluate("()=>{VIEW.zoom=950/900;fit();setV('b.on',1);setV('c.on',1);}"); await pg.wait_for_timeout(200)  # the mockup opens at its default size (1280 x 900); the plugin layout is read at 950 high
         out={}
         tabs=await pg.evaluate("()=>[...document.querySelectorAll('#tabs [data-page]')].map(e=>e.dataset.page)")
         for t in [x for x in tabs if x not in ('wave','presets')]:
             await pg.evaluate("(t)=>document.querySelector('#tabs [data-page=\"'+t+'\"]').click()",t); await pg.wait_for_timeout(350)
             out[t]=await pg.evaluate(JS)
             await pg.screenshot(path=f'/tmp/ref_{t}.png')
+        # variants of the Sound page: oscillators in Sample mode, and the modulator panel in Draw, LFO and Random mode
+        await pg.evaluate("(t)=>document.querySelector('#tabs [data-page=\"sound\"]').click()"); await pg.wait_for_timeout(300)
+        await pg.evaluate("()=>{setV('a.eng',1);setV('b.eng',1);setV('c.eng',1);}"); await pg.wait_for_timeout(300); out['sound_smp']=await pg.evaluate(JS)
+        await pg.evaluate("()=>{setV('a.eng',0);setV('b.eng',0);setV('c.eng',0);}"); await pg.wait_for_timeout(200)
+        for m in (1,2,3):
+            await pg.evaluate("(m)=>{setV('e1.mode',m);}",m); await pg.wait_for_timeout(300); out['sound_m%d'%m]=await pg.evaluate(JS); await pg.screenshot(path=f'/tmp/ref_sound_m{m}.png')
+        await pg.evaluate("()=>{setV('e1.mode',0);}")
         json.dump(out,open('data/layout_raw.json','w'))
         for t in out:
             c={}

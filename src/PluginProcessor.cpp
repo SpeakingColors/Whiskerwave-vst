@@ -19,6 +19,14 @@ WhiskerwaveProcessor::WhiskerwaveProcessor()
     for (int i = 0; i < kNumParams; ++i) rawP[(size_t) i] = apvts.getRawParameterValue(kParams[i].id);
     for (int o = 0; o < 6; ++o) rawTab[o] = apvts.getRawParameterValue(juce::String("abcdef").substring(o, o + 1) + "_tab");
     factory = juce::JSON::parse(juce::String::fromUTF8(WhiskerBinary::presets_json, WhiskerBinary::presets_jsonSize));
+    for (auto& m : muted) m = false; for (auto& s : solo) s = false; for (auto& b : busOfParam) b = -1;
+    for (int b = 0; b < 7; ++b) { const int pi = idx().busVol[b]; if (pi >= 0) busOfParam[pi] = b; }
+    formats.registerBasicFormats(); blockMidi.ensureSize(8192);
+    { const auto dv = juce::JSON::parse(juce::String::fromUTF8(WhiskerBinary::demos_json, WhiskerBinary::demos_jsonSize));
+      if (auto* a = dv.getArray()) for (auto& d : *a) { Demo dm; dm.name = d["n"].toString(); dm.bpm = juce::jlimit(40.0, 300.0, (double) d["bpm"]); dm.len = juce::jmax(1, (int) d["len"]);
+        if (auto* evs = d["ev"].getArray()) for (auto& e : *evs) { Demo::Ev ev {}; ev.step = (int) e[0]; ev.dur = juce::jmax(1, (int) e[2]); ev.vel = e.size() > 3 ? (float) (double) e[3] : .8f; if (auto* ns = e[1].getArray()) for (auto& nn : *ns) if (ev.n < 8) ev.notes[ev.n++] = juce::jlimit(0, 127, (int) nn); dm.ev.push_back(ev); }
+        demos.push_back(dm); } }
+    loadSettings();
     loadFactory(0);
     startTimerHz(20);
 }
@@ -29,14 +37,15 @@ void WhiskerwaveProcessor::refreshTables()
     const auto& I = idx();
     for (int o = 0; o < 6; ++o)
     {
-        const int ti = (int) rawTab[o]->load();
+        const bool user = userTab[o].size() == (size_t) kTableFrames * kTableLen; const int ti = user ? -100 - userTabVer[o] : (int) rawTab[o]->load();
         const double sw = rawP[(size_t) I.osc[o].sw]->load(), sk = rawP[(size_t) I.osc[o].sk]->load();
         if (ti != tabIdx[o] || std::fabs(sw - tabSw[o]) > .001 || std::fabs(sk - tabSk[o]) > .001 || tabPtr[o].load() == nullptr)
-        { tabPtr[o].store(tables.get(ti, sw, sk)); tabIdx[o] = ti; tabSw[o] = sw; tabSk[o] = sk; }
+        { tabPtr[o].store(user ? tables.getUser(o, userTabVer[o], userTab[o].data(), sw, sk) : tables.get(ti, sw, sk)); tabIdx[o] = ti; tabSw[o] = sw; tabSk[o] = sk; }
     }
     // keep memory bounded: every table is about 2.9 MB, and sweeping Spec or Smear makes new ones
     const Table* use[6]; for (int o = 0; o < 6; ++o) use[o] = tabPtr[o].load();
     tables.trim(use, 6, 14, blockCounter.load());
+    for (size_t i = 0; i < smpGrave.size();) { if (blockCounter.load() >= smpGrave[i].second + 2) smpGrave.erase(smpGrave.begin() + (long) i); else ++i; } if (smpGrave.size() > 12) smpGrave.erase(smpGrave.begin());
 }
 void WhiskerwaveProcessor::timerCallback()
 {
@@ -51,7 +60,7 @@ void WhiskerwaveProcessor::applyPendingConfig()
     const juce::ScopedTryLock l(cfgLock); if (!l.isLocked()) return;
     auto& S = engine->S; S.nSlots = (int) std::min<size_t>(64, cfg.slots.size());
     for (int i = 0; i < S.nSlots; ++i) S.slots[i] = cfg.slots[(size_t) i];
-    std::memcpy(S.custom, cfg.custom, sizeof S.custom); std::memcpy(S.draw, cfg.draw, sizeof S.draw); std::memcpy(S.drawN, cfg.drawN, sizeof S.drawN);
+    std::memcpy(S.custom, cfg.custom, sizeof S.custom); std::memcpy(S.customN, cfg.customN, sizeof S.customN); std::memcpy(S.draw, cfg.draw, sizeof S.draw); std::memcpy(S.drawN, cfg.drawN, sizeof S.drawN);
     engine->seq = cfg.seq; cfgDirty = false;
 }
 void WhiskerwaveProcessor::prepareToPlay(double sr, int)
@@ -63,11 +72,11 @@ void WhiskerwaveProcessor::syncParams(bool all)
 {
     for (int i = 0; i < kNumParams; ++i)
     {
-        const float v = rawP[(size_t) i]->load();
+        float v = rawP[(size_t) i]->load(); if (busOfParam[i] >= 0 && busSilent(busOfParam[i])) v = -60.f; // muted, or another track is soloed
         if (all) { engine->setParam(i, v); lastP[(size_t) i] = v; }
         else if (v != lastP[(size_t) i]) { engine->setSmooth(i, v); lastP[(size_t) i] = v; }
     }
-    for (int o = 0; o < 6; ++o) engine->S.tab[o] = tabPtr[o].load();
+    for (int o = 0; o < 6; ++o) { engine->S.tab[o] = tabPtr[o].load(); engine->S.smp[o] = smpPtr[o].load(); }
 }
 
 void WhiskerwaveProcessor::processBlock(juce::AudioBuffer<float>& buf, juce::MidiBuffer& midi)
@@ -78,13 +87,34 @@ void WhiskerwaveProcessor::processBlock(juce::AudioBuffer<float>& buf, juce::Mid
     applyPendingConfig();
     if (wantPanic.exchange(false)) { engine->panic(); sustain = false; for (int n = 0; n < 128; ++n) keyDown[n] = keySus[n] = false; }
     if (wantHard.exchange(false)) { engine->panic(); syncParams(true); } else syncParams(false);
-    { const juce::SpinLock::ScopedTryLockType l(uiLock); if (l.isLocked() && !uiNotes.isEmpty()) { midi.addEvents(uiNotes, 0, -1, 0); uiNotes.clear(); } }
+    blockMidi.clear(); blockMidi.addEvents(midi, 0, num, 0);
+    { const juce::SpinLock::ScopedTryLockType l(uiLock); if (l.isLocked() && !uiNotes.isEmpty()) { blockMidi.addEvents(uiNotes, 0, -1, 0); uiNotes.clear(); } }
+    { // demo player: steps are sixteenths at the tempo of the pattern, timed in samples
+        const bool on = demoOn.load(); const int sel = juce::jlimit(0, juce::jmax(0, (int) demos.size() - 1), demoSel.load());
+        if ((!on && demoWas) || (on && sel != demoCur && demoCur >= 0)) { for (int k = 0; k < nDemoHeld; ++k) blockMidi.addEvent(juce::MidiMessage::noteOff(1, demoHeld[k].n), 0); nDemoHeld = 0; }
+        if (on && !demos.empty())
+        {
+            if (!demoWas || sel != demoCur) { demoStep = 0; demoLeft = 0; demoCur = sel; }
+            const Demo& D = demos[(size_t) sel]; const double stepLen = sampleRate * 60.0 / D.bpm / 4.0; int at = 0;
+            double left = demoLeft;
+            while (left < (double) (num - at))
+            {
+                at += (int) left; const double fr = left - (int) left;
+                for (int k = 0; k < nDemoHeld;) { if (demoHeld[k].end <= demoStep) { blockMidi.addEvent(juce::MidiMessage::noteOff(1, demoHeld[k].n), at); demoHeld[k] = demoHeld[--nDemoHeld]; } else ++k; }
+                const int st = demoStep % D.len;
+                for (auto& e : D.ev) if (e.step == st) for (int q = 0; q < e.n; ++q) { blockMidi.addEvent(juce::MidiMessage::noteOn(1, e.notes[q], e.vel), at); if (nDemoHeld < 64) demoHeld[nDemoHeld++] = { e.notes[q], demoStep + e.dur }; }
+                ++demoStep; left = stepLen + fr; // time to the next step, counted from this one
+            }
+            demoLeft = left - (num - at);
+        }
+        demoWas = on;
+    }
     const auto& I = idx();
     if (auto* ph = getPlayHead()) if (auto pi = ph->getPosition()) if (auto bpm = pi->getBpm()) if (*bpm > 20) engine->S.pv[I.bpm] = *bpm;
     auto* L = buf.getWritePointer(0); auto* R = buf.getWritePointer(1);
     int pos = 0;
     auto renderTo = [&](int end) { if (end > pos) { engine->process(L + pos, R + pos, end - pos); pos = end; } };
-    for (const auto meta : midi)
+    for (const auto meta : blockMidi)
     {
         renderTo(juce::jmin(num, meta.samplePosition));
         const auto m = meta.getMessage();
@@ -159,8 +189,10 @@ void WhiskerwaveProcessor::commitChains()
 void WhiskerwaveProcessor::commitShapes()
 {
     const juce::ScopedLock l(cfgLock);
-    std::memcpy(cfg.custom, custom, sizeof custom);
-    for (int j = 0; j < 16; ++j) { const int n = juce::jmin(128, (int) draw[j].size()); cfg.drawN[j] = n; for (int i = 0; i < n; ++i) cfg.draw[j][i] = draw[j][(size_t) i]; }
+    // a shape longer than the engine holds is resampled, never cut off
+    auto fit = [](const std::vector<float>& src, float* dst, int cap) { const int n = (int) src.size(); if (n <= cap) { for (int i = 0; i < n; ++i) dst[i] = src[(size_t) i]; return n; } for (int i = 0; i < cap; ++i) { const double p = (double) i / (cap - 1) * (n - 1); const int a = (int) p; const double f = p - a; dst[i] = (float) (src[(size_t) a] * (1 - f) + src[(size_t) juce::jmin(n - 1, a + 1)] * f); } return cap; };
+    for (int j = 0; j < 20; ++j) { cfg.customN[j] = fit(custom[j], cfg.custom[j], 256); if (cfg.customN[j] < 2) { cfg.customN[j] = 32; for (int i = 0; i < 32; ++i) cfg.custom[j][i] = (float) std::sin(i / 32.0 * kTau); } }
+    for (int j = 0; j < 16; ++j) cfg.drawN[j] = fit(draw[j], cfg.draw[j], 512);
     cfg.seq = seq; cfgDirty = true;
 }
 
@@ -177,16 +209,24 @@ void WhiskerwaveProcessor::applyPatch(const juce::var& st, const juce::String& n
     for (int c = 0; c < 7; ++c) { chains[c].clear(); if (auto* l = st["chains"][busName(c)].getArray()) for (auto& nv : *l) if (auto n = nodeFromVar(nv)) chains[c].push_back(n); }
     if (!st["chains"].isObject()) { if (auto n = makeNode("verb")) { n->st->p[kFx[FX_verb].mixIdx] = 1.f; chains[4].push_back(n); } if (auto n = makeNode("delay")) { n->st->p[kFx[FX_delay].mixIdx] = 1.f; chains[5].push_back(n); } }
     // shapes, drawn envelopes, arp steps, macro names
-    for (int j = 0; j < 20; ++j) for (int i = 0; i < 32; ++i) custom[j][i] = (float) std::sin(i / 32.0 * kTau);
-    if (auto* a = st["custom"].getArray()) for (int j = 0; j < juce::jmin(20, a->size()); ++j) if (auto* r = (*a)[j].getArray()) for (int i = 0; i < juce::jmin(32, r->size()); ++i) custom[j][i] = (float) (double) (*r)[i];
+    for (int j = 0; j < 20; ++j) { custom[j].clear(); for (int i = 0; i < 32; ++i) custom[j].push_back((float) std::sin(i / 32.0 * kTau)); }
+    if (auto* a = st["custom"].getArray()) for (int j = 0; j < juce::jmin(20, a->size()); ++j) if (auto* r = (*a)[j].getArray()) if (r->size() >= 2) { custom[j].clear(); for (int i = 0; i < juce::jmin(1024, r->size()); ++i) custom[j].push_back((float) (double) (*r)[i]); }
     for (int j = 0; j < 16; ++j) { draw[j].clear(); for (int i = 0; i < 32; ++i) draw[j].push_back((float) (j == 3 ? i / 31.0 : std::exp(-i / 8.0))); }
-    if (auto* a = st["draw"].getArray()) for (int j = 0; j < juce::jmin(16, a->size()); ++j) if (auto* r = (*a)[j].getArray()) { bool any = false; for (auto& x : *r) if ((double) x != 0) any = true; if (r->size() > 0 && any) { draw[j].clear(); for (int i = 0; i < juce::jmin(128, r->size()); ++i) draw[j].push_back((float) (double) (*r)[i]); } }
+    if (auto* a = st["draw"].getArray()) for (int j = 0; j < juce::jmin(16, a->size()); ++j) if (auto* r = (*a)[j].getArray()) { bool any = false; for (auto& x : *r) if ((double) x != 0) any = true; if (r->size() > 0 && any) { draw[j].clear(); for (int i = 0; i < juce::jmin(2048, r->size()); ++i) draw[j].push_back((float) (double) (*r)[i]); } }
     seq = ArpSeq();
     if (st["seq"].isObject()) { const auto& q = st["seq"]; seq.len = juce::jlimit(1, 16, (int) q["len"]); auto rd = [&](const char* k, double* dst) { if (auto* a = q[k].getArray()) for (int i = 0; i < juce::jmin(16, a->size()); ++i) dst[i] = (double) (*a)[i]; }; rd("on", seq.on); rd("vel", seq.vel); rd("semi", seq.semi); rd("rat", seq.rat); }
     envpts = st["envpts"];
     macroNames.clear(); for (int i = 0; i < 8; ++i) { juce::String nm = "Macro " + juce::String(i + 1); if (auto* a = st["mnames"].getArray()) if (i < a->size() && (*a)[i].toString().isNotEmpty()) nm = (*a)[i].toString(); macroNames.add(nm); }
+    // Wave Lab tables and samples
+    for (int o = 0; o < 6; ++o)
+    {
+        const juce::Identifier k(juce::String("abcdef").substring(o, o + 1)); userTab[o].clear(); userTabName[o].clear(); ++userTabVer[o];
+        const auto ut = st["utab"][k]; if (ut.isObject()) { juce::MemoryOutputStream mo; if (juce::Base64::convertFromBase64(mo, ut["d"].toString()) && mo.getDataSize() == (size_t) kTableFrames * kTableLen * 2) { userTab[o].resize((size_t) kTableFrames * kTableLen); std::memcpy(userTab[o].data(), mo.getData(), mo.getDataSize()); userTabName[o] = ut["name"].toString(); } }
+        const auto sp = st["smp"][k].toString(); if (sp.isNotEmpty() && sp != smpPath[o]) { if (!loadSample(o, juce::File(sp))) clearSample(o); } else if (sp.isEmpty() && smp[o]) clearSample(o);
+    }
     patchName = name; loadedOnce = true;
     refreshTables(); commitShapes(); commitSlots(); wantHard = true;
+    if (!histBusy) histCommit("Load " + name);
     patchChanged.sendChangeMessage();
 }
 juce::var WhiskerwaveProcessor::capturePatch() const
@@ -198,11 +238,16 @@ juce::var WhiskerwaveProcessor::capturePatch() const
     auto* tb = new juce::DynamicObject(); for (int k = 0; k < 6; ++k) tb->setProperty(juce::Identifier(juce::String("abcdef").substring(k, k + 1)), kTableNames[juce::jlimit(0, kNumTables - 1, (int) rawTab[k]->load())]); o->setProperty("tabs", juce::var(tb));
     juce::Array<juce::var> sl; for (auto& s : slots) { auto* so = new juce::DynamicObject(); so->setProperty("s", s.s); so->setProperty("d", s.d); so->setProperty("a", s.a); so->setProperty("u", s.u ? 1 : 0); if (s.b) so->setProperty("b", 1); sl.add(juce::var(so)); } o->setProperty("slots", sl);
     auto* ch = new juce::DynamicObject(); for (int c = 0; c < 7; ++c) { juce::Array<juce::var> l; for (auto& n : chains[c]) l.add(nodeToVar(n)); ch->setProperty(busName(c), l); } o->setProperty("chains", juce::var(ch));
-    juce::Array<juce::var> cu; for (int j = 0; j < 20; ++j) { juce::Array<juce::var> r; for (int i = 0; i < 32; ++i) r.add((double) custom[j][i]); cu.add(r); } o->setProperty("custom", cu);
+    juce::Array<juce::var> cu; for (int j = 0; j < 20; ++j) { juce::Array<juce::var> r; for (float x : custom[j]) r.add((double) x); cu.add(r); } o->setProperty("custom", cu);
     juce::Array<juce::var> dr; for (int j = 0; j < 16; ++j) { juce::Array<juce::var> r; for (float x : draw[j]) r.add((double) x); dr.add(r); } o->setProperty("draw", dr);
     auto* sq = new juce::DynamicObject(); sq->setProperty("len", seq.len); auto wr = [&](const char* k, const double* src) { juce::Array<juce::var> a; for (int i = 0; i < 16; ++i) a.add(src[i]); sq->setProperty(k, a); }; wr("on", seq.on); wr("vel", seq.vel); wr("semi", seq.semi); wr("rat", seq.rat); o->setProperty("seq", juce::var(sq));
     juce::Array<juce::var> mn; for (auto& s : macroNames) mn.add(s); o->setProperty("mnames", mn);
     if (!envpts.isVoid()) o->setProperty("envpts", envpts);
+    auto* ut = new juce::DynamicObject(); auto* sm = new juce::DynamicObject(); bool anyT = false, anyS = false;
+    for (int k = 0; k < 6; ++k) { const juce::Identifier id(juce::String("abcdef").substring(k, k + 1));
+        if (userTab[k].size() == (size_t) kTableFrames * kTableLen) { auto* e = new juce::DynamicObject(); e->setProperty("name", userTabName[k]); e->setProperty("d", juce::Base64::toBase64(userTab[k].data(), userTab[k].size() * 2)); ut->setProperty(id, juce::var(e)); anyT = true; }
+        if (smpPath[k].isNotEmpty()) { sm->setProperty(id, smpPath[k]); anyS = true; } }
+    juce::var utv(ut), smv(sm); if (anyT) o->setProperty("utab", utv); if (anyS) o->setProperty("smp", smv);
     return v;
 }
 void WhiskerwaveProcessor::loadFactory(int i)
@@ -224,6 +269,61 @@ bool WhiskerwaveProcessor::loadUserPreset(const juce::File& f)
     const auto st = v.hasProperty("state") ? v["state"] : v; if (!st.isObject()) return false;
     applyPatch(st, v.getProperty("name", f.getFileNameWithoutExtension()).toString()); return true;
 }
+
+// ---------------------------------------------------------------- Wave Lab tables and samples
+void WhiskerwaveProcessor::setUserTable(int o, std::vector<int16_t> frames, const juce::String& name)
+{ if (o < 0 || o > 5 || frames.size() != (size_t) kTableFrames * kTableLen) return; userTab[o] = std::move(frames); userTabName[o] = name; ++userTabVer[o]; refreshTables(); }
+void WhiskerwaveProcessor::clearUserTable(int o) { if (o < 0 || o > 5) return; userTab[o].clear(); userTabName[o].clear(); ++userTabVer[o]; refreshTables(); }
+const int16_t* WhiskerwaveProcessor::tableData(int o) const { o = juce::jlimit(0, 5, o); return userTab[o].size() == (size_t) kTableFrames * kTableLen ? userTab[o].data() : tables.source((int) rawTab[o]->load()); }
+juce::String WhiskerwaveProcessor::tableName(int o) const { o = juce::jlimit(0, 5, o); return userTab[o].empty() ? juce::String(kTableNames[juce::jlimit(0, kNumTables - 1, (int) rawTab[o]->load())]) : (userTabName[o].isNotEmpty() ? userTabName[o] : juce::String("My table")); }
+bool WhiskerwaveProcessor::loadSample(int o, const juce::File& f)
+{
+    if (o < 0 || o > 5 || !f.existsAsFile()) return false;
+    std::unique_ptr<juce::AudioFormatReader> rd(formats.createReaderFor(f)); if (rd == nullptr || rd->lengthInSamples < 16) return false;
+    const int n = (int) juce::jmin<juce::int64>(rd->lengthInSamples, (juce::int64) (rd->sampleRate * 20)); // at most 20 seconds
+    juce::AudioBuffer<float> b((int) juce::jmax<unsigned>(1, rd->numChannels), n); rd->read(&b, 0, n, 0, true, true);
+    auto s = std::make_shared<Sample>(); s->sr = rd->sampleRate; s->d.resize((size_t) n);
+    for (int i = 0; i < n; ++i) { float v = 0; for (int c = 0; c < b.getNumChannels(); ++c) v += b.getSample(c, i); s->d[(size_t) i] = v / (float) b.getNumChannels(); }
+    if (smp[o]) smpGrave.push_back({ smp[o], blockCounter.load() }); smp[o] = s; smpPath[o] = f.getFullPathName(); smpPtr[o].store(s.get()); return true;
+}
+void WhiskerwaveProcessor::clearSample(int o) { if (o < 0 || o > 5) return; smpPtr[o].store(nullptr); if (smp[o]) smpGrave.push_back({ smp[o], blockCounter.load() }); smp[o].reset(); smpPath[o].clear(); }
+
+// ---------------------------------------------------------------- undo history
+void WhiskerwaveProcessor::histCommit(const juce::String& label)
+{
+    if (histBusy) return; const auto st = capturePatch(); const auto txt = juce::JSON::toString(st, true); const juce::int64 key = txt.hashCode64();
+    if (histPos >= 0 && histPos < (int) hist.size() && hist[(size_t) histPos].key == key) return;
+    juce::String lab = label;
+    if (lab.isEmpty())
+    {
+        lab = "Change";
+        if (histPos >= 0 && histPos < (int) hist.size())
+        {
+            const auto& prev = hist[(size_t) histPos].st; auto* a = prev["p"].getDynamicObject(); auto* b = st["p"].getDynamicObject(); int nd = 0; juce::String first;
+            for (int i = 0; i < kNumParams && a != nullptr && b != nullptr; ++i) { const juce::Identifier k(kParams[i].key); const double x = a->hasProperty(k) ? (double) a->getProperty(k) : (double) kParams[i].def, y = b->hasProperty(k) ? (double) b->getProperty(k) : (double) kParams[i].def; if (std::fabs(x - y) > 1.0e-7) { if (nd++ == 0) first = juce::String(kParams[i].label) + " (" + kParams[i].key + ")"; } }
+            if (nd == 1) lab = first; else if (nd > 1) lab = first + " and " + juce::String(nd - 1) + " more";
+            else if (juce::JSON::toString(prev["chains"], true) != juce::JSON::toString(st["chains"], true)) lab = "Effects";
+            else if (juce::JSON::toString(prev["slots"], true) != juce::JSON::toString(st["slots"], true)) lab = "Modulation";
+            else if (juce::JSON::toString(prev["utab"], true) != juce::JSON::toString(st["utab"], true)) lab = "Wave Lab";
+            else lab = "Shape or steps";
+        }
+    }
+    if (histPos + 1 < (int) hist.size()) hist.erase(hist.begin() + histPos + 1, hist.end());
+    Hist h; h.label = lab; h.time = juce::Time::getCurrentTime().toString(false, true, true, true); h.name = patchName; h.st = st; h.key = key; hist.push_back(h);
+    if (hist.size() > 60) hist.erase(hist.begin()); histPos = (int) hist.size() - 1;
+}
+void WhiskerwaveProcessor::histJump(int i)
+{ if (i < 0 || i >= (int) hist.size()) return; histBusy = true; const auto h = hist[(size_t) i]; applyPatch(h.st, h.name); histBusy = false; histPos = i; }
+bool WhiskerwaveProcessor::undo() { histCommit(); if (histPos <= 0) return false; histJump(histPos - 1); return true; }
+bool WhiskerwaveProcessor::redo() { if (histPos + 1 >= (int) hist.size()) return false; histJump(histPos + 1); return true; }
+
+// ---------------------------------------------------------------- settings (one small file next to the presets; nothing leaves the computer)
+void WhiskerwaveProcessor::loadSettings() { settings = juce::JSON::parse(userPresetDir().getSiblingFile("settings.json")); if (!settings.isObject()) settings = juce::var(new juce::DynamicObject()); }
+void WhiskerwaveProcessor::saveSettings() { const auto f = userPresetDir().getSiblingFile("settings.json"); if (f.getParentDirectory().createDirectory()) f.replaceWithText(juce::JSON::toString(settings, false)); }
+void WhiskerwaveProcessor::setSetting(const juce::Identifier& k, const juce::var& v) { if (auto* o = settings.getDynamicObject()) { o->setProperty(k, v); saveSettings(); } }
+bool WhiskerwaveProcessor::isFav(const juce::String& name) const { if (auto* a = settings["fav"].getArray()) return a->contains(juce::var(name)); return false; }
+void WhiskerwaveProcessor::toggleFav(const juce::String& name)
+{ juce::Array<juce::var> a; if (auto* old = settings["fav"].getArray()) a = *old; if (a.contains(juce::var(name))) a.removeAllInstancesOf(juce::var(name)); else a.add(name); setSetting("fav", a); }
 
 juce::AudioProcessorEditor* WhiskerwaveProcessor::createEditor() { return new WhiskerwaveEditor(*this); }
 void WhiskerwaveProcessor::getStateInformation(juce::MemoryBlock& d)

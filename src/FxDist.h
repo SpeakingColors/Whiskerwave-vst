@@ -22,21 +22,48 @@ constexpr double kDCB = .0007;
 inline double wave4(int s, double p) { return s == 0 ? std::sin(kTau * p) : s == 1 ? (p < .5 ? 4 * p - 1 : 3 - 4 * p) : s == 2 ? (p < .5 ? 1 : -1) : (1 - 2 * p); }
 inline double rateOf(const FxEnv* E, int sy, double rate) { return sy > 0 ? E->bpm / 60 / kSyncDiv[sy] : rate; }
 inline double shpFn(double x, double a, double b) { return shp((int)a, x + b); }
+// Antiderivatives of the curves, for first order antiderivative anti-aliasing (ADAA) on top of the oversampling.
+inline double lnCosh(double x) { x = std::fabs(x); return x + std::log1p(std::exp(-2 * x)) - 0.6931471805599453; }
+inline double shpInt(int t, double x) {
+  switch (t) {
+    case 0: return lnCosh(x);
+    case 1: { const double a = std::fabs(x); return a <= 1 ? x * x * .5 : a - .5; }
+    case 2: return x >= 0 ? lnCosh(x) : lnCosh(x * .6) * (1.3 / .6);
+    case 3: { const double y = std::fmod(std::fmod(x + 1, 4.0) + 4, 4.0); return y < 2 ? (y - 1) * (y - 1) * .5 - .5 : 3 * y - y * y * .5 - 4; }
+    case 4: return (x * std::atan(x * 1.5) - std::log1p(2.25 * x * x) / 3) * .64;
+    case 5: return x >= 0 ? x + std::exp(-x) - 1 : -.7 * x + std::exp(x * .7) - 1;
+    case 6: return (x < 0 ? -1.2 : 1.2) * lnCosh(x) - .4 * x;
+    case 7: return -std::cos(x * 1.5) / 1.5;
+    case 8: { const double a = std::fabs(x); return a + std::exp(-3 * a) / 3 - 1.0 / 3; }
+    default: return x >= 0 ? lnCosh(x * 1.5) / 1.5 : -x * .5 - std::log1p(-2 * x) * .25;
+  }
+}
+struct AdSt { double x = 0, F = 0; };
+inline double shpAd(AdSt& s, int t, double x) { const double F = shpInt(t, x), dv = x - s.x; const double y = (dv > 1e-5 || dv < -1e-5) ? (F - s.F) / dv : shp(t, (x + s.x) * .5); s.x = x; s.F = F; return y; }
+// The wavefolder curve repeats every 4 / 1.15, so one period is kept as a table together with its exact antiderivative.
+struct FoldTab {
+  enum { M = 2048 }; static constexpr double P = 4 / 1.15; double f[M + 1], F[M + 1];
+  static double fn(int st, double y) { for (int k = 0; k < st; k++) y = triF(y * 1.15); return y; }
+  void build(int st) { const double h = P / M; for (int i = 0; i <= M; i++) f[i] = fn(st, i * h); F[0] = 0; for (int i = 0; i < M; i++) F[i + 1] = F[i] + (f[i] + f[i + 1]) * h * .5; }
+  double at(double x, double& fv) const { const double u = x / P, k = std::floor(u), r = (u - k) * M; int i = (int)r; if (i >= M) i = M - 1; const double h = P / M, d = (r - i) * h, sl = (f[i + 1] - f[i]) / h; fv = f[i] + sl * d; return F[i] + f[i] * d + sl * d * d * .5 + k * F[M]; }
+  double p(AdSt& s, double x) const { double fv, fm; const double Fx = at(x, fv), dv = x - s.x; double y; if (dv > 1e-5 || dv < -1e-5) y = (Fx - s.F) / dv; else { at((x + s.x) * .5, fm); y = fm; } s.x = x; s.F = Fx; return y; }
+};
+inline const FoldTab& foldTab(int st) { static const std::unique_ptr<FoldTab[]> T = [] { std::unique_ptr<FoldTab[]> t(new FoldTab[5]); for (int k = 0; k < 5; k++) t[k].build(k); return t; }(); return T[st < 0 ? 0 : st > 4 ? 4 : st]; }
 
 struct FxDistI : FxInst {
-  OS4 os[2]; OS16 ox[2]; bool hard = false; BiS tl[2], hp; double dc[2] = {0, 0};
+  OS4 os[2]; OS16 ox[2]; bool hard = false; BiS tl[2], hp; double dc[2] = {0, 0}; AdSt ad[2];
   FxDistI() { os[0].warm(); os[1].warm(); }
   void proc(float* L, float* R, int n, const FxPar& P, const FxNode&, int) override {
     namespace q = fxp::dist; const double sr = E->sr, t = P.ix(q::p_type), dg = dbv(P(q::p_drive)), bias = P(q::p_bias) * .5, og = dbv(P(q::p_level));
     tl[0].set(BT::lp, P(q::p_tone), .7071, 0, sr); tl[1].set(BT::lp, P(q::p_tone), .7071, 0, sr); hp.set(BT::hp, P(q::p_pre), .7071, 0, sr);
     hard = t == 1 || t == 3; // hard clip and fold have corners: they run at 16 times, the smooth curves at 4 times
-    for (int i = 0; i < n; i++) for (int c = 0; c < 2; c++) { float* X = c ? R : L; const double x = hp.p(c, X[i]) * dg; double y = hard ? ox[c].p(c, x, shpFn, t, bias) : os[c].p(c, x, shpFn, t, bias); y = tl[c].p(c, y); dc[c] += kDCB * (y - dc[c]); X[i] = (float)((y - dc[c]) * og); }
+    for (int i = 0; i < n; i++) for (int c = 0; c < 2; c++) { float* X = c ? R : L; const double x = hp.p(c, X[i]) * dg; AdSt& a = ad[c]; auto fn = [&a](double v, double tt, double b) { return shpAd(a, (int)tt, v + b); }; double y = hard ? ox[c].p(c, x, fn, t, bias) : os[c].p(c, x, fn, t, bias); y = tl[c].p(c, y); dc[c] += kDCB * (y - dc[c]); X[i] = (float)((y - dc[c]) * og); }
   }
   void alignDry(float* L, float* R, int n) override { for (int i = 0; i < n; i++) { L[i] = (float)(hard ? ox[0].lin(0, L[i]) : os[0].lin(0, L[i])); R[i] = (float)(hard ? ox[1].lin(1, R[i]) : os[1].lin(1, R[i])); } }
 };
 
 struct FxFatI : FxInst {
-  OS4 os[2]; BiS lp, ls, hs; double dc[2] = {0, 0};
+  OS4 os[2]; BiS lp, ls, hs; double dc[2] = {0, 0}; AdSt ad[2];
   FxFatI() { os[0].warm(); os[1].warm(); }
   void proc(float* L, float* R, int n, const FxPar& P, const FxNode&, int) override {
     namespace q = fxp::fat; const double sr = E->sr, dg = dbv(P(q::p_drive)), fat = P(q::p_fat), bias = P(q::p_bias) * .4, tone = P(q::p_tone), og = dbv(P(q::p_out));
@@ -44,7 +71,7 @@ struct FxFatI : FxInst {
     lp.set(BT::lp, 260, .7071, 0, sr); ls.set(BT::ls, 400, .7, -tone * 6, sr); hs.set(BT::hs, 3500, .7, tone * 6, sr);
     for (int i = 0; i < n; i++) for (int c = 0; c < 2; c++) {
       float* X = c ? R : L; const double x = X[i], low = lp.p(c, x);
-      double y = os[c].p(c, x * dg, shpFn, t, bias);
+      AdSt& a = ad[c]; double y = os[c].p(c, x * dg, [&a](double v, double tt, double b) { return shpAd(a, (int)tt, v + b); }, t, bias);
       y += fat * .8 * (std::tanh(low * dg * 1.6) - low * std::min(1.0, dg * .2));
       y = hs.p(c, ls.p(c, y)); dc[c] += kDCB * (y - dc[c]); X[i] = (float)((y - dc[c]) * og);
     }
@@ -67,12 +94,12 @@ struct FxCrushI : FxInst {
 };
 
 struct FxFolderI : FxInst {
-  OS16 os[2]; BiS tl[2]; double dc[2] = {0, 0};
+  OS16 os[2]; BiS tl[2]; double dc[2] = {0, 0}; AdSt ad[2]; const FoldTab* ft = &foldTab(1);
   void proc(float* L, float* R, int n, const FxPar& P, const FxNode&, int) override {
     namespace q = fxp::folder; const double sr = E->sr, dg = dbv(P(q::p_drive)), st = P.ix(q::p_stages), sym = P(q::p_sym) * .5, og = dbv(P(q::p_level));
     tl[0].set(BT::lp, P(q::p_tone), .7071, 0, sr); tl[1].set(BT::lp, P(q::p_tone), .7071, 0, sr);
-    auto fn = [](double x, double a, double b) { double y = x + b; for (int k = 0; k < (int)a; k++) y = triF(y * 1.15); return y; };
-    for (int i = 0; i < n; i++) for (int c = 0; c < 2; c++) { float* X = c ? R : L; double y = os[c].p(c, X[i] * dg, fn, st, sym); y = tl[c].p(c, y); dc[c] += kDCB * (y - dc[c]); X[i] = (float)((y - dc[c]) * og); }
+    const FoldTab& T = foldTab((int)st);
+    for (int i = 0; i < n; i++) for (int c = 0; c < 2; c++) { float* X = c ? R : L; AdSt& a = ad[c]; double y = os[c].p(c, X[i] * dg, [&T, &a](double v, double, double b) { return T.p(a, v + b); }, st, sym); y = tl[c].p(c, y); dc[c] += kDCB * (y - dc[c]); X[i] = (float)((y - dc[c]) * og); }
   }
   void alignDry(float* L, float* R, int n) override { for (int i = 0; i < n; i++) { L[i] = (float)os[0].lin(0, L[i]); R[i] = (float)os[1].lin(1, R[i]); } }
 };

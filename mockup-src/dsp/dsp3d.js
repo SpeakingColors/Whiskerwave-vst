@@ -45,7 +45,7 @@ class Engine{
     this.tk=[0,1,2,3].map(()=>({l:new Float32Array(BLK),r:new Float32Array(BLK)}));
     this.aux=[0,1].map(()=>({l:new Float32Array(BLK),r:new Float32Array(BLK)}));this.mst={l:new Float32Array(BLK),r:new Float32Array(BLK)};this.fxo={l:new Float32Array(BLK),r:new Float32Array(BLK)};
     this.dry=[];for(let i=0;i<6;i++)this.dry.push({l:new Float32Array(BLK),r:new Float32Array(BLK)});
-    this.chains={t0:[],t1:[],t2:[],t3:[],x1:[],x2:[],mst:[]};this.rt={};this.nodeById={};this.nodeMeter={};this.bandMeter={};
+    this.chains={t0:[],t1:[],t2:[],t3:[],x1:[],x2:[],mst:[]};this.rt={};this.nodeById={};this.nodeMeter={};this.bandMeter={};this.nodeVis={};
     this.meter={};for(const b of [...TNAMES,'x1','x2','fx','mst'])this.meter[b]={l:0,r:0};
     this.bg={};for(const b of [...TNAMES,'x1','x2','fx','mst'])this.bg[b]={l:0,r:0,init:false};
     this.held=[];this.mstack=[];this.down=0;this.evq=[];this.nextStep=0;this.si=0;this.arpWas=false;this.lastVel=.6;this.lastKey=.5;this.lastRnd=0;this.lastNote=60;this.curPitch=60;
@@ -78,7 +78,7 @@ class Engine{
       if(wet&&inst.alignDry)inst.alignDry(dry.l,dry.r,n);
       if(wet){for(let i=0;i<n;i++){const a=pm+(mix-pm)*(i+1)/n;L[i]=dry.l[i]*(1-a)+L[i]*a;R[i]=dry.r[i]*(1-a)+R[i]*a;}}
       inst.pm=mix;
-      if(inst.gr!==undefined)this.nodeMeter[node.id]=inst.gr;
+      if(inst.gr!==undefined)this.nodeMeter[node.id]=inst.gr;if(inst.vb)this.nodeVis[node.id]=inst.vb;
       for(let i=0;i<n;i++){const l=L[i],r=R[i];if(!(l>-8&&l<8)||!(r>-8&&r<8)){for(let j=0;j<n;j++){L[j]=0;R[j]=0;}if(inst.reset)inst.reset();break;}}}}
   applyFxMod(){
     for(const id in this.nodeById){const m=this.nodeById[id].m;if(m)for(const k in m)m[k]=0;}
@@ -194,7 +194,7 @@ class Engine{
     while(pos<n){const m=Math.min(BLK,n-pos);this.block(m);for(let i=0;i<m;i++){oL[pos+i]=this.ml[i];oR[pos+i]=this.mr[i];}pos+=m;}}
   vis(){let nv=0,nw=null;for(const x of this.voices)if(x.active){nv++;if(!nw||x.serial>nw.serial)nw=x;}
     const sc=new Float32Array(2048);for(let i=0;i<2048;i++)sc[i]=this.scope[(this.sp+i)&2047];
-    return {meter:this.meter,lgr:this.limGR||0,nodes:this.nodeMeter,bands:this.bandMeter,gl:this.gl.slice(),nv,
+    return {meter:this.meter,lgr:this.limGR||0,nodes:this.nodeMeter,bands:this.bandMeter,fxv:this.nodeVis,gl:this.gl.slice(),nv,
       env:(()=>{const a=[];for(let i=1;i<=16;i++)a.push(nw?nw.sv['e'+i]:0);return a;})(),lfo:nw?[nw.sv.l1,nw.sv.l2,nw.sv.l3,nw.sv.l4]:this.gl.slice(),
       sen:nw?Array.from(nw.senV):[0,0,0,0,0,0,0,0],pos:nw&&nw.pcache?nw.pcache.map(c=>c.pos):[0,0,0,0,0,0],steps:this.si%(this.seq.len||16),scope:sc};}
   msg(m){switch(m.t){

@@ -42,8 +42,9 @@ const LISTS={
  warp:['Off','Sync','Bend +','Bend -','Bend +/-','PWM','Mirror','Asym','Quantize','Fold','Clip','Crush','Flip'],
  ustyle:['Classic','Supersaw','JP Super','Octaves','Power','Minor'],
  rt:['Dry','F1','F2','F1+F2'],
- msrc:['A','B','C','Sub','D','E','F'],
- mmode:['None','FM','AM','Ring'],
+ msrc:['Osc A','Osc B','Osc C','Sub','Osc D','Osc E','Osc F','Noise'],
+ mmode:['Mod off','FM','AM','Ring mod'],
+ clicks:['Off', 'Click soft', 'Click hard', 'Click tok', 'Kick punch', 'Kick hard', 'Sub thump', 'Snare crack', 'Snare tight', 'Clap', 'Rim', 'Hat closed', 'Hat open', 'Pluck soft', 'Pluck hard', 'Pluck pizz', 'Pluck glass', 'Chime', 'Zap', 'Air puff', 'Piano hammer', 'Piano tick', 'Kick click', 'Kick beater', 'Kick knock', 'Bow bite', 'Bow chiff', 'Breath chiff', 'Pick attack', 'Mallet tok', 'Key thock', 'Brass blat', 'Vinyl pop', 'Tine ping', 'Piano thump', 'Piano body', 'Piano felt', 'Pizz knock', 'Click fat', 'Hammer thud'],
  ftype:['Off','LP 12','LP 24 Ladder','LP 18 Acid','HP 12','HP 24','BP','Notch','Peak','Comb +','Comb -','Formant','Phaser'],
  frt:['Serial','Parallel'],
  lshape:['Sine','Triangle','Saw Up','Saw Down','Square','S&H','Smooth Rnd','Custom','Rnd Steps 4','Rnd Steps 8','Rnd Slew','Rnd Walk','Rnd Noise','Rnd Gate','Rnd Ramp'],
@@ -91,14 +92,17 @@ for(const o of ['a','b','c','d','e','f']){
   def(o+'.pan','Pan',-1,1,0,{vo:true,tip:'Oscillator pan.'});
   def(o+'.ph','Phase',0,1,0,{tip:'Start phase.'});
   def(o+'.rnd','Rand',0,1,1,{tip:'Random start phase. 0 gives the same attack every note.'});
-  def(o+'.uv','Unison',1,8,1,{k:'int',tip:'Number of stacked voices per note.'});
+  def(o+'.uv','Unison',1,16,1,{k:'int',tip:'Number of stacked voices per note, up to 16. More voices are thicker and cost more CPU.'});
   def(o+'.ud','Detune',0,1,.25,{vo:true,tip:'Unison detune. The curve is slow at first and steep at the end.'});
   def(o+'.us','Style',0,5,0,{k:'list',list:'ustyle',tip:'Classic spreads evenly. Supersaw uses a centre voice plus detuned sides. Octaves, Power and Minor stack intervals. JP Super follows the measured JP-8000 curves: narrow detune until near the top, Blend trades the centre against the sides, and a high-pass at the note removes low rumble. Best with 7 voices.'});
   def(o+'.ub','Blend',0,1,.5,{vo:true,tip:'Centre voice against side voices.'});
   def(o+'.usp','Spread',0,1,.7,{vo:true,tip:'Stereo spread of the unison voices.'});
   def(o+'.anl','Analog',0,1,0,{tip:'Analog life for this oscillator. Each voice and unison voice gets a tiny fixed pitch offset plus a slow drift, like a real analog poly; filter cutoff and envelope times of the voice get a small spread too (the highest Analog of the playing oscillators sets that part). Chords and unison breathe and sound wider and warmer. At 100%: about 5 cents fixed, 3 cents drift, 3% cutoff, 5% envelope times. 0% is exact and digital.'});
-  def(o+'.mm','Mod',0,3,0,{k:'list',list:'mmode',tip:'Let another oscillator modulate this one: FM, AM or ring.'});
-  def(o+'.ms','Source',0,6,o==='a'?1:0,{k:'list',list:'msrc',tip:'Which oscillator is the modulator.'});
+  def(o+'.mm','Mod type',0,3,0,{k:'list',list:'mmode',tip:'How another sound source modulates this oscillator. FM bends its pitch at audio rate (bells, growls, metal). AM changes its level (tremolo to buzz). Ring mod multiplies the two (clangy, robotic). Pick who does it in the menu on the right, and how much with Mod amt.'});
+  def(o+'.ms','Mod from',0,7,o==='a'?1:0,{k:'list',list:'msrc',tip:'Which source does the modulating: any of the six oscillators, the sub or the noise. The source does not need to be heard: turn its Level down and it still modulates.'});
+  def(o+'.ck','Attack sound',0,39,0,{k:'list',list:'clicks',tip:'A short built-in sound played at the start of every note of this oscillator: clicks, plucks, hammers and thumps that give the note a clear front. It follows the level, envelope, filter route and effects of this oscillator. Plucks and chimes follow the key.'});
+  def(o+'.ckl','Attack level',0,1.5,.7,{tip:'Level of the attack sound.'});
+  def(o+'.ckt','Attack tone',300,16000,5000,{k:'exp',u:' Hz',tip:'High cut of the attack sound. Lower is rounder and less clicky.'});
   def(o+'.ma','Mod amt',0,1,0,{vo:true,tip:'Amount of FM, AM or ring modulation.'});
   def(o+'.dv','Dive',-24,24,0,{u:' st',tip:'Pitch dive at note start. The note starts this far off and falls into tune. Used for hoover sounds.'});
   def(o+'.dt','Dive time',5,2000,120,{k:'exp',u:' ms',tip:'How long the dive takes.'});
@@ -114,7 +118,7 @@ for(const o of ['a','b','c','d','e','f']){
 // sub and noise
 def('s.sub','Sub',0,1,0,{k:'int',tip:'Turn the sub oscillator on or off.'});
 def('s.sw','Sub wave',0,8,0,{k:'list',list:'subw',tip:'Sub oscillator waveform.'});
-def('s.so','Sub oct',-4,1,-1,{k:'int',tip:'Sub octave below the key.'});
+def('s.so','Sub oct',-4,4,-1,{k:'int',tip:'Octave of the sub against the key, from 4 below to 4 above.'});
 def('s.sl','Sub level',0,1,.5,{vo:true,tip:'Sub oscillator level.'});
 def('s.nz','Noise',0,1,0,{k:'int',tip:'Turn the noise generator on or off.'});
 def('s.nt','Noise type',0,9,0,{k:'list',list:'nzt',tip:'Ten noise colours and textures: white, pink, brown, crackle, blue, violet, dust, sample and hold, vinyl and wind.'});

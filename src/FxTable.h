@@ -2,7 +2,7 @@
 #pragma once
 #include "ParamTable.h"
 namespace whisker {
-constexpr int kNumFxTypes = 41; constexpr int kMaxFxParams = 22;
+constexpr int kNumFxTypes = 44; constexpr int kMaxFxParams = 25;
 enum FxType : int {
   FX_eq = 0,
   FX_comp = 1,
@@ -44,7 +44,10 @@ enum FxType : int {
   FX_talk = 37,
   FX_tune = 38,
   FX_fatcat = 39,
-  FX_split = 40,
+  FX_dmaster = 40,
+  FX_mbc = 41,
+  FX_mbdist = 42,
+  FX_split = 43,
 };
 struct FxParamSpec { const char* key; const char* label; float mn, mx, def; PK kind; const char* unit; const char* tip; const char* const* items; int nItems; };
 struct FxSpec { const char* type; const char* name; const char* cat; const char* tip; int np; const FxParamSpec* ps; int mixIdx; bool special; };
@@ -356,14 +359,17 @@ inline const FxParamSpec kFxPs_gate[] = {
 inline const FxParamSpec kFxPs_deq[] = {
   {"f1", "Band 1 freq", 20.0f, 18000.0f, 150.0f, PK::Exp, " Hz", "Centre of band 1.", nullptr, 0},
   {"q1", "Band 1 Q", 0.3f, 8.0f, 1.2f, PK::Exp, "", "Width of band 1. Higher is narrower.", nullptr, 0},
+  {"g1", "Band 1 gain", -18.0f, 18.0f, 0.0f, PK::Lin, " dB", "Fixed boost or cut of band 1, like a normal EQ band. The dynamic range moves on top of it.", nullptr, 0},
   {"t1", "Band 1 threshold", -60.0f, 0.0f, -24.0f, PK::Lin, " dB", "Band 1 starts to move when its own level passes this. The full range is reached 12 dB above it.", nullptr, 0},
   {"r1", "Band 1 range", -18.0f, 18.0f, 0.0f, PK::Lin, " dB", "How far band 1 moves when it is loud. Negative cuts (tames harshness or boom), positive boosts. 0 is off.", nullptr, 0},
   {"f2", "Band 2 freq", 20.0f, 18000.0f, 1200.0f, PK::Exp, " Hz", "Centre of band 2.", nullptr, 0},
   {"q2", "Band 2 Q", 0.3f, 8.0f, 1.2f, PK::Exp, "", "Width of band 2. Higher is narrower.", nullptr, 0},
+  {"g2", "Band 2 gain", -18.0f, 18.0f, 0.0f, PK::Lin, " dB", "Fixed boost or cut of band 2, like a normal EQ band. The dynamic range moves on top of it.", nullptr, 0},
   {"t2", "Band 2 threshold", -60.0f, 0.0f, -24.0f, PK::Lin, " dB", "Band 2 starts to move when its own level passes this. The full range is reached 12 dB above it.", nullptr, 0},
   {"r2", "Band 2 range", -18.0f, 18.0f, 0.0f, PK::Lin, " dB", "How far band 2 moves when it is loud. Negative cuts (tames harshness or boom), positive boosts. 0 is off.", nullptr, 0},
   {"f3", "Band 3 freq", 20.0f, 18000.0f, 6000.0f, PK::Exp, " Hz", "Centre of band 3.", nullptr, 0},
   {"q3", "Band 3 Q", 0.3f, 8.0f, 1.2f, PK::Exp, "", "Width of band 3. Higher is narrower.", nullptr, 0},
+  {"g3", "Band 3 gain", -18.0f, 18.0f, 0.0f, PK::Lin, " dB", "Fixed boost or cut of band 3, like a normal EQ band. The dynamic range moves on top of it.", nullptr, 0},
   {"t3", "Band 3 threshold", -60.0f, 0.0f, -24.0f, PK::Lin, " dB", "Band 3 starts to move when its own level passes this. The full range is reached 12 dB above it.", nullptr, 0},
   {"r3", "Band 3 range", -18.0f, 18.0f, 0.0f, PK::Lin, " dB", "How far band 3 moves when it is loud. Negative cuts (tames harshness or boom), positive boosts. 0 is off.", nullptr, 0},
   {"att", "Attack", 0.5f, 200.0f, 10.0f, PK::Exp, " ms", "How fast the bands react.", nullptr, 0},
@@ -482,6 +488,61 @@ inline const FxParamSpec kFxPs_fatcat[] = {
   {"out", "Output", -24.0f, 12.0f, 0.0f, PK::Lin, " dB", "Output level.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
 };
+inline const FxParamSpec kFxPs_dmaster[] = {
+  {"drive", "Drive", 0.0f, 1.0f, 0.5f, PK::Lin, "", "How hard the three bands are compressed. Lowers the thresholds and raises the ratio together.", nullptr, 0},
+  {"clip", "Clip", 0.0f, 1.0f, 0.3f, PK::Lin, "", "Pushes the result into a smooth clipper for extra density.", nullptr, 0},
+  {"low", "Low", -1.0f, 1.0f, 0.0f, PK::Lin, "", "Level of the low band after compression, up to 6 dB either way.", nullptr, 0},
+  {"mid", "Mid", -1.0f, 1.0f, 0.0f, PK::Lin, "", "Level of the mid band after compression.", nullptr, 0},
+  {"high", "High", -1.0f, 1.0f, 0.0f, PK::Lin, "", "Level of the high band after compression.", nullptr, 0},
+  {"xlo", "Low split", 60.0f, 400.0f, 150.0f, PK::Exp, " Hz", "Where the low band ends.", nullptr, 0},
+  {"xhi", "High split", 1000.0f, 8000.0f, 3000.0f, PK::Exp, " Hz", "Where the high band starts.", nullptr, 0},
+  {"mix", "Mix", 0.0f, 1.0f, 0.5f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
+};
+inline const char* const kFxList_mbc_blim[] = {"Off", "On"};
+inline const char* const kFxList_mbc_lim[] = {"Off", "On"};
+inline const FxParamSpec kFxPs_mbc[] = {
+  {"x1", "Split 1", 40.0f, 500.0f, 120.0f, PK::Exp, " Hz", "Border between the low and low mid band.", nullptr, 0},
+  {"x2", "Split 2", 300.0f, 6000.0f, 2000.0f, PK::Exp, " Hz", "Border between the low mid and high mid band.", nullptr, 0},
+  {"x3", "Split 3", 2000.0f, 16000.0f, 8000.0f, PK::Exp, " Hz", "Border between the high mid and high band.", nullptr, 0},
+  {"t1", "Low threshold", -60.0f, 0.0f, -18.0f, PK::Lin, " dB", "Level where the low band starts to be compressed.", nullptr, 0},
+  {"r1", "Low ratio", 1.0f, 20.0f, 2.0f, PK::Exp, "", "How strongly the low band is compressed above its threshold.", nullptr, 0},
+  {"g1", "Low gain", -12.0f, 12.0f, 0.0f, PK::Lin, " dB", "Level of the low band after compression. Half of the level lost to compression is given back automatically.", nullptr, 0},
+  {"t2", "Low mid threshold", -60.0f, 0.0f, -20.0f, PK::Lin, " dB", "Level where the low mid band starts to be compressed.", nullptr, 0},
+  {"r2", "Low mid ratio", 1.0f, 20.0f, 2.0f, PK::Exp, "", "How strongly the low mid band is compressed above its threshold.", nullptr, 0},
+  {"g2", "Low mid gain", -12.0f, 12.0f, 0.0f, PK::Lin, " dB", "Level of the low mid band after compression. Half of the level lost to compression is given back automatically.", nullptr, 0},
+  {"t3", "High mid threshold", -60.0f, 0.0f, -22.0f, PK::Lin, " dB", "Level where the high mid band starts to be compressed.", nullptr, 0},
+  {"r3", "High mid ratio", 1.0f, 20.0f, 2.5f, PK::Exp, "", "How strongly the high mid band is compressed above its threshold.", nullptr, 0},
+  {"g3", "High mid gain", -12.0f, 12.0f, 0.0f, PK::Lin, " dB", "Level of the high mid band after compression. Half of the level lost to compression is given back automatically.", nullptr, 0},
+  {"t4", "High threshold", -60.0f, 0.0f, -24.0f, PK::Lin, " dB", "Level where the high band starts to be compressed.", nullptr, 0},
+  {"r4", "High ratio", 1.0f, 20.0f, 2.0f, PK::Exp, "", "How strongly the high band is compressed above its threshold.", nullptr, 0},
+  {"g4", "High gain", -12.0f, 12.0f, 0.0f, PK::Lin, " dB", "Level of the high band after compression. Half of the level lost to compression is given back automatically.", nullptr, 0},
+  {"att", "Attack", 0.25f, 4.0f, 1.0f, PK::Exp, " x", "Scales the attack of all bands. Lows react slower than highs.", nullptr, 0},
+  {"rel", "Release", 0.0f, 4.0f, 1.0f, PK::Lin, " x", "Scales the release of all bands. All the way down is automatic: the release follows how hard the band is working.", nullptr, 0},
+  {"knee", "Knee", 0.0f, 12.0f, 6.0f, PK::Lin, " dB", "Soft or hard start of the compression.", nullptr, 0},
+  {"blim", "Band limiters", 0.0f, 1.0f, 0.0f, PK::List, "", "A fast limiter on every band, after its compressor.", kFxList_mbc_blim, 2},
+  {"out", "Output", -12.0f, 12.0f, 0.0f, PK::Lin, " dB", "Level into the output limiter.", nullptr, 0},
+  {"lim", "Output limiter", 0.0f, 1.0f, 1.0f, PK::List, "", "Lookahead limiter on the summed bands.", kFxList_mbc_lim, 2},
+  {"ceil", "Ceiling", -6.0f, 0.0f, -0.3f, PK::Lin, " dB", "The level the output limiter never goes above.", nullptr, 0},
+  {"mix", "Mix", 0.0f, 1.0f, 0.5f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
+};
+inline const char* const kFxList_mbdist_lt[] = {"Clean", "Soft", "Hard", "Tube", "Fold", "Tape", "Diode", "Rectify", "Sine", "Fuzz", "Asym"};
+inline const char* const kFxList_mbdist_mt[] = {"Clean", "Soft", "Hard", "Tube", "Fold", "Tape", "Diode", "Rectify", "Sine", "Fuzz", "Asym"};
+inline const char* const kFxList_mbdist_ht[] = {"Clean", "Soft", "Hard", "Tube", "Fold", "Tape", "Diode", "Rectify", "Sine", "Fuzz", "Asym"};
+inline const FxParamSpec kFxPs_mbdist[] = {
+  {"x1", "Low split", 40.0f, 1000.0f, 200.0f, PK::Exp, " Hz", "Border between the low and mid band.", nullptr, 0},
+  {"x2", "High split", 500.0f, 12000.0f, 2500.0f, PK::Exp, " Hz", "Border between the mid and high band.", nullptr, 0},
+  {"lt", "Low curve", 0.0f, 10.0f, 3.0f, PK::List, "", "Distortion curve of the low band. Clean leaves the band untouched.", kFxList_mbdist_lt, 11},
+  {"ld", "Low drive", 0.0f, 36.0f, 6.0f, PK::Lin, " dB", "How hard the low band is driven. The level is evened out automatically.", nullptr, 0},
+  {"lg", "Low level", -24.0f, 12.0f, 0.0f, PK::Lin, " dB", "Level of the low band after the drive.", nullptr, 0},
+  {"mt", "Mid curve", 0.0f, 10.0f, 1.0f, PK::List, "", "Distortion curve of the mid band. Clean leaves the band untouched.", kFxList_mbdist_mt, 11},
+  {"md", "Mid drive", 0.0f, 36.0f, 12.0f, PK::Lin, " dB", "How hard the mid band is driven. The level is evened out automatically.", nullptr, 0},
+  {"mg", "Mid level", -24.0f, 12.0f, 0.0f, PK::Lin, " dB", "Level of the mid band after the drive.", nullptr, 0},
+  {"ht", "High curve", 0.0f, 10.0f, 5.0f, PK::List, "", "Distortion curve of the high band. Clean leaves the band untouched.", kFxList_mbdist_ht, 11},
+  {"hd", "High drive", 0.0f, 36.0f, 6.0f, PK::Lin, " dB", "How hard the high band is driven. The level is evened out automatically.", nullptr, 0},
+  {"hg", "High level", -24.0f, 12.0f, 0.0f, PK::Lin, " dB", "Level of the high band after the drive.", nullptr, 0},
+  {"out", "Output", -24.0f, 12.0f, 0.0f, PK::Lin, " dB", "Output level.", nullptr, 0},
+  {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
+};
 inline const FxParamSpec kFxPs_split[] = {
   {"x1", "Split 1", 40.0f, 1000.0f, 150.0f, PK::Exp, " Hz", "First crossover. Modulate it to sweep the band edge.", nullptr, 0},
   {"x2", "Split 2", 200.0f, 8000.0f, 1800.0f, PK::Exp, " Hz", "Second crossover.", nullptr, 0},
@@ -496,7 +557,7 @@ inline const FxSpec kFx[kNumFxTypes] = {
   {"eq", "EQ", "Tone", "Four band EQ with high-pass and low-pass. Clean and phase-friendly.", 12, kFxPs_eq, -1, false},
   {"comp", "Compressor", "Dynamics", "Smooth feed-forward compressor with soft knee and parallel mix.", 7, kFxPs_comp, 6, false},
   {"maxi", "Maximizer", "Dynamics", "Loudness maximizer: push the level up against a ceiling with a soft clipper.", 5, kFxPs_maxi, 4, false},
-  {"squeeze", "Squeeze", "Dynamics", "Three band up and down compressor. Loud parts go down, quiet parts come up: dense and loud.", 10, kFxPs_squeeze, 9, false},
+  {"squeeze", "OTT Squeeze", "Dynamics", "Three band up and down compressor. Loud parts go down, quiet parts come up: dense and loud.", 10, kFxPs_squeeze, 9, false},
   {"pump", "Pump", "Dynamics", "Tempo locked volume pump, like sidechain from a kick. Needs no kick.", 6, kFxPs_pump, 5, false},
   {"tgate", "Trance Gate", "Dynamics", "Step gate for rhythmic chopping. Draw the 16 steps on the page.", 5, kFxPs_tgate, 4, false},
   {"trans", "Transient", "Dynamics", "Shape the punch and the tail of a sound separately.", 3, kFxPs_trans, 2, false},
@@ -524,7 +585,7 @@ inline const FxSpec kFx[kNumFxTypes] = {
   {"exciter", "Exciter", "Tools", "Adds shine: saturates the highs and mixes the new harmonics in.", 4, kFxPs_exciter, 3, false},
   {"stutter", "Stutter", "Time", "Repeats a slice of the sound on the beat for glitchy rolls.", 4, kFxPs_stutter, 3, false},
   {"gate", "Noise Gate", "Dynamics", "Turns the sound down when it falls below a level. Cleans tails and noise, or chops a sound short.", 7, kFxPs_gate, 6, false},
-  {"deq", "Dynamic EQ", "Tone", "Three EQ bands that only move when their own frequency range gets loud. Tames harsh or boomy moments and leaves the rest alone.", 14, kFxPs_deq, -1, false},
+  {"deq", "Dynamic EQ", "Tone", "Three EQ bands that only move when their own frequency range gets loud. Tames harsh or boomy moments and leaves the rest alone.", 17, kFxPs_deq, -1, false},
   {"tape", "Tape", "Distort", "Tape machine: soft saturation, a low end bump, rolled off highs, slow wow and fast flutter. Warm and slightly unsteady.", 9, kFxPs_tape, 8, false},
   {"gran", "Granular", "Time", "Cuts the sound into small grains and scatters them in time, pitch and space. Clouds, shimmer, glitches and frozen-like textures.", 9, kFxPs_gran, 8, false},
   {"freeze", "Freeze", "Time", "Holds the last moment of the sound as an endless loop without clicks. Switch it on by hand, or move On with an LFO, a macro or the mod wheel.", 7, kFxPs_freeze, 6, false},
@@ -533,6 +594,9 @@ inline const FxSpec kFx[kNumFxTypes] = {
   {"talk", "Talk Box", "Voice", "Makes the synth say vowels, with no microphone: up to eight vowel slots moved by an LFO, by steps in time, by the loudness of the sound or by hand.", 20, kFxPs_talk, 19, false},
   {"tune", "Autotune", "Voice", "Pulls what you play onto a key and scale. It knows the notes from the synth itself, so there is no detection and no delay. With glide or pitch bend it gives the stepped, hard-tuned sound. Best on single lines.", 8, kFxPs_tune, 7, false},
   {"fatcat", "Fat Cat", "Distort", "The Studio 87 Fat Cat saturator: thick, smooth saturation that keeps the dynamics at any level, with Transistor, Grit and Fuzz stages on top.", 9, kFxPs_fatcat, 8, false},
+  {"dmaster", "Dance Master", "Dynamics", "The SupurrSaw Dance Master: three band glue compression into a soft clipper, blended with the dry sound. Loud, dense and pumping without losing the punch.", 8, kFxPs_dmaster, 7, false},
+  {"mbc", "MultiPaw Comp", "Dynamics", "Four band compressor with band limiters and an output limiter, in the style of the classic dance mastering multiband. Mix at 50% gives parallel compression.", 23, kFxPs_mbc, 22, false},
+  {"mbdist", "Multiband Drive", "Distort", "Three bands, each with its own distortion curve, drive and level: keep the sub clean, crunch the mids and add air on top. Oversampled and anti-aliased.", 13, kFxPs_mbdist, 12, false},
   {"split", "Band Split", "Routing", "Splits the sound into 2 to 4 bands. Each band gets its own effect chain. Bands can hold more band splitters.", 8, kFxPs_split, 7, true},
 };
 namespace fxp {
@@ -567,7 +631,7 @@ namespace subx { enum { p_freq = 0, p_amount = 1, p_harm = 2, p_level = 3, p_mix
 namespace exciter { enum { p_freq = 0, p_drive = 1, p_amount = 2, p_mix = 3 }; }
 namespace stutter { enum { p_div = 0, p_len = 1, p_prob = 2, p_mix = 3 }; }
 namespace gate { enum { p_thr = 0, p_range = 1, p_att = 2, p_hold = 3, p_rel = 4, p_hyst = 5, p_mix = 6 }; }
-namespace deq { enum { p_f1 = 0, p_q1 = 1, p_t1 = 2, p_r1 = 3, p_f2 = 4, p_q2 = 5, p_t2 = 6, p_r2 = 7, p_f3 = 8, p_q3 = 9, p_t3 = 10, p_r3 = 11, p_att = 12, p_rel = 13 }; }
+namespace deq { enum { p_f1 = 0, p_q1 = 1, p_g1 = 2, p_t1 = 3, p_r1 = 4, p_f2 = 5, p_q2 = 6, p_g2 = 7, p_t2 = 8, p_r2 = 9, p_f3 = 10, p_q3 = 11, p_g3 = 12, p_t3 = 13, p_r3 = 14, p_att = 15, p_rel = 16 }; }
 namespace tape { enum { p_drive = 0, p_bias = 1, p_bump = 2, p_hf = 3, p_wow = 4, p_flutter = 5, p_hiss = 6, p_level = 7, p_mix = 8 }; }
 namespace gran { enum { p_size = 0, p_density = 1, p_spray = 2, p_pitch = 3, p_prand = 4, p_rev = 5, p_spread = 6, p_fb = 7, p_mix = 8 }; }
 namespace freeze { enum { p_on = 0, p_size = 1, p_pitch = 2, p_fade = 3, p_thru = 4, p_level = 5, p_mix = 6 }; }
@@ -576,6 +640,9 @@ namespace voc { enum { p_carrier = 0, p_bands = 1, p_shift = 2, p_att = 3, p_rel
 namespace talk { enum { p_mode = 0, p_rate = 1, p_sync = 2, p_steps = 3, p_s1 = 4, p_s2 = 5, p_s3 = 6, p_s4 = 7, p_s5 = 8, p_s6 = 9, p_s7 = 10, p_s8 = 11, p_glide = 12, p_shift = 13, p_res = 14, p_drive = 15, p_sens = 16, p_pos = 17, p_gain = 18, p_mix = 19 }; }
 namespace tune { enum { p_key = 0, p_scale = 1, p_speed = 2, p_amount = 3, p_shift = 4, p_fine = 5, p_win = 6, p_mix = 7 }; }
 namespace fatcat { enum { p_drive = 0, p_xs = 1, p_grit = 2, p_fuzz = 3, p_color = 4, p_turbo = 5, p_char = 6, p_out = 7, p_mix = 8 }; }
+namespace dmaster { enum { p_drive = 0, p_clip = 1, p_low = 2, p_mid = 3, p_high = 4, p_xlo = 5, p_xhi = 6, p_mix = 7 }; }
+namespace mbc { enum { p_x1 = 0, p_x2 = 1, p_x3 = 2, p_t1 = 3, p_r1 = 4, p_g1 = 5, p_t2 = 6, p_r2 = 7, p_g2 = 8, p_t3 = 9, p_r3 = 10, p_g3 = 11, p_t4 = 12, p_r4 = 13, p_g4 = 14, p_att = 15, p_rel = 16, p_knee = 17, p_blim = 18, p_out = 19, p_lim = 20, p_ceil = 21, p_mix = 22 }; }
+namespace mbdist { enum { p_x1 = 0, p_x2 = 1, p_lt = 2, p_ld = 3, p_lg = 4, p_mt = 5, p_md = 6, p_mg = 7, p_ht = 8, p_hd = 9, p_hg = 10, p_out = 11, p_mix = 12 }; }
 namespace split { enum { p_x1 = 0, p_x2 = 1, p_x3 = 2, p_g1 = 3, p_g2 = 4, p_g3 = 5, p_g4 = 6, p_mix = 7 }; }
 }
 inline const char* const kFxCats[] = {"Dynamics", "Tone", "Filter", "Voice", "Distort", "Modulation", "Time", "Space", "Tools", "Routing"}; constexpr int kNumFxCats = 10;

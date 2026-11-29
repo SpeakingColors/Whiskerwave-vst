@@ -219,3 +219,13 @@ select.sel:focus,select.sel:focus-visible{outline:none;box-shadow:none}
 #stage .dlg{position:absolute;left:34px;right:34px;top:0;bottom:0;inset:auto;left:34px;right:34px;top:0;bottom:0}
 #stage .dlg .pbox{max-width:96%!important}
 .ledwrap{position:relative;display:none}.ledwrap .ltl{position:absolute;right:3px;top:3px;background:rgba(0,0,0,.6);border-radius:4px;padding:1px}.ledwrap .ltl select{width:64px;font-size:10px;padding:0 2px}.ledwrap .ltl .btn{padding:0 5px}
+/* v1.9.16 FX rack */
+.fxrack{display:flex;flex-direction:column;gap:8px;max-height:476px;overflow-y:auto;overflow-x:hidden;padding-right:4px;scrollbar-width:thin;scrollbar-color:var(--selbd) transparent}
+.fxrack::-webkit-scrollbar{width:7px}.fxrack::-webkit-scrollbar-thumb{background:var(--selbd);border-radius:4px}
+.fxstrip{flex:none;min-height:172px;box-sizing:border-box}.fxstrip.sel{border-color:var(--acc);box-shadow:inset 3px 0 0 var(--acc)}
+.fxgroups{display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:0;align-content:flex-start}
+.fxg{display:flex;flex-direction:column;gap:2px;padding:3px 4px 2px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.fxg>.cap{color:var(--acc4);font-size:9px;letter-spacing:.6px}
+.fxtip{text-transform:none;white-space:normal;line-height:11px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.sgrow.tight .knob.sm{width:42px}.sgrow.tight .knob.sm .l{max-width:42px}
+.fxg .knob.sm{width:42px}.fxg .knob.sm .l{max-width:42px}.fxname{width:124px}

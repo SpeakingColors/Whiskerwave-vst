@@ -32,7 +32,7 @@ function renderChain(list,inner){const wrap=h('div',{class:'chain'+(inner?' inne
   list.forEach((n,i)=>{wrap.appendChild(n.type==='split'?laneBlock(n):nodeCard(n,list,i));});
   wrap.appendChild(h('button',{class:'btn sm add','data-tip':'Add an effect here.',text:'+ Add',onclick:()=>pickFx(list)}));return wrap;}
 /* ---- live displays for selected node ---- */
-function fxDisplay(n){const t=n.type,c=cv(400,150);c.dataset.fx=n.id;c.dataset.tip='Live display of this effect.';
+function fxDisplay0(n){const t=n.type,c=cv(320,150);c.dataset.fx=n.id;c.dataset.tip='Live display of this effect.';
   const g=c.g,W=c.W,H=c.H,P=k=>n.p[k]===undefined?FXDEF[t].ps[k].d:n.p[k];
   const grid=()=>{g.clearRect(0,0,W,H);g.fillStyle=cssv('--disp');g.fillRect(0,0,W,H);g.strokeStyle=cssv('--grid');g.lineWidth=1;g.fillStyle=cssv('--dim');g.font='9px JetBrains Mono,monospace';};
   const fx=f=>30+Math.log(f/20)/Math.log(1000)*(W-36);

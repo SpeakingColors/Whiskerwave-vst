@@ -37,3 +37,8 @@ for k in 0 2 3; do run talk "mode=$k;pos=.4;steps=8;res=1;shift=-.5"; done; run 
 run tune "shift=7;mix=.5"; run tune "scale=4;key=1;speed=100"; run tune "fine=50;win=80"
 run fatcat "drive=100"; run fatcat "char=1;drive=70;xs=70;grit=40"; run fatcat "drive=60;fuzz=80;color=60;turbo=50;mix=.5"; run fatcat "char=1;drive=95;xs=95;grit=95;out=-12"; run fatcat "drive=30;xs=60;grit=55;color=15"
 [ $fail = 0 ] && echo "ALL OK" || echo "SOME DIFFS"
+for t in dmaster mbc mbdist fatcat gate deq tape; do run $t ""; done
+run dmaster "drive=1;clip=1;low=.5;high=-.5"; run dmaster "drive=.2;xlo=300;xhi=6000;mix=1"
+run mbc "rel=0;blim=1;t1=-40;r3=8"; run mbc "lim=0;t2=-50;r2=10;g4=6;att=.25;mix=1"; run mbc "knee=0;ceil=-6;out=12"
+run mbdist "lt=0;mt=4;md=30;ht=9"; run mbdist "lt=2;ld=36;mt=7;md=24;ht=10;hd=18;x1=400;x2=5000"; run mbdist "lt=0;mt=0;ht=0;mix=.5"
+run fatcat "drive=100"; run fatcat "fuzz=100;drive=100"; run fatcat "char=1;drive=100;xs=100;grit=100"; run fatcat "xs=60;grit=60;color=70;turbo=50"

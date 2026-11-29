@@ -91,7 +91,7 @@ struct FxMaxi : FxInst {
 
 struct FxSqueeze : FxInst {
   XSplit x { 3 }; float bb[3][2][kBlock]; double e[3] = {-80, -80, -80}, g[3] = {0, 0, 0};
-  FxSqueeze() { hasGr = true; }
+  FxSqueeze() { hasGr = true; nvb = 3; }
   void proc(float* L, float* R, int n, const FxPar& P, const FxNode&, int) override {
     namespace q = fxp::squeeze; const double sr = E->sr, dep = P(q::p_depth), tm = P(q::p_time), ing = dbv(P(q::p_in)), og = dbv(P(q::p_out));
     const double bg[3] = {dbv(P(q::p_lowg)), dbv(P(q::p_midg)), dbv(P(q::p_highg))};
@@ -109,7 +109,7 @@ struct FxSqueeze : FxInst {
       }
       L[i] = (float)ol; R[i] = (float)orr;
     }
-    gr = gmin;
+    gr = gmin; for (int b = 0; b < 3; b++) vb[b] = (float)g[b];
   }
 };
 

@@ -17,17 +17,18 @@ fx('gate','Noise Gate','Dynamics','Turns the sound down when it falls below a le
 ],FxGate,1);
 
 /* ================= Dynamic EQ ================= */
-class FxDeq{constructor(E){this.E=E;this.d=[0,1,2].map(()=>new BiS());this.f=[0,1,2].map(()=>new BiS());this.e=[0,0,0];this.gr=0;}
+class FxDeq{constructor(E){this.E=E;this.d=[0,1,2].map(()=>new BiS());this.f=[0,1,2].map(()=>new BiS());this.e=[0,0,0];this.gr=0;this.vb=[0,0,0];}
   proc(L,R,n,P){const sr=this.E.sr,at=Math.exp(-1/(sr*P('att')*.001)),rl=Math.exp(-1/(sr*P('rel')*.001));let gm=0;
-    for(let b=0;b<3;b++){const k=b+1,rg=P('r'+k);if(Math.abs(rg)<.05)continue;
+    for(let b=0;b<3;b++){const k=b+1,rg=P('r'+k),sg=P('g'+k);if(Math.abs(rg)<.05&&Math.abs(sg)<.05){this.vb[b]=0;continue;}
       const f=P('f'+k),q=P('q'+k),thr=P('t'+k),D=this.d[b],F=this.f[b];D.set('bp',f,q,0,sr);let e=this.e[b];
       for(let i=0;i<n;i++){const y=Math.abs(D.p(0,(L[i]+R[i])*.5));e=y>e?at*e+(1-at)*y:rl*e+(1-rl)*y;}
       this.e[b]=e;const g=rg*clamp((20*Math.log10(e+1e-9)-thr)/12,0,1);
-      F.set('peak',f,q,g,sr);for(let i=0;i<n;i++){L[i]=F.p(0,L[i]);R[i]=F.p(1,R[i]);}
-      if(g<gm)gm=g;}
+      F.set('peak',f,q,g+sg,sr);for(let i=0;i<n;i++){L[i]=F.p(0,L[i]);R[i]=F.p(1,R[i]);}
+      this.vb[b]=g;if(g<gm)gm=g;}
     this.gr=gm;}}
 {const ps=[],ff=[150,1200,6000];
  for(let k=1;k<=3;k++){ps.push(['f'+k,'Band '+k+' freq',20,18000,ff[k-1],{k:'exp',u:' Hz',tip:'Centre of band '+k+'.'}]);ps.push(['q'+k,'Band '+k+' Q',.3,8,1.2,{k:'exp',tip:'Width of band '+k+'. Higher is narrower.'}]);
+   ps.push(['g'+k,'Band '+k+' gain',-18,18,0,{u:' dB',tip:'Fixed boost or cut of band '+k+', like a normal EQ band. The dynamic range moves on top of it.'}]);
    ps.push(['t'+k,'Band '+k+' threshold',-60,0,-24,{u:' dB',tip:'Band '+k+' starts to move when its own level passes this. The full range is reached 12 dB above it.'}]);
    ps.push(['r'+k,'Band '+k+' range',-18,18,0,{u:' dB',tip:'How far band '+k+' moves when it is loud. Negative cuts (tames harshness or boom), positive boosts. 0 is off.'}]);}
  ps.push(['att','Attack',.5,200,10,{k:'exp',u:' ms',tip:'How fast the bands react.'}]);ps.push(['rel','Release',10,2000,150,{k:'exp',u:' ms',tip:'How fast the bands let go.'}]);
@@ -199,13 +200,14 @@ function fcPurr(x,drive,xs,fuzz){const dn=fcSs((drive-.8)*5),xn=fcSs((xs-.8)*5),
 function fcMake(drive,xs,fuzz,ref){let a=0,b=0;for(let i=0;i<64;i++){const x=ref*Math.sin(TAU*i/64),y=fcPurr(x,drive,xs,fuzz);a+=x*x;b+=y*y;}return clamp(b>1e-9?Math.sqrt(a/b):1,.25,4);}
 const fcClip=v=>{const m=Math.abs(v);return m<=.7?v:(v<0?-1:1)*(.7+.27*Math.tanh((m-.7)/.27));};
 class FxFatCat{constructor(E){this.E=E;this.os=[new OS16(),new OS16()];this.of=[new OS16(),new OS16()];this.oc=[new OS2(),new OS2()];this.band=new BiS();this.fhp=new BiS();this.nlp=new BiS();this.env=0;this.er=new Float32Array(8);this.ew=0;this.dc=[0,0];
-    this.tr=new Float32Array(4096);this.tp=0;this.sh={pur:false,st2:false,g:1,p:1.6,nm:1,d:0,x:0,z:0,x1:0,z1:0,mk:1};this.key='';}
+    this.tr=new Float32Array(4096);this.tp=0;this.sh={pur:false,st2:false,g:1,p:1.6,nm:1,d:0,x:0,z:0,x1:0,z1:0,mk:1};this.key='';this.tab=new ShTab();this.ss=[{v:0,F:0},{v:0,F:0}];this.sf=[{v:0,F:0},{v:0,F:0}];this.tt=tanhTab();this.sfn=[v=>this.tab.p(this.ss[0],v),v=>this.tab.p(this.ss[1],v)];this.ffn=[v=>this.tt.p(this.sf[0],v),v=>this.tt.p(this.sf[1],v)];}
   proc(L,R,n,P){const sr=this.E.sr,drive=P('drive')*.01,xs=P('xs')*.01,gz=P('grit')*.01,fuzz=P('fuzz')*.01,color=P('color'),pur=P('char')===1,og=dbv(P('out')),S=this.sh;
+    const shape=v=>{v=v>8?8:v<-8?-8:v;if(S.pur)return fcPurr(v,S.d,S.x,S.z)*S.mk;const u=v*S.g,b=u/Math.pow(1+Math.pow(Math.abs(u),S.p),1/S.p)*S.nm;return S.st2?fcPurr(b,0,S.x1,S.z1)*S.mk:b;};
     const key=drive.toFixed(4)+'|'+xs.toFixed(4)+'|'+gz.toFixed(4)+'|'+pur;
     if(key!==this.key){this.key=key;S.pur=pur;S.d=drive;S.x=xs;S.z=gz;
       if(pur){S.mk=fcMake(drive,xs,gz,.7);S.st2=false;}
-      else{const b=1.4,t=clamp((drive-.75)/.25,0,1),sm=t*t*(3-2*t);S.g=1+22*drive*b;S.p=1.6+4.4*sm;S.nm=Math.pow(1+Math.pow(S.g,S.p),1/S.p)/S.g;S.x1=Math.min(2,xs*1.4);S.z1=Math.min(2,gz*1.4);S.st2=xs>0||gz>0;S.mk=S.st2?fcMake(0,S.x1,S.z1,.95):1;}}
-    const shape=v=>{v=v>8?8:v<-8?-8:v;if(S.pur)return fcPurr(v,S.d,S.x,S.z)*S.mk;const u=v*S.g,b=u/Math.pow(1+Math.pow(Math.abs(u),S.p),1/S.p)*S.nm;return S.st2?fcPurr(b,0,S.x1,S.z1)*S.mk:b;};
+      else{const b=1.4,t=clamp((drive-.75)/.25,0,1),sm=t*t*(3-2*t);S.g=1+22*drive*b;S.p=1.6+4.4*sm;S.nm=Math.pow(1+Math.pow(S.g,S.p),1/S.p)/S.g;S.x1=Math.min(2,xs*1.4);S.z1=Math.min(2,gz*1.4);S.st2=xs>0||gz>0;S.mk=S.st2?fcMake(0,S.x1,S.z1,.95):1;}
+      this.tab.build(shape);}
     const nast=pur?Math.max(fcSs((drive-.8)*5),fcSs((xs-.8)*5),fcSs((gz-.8)*5)):0,ck=color*.01*1.6*1.4;
     this.band.set('bp',150*Math.pow(40,color*.01),1.4,0,sr);this.fhp.set('hp',1500,.7071,0,sr);if(nast>0)this.nlp.set('lp',Math.max(3000,14000-10000*nast),.7071,0,sr);
     const aA=Math.exp(-1/(.001*sr)),aR=Math.exp(-1/(.05*sr)),fzg=4+24*fuzz,dl=Math.min(4094,P('turbo')*.01*.012*sr),th=x=>Math.tanh(x);
@@ -214,13 +216,17 @@ class FxFatCat{constructor(E){this.E=E;this.os=[new OS16(),new OS16()];this.of=[
       if(ck>0){yl+=ck*this.band.p(0,yl);yr+=ck*this.band.p(1,yr);}
       const pk=Math.max(Math.abs(yl),Math.abs(yr));this.env=(pk>this.env?aA:aR)*this.env+(1-(pk>this.env?aA:aR))*pk;
       const inv=1/(this.env+1e-5);this.er[this.ew]=this.env;const ev=this.er[(this.ew+2)&7];this.ew=(this.ew+1)&7; // envelope delayed 6 samples, the delay of the 16x oversampler (6.25)
-      for(let c=0;c<2;c++){let w=this.os[c].p(c,(c?yr:yl)*inv,shape);
+      for(let c=0;c<2;c++){let w=this.os[c].p(c,(c?yr:yl)*inv,this.sfn[c]);
         if(nast>0)w=this.nlp.p(c,w);
         w*=ev;this.dc[c]+=.0005*(w-this.dc[c]);w-=this.dc[c];
-        if(fuzz>0){const a=this.fhp.p(c,w)/(ev+1e-5)*fzg;w+=fuzz*.5*this.of[c].p(c,a,th)*ev;}
+        if(fuzz>0){const a=this.fhp.p(c,w)/(ev+1e-5)*fzg;w+=fuzz*.5*this.of[c].p(c,a,this.ffn[c])*ev;}
         w=this.oc[c].p(c,w,fcClip)*og;
         if(c){this.tr[this.tp]=w;let rp=this.tp-dl;if(rp<0)rp+=4096;const i0=Math.floor(rp),fr=rp-i0;w=this.tr[i0&4095]*(1-fr)+this.tr[(i0+1)&4095]*fr;this.tp=(this.tp+1)&4095;R[i]=w;}else L[i]=w;}}}
   alignDry(L,R,n){for(let i=0;i<n;i++){L[i]=this.oc[0].lin(0,this.os[0].lin(0,L[i]));R[i]=this.oc[1].lin(1,this.os[1].lin(1,R[i]));}}}
+// The Fat Cat curve for one setting, for displays (same maths as FxFatCat.proc).
+G.fatcatCurve=(drive,xs,gz,pur)=>{const S={};if(pur){const mk=fcMake(drive,xs,gz,.7);return v=>fcPurr(v>8?8:v<-8?-8:v,drive,xs,gz)*mk;}
+  const t=clamp((drive-.75)/.25,0,1),sm=t*t*(3-2*t),g=1+22*drive*1.4,p=1.6+4.4*sm,nm=Math.pow(1+Math.pow(g,p),1/p)/g,x1=Math.min(2,xs*1.4),z1=Math.min(2,gz*1.4),st2=xs>0||gz>0,mk=st2?fcMake(0,x1,z1,.95):1;
+  return v=>{v=v>8?8:v<-8?-8:v;const u=v*g,b=u/Math.pow(1+Math.pow(Math.abs(u),p),1/p)*nm;return st2?fcPurr(b,0,x1,z1)*mk:b;};};
 fx('fatcat','Fat Cat','Distort','The Studio 87 Fat Cat saturator: thick, smooth saturation that keeps the dynamics at any level, with Transistor, Grit and Fuzz stages on top.',[
  ['drive','Drive',0,100,40,{u:' %',tip:'How hard the sound is saturated. Smooth and thick up to about 75%, harsher only at the very end. Dynamics are kept at any input level.'}],
  ['xs','Transistor',0,100,0,{u:' %',tip:'Asymmetric soft clip with even harmonics: warm and thick, not buzzy.'}],['grit','Grit',0,100,0,{u:' %',tip:'Lopsided fuzz-style clip. Above 80% it adds a smooth octave-up growl.'}],
@@ -228,3 +234,63 @@ fx('fatcat','Fat Cat','Distort','The Studio 87 Fat Cat saturator: thick, smooth 
  ['turbo','Stereo Turbo',0,100,0,{u:' %',tip:'Delays the right side by a few milliseconds for width. Check it in mono.'}],
  ['char','Character',0,0,0,{list:['Shipped','PurrOne stack'],tip:'Shipped is the plain saturation with Transistor and Grit on top. PurrOne stack is the three stage colour shaper of the PurrOne synth.'}],['out','Output',-24,12,0,{u:' dB',tip:'Output level.'}]
 ],FxFatCat,1);
+/* ================= Dance Master (3 band glue compressor, clipper, parallel mix; the SupurrSaw master chain) ================= */
+const mbBufs=n=>{const a=[];for(let i=0;i<n;i++)a.push({l:new Float32Array(64),r:new Float32Array(64)});return a;};
+const dmClip=(x,prev,c)=>{const d=x-prev;return (d<1e-5&&d>-1e-5)?c*Math.tanh(.5*(x+prev)/c):c*c*(lnCosh(x/c)-lnCosh(prev/c))/d;};
+class FxDMaster{constructor(E){this.E=E;this.x=new XSplit(3);this.xd=new XSplit(3);this.bb=mbBufs(3);this.bd=mbBufs(3);this.env=[0,0,0];this.gn=[1,1,1];this.gr=0;this.vb=[0,0,0];this.f=[150,3000];this.oc=new OS4();this.od=new OS4();this.cs=[{x:0,F:0},{x:0,F:0}];this.kf=[(v,c)=>c*shpAd(this.cs[0],0,v/c),(v,c)=>c*shpAd(this.cs[1],0,v/c)];}
+  proc(L,R,n,P){const sr=this.E.sr,drv=P('drive'),cl=P('clip'),tr=[P('low'),P('mid'),P('high')];this.f=[P('xlo'),P('xhi')];
+    this.x.set(this.f,sr);this.x.split(L,R,n,this.bb);this.oc.prep(sr);
+    const AT=[.014,.007,.0025],RL=[.16,.09,.05],T0=[-9,-10,-12],Rr=1.5+3.5*drv,kk=1-1/Rr,gc=1+cl*1.2,c=.85,knee=8,ca=[0,0,0],cr=[0,0,0];let gmax=0;
+    for(let b=0;b<3;b++){ca[b]=1-Math.exp(-1/Math.max(1,AT[b]*sr));cr[b]=1-Math.exp(-1/Math.max(1,RL[b]*sr));}
+    for(let i=0;i<n;i++){let wl=0,wr=0;
+      for(let b=0;b<3;b++){const bl=this.bb[b].l[i],br=this.bb[b].r[i],pk=Math.max(Math.abs(bl),Math.abs(br));let e=this.env[b];e+=(pk>e?ca[b]:cr[b])*(pk-e);this.env[b]=e;
+        const T=T0[b]-12*drv,over=20*Math.log10(e+1e-9)-T;let g;if(over<=-knee*.5)g=0;else if(over>=knee*.5)g=over*kk;else{const x=over+knee*.5;g=kk*x*x/(2*knee);}
+        this.gn[b]+=(dbv(-g+.85*(-T)*kk+tr[b]*6)-this.gn[b])*.2;const gn=this.gn[b];wl+=bl*gn;wr+=br*gn;this.vb[b]=-g;if(g>gmax)gmax=g;}
+      L[i]=this.oc.p(0,wl*gc,this.kf[0],c,0);R[i]=this.oc.p(1,wr*gc,this.kf[1],c,0);}
+    this.gr=-gmax;}
+  alignDry(L,R,n){this.xd.set(this.f,this.E.sr);this.xd.split(L,R,n,this.bd);this.od.prep(this.E.sr);const id=x=>x;for(let i=0;i<n;i++){L[i]=this.od.p(0,this.bd[0].l[i]+this.bd[1].l[i]+this.bd[2].l[i],id,0,0);R[i]=this.od.p(1,this.bd[0].r[i]+this.bd[1].r[i]+this.bd[2].r[i],id,0,0);}}}
+fx('dmaster','Dance Master','Dynamics','The SupurrSaw Dance Master: three band glue compression into a soft clipper, blended with the dry sound. Loud, dense and pumping without losing the punch.',[
+ ['drive','Drive',0,1,.5,{tip:'How hard the three bands are compressed. Lowers the thresholds and raises the ratio together.'}],['clip','Clip',0,1,.3,{tip:'Pushes the result into a smooth clipper for extra density.'}],
+ ['low','Low',-1,1,0,{tip:'Level of the low band after compression, up to 6 dB either way.'}],['mid','Mid',-1,1,0,{tip:'Level of the mid band after compression.'}],['high','High',-1,1,0,{tip:'Level of the high band after compression.'}],
+ ['xlo','Low split',60,400,150,{k:'exp',u:' Hz',tip:'Where the low band ends.'}],['xhi','High split',1000,8000,3000,{k:'exp',u:' Hz',tip:'Where the high band starts.'}]
+],FxDMaster,.5);
+
+/* ================= MultiPaw (4 band compressor with band limiters and an output limiter) ================= */
+class FxMbc{constructor(E){this.E=E;this.x=new XSplit(4);this.xd=new XSplit(4);this.bb=mbBufs(4);this.bd=mbBufs(4);this.e=[-90,-90,-90,-90];this.g=[0,0,0,0];this.vb=this.g;this.le=[0,0,0,0];this.ll=new LookLim(E.sr);this.gr=0;this.f=[120,2000,8000];this.ad=null;}
+  proc(L,R,n,P){const sr=this.E.sr;if(this.ll.sr!==sr)this.ll=new LookLim(sr);this.f=[P('x1'),P('x2'),P('x3')];this.x.set(this.f,sr);this.x.split(L,R,n,this.bb);
+    const A=[30,15,8,4],RL=[200,150,100,80],as=P('att'),rs=P('rel'),kn=Math.max(P('knee'),.01),bl_=P('blim')>0,og=dbv(P('out')),at=[0,0,0,0],rl=[0,0,0,0],thr=[0,0,0,0],ir=[0,0,0,0],mk=[0,0,0,0];
+    for(let b=0;b<4;b++){thr[b]=P('t'+(b+1));ir[b]=1/P('r'+(b+1))-1;mk[b]=dbv(thr[b]*ir[b]*.5+P('g'+(b+1)));at[b]=Math.exp(-1/(sr*A[b]*as*.001));
+      const rm=rs<.05?60+40*Math.abs(this.g[b]):RL[b]*rs;rl[b]=Math.exp(-1/(sr*rm*.001));}
+    const lr=Math.exp(-1/(sr*.06));let gmin=0;
+    for(let i=0;i<n;i++){let ol=0,or=0;
+      for(let b=0;b<4;b++){let yl=this.bb[b].l[i],yr=this.bb[b].r[i];const lv=20*Math.log10(Math.max(Math.abs(yl),Math.abs(yr))+1e-9);
+        let e=this.e[b];e=lv>e?at[b]*e+(1-at[b])*lv:rl[b]*e+(1-rl[b])*lv;this.e[b]=e;
+        const ov=e-thr[b];let gr;if(2*ov<-kn)gr=0;else if(2*Math.abs(ov)<=kn){const t=ov+kn/2;gr=ir[b]*t*t/(2*kn);}else gr=ir[b]*ov;
+        this.g[b]=gr;if(gr<gmin)gmin=gr;const gl=dbv(gr)*mk[b];yl*=gl;yr*=gl;
+        if(bl_){const pk=Math.max(Math.abs(yl),Math.abs(yr));let le=this.le[b];le=pk>le?pk:le*lr;this.le[b]=le;if(le>1){yl/=le;yr/=le;}}
+        ol+=yl;or+=yr;}
+      L[i]=ol*og;R[i]=or*og;}
+    this.ll.proc(L,R,n,P('lim')>0?dbv(P('ceil')):1000,80);this.gr=gmin+(P('lim')>0?this.ll.gr:0);}
+  alignDry(L,R,n){const M=this.ll.M;if(!this.ad||this.ad.l.length!==M)this.ad={l:new Float32Array(M),r:new Float32Array(M),w:0};const d=this.ad;this.xd.set(this.f,this.E.sr);this.xd.split(L,R,n,this.bd);
+    for(let i=0;i<n;i++){let l=0,r=0;for(let b=0;b<4;b++){l+=this.bd[b].l[i];r+=this.bd[b].r[i];}const w=d.w;L[i]=d.l[w];R[i]=d.r[w];d.l[w]=l;d.r[w]=r;d.w=(w+1)%M;}}}
+{const B=[['1','Low',-18,2],['2','Low mid',-20,2],['3','High mid',-22,2.5],['4','High',-24,2]],ps=[['x1','Split 1',40,500,120,{k:'exp',u:' Hz',tip:'Border between the low and low mid band.'}],['x2','Split 2',300,6000,2000,{k:'exp',u:' Hz',tip:'Border between the low mid and high mid band.'}],['x3','Split 3',2000,16000,8000,{k:'exp',u:' Hz',tip:'Border between the high mid and high band.'}]];
+ for(const b of B){ps.push(['t'+b[0],b[1]+' threshold',-60,0,b[2],{u:' dB',tip:'Level where the '+b[1].toLowerCase()+' band starts to be compressed.'}],['r'+b[0],b[1]+' ratio',1,20,b[3],{k:'exp',tip:'How strongly the '+b[1].toLowerCase()+' band is compressed above its threshold.'}],['g'+b[0],b[1]+' gain',-12,12,0,{u:' dB',tip:'Level of the '+b[1].toLowerCase()+' band after compression. Half of the level lost to compression is given back automatically.'}]);}
+ ps.push(['att','Attack',.25,4,1,{k:'exp',u:' x',tip:'Scales the attack of all bands. Lows react slower than highs.'}],['rel','Release',0,4,1,{u:' x',tip:'Scales the release of all bands. All the way down is automatic: the release follows how hard the band is working.'}],['knee','Knee',0,12,6,{u:' dB',tip:'Soft or hard start of the compression.'}],
+  ['blim','Band limiters',0,0,0,{list:['Off','On'],tip:'A fast limiter on every band, after its compressor.'}],['out','Output',-12,12,0,{u:' dB',tip:'Level into the output limiter.'}],['lim','Output limiter',0,0,1,{list:['Off','On'],tip:'Lookahead limiter on the summed bands.'}],['ceil','Ceiling',-6,0,-.3,{u:' dB',tip:'The level the output limiter never goes above.'}]);
+ fx('mbc','MultiPaw Comp','Dynamics','Four band compressor with band limiters and an output limiter, in the style of the classic dance mastering multiband. Mix at 50% gives parallel compression.',ps,FxMbc,.5);}
+
+/* ================= Multiband Drive (3 bands, each with its own curve) ================= */
+class FxMbDist{constructor(E){this.E=E;this.x=new XSplit(3);this.xd=new XSplit(3);this.bb=mbBufs(3);this.bd=mbBufs(3);this.os=[new OS4(),new OS4(),new OS4()];this.od=new OS4();this.f=[200,2500];this.dc=[0,0];
+    this.ad=[0,1,2].map(()=>[{x:0,F:0},{x:0,F:0}]);this.fn=this.ad.map(a=>[(x,t)=>t<0?x:shpAd(a[0],t,x),(x,t)=>t<0?x:shpAd(a[1],t,x)]);}
+  proc(L,R,n,P){const sr=this.E.sr;this.f=[P('x1'),P('x2')];this.x.set(this.f,sr);this.x.split(L,R,n,this.bb);const K=['l','m','h'],og=dbv(P('out'));
+    for(let i=0;i<n;i++){L[i]=0;R[i]=0;}
+    for(let b=0;b<3;b++){const t=P(K[b]+'t')-1,dg=t<0?1:dbv(P(K[b]+'d')),lv=dbv(P(K[b]+'g'))*(t<0?1:Math.pow(dg,-.6))*og,o=this.os[b],f=this.fn[b],bl=this.bb[b].l,br=this.bb[b].r;o.prep(sr);
+      for(let i=0;i<n;i++){L[i]+=o.p(0,bl[i]*dg,f[0],t,0)*lv;R[i]+=o.p(1,br[i]*dg,f[1],t,0)*lv;}}
+    for(let i=0;i<n;i++){this.dc[0]+=DCB*(L[i]-this.dc[0]);L[i]-=this.dc[0];this.dc[1]+=DCB*(R[i]-this.dc[1]);R[i]-=this.dc[1];}}
+  alignDry(L,R,n){this.xd.set(this.f,this.E.sr);this.xd.split(L,R,n,this.bd);this.od.prep(this.E.sr);const id=x=>x;
+    for(let i=0;i<n;i++){L[i]=this.od.p(0,this.bd[0].l[i]+this.bd[1].l[i]+this.bd[2].l[i],id,0,0);R[i]=this.od.p(1,this.bd[0].r[i]+this.bd[1].r[i]+this.bd[2].r[i],id,0,0);}}}
+{const TY=['Clean','Soft','Hard','Tube','Fold','Tape','Diode','Rectify','Sine','Fuzz','Asym'],B=[['l','Low',3,6],['m','Mid',1,12],['h','High',5,6]],ps=[['x1','Low split',40,1000,200,{k:'exp',u:' Hz',tip:'Border between the low and mid band.'}],['x2','High split',500,12000,2500,{k:'exp',u:' Hz',tip:'Border between the mid and high band.'}]];
+ for(const b of B)ps.push([b[0]+'t',b[1]+' curve',0,0,b[2],{list:TY,tip:'Distortion curve of the '+b[1].toLowerCase()+' band. Clean leaves the band untouched.'}],[b[0]+'d',b[1]+' drive',0,36,b[3],{u:' dB',tip:'How hard the '+b[1].toLowerCase()+' band is driven. The level is evened out automatically.'}],[b[0]+'g',b[1]+' level',-24,12,0,{u:' dB',tip:'Level of the '+b[1].toLowerCase()+' band after the drive.'}]);
+ ps.push(['out','Output',-24,12,0,{u:' dB',tip:'Output level.'}]);
+ fx('mbdist','Multiband Drive','Distort','Three bands, each with its own distortion curve, drive and level: keep the sub clean, crunch the mids and add air on top. Oversampled and anti-aliased.',ps,FxMbDist,1);}
+

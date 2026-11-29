@@ -117,7 +117,7 @@ public:
     {
         index = std::max(0, std::min(kNumTables - 1, index));
         sw = std::round(sw * 20) / 20; sk = std::round(sk * 20) / 20;
-        const long key = (long) index * 1000000 + (long) std::lround(sw * 20 + 20) * 1000 + (long) std::lround(sk * 20);
+        const int64_t key = (int64_t) index * 1000000 + (int64_t) std::lround(sw * 20 + 20) * 1000 + (int64_t) std::lround(sk * 20);
         std::lock_guard<std::mutex> lk(m);
         auto it = tabs.find(key);
         if (it != tabs.end()) { it->second.used = ++clock; return it->second.t.get(); }
@@ -126,6 +126,17 @@ public:
         auto t = buildTable(src + (size_t) index * kTableFrames * kTableLen, cat == "FM" || cat == "Bell", sw, sk);
         const Table* p = t.get(); tabs[key] = Entry{std::move(t), ++clock}; return p;
     }
+    // A table the user made in the Wave Lab (32 frames of 2048 samples). version changes with every edit, so an edited table is built again.
+    const Table* getUser(int osc, int version, const int16_t* data, double sw = 0, double sk = 0) // message thread only (may build)
+    {
+        sw = std::round(sw * 20) / 20; sk = std::round(sk * 20) / 20;
+        const int64_t key = (int64_t) (1000 + osc * 100000 + (version % 100000)) * 1000000 + (int64_t) std::lround(sw * 20 + 20) * 1000 + (int64_t) std::lround(sk * 20);
+        std::lock_guard<std::mutex> lk(m);
+        auto it = tabs.find(key);
+        if (it != tabs.end()) { it->second.used = ++clock; return it->second.t.get(); }
+        auto t = buildTable(data, true, sw, sk); const Table* p = t.get(); tabs[key] = Entry{std::move(t), ++clock}; return p;
+    }
+    const int16_t* source(int index) const { return src ? src + (size_t) std::max(0, std::min(kNumTables - 1, index)) * kTableFrames * kTableLen : nullptr; }
     // message thread: keep at most maxKeep tables, never dropping one of the tables in inUse; free retired tables once blockCounter moved on
     void trim(const Table* const* inUse, int nInUse, size_t maxKeep, uint64_t blockCounter)
     {
@@ -145,7 +156,7 @@ private:
     const int16_t* src = nullptr;
     std::mutex m;
     struct Entry { std::unique_ptr<Table> t; uint64_t used = 0; };
-    std::map<long, Entry> tabs; uint64_t clock = 0; struct Dead { std::unique_ptr<Table> t; uint64_t at; std::chrono::steady_clock::time_point when; }; std::vector<Dead> grave;
+    std::map<int64_t, Entry> tabs; uint64_t clock = 0; struct Dead { std::unique_ptr<Table> t; uint64_t at; std::chrono::steady_clock::time_point when; }; std::vector<Dead> grave;
 };
 
 

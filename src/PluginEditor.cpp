@@ -1,16 +1,19 @@
 #include "PluginEditor.h"
 #include <juce_dsp/juce_dsp.h>
+#include <set>
+#include <cstring>
 using namespace whisker; using namespace wwui; using namespace wwl;
 namespace { constexpr int kCheek = 36; constexpr float kPageX = 10.f, kPageY = 96.f, kPageW = kW - 20.f, kPageH = 646.f;
 juce::Rectangle<float> rc(float x, float y, float w, float h) { return { x, y, w, h }; } }
 using Ed = WhiskerwaveEditor;
+#include "EditorShape.inc"
 
 // ================================================================= one control of the mockup
 struct Ed::Widget : public juce::Component, public juce::SettableTooltipClient
 {
     Ed& ed; const Ctl* c = nullptr; char type; Bind b; double last = -1.0e30, startN = 0; int lastAux = -1; juce::String lastText; bool over = false;
-    Widget(Ed& e, const Ctl* ctl) : ed(e), c(ctl), type(ctl->type) { setBounds(juce::Rectangle<float>(c->x, c->y, c->w, c->h).getSmallestIntegerContainer()); rebind(); }
-    Widget(Ed& e, char t, Bind bb) : ed(e), type(t), b(std::move(bb)) { setTooltip(b.tip); }
+    Widget(Ed& e, const Ctl* ctl) : ed(e), c(ctl), type(ctl->type), se(e) { setBounds(juce::Rectangle<float>(c->x, c->y, c->w, c->h).getSmallestIntegerContainer()); rebind(); }
+    Widget(Ed& e, char t, Bind bb) : ed(e), type(t), b(std::move(bb)), se(e) { setTooltip(b.tip); }
     float ox() const { return c ? c->x - (float) getX() : 0.f; } float oy() const { return c ? c->y - (float) getY() : 0.f; }
     juce::Rectangle<float> area() const { return c ? rc(ox(), oy(), c->w, c->h) : getLocalBounds().toFloat(); }
     void rebind()
@@ -26,7 +29,9 @@ struct Ed::Widget : public juce::Component, public juce::SettableTooltipClient
         if (type == 'h') { const int n = ed.useCount(c->key); if (n != lastAux) { lastAux = n; repaint(); } return; }
         if (type == 'M' || type == 'X' || type == 'V') { double sg = ed.padSel + (ed.matrixList ? 10 : 0); for (auto& s2 : ed.proc.slots) sg += s2.a * 3.1 + s2.s.hashCode() % 97 + s2.d.hashCode() % 89 + (s2.b ? .5 : 0); sg += (double) ed.proc.slots.size() * 1000; if (sg != last) { last = sg; repaint(); } return; }
         if (type == 'n') { if (lastText != ed.proc.patchName) { lastText = ed.proc.patchName; repaint(); } return; }
-        if (type == 'T') { const int t = tabIdx(); if (t != lastAux) { lastAux = t; repaint(); } return; }
+        if (type == 'T') { const int t = tabIdx() + 100 * ed.proc.userTabVer[ed.oscOf(c->grp)]; if (t != lastAux) { lastAux = t; repaint(); } return; }
+        if (type == 'd') { const int t = ed.proc.demoSel.load(); if (t != lastAux) { lastAux = t; repaint(); } return; }
+        if (type == 'a') { int s2 = 0; switch (c->a) { case 20: s2 = ed.proc.isFav(ed.proc.patchName) ? 1 : 0; break; case 21: s2 = ed.proc.histPos > 0; break; case 22: s2 = ed.proc.histPos + 1 < (int) ed.proc.hist.size(); break; case 27: s2 = ed.proc.demoOn.load(); break; case 28: s2 = ed.proc.muted[juce::jlimit(0, 6, c->b)].load(); break; case 29: s2 = ed.proc.solo[juce::jlimit(0, 3, c->b)].load(); break; default: return; } if (s2 != lastAux) { lastAux = s2; repaint(); } return; }
         if (type == 'q' || type == 'L') { repaint(); return; }
         if (b.valid()) { const double v = b.get(); if (v != last) { last = v; repaint(); } }
     }
@@ -39,9 +44,9 @@ struct Ed::Widget : public juce::Component, public juce::SettableTooltipClient
     void padDrag(const juce::MouseEvent& e);
     void mouseDown(const juce::MouseEvent& e) override;
     void mouseDrag(const juce::MouseEvent& e) override;
-    void mouseUp(const juce::MouseEvent& e) override { if (type == 'h') { if (ed.dragSrc.isNotEmpty()) ed.dragEnd(e.getEventRelativeTo(getParentComponent()).position); return; }
+    void mouseUp(const juce::MouseEvent& e) override { if (type == 'c') { se.up(); return; } if (type == 'h') { if (ed.dragSrc.isNotEmpty()) ed.dragEnd(e.getEventRelativeTo(getParentComponent()).position); return; }
         if ((type == 'k' || type == 'f') && b.valid() && dragging) { b.end(); dragging = false; } if (type == 'w' && c && c->a == 0) { wheelV = 0; ed.proc.midiFromUi(juce::MidiMessage::pitchWheel(1, 8192)); repaint(); } }
-    void mouseDoubleClick(const juce::MouseEvent&) override { if ((type == 'k' || type == 'f') && b.valid()) { b.begin(); b.set(b.def); b.end(); } }
+    void mouseDoubleClick(const juce::MouseEvent& e) override { if (drawMode()) { se.key = drawKey(); se.dbl(e, area()); repaint(); return; } if ((type == 'k' || type == 'f') && b.valid()) { b.begin(); b.set(b.def); b.end(); } }
     void mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails& w) override {
         if (type == 'M' && hotR >= 0 && hotC >= 0) { bool any = false; for (auto& s2 : ed.proc.slots) if (Ed::rowOf(s2.d) == hotR && s2.s == srcId(hotC)) { s2.a = juce::jlimit(-1.0, 1.0, s2.a + (w.deltaY > 0 ? .05 : -.05)); any = true; } if (any) { ed.proc.commitSlots(); repaint(); } return; }
         if ((type == 'k' || type == 'f') && b.valid()) { b.begin(); b.set(b.fromN(b.toN(b.get()) + w.deltaY * .15)); b.end(); } }
@@ -50,10 +55,13 @@ struct Ed::Widget : public juce::Component, public juce::SettableTooltipClient
         juce::PopupMenu m; for (int i = 0; i < items.size(); ++i) m.addItem(i + 1, items[i], true, i == current);
         m.setLookAndFeel(&getLookAndFeel()); m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this), [fn](int r) { if (r > 0) fn(r - 1); });
     }
-    void mouseMove(const juce::MouseEvent& e) override { if (type == 'M') { const int cc2 = (int) ((e.position.x - ox()) / c->lfs), rr2 = (int) ((e.position.y - oy()) / c->vfs); if (cc2 != hotC || rr2 != hotR) { hotC = cc2; hotR = rr2; repaint(); } } }
+    void mouseMove(const juce::MouseEvent& e) override { if (drawMode()) { se.key = drawKey(); if (se.move(e.position, area())) repaint(); return; } if (type == 'M') { const int cc2 = (int) ((e.position.x - ox()) / c->lfs), rr2 = (int) ((e.position.y - oy()) / c->vfs); if (cc2 != hotC || rr2 != hotR) { hotC = cc2; hotR = rr2; repaint(); } } }
     void mouseExit(const juce::MouseEvent&) override { if (type == 'M') { hotC = hotR = -1; repaint(); } }
     void gridClick();
-    bool dragging = false; double wheelV = 0; int seqStart = 0, hotR = -1, hotC = -1;
+    bool dragging = false; double wheelV = 0; int seqStart = 0, hotR = -1, hotC = -1; ShapeEdit se;
+    bool drawMode() const { return type == 'c' && c != nullptr && c->a == 5 && ed.envMode() == 1; }
+    juce::String drawKeyOf() const { return "e" + juce::String(ed.envSel - 1); }
+    juce::String drawKey() const { return "e" + juce::String(ed.envSel - 1); }
 };
 
 void Ed::Widget::paint(juce::Graphics& g)
@@ -76,11 +84,11 @@ void Ed::Widget::paint(juce::Graphics& g)
             paintText(g, b.text(v).removeCharacters(" "), rc(-10, vy - 1, (float) getWidth() + 20, vfs + 3), cGold.withMultipliedAlpha(al), font(vfs, 400, true, .2f));
             break;
         }
-        case 's': case 'T':
+        case 's': case 'T': case 'd':
         {
             paintBox(g, r, cBtn.withMultipliedAlpha(al), cLine.withMultipliedAlpha(al));
-            juce::String t = type == 'T' ? juce::String(kTableNames[juce::jlimit(0, kNumTables - 1, tabIdx())]) : (b.valid() ? b.text(b.get()) : juce::String());
-            if (type == 's' && b.key.endsWith(".ms")) t = "from " + t;
+            juce::String t = type == 'T' ? ed.proc.tableName(ed.oscOf(c->grp)) : type == 'd' ? (ed.proc.demos.empty() ? juce::String("No demo") : ed.proc.demos[(size_t) juce::jlimit(0, (int) ed.proc.demos.size() - 1, ed.proc.demoSel.load())].name) : (b.valid() ? b.text(b.get()) : juce::String());
+            if (type == 's' && b.key.endsWith(".ms")) t = "by " + t;
             paintText(g, t, r.withTrimmedLeft(8).withTrimmedRight(18), cText.withMultipliedAlpha(al), font(12), juce::Justification::centredLeft);
             juce::Path ch; const float ax = r.getRight() - 12, ay = r.getCentreY() - 2; ch.startNewSubPath(ax - 4, ay); ch.lineTo(ax, ay + 4); ch.lineTo(ax + 4, ay); g.setColour(cText.withMultipliedAlpha(al)); g.strokePath(ch, juce::PathStrokeType(1.8f));
             break;
@@ -96,7 +104,18 @@ void Ed::Widget::paint(juce::Graphics& g)
         case 't': { const bool on = b.valid() && b.get() >= .5; paintBox(g, r, on ? cSelBg : cBtn, on ? cLilac : cLine); paintText(g, c ? juce::String::fromUTF8(c->label) : b.label, r, on ? cMist : cText, font(on ? 11.f : 12.f)); break; }
         case 'l': { const bool on = b.valid() && b.get() >= .5; juce::ColourGradient gr(on ? juce::Colour(0xffb8ffc9) : juce::Colour(0xffffb8b8), r.getX() + r.getWidth() * .35f, r.getY() + r.getHeight() * .35f, on ? juce::Colour(0xff2fe07a) : juce::Colour(0xffd92c2c), r.getRight(), r.getBottom(), true);
             if (on) { g.setColour(juce::Colour(0x553be07a)); g.fillEllipse(r.expanded(3)); } g.setGradientFill(gr); g.fillEllipse(r); break; }
-        case 'a': { const bool save = juce::String(c->label) == "Save"; paintBox(g, r, save ? cSelBg : cBtn, save ? cLilac : cLine); paintText(g, juce::String::fromUTF8(c->label), r, save ? cMist : cText, font(12)); break; }
+        case 'a':
+        {
+            const int id = c->a; juce::String t = juce::String::fromUTF8(c->label); bool lit = t == "Save"; float a2 = 1.f; auto& P = ed.proc;
+            if (id == 27) { lit = P.demoOn.load(); t = lit ? "Stop demo" : "Play demo"; } else if (id == 28) lit = P.muted[juce::jlimit(0, 6, c->b)].load(); else if (id == 29) lit = P.solo[juce::jlimit(0, 3, c->b)].load();
+            else if (id == 21) a2 = P.histPos > 0 ? 1.f : .35f; else if (id == 22) a2 = P.histPos + 1 < (int) P.hist.size() ? 1.f : .35f;
+            paintBox(g, r, lit ? (id == 28 ? cPink.withAlpha(.35f) : id == 29 ? cGold.withAlpha(.3f) : cSelBg) : cBtn, lit ? (id == 28 ? cPink : id == 29 ? cGold : cLilac) : cLine);
+            const float cx = r.getCentreX(), cy = r.getCentreY();
+            if (id == 20) { const float q = 6.5f; juce::Path h; h.startNewSubPath(cx, cy + q * .95f); h.cubicTo(cx - q * 1.7f, cy - q * .1f, cx - q * .8f, cy - q * 1.3f, cx, cy - q * .4f); h.cubicTo(cx + q * .8f, cy - q * 1.3f, cx + q * 1.7f, cy - q * .1f, cx, cy + q * .95f); h.closeSubPath(); if (P.isFav(P.patchName)) { g.setColour(cPink); g.fillPath(h); } else { g.setColour(cText); g.strokePath(h, juce::PathStrokeType(1.4f)); } }
+            else if (id == 21 || id == 22) { const float m = id == 21 ? 1.f : -1.f; juce::Path p; p.startNewSubPath(cx + m * 6, cy + 5); p.quadraticTo(cx + m * 6, cy - 3, cx - m * 3, cy - 3); g.setColour(cText.withAlpha(a2)); g.strokePath(p, juce::PathStrokeType(1.7f)); juce::Path hd; hd.addTriangle(cx - m * 7.5f, cy - 3, cx - m * 3, cy - 7, cx - m * 3, cy + 1); g.fillPath(hd); }
+            else paintText(g, t, r, lit ? cMist : cText, font(r.getHeight() < 19 ? 11.f : 12.f));
+            break;
+        }
         case 'b': { const bool on = ed.page == c->a; g.setColour(on ? cBtn : cPanel); g.fillRoundedRectangle(r, 6.f); g.setColour(on ? cLilac : cLine); g.drawRoundedRectangle(r.reduced(.5f), 6.f, 1.f);
             static const char* names[8] = {"SOUND", "FILTER", "MOD + MATRIX", "FX", "MIXER", "ARP", "WAVE LAB", "PRESETS"}; paintText(g, names[c->a], r, on ? cAcc : cDim, font(14, 700, false, 1.2f)); break; }
         case 'n': { paintBox(g, r, cDisp, cLine); paintText(g, ed.proc.patchName, r.reduced(6, 0), cGold, font(14, 400, false, .2f)); break; }
@@ -180,7 +199,7 @@ void Ed::Widget::paintDisplay(juce::Graphics& g, juce::Rectangle<float> r)
     }
     else if (kind == 4) // wavetable: every frame stacked towards the back, the playing frame lit (same geometry as the mockup)
     {
-        const int o = ed.oscOf(c->grp); const auto& I = idx(); const int ti = juce::jlimit(0, kNumTables - 1, P.tableOf(o)); const Table* t = P.tables.get(ti, P.paramValue(I.osc[o].sw), P.paramValue(I.osc[o].sk));
+        const int o = ed.oscOf(c->grp); const auto& I = idx(); const Table* t = P.tablePtr(o); if (t == nullptr) t = P.tables.get(juce::jlimit(0, kNumTables - 1, P.tableOf(o)), P.paramValue(I.osc[o].sw), P.paramValue(I.osc[o].sk));
         const float W = r.getWidth(), H = r.getHeight(), A = H * .2f, base = H - 6 - A - 3, rise = H - 12 - 2 * A - 8, w = W * .78f, sx = W * .18f; const int nf = kTableFrames;
         const float fp = P.paramValue(I.osc[o].pos) * (nf - 1); const int f0 = juce::jlimit(0, nf - 1, (int) fp), f1 = juce::jmin(nf - 1, f0 + 1); const float fx = fp - f0;
         const float lv = P.voicesOn.load() > 0 ? juce::jlimit(0.f, 1.f, P.outL.load() * 2.f) : 0.f;
@@ -196,7 +215,24 @@ void Ed::Widget::paintDisplay(juce::Graphics& g, juce::Rectangle<float> r)
             juce::Path p; for (int i = 0; i <= 128; ++i) { const int q = (i * 2047) / 128; const float x = oxx + i / 128.f * w, y = oyy - (a[q] * (1 - fx) + b2[q] * fx) * A; if (i) p.lineTo(x, y); else p.startNewSubPath(x, y); }
             g.setColour(cAcc.withAlpha(.16f + .2f * lv)); g.strokePath(p, juce::PathStrokeType(6.f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded)); g.setColour(cAcc); g.strokePath(p, juce::PathStrokeType(1.8f));
         }
-        g.setFont(font(9, 400, true)); g.setColour(cDim); g.drawText(kTableNames[ti], r.withTrimmedLeft(5).withHeight(14), juce::Justification::centredLeft, false); g.drawText("frame " + juce::String(fp + 1, 1) + "/" + juce::String(nf), r.withTrimmedRight(6).withHeight(14), juce::Justification::centredRight, false);
+        g.setFont(font(9, 400, true)); g.setColour(cDim); g.drawText(P.tableName(o), r.withTrimmedLeft(5).withHeight(14), juce::Justification::centredLeft, false); g.drawText("frame " + juce::String(fp + 1, 1) + "/" + juce::String(nf), r.withTrimmedRight(6).withHeight(14), juce::Justification::centredRight, false);
+    }
+    else if (kind == 5 && ed.envMode() == 1) { se.key = drawKey(); se.paint(g, r, false); } // a drawn shape: edit it right here
+    else if (kind == 5 && ed.envMode() >= 2) // LFO or random source: what one stretch of it looks like
+    {
+        static const int RS[9] = {5, 6, 8, 9, 10, 11, 12, 13, 14}; const juce::String e = "e" + juce::String(ed.envSel) + "."; const bool rnd = ed.envMode() == 3; const int sh = rnd ? RS[juce::jlimit(0, 8, (int) pvk(e + "rsh"))] : (int) pvk(e + "lsh"); const double ph0 = pvk(e + "lph");
+        const auto& cu = P.custom[juce::jlimit(0, 19, 3 + ed.envSel)]; double rv[65]; { juce::int64 sd = 4711 + sh * 131; for (auto& v : rv) { sd = (sd * 16807) % 2147483647; v = (double) sd / 2147483647.0 * 2 - 1; } }
+        auto val = [&](double x) -> double { const double p = std::fmod(x * 2 + ph0, 1.0); switch (sh) {
+            case 0: return std::sin(kTau * p); case 1: return 1 - 4 * std::abs(p - .5); case 2: return 2 * p - 1; case 3: return 1 - 2 * p; case 4: return p < .5 ? 1.0 : -1.0;
+            case 5: return rv[(int) (x * 8)]; case 6: { const double q = x * 8; const int i = (int) q; const double t = (1 - std::cos((q - i) * kPi)) / 2; return rv[i] * (1 - t) + rv[i + 1] * t; }
+            case 7: return cu.empty() ? 0.0 : (double) cu[(size_t) juce::jmin((int) cu.size() - 1, (int) (p * cu.size()))];
+            case 8: return rv[(int) (x * 8) % 4]; case 9: return rv[(int) (x * 16) % 8]; case 10: { const double q = x * 8; const int i = (int) q; return rv[i] + (rv[i + 1] - rv[i]) * (q - i); }
+            case 11: { double a = 0; const int n = (int) (x * 32); for (int i = 0; i <= n; ++i) a = juce::jlimit(-1.0, 1.0, a + rv[i] * .35); return a; } case 12: return rv[(int) (x * 64)]; case 13: return rv[(int) (x * 8)] > 0 ? 1.0 : -1.0;
+            default: { const double q = x * 8; const int i = (int) q; return rv[i] * (2 * (q - i) - 1); } } };
+        g.setColour(cGrid); g.fillRect(r.getX(), r.getCentreY(), r.getWidth(), 1.f); for (int i = 1; i < 4; ++i) g.fillRect(r.getX() + r.getWidth() * i / 4, r.getY(), 1.f, r.getHeight());
+        juce::Path p; const int n = juce::jmax(2, (int) r.getWidth() - 4); for (int i = 0; i < n; ++i) { const double x = (double) i / n; const float X = r.getX() + 2 + i, Y = r.getCentreY() - (float) juce::jlimit(-1.0, 1.0, val(std::min(x, .9999))) * (r.getHeight() / 2 - 5); if (i) p.lineTo(X, Y); else p.startNewSubPath(X, Y); }
+        g.setColour((rnd ? cPink : juce::Colour(0xff6CC9F5)).withAlpha(.9f)); g.strokePath(p, juce::PathStrokeType(1.8f));
+        if (!rnd && sh == 7) paintText(g, "Custom shape: click to edit", r.reduced(6, 2).withHeight(12), cDim, font(9, 400, true), juce::Justification::centredRight);
     }
     else if (kind == 5 || kind == 10) // envelope shape, traced with the real envelope code (kind 10: the envelope a filter follows)
     {
@@ -255,8 +291,8 @@ void Ed::Widget::paintDisplay(juce::Graphics& g, juce::Rectangle<float> r)
 double Ed::Widget::dispSig() const
 {
     auto& P = ed.proc; double sg = c->a * 1000.0 + ed.envSel * 7 + ed.oscSel[0] + ed.oscSel[1] * 2 + ed.oscSel[2] * 4;
-    if (c->a == 4) { const int o = ed.oscOf(c->grp); const auto& I = idx(); sg += P.tableOf(o) * 13 + P.paramValue(I.osc[o].pos) * 311 + P.paramValue(I.osc[o].sw) * 17 + P.paramValue(I.osc[o].sk) * 19 + P.paramValue(I.osc[o].on) + (P.voicesOn.load() > 0 ? std::round(P.outL.load() * 40) : 0); }
-    else if (c->a == 5 || c->a == 10) { const int en = c->a == 5 ? ed.envSel : (int) pvk("f" + juce::String(c->b) + ".es"); sg += en * 3; if (en >= 1) { const juce::String e = "e" + juce::String(en) + "."; for (auto k : { "a", "h", "d", "s", "r", "ca", "c" }) sg = sg * 1.0001 + pvk(e + k); } }
+    if (c->a == 4) { const int o = ed.oscOf(c->grp); const auto& I = idx(); sg += P.tableOf(o) * 13 + P.userTabVer[o] * 7.5 + P.paramValue(I.osc[o].pos) * 311 + P.paramValue(I.osc[o].sw) * 17 + P.paramValue(I.osc[o].sk) * 19 + P.paramValue(I.osc[o].on) + (P.voicesOn.load() > 0 ? std::round(P.outL.load() * 40) : 0); }
+    else if (c->a == 5 || c->a == 10) { const int en = c->a == 5 ? ed.envSel : (int) pvk("f" + juce::String(c->b) + ".es"); sg += en * 3; if (c->a == 5) { const juce::String e = "e" + juce::String(en) + "."; sg += ed.envMode() * 31 + ed.shapeVer * 17 + pvk(e + "lsh") * 5 + pvk(e + "rsh") * 3 + pvk(e + "lph"); } if (en >= 1) { const juce::String e = "e" + juce::String(en) + "."; for (auto k : { "a", "h", "d", "s", "r", "ca", "c" }) sg = sg * 1.0001 + pvk(e + k); } }
     else { for (auto k : { "f1.type", "f1.cut", "f1.res", "f1.sh", "f2.type", "f2.cut", "f2.res", "f2.sh", "frt" }) sg = sg * 1.0001 + pvk(k); sg += ed.padSel; }
     return sg;
 }
@@ -290,18 +326,21 @@ void Ed::Widget::mouseDown(const juce::MouseEvent& e)
                 return;
             }
             b.begin(); dragging = true; startN = type == 'f' ? 0 : b.toN(b.get()); if (type == 'f') mouseDrag(e); break;
-        case 's': if (b.valid()) { juce::Component::SafePointer<Widget> self(this); menuFor(b.items, (int) std::lround(b.get()), [self](int i) { if (self != nullptr) { self->b.begin(); self->b.set(i); self->b.end(); } }); } break;
-        case 'T': { juce::Component::SafePointer<Widget> self(this); juce::StringArray n; for (int i = 0; i < kNumTables; ++i) n.add(kTableNames[i]); menuFor(n, tabIdx(), [self](int i) { if (self != nullptr) if (auto* p = self->ed.proc.apvts.getParameter(juce::String("abcdef").substring(self->ed.oscOf(self->c->grp), self->ed.oscOf(self->c->grp) + 1) + "_tab")) p->setValueNotifyingHost(p->convertTo0to1((float) i)); }); break; }
+        case 's': if (b.valid()) { juce::Component::SafePointer<Widget> self(this); menuFor(b.items, (int) std::lround(b.get()), [self](int i) { if (self == nullptr) return; self->b.begin(); self->b.set(i); self->b.end(); const auto k = self->b.key;
+                if (i == 7 && k.endsWith(".lsh")) self->ed.showShapeEditor("l" + juce::String(3 + k.substring(1).getIntValue())); else if (i == 7 && k.startsWithChar('l') && k.endsWith(".shape")) self->ed.showShapeEditor("l" + juce::String(k.substring(1).getIntValue() - 1)); }); } break;
+        case 'd': { juce::Component::SafePointer<Widget> self(this); juce::StringArray n; for (auto& d : ed.proc.demos) n.add(d.name); menuFor(n, ed.proc.demoSel.load(), [self](int i) { if (self != nullptr) { self->ed.proc.demoSel.store(i); self->repaint(); } }); break; }
+        case 'T': { juce::Component::SafePointer<Widget> self(this); juce::StringArray n; for (int i = 0; i < kNumTables; ++i) n.add(kTableNames[i]); menuFor(n, ed.proc.userTab[ed.oscOf(c->grp)].empty() ? tabIdx() : -1, [self](int i) { if (self == nullptr) return; self->ed.proc.clearUserTable(self->ed.oscOf(self->c->grp)); if (auto* p = self->ed.proc.apvts.getParameter(juce::String("abcdef").substring(self->ed.oscOf(self->c->grp), self->ed.oscOf(self->c->grp) + 1) + "_tab")) p->setValueNotifyingHost(p->convertTo0to1((float) i)); }); break; }
         case 'h': ed.dragMove(c->key, e.getEventRelativeTo(getParentComponent()).position); break;
         case 'M': gridClick(); break;
         case 'D': { auto fxIds = std::make_shared<juce::StringArray>(); auto m = ed.destMenu(*fxIds); juce::Component::SafePointer<Widget> self(this); m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this), [self, fxIds](int r2) { if (self == nullptr || r2 <= 0) return; const juce::String src = "e" + juce::String(self->ed.envSel); if (r2 >= 50000) self->ed.addRoute(src, (*fxIds)[r2 - 50000]); else if (r2 >= 10000) self->ed.addRoute(src, kParams[r2 - 10000].key); }); break; }
-        case 'c': if (c->a == 9 || c->a == 6) padDrag(e); break;
+        case 'c': if (c->a == 9 || c->a == 6) padDrag(e); else if (drawMode()) { se.key = drawKey(); se.down(e, area(), this); repaint(); } else if (c->a == 5 && ed.envMode() == 2 && (int) pvk("e" + juce::String(ed.envSel) + ".lsh") == 7) ed.showShapeEditor("l" + juce::String(3 + ed.envSel)); break;
         case 'g': case 'G': case 'N': case 'L': case 'X': case 'V':
             for (int i = c->a; i < c->b; ++i) if (rc(kCells[i].x - (float) getX(), kCells[i].y - (float) getY(), kCells[i].w, kCells[i].h).contains(e.position))
             { const int k = i - c->a; if (type == 'g' && b.valid()) { b.begin(); b.set(k); b.end(); } else if (type == 'G') { ed.oscSel[c->grp - 1] = k; ed.rebindAll(); } else if (type == 'N') { ed.envSel = k + 1; ed.rebindAll(); } else if (type == 'L') { ed.proc.seq.len = (k + 1) * 4; ed.proc.commitShapes(); } else if (type == 'X') { ed.padSel = k; repaint(); } else if (type == 'V') { ed.matrixList = k == 1; ed.setPage(ed.page); } }
             break;
         case 't': case 'l': if (b.valid()) { b.begin(); b.set(b.get() >= .5 ? 0 : 1); b.end(); } break;
-        case 'a': ed.action(c->a, c->grp); break;
+        case 'a': if (c->a == 23) ed.historyMenu(this); else if (c->a == 26) ed.settingsMenu(this); else if (c->a == 30) ed.shapesMenu(this, drawKeyOf());
+            else if (c->a == 28) { auto& m = ed.proc.muted[juce::jlimit(0, 6, c->b)]; m.store(!m.load()); repaint(); } else if (c->a == 29) { auto& m = ed.proc.solo[juce::jlimit(0, 3, c->b)]; m.store(!m.load()); repaint(); } else ed.action(c->a, c->grp); break;
         case 'b': ed.setPage(c->a); break;
         case 'n': ed.showPresetMenu(this); break;
         case 'q': { auto& sq = ed.proc.seq; const int i = c->b; if (c->a == 0) sq.on[i] = sq.on[i] >= .5 ? 0 : 1; else if (c->a == 3) sq.rat[i] = sq.rat[i] >= 4 ? 1 : sq.rat[i] + 1; else mouseDrag(e); ed.proc.commitShapes(); repaint(); break; }
@@ -313,7 +352,7 @@ void Ed::Widget::mouseDrag(const juce::MouseEvent& e)
 {
     const auto r = area();
     if (type == 'h') { ed.dragMove(c->key, e.getEventRelativeTo(getParentComponent()).position); return; }
-    if (type == 'c') { if (c->a == 9 || c->a == 6) padDrag(e); return; }
+    if (type == 'c') { if (c->a == 9 || c->a == 6) padDrag(e); else if (drawMode()) { se.key = drawKey(); se.dragTo(e, area()); repaint(); } return; }
     if (type == 'k' && dragging) b.set(b.fromN(startN - e.getDistanceFromDragStartY() / (e.mods.isShiftDown() ? 900.0 : 170.0)));
     else if (type == 'f' && dragging) b.set(6.0 - juce::jlimit(0.0, 1.0, (double) ((e.position.y - r.getY()) / r.getHeight())) * 66.0);
     else if (type == 'q' && (c->a == 1 || c->a == 2)) { auto& sq = ed.proc.seq; const double q = juce::jlimit(0.0, 1.0, 1.0 - (double) ((e.position.y - r.getY()) / r.getHeight())); if (c->a == 1) sq.vel[c->b] = q; else sq.semi[c->b] = std::round((q * 2 - 1) * 24); ed.proc.commitShapes(); repaint(); }
@@ -343,87 +382,7 @@ struct Ed::Keyboard : public juce::Component
 };
 
 // ================================================================= FX page: chains per track, each effect as often as you like
-struct Ed::FxPage : public juce::Component
-{
-    Ed& ed; int bus = 6; std::vector<std::pair<std::string, int>> path; std::string sel; juce::OwnedArray<Widget> ctl; juce::String note;
-    explicit FxPage(Ed& e) : ed(e) { setBounds((int) kPageX, (int) kPageY, (int) kPageW, (int) kPageH); rebuild(); }
-    static std::vector<NodeP> listAt(const std::vector<NodeP>& root, const std::vector<std::pair<std::string, int>>& p, size_t d) { if (d == p.size()) return root; for (auto& n : root) if (n->id == p[d].first) return listAt(n->bands[p[d].second], p, d + 1); return {}; }
-    static std::vector<NodeP> withList(const std::vector<NodeP>& root, const std::vector<std::pair<std::string, int>>& p, size_t d, const std::vector<NodeP>& nl)
-    { if (d == p.size()) return nl; auto out = root; for (auto& n : out) if (n->id == p[d].first) { auto cp = std::make_shared<FxNode>(*n); cp->bands[p[d].second] = withList(n->bands[p[d].second], p, d + 1, nl); n = cp; } return out; }
-    std::vector<NodeP> list() const { return listAt(ed.proc.chains[bus], path, 0); }
-    void setList(const std::vector<NodeP>& l) { ed.proc.chains[bus] = withList(ed.proc.chains[bus], path, 0, l); ed.proc.commitChains(); rebuild(); }
-    NodeP selected() const { for (auto& n : list()) if (n->id == sel) return n; return {}; }
-    juce::Rectangle<float> busRect(int i) const { static const float w[7] = {44, 40, 40, 44, 44, 44, 78}; float x = 110; for (int k = 0; k < i; ++k) x += w[k] + 2; return rc(x, 12, w[i], 22); }
-    static int busOf(int i) { static const int m[7] = {6, 4, 5, 0, 1, 2, 3}; return m[i]; }
-    juce::Rectangle<float> rowRect(int i) const { return rc(20, 96 + i * 34.f, 200, 28); }
-    juce::Rectangle<float> addRect() const { return rc(20, 96 + (float) list().size() * 34.f + 2, 200, 22); }
-    void rebuild()
-    {
-        ctl.clear(); const auto l = list(); if (!selected() && !l.empty()) sel = l.front()->id; const auto n = selected(); if (!n) { repaint(); return; }
-        const auto& sp = kFx[n->type]; float x = 260, y = 150; int col = 0;
-        for (int i = 0; i < sp.np; ++i)
-        {
-            auto b = bindFx(n, i); const bool isList = sp.ps[i].kind == PK::List, isTog = sp.ps[i].kind == PK::Int && sp.ps[i].mn == 0 && sp.ps[i].mx == 1;
-            auto* w = ctl.add(new Widget(ed, isList ? 's' : isTog ? 't' : 'k', b)); addAndMakeVisible(w);
-            if (isList) { w->setBounds((int) x, (int) y + 14, 118, 22); x += 128; } else if (isTog) { w->setBounds((int) x, (int) y + 14, 64, 20); x += 74; } else { w->setBounds((int) x, (int) y, 62, 70); x += 66; }
-            if (x > kPageW - 80) { x = 260; y += 84; ++col; }
-        }
-        repaint();
-    }
-    void paint(juce::Graphics& g) override
-    {
-        paintBox(g, rc(0, 4, kPageW, 38), cPanel, cLine, 7); paintText(g, "APPLY EFFECTS TO", rc(10, 12, 96, 22), cDim, font(10, 400, false, .8f), juce::Justification::centredLeft);
-        static const char* bn[7] = {"Main", "FX 1", "FX 2", "A + D", "B + E", "C + F", "Sub + Noise"};
-        for (int i = 0; i < 7; ++i) { const bool on = busOf(i) == bus; paintBox(g, busRect(i), on ? cSelBg : cBtn, on ? cLilac : cLine); paintText(g, bn[i], busRect(i), on ? cMist : cDim, font(11, 600)); }
-        paintBox(g, rc(0, 50, 232, kPageH - 54), cPanel, cLine, 7); paintText(g, "EFFECTS", rc(10, 58, 200, 16), cMist, font(13, 700, false, 1.f), juce::Justification::centredLeft);
-        juce::String where = path.empty() ? juce::String("Top to bottom. Any effect can be added many times.") : juce::String("Inside band ") + juce::String(path.back().second + 1) + " of a Band Split. Click here to go back.";
-        paintText(g, where, rc(10, 74, 212, 20), path.empty() ? cDim : cAcc, font(10), juce::Justification::centredLeft);
-        const auto l = list(); int i = 0;
-        for (auto& n : l) { const auto r = rowRect(i); const bool s = n->id == sel, on = n->st->on.load(); paintBox(g, r, s ? cSelBg : cBtn, s ? cAcc : cLine); g.setColour(on ? cAcc : cLine); g.fillEllipse(r.getX() + 8, r.getCentreY() - 4, 8, 8);
-            paintText(g, juce::String(i + 1) + ". " + kFx[n->type].name, r.withTrimmedLeft(22).withTrimmedRight(62), on ? cText : cDim, font(12, 600), juce::Justification::centredLeft);
-            static const char* bt[3] = {"^", "v", "x"}; for (int k = 0; k < 3; ++k) { const auto br = rc(r.getRight() - 60 + k * 19.f, r.getY() + 6, 16, 16); paintBox(g, br, cPanel, cLine, 3); paintText(g, bt[k], br, cDim, font(10, 400, true)); } ++i; }
-        paintBox(g, addRect(), cBtn, cLine); paintText(g, "+ Add effect", addRect(), cText, font(12));
-        paintBox(g, rc(240, 50, kPageW - 240, kPageH - 54), cPanel, cLine, 7); paintText(g, "MODULE", rc(250, 58, 200, 16), cMist, font(13, 700, false, 1.f), juce::Justification::centredLeft);
-        if (auto n = selected())
-        {
-            const auto& sp = kFx[n->type]; const bool on = n->st->on.load(); paintText(g, sp.name, rc(260, 84, 240, 22), cText, font(16, 700), juce::Justification::centredLeft); paintText(g, juce::String(sp.cat).toUpperCase(), rc(260, 106, 120, 14), cDim, font(9, 400, false, .8f), juce::Justification::centredLeft);
-            paintBox(g, rc(390, 86, 34, 20), on ? cSelBg : cBtn, on ? cLilac : cLine); paintText(g, on ? "On" : "Off", rc(390, 86, 34, 20), on ? cMist : cDim, font(11));
-            g.setColour(cDim); g.setFont(font(11)); g.drawFittedText(sp.tip, 440, 80, (int) kPageW - 460, 44, juce::Justification::centredLeft, 3);
-            for (auto* w : ctl) if (w->type != 'k') paintText(g, w->b.label.toUpperCase(), rc((float) w->getX(), (float) w->getY() - 13, 130, 11), cDim, font(9, 400, false, .4f), juce::Justification::centredLeft);
-            float y = 150 + 84.f * (float) ((ctl.size() + 14) / 15 + 1);
-            if (n->type == FX_tgate) { paintText(g, "STEPS", rc(260, y - 16, 80, 12), cDim, font(9, 400, false, .8f), juce::Justification::centredLeft); for (int k = 0; k < 16; ++k) { const auto r = rc(260 + k * 34.f, y, 30, 30); const bool s = n->st->pat[k].load() != 0; paintBox(g, r, s ? cAcc : cDisp, cLine, 3); } }
-            if (n->type == FX_split) { const int nb = n->st->nb.load(); paintText(g, "BANDS", rc(260, y - 16, 80, 12), cDim, font(9, 400, false, .8f), juce::Justification::centredLeft);
-                for (int k = 0; k < 3; ++k) { const auto r = rc(260 + k * 30.f, y, 28, 22); paintBox(g, r, nb == k + 2 ? cSelBg : cBtn, nb == k + 2 ? cLilac : cLine); paintText(g, juce::String(k + 2), r, nb == k + 2 ? cMist : cDim, font(11, 600)); }
-                for (int k = 0; k < nb; ++k) { const auto r = rc(370 + k * 150.f, y, 142, 22); paintBox(g, r, cBtn, cAcc); paintText(g, "Band " + juce::String(k + 1) + " effects (" + juce::String((int) n->bands[k].size()) + ")", r, cText, font(11)); const float lv = n->st->bandMeter[k].load(); g.setColour(meterColour(toDb(lv))); g.fillRect(r.getX(), r.getBottom() + 3, r.getWidth() * (float) juce::jlimit(0.0, 1.0, (toDb(lv) + 60) / 66), 3.f); } }
-        }
-        else paintText(g, "No effect here yet. Use + Add effect.", rc(260, 90, 400, 20), cDim, font(12), juce::Justification::centredLeft);
-    }
-    void addMenu()
-    {
-        juce::PopupMenu m; for (int cI = 0; cI < kNumFxCats; ++cI) { juce::PopupMenu sub; for (int t = 0; t < kNumFxTypes; ++t) if (juce::String(kFx[t].cat) == kFxCats[cI]) sub.addItem(t + 1, kFx[t].name); if (sub.getNumItems() > 0) m.addSubMenu(kFxCats[cI], sub); }
-        juce::Component::SafePointer<FxPage> self(this);
-        m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withTargetScreenArea(localAreaToGlobal(addRect().toNearestInt())), [self](int r) { if (self == nullptr || r <= 0) return; auto l = self->list(); if (auto n = self->ed.proc.makeNode(kFx[r - 1].type)) { l.push_back(n); self->sel = n->id; self->setList(l); } });
-    }
-    void mouseDown(const juce::MouseEvent& e) override
-    {
-        const auto p = e.position;
-        for (int i = 0; i < 7; ++i) if (busRect(i).contains(p)) { bus = busOf(i); path.clear(); sel.clear(); rebuild(); return; }
-        if (!path.empty() && rc(10, 74, 212, 20).contains(p)) { sel = path.back().first; path.pop_back(); rebuild(); return; }
-        auto l = list();
-        for (int i = 0; i < (int) l.size(); ++i) { const auto r = rowRect(i); if (!r.contains(p)) continue; const float bx = p.x - (r.getRight() - 60);
-            if (bx >= 0) { const int k = (int) (bx / 19); if (k == 0 && i > 0) std::swap(l[(size_t) i], l[(size_t) i - 1]); else if (k == 1 && i + 1 < (int) l.size()) std::swap(l[(size_t) i], l[(size_t) i + 1]); else if (k == 2) { l.erase(l.begin() + i); sel.clear(); } setList(l); return; }
-            if (p.x < r.getX() + 20) { l[(size_t) i]->st->on = !l[(size_t) i]->st->on.load(); repaint(); return; } sel = l[(size_t) i]->id; rebuild(); return; }
-        if (addRect().contains(p)) { addMenu(); return; }
-        if (auto n = selected())
-        {
-            if (rc(390, 86, 34, 20).contains(p)) { n->st->on = !n->st->on.load(); repaint(); return; }
-            const float y = 150 + 84.f * (float) ((ctl.size() + 14) / 15 + 1);
-            if (n->type == FX_tgate) for (int k = 0; k < 16; ++k) if (rc(260 + k * 34.f, y, 30, 30).contains(p)) { n->st->pat[k] = n->st->pat[k].load() ? 0 : 1; repaint(); return; }
-            if (n->type == FX_split) { for (int k = 0; k < 3; ++k) if (rc(260 + k * 30.f, y, 28, 22).contains(p)) { n->st->nb = k + 2; repaint(); return; } for (int k = 0; k < n->st->nb.load(); ++k) if (rc(370 + k * 150.f, y, 142, 22).contains(p)) { path.push_back({ n->id, k }); sel.clear(); rebuild(); return; } }
-        }
-    }
-    void tick() { for (auto* w : ctl) w->tick(); if (auto n = selected()) if (n->type == FX_split) repaint(); }
-};
+#include "EditorFx.inc"
 
 // ================================================================= modulation matrix as a list (the grid view of the mockup is not ported yet)
 struct Ed::MatrixPage : public juce::Component
@@ -498,39 +457,36 @@ struct Ed::PresetPage : public juce::Component
         const auto v = shown(); for (int i = 0; i < juce::jmin(kPer, (int) v.size()); ++i) if (cell(i).contains(p)) { ed.proc.setCurrentProgram(v[(size_t) i]); repaint(); return; }
     }
 };
-struct Ed::WavePage : public juce::Component
-{
-    explicit WavePage(Ed&) { setBounds((int) kPageX, (int) kPageY, (int) kPageW, (int) kPageH); }
-    void paint(juce::Graphics& g) override { paintBox(g, getLocalBounds().toFloat().withTrimmedTop(4), cPanel, cLine, 7); paintText(g, "WAVE LAB", rc(14, 12, 200, 16), cMist, font(13, 700, false, 1.f), juce::Justification::centredLeft);
-        g.setColour(cDim); g.setFont(font(13)); g.drawFittedText("The Wave Lab (draw and import your own wavetables) is not in the plugin yet. It is the next page to be ported from the mockup. The 41 factory wavetables are all here: pick them on the Sound page.", 14, 44, 620, 80, juce::Justification::topLeft, 4); }
-};
+#include "EditorWave.inc"
 
 // ================================================================= the stage: static look of the mockup plus the live controls
 struct Ed::Stage : public juce::Component
 {
-    Ed& ed; juce::OwnedArray<Widget> widgets; std::unique_ptr<juce::Drawable> logo; std::unique_ptr<Keyboard> kb; std::unique_ptr<FxPage> fx; std::unique_ptr<MatrixPage> matrix; std::unique_ptr<PresetPage> presets; std::unique_ptr<WavePage> wave;
+    Ed& ed; juce::OwnedArray<Widget> widgets; std::unique_ptr<juce::Drawable> logo; std::unique_ptr<Keyboard> kb; std::unique_ptr<FxPage> fx; std::unique_ptr<MatrixPage> matrix; std::unique_ptr<PresetPage> presets; std::unique_ptr<WavePage> wave; std::unique_ptr<Overlay> over;
     explicit Stage(Ed& e) : ed(e)
     {
         setBounds(0, 0, (int) kW, (int) kH); setOpaque(true); logo = juce::Drawable::createFromImageData(WhiskerBinary::logo_svg, (size_t) WhiskerBinary::logo_svgSize);
         for (int i = 0; i < kNumCtls; ++i) { auto* w = widgets.add(new Widget(ed, &kCtls[i])); addChildComponent(w); }
-        kb = std::make_unique<Keyboard>(ed); addAndMakeVisible(*kb); fx = std::make_unique<FxPage>(ed); addChildComponent(*fx); matrix = std::make_unique<MatrixPage>(ed); addChildComponent(*matrix); presets = std::make_unique<PresetPage>(ed); addChildComponent(*presets); wave = std::make_unique<WavePage>(ed); addChildComponent(*wave);
+        kb = std::make_unique<Keyboard>(ed); addAndMakeVisible(*kb); fx = std::make_unique<FxPage>(ed); addChildComponent(*fx); matrix = std::make_unique<MatrixPage>(ed); addChildComponent(*matrix); presets = std::make_unique<PresetPage>(ed); addChildComponent(*presets); wave = std::make_unique<WavePage>(ed); addChildComponent(*wave); over = std::make_unique<Overlay>(ed); addChildComponent(*over);
         showPage();
     }
-    void showPage() { for (auto* w : widgets) w->setVisible(w->c->page < 0 || w->c->page == ed.page); fx->setVisible(ed.page == 3); matrix->setVisible(ed.page == 2 && ed.matrixList); matrix->toFront(false); presets->setVisible(ed.page == 7); wave->setVisible(ed.page == 6); if (ed.page == 3) fx->rebuild(); if (ed.page == 7) presets->refreshUser(); repaint(); }
+    void syncVars() { for (auto* w : widgets) w->setVisible((w->c->page < 0 || w->c->page == ed.page) && ed.varOn(w->c->var, w->c->grp)); repaint(); }
+    void showPage() { for (auto* w : widgets) w->setVisible((w->c->page < 0 || w->c->page == ed.page) && ed.varOn(w->c->var, w->c->grp)); fx->setVisible(ed.page == 3); matrix->setVisible(ed.page == 2 && ed.matrixList); matrix->toFront(false); presets->setVisible(ed.page == 7); wave->setVisible(ed.page == 6); if (ed.page == 3) fx->rebuild(); if (ed.page == 7) presets->refreshUser(); repaint(); }
     bool dimmed(int grp) const { return grp >= 1 && grp <= 3 && ed.proc.paramValue(pidx(std::string(1, "abcdef"[ed.oscOf(grp)]) + ".on")) < .5f; }
     void paint(juce::Graphics& g) override
     {
-        g.fillAll(cBg);
-        for (int i = 0; i < kNumBoxes; ++i) { const auto& b = kBoxes[i]; if (b.page >= 0 && b.page != ed.page) continue; const float a = b.op * (dimmed(b.grp) ? .45f : 1.f); paintBox(g, rc(b.x, b.y, b.w, b.h), juce::Colour(b.bg).withMultipliedAlpha(a), juce::Colour(b.bc).withMultipliedAlpha(a), b.rad, b.bw); }
+        g.fillAll(cBg); const auto& th = Theme::get();
+        for (int i = 0; i < kNumBoxes; ++i) { const auto& b = kBoxes[i]; if ((b.page >= 0 && b.page != ed.page) || !ed.varOn(b.var, b.grp)) continue; const float a = b.op * (dimmed(b.grp) ? .45f : 1.f); paintBox(g, rc(b.x, b.y, b.w, b.h), juce::Colour(th.themed(b.bg)).withMultipliedAlpha(a), juce::Colour(th.themed(b.bc)).withMultipliedAlpha(a), b.rad, b.bw); }
         if (logo != nullptr) logo->drawWithin(g, rc(12, 5, 48, 44), juce::RectanglePlacement::centred, 1.f); else catui::drawCatHead(g, rc(14, 6, 46, 46), cPink);
         for (int i = 0; i < kNumTexts; ++i)
         {
-            const auto& t = kTexts[i]; if (t.page >= 0 && t.page != ed.page) continue; juce::String s = juce::String::fromUTF8(t.s);
+            const auto& t = kTexts[i]; if ((t.page >= 0 && t.page != ed.page) || !ed.varOn(t.var, t.grp)) continue; juce::String s = juce::String::fromUTF8(t.s);
+            if (t.dyn == 7) { g.setColour(juce::Colour(th.themed(t.col))); g.setFont(font(t.fs, t.fw, t.mono != 0, t.ls)); g.drawText(juce::String(juce::roundToInt(ed.getHeight() / kH * 100)) + "%  " + juce::String(ed.getWidth()) + " x " + juce::String(ed.getHeight()), juce::Rectangle<float>(t.x - 60, t.y - 2, t.w + 60, t.h + 4), juce::Justification::centredRight, false); continue; }
             if (t.dyn == 4) s = juce::String((int) ed.proc.slots.size()) + " / 64"; else if (t.dyn == 5 || t.dyn == 6) s = kFilterTips[juce::jlimit(0, kNumFilterTypes - 1, (int) ed.proc.paramValue(pidx(t.dyn == 5 ? "f1.type" : "f2.type")))];
             if (t.dyn == 2) s = "LIM " + juce::String(-std::abs(ed.proc.limGr.load()), 1) + " dB"; else if (t.dyn == 3) s = juce::String(ed.proc.voicesOn.load()); else if (t.dyn >= 10) { const int bi = t.dyn - 10; static const char* bn[8] = {"t0", "t1", "t2", "t3", "x1", "x2", "fx", "mst"}; const int pi = pidx(std::string("bus.") + bn[bi] + ".vol"); const float v = pi >= 0 ? ed.proc.paramValue(pi) : 0.f; s = v <= -59.9f ? juce::String("-inf dB") : juce::String(v, 1) + " dB"; }
             if (t.page < 0 && s.startsWith("Macro ") && s.length() == 7) { const int mi = s.getLastCharacter() - '1'; if (mi >= 0 && mi < ed.proc.macroNames.size()) s = ed.proc.macroNames[mi]; }
             if (t.up) s = s.toUpperCase();
-            const float a = t.op * (dimmed(t.grp) ? .45f : 1.f); const auto f = font(t.fs, t.fw, t.mono != 0, t.ls); g.setColour(juce::Colour(t.col).withMultipliedAlpha(a)); g.setFont(f);
+            const float a = t.op * (dimmed(t.grp) ? .45f : 1.f); const auto f = font(t.fs, t.fw, t.mono != 0, t.ls); g.setColour(juce::Colour(th.themed(t.col)).withMultipliedAlpha(a)); g.setFont(f);
             if (t.h > t.fs * 1.9f) g.drawFittedText(s, juce::Rectangle<float>(t.x, t.y, t.w + 6, t.h + 2).toNearestInt(), juce::Justification::topLeft, 12, 1.f);
             else g.drawText(s, juce::Rectangle<float>(t.x - 1, t.y - 2, (t.dyn == 5 || t.dyn == 6) ? 380.f : t.w + 30, t.h + 4), juce::Justification::centredLeft, false);
         }
@@ -546,12 +502,11 @@ struct Ed::Stage : public juce::Component
 // ================================================================= editor
 Ed::WhiskerwaveEditor(WhiskerwaveProcessor& p) : juce::AudioProcessorEditor(&p), proc(p)
 {
-    setLookAndFeel(&laf); tip.setLookAndFeel(&laf);
+    setLookAndFeel(&laf); tip.setLookAndFeel(&laf); Theme::get().apply(proc.theme()); tip.setMillisecondsBeforeTipAppears(proc.tipsOn() ? 500 : 100000000); setWantsKeyboardFocus(true);
     stage = std::make_unique<Stage>(*this); addAndMakeVisible(*stage);
     const float aspect = (kW + 2 * kCheek) / kH; limits.setFixedAspectRatio(aspect); limits.setSizeLimits((int) ((kW + 2 * kCheek) * .55f), (int) (kH * .55f), (int) ((kW + 2 * kCheek) * 2.f), (int) (kH * 2.f));
     setConstrainer(&limits); setResizable(true, true);
-    float s = 1.f; if (auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay()) if (d->userBounds.getHeight() < 1000) s = juce::jmax(.6f, (float) (d->userBounds.getHeight() - 90) / kH);
-    setSize((int) ((kW + 2 * kCheek) * s), (int) (kH * s));
+    if (proc.editorW > 300 && proc.editorH > 200) setSize(proc.editorW, proc.editorH); else defaultSize(); // the window opens at its default size, or the size you left it at
     proc.patchChanged.addChangeListener(this); startTimerHz(30);
     // Development aid: with WW_SNAPSHOT_DIR set, the standalone app saves a picture of every page there and quits (used by CI to check the window).
     const auto snapDir = juce::SystemStats::getEnvironmentVariable("WW_SNAPSHOT_DIR", {});
@@ -564,16 +519,24 @@ Ed::WhiskerwaveEditor(WhiskerwaveProcessor& p) : juce::AudioProcessorEditor(&p),
             static const char* names[8] = {"sound", "filter", "mod", "fx", "mixer", "arp", "wave", "presets"};
             for (int i = 0; i < 8; ++i) { self->setPage(i); shot(names[i]); }
             self->proc.setCurrentProgram(4); self->rebindAll(); self->setPage(3); self->stage->fx->bus = 0; self->stage->fx->rebuild(); shot("fx_preset"); self->setPage(0); shot("sound_preset"); self->setPage(1); shot("filter_preset"); self->addRoute("l1", "f1.cut", .4); self->addRoute("e2", "a.pos", -.6); self->addRoute("m1", "f1.res", .3); self->setPage(2); shot("mod_preset"); self->matrixList = true; self->setPage(2); shot("mod_list"); self->dragMove("l2", { 400.f, 300.f }); self->matrixList = false; self->setPage(0); shot("sound_routes"); self->dragSrc.clear();
+            auto setP = [&](const char* id, float v) { if (auto* q = self->proc.apvts.getParameter(id)) q->setValueNotifyingHost(q->convertTo0to1(v)); };
+            self->envSel = 3; setP("e3_mode", 1); self->rebindAll(); self->stage->syncVars(); shot("sound_draw"); setP("e3_mode", 2); self->stage->syncVars(); shot("sound_lfo"); setP("e3_mode", 3); self->stage->syncVars(); shot("sound_random"); setP("e3_mode", 0); setP("a_eng", 1); self->stage->syncVars(); shot("sound_sample"); setP("a_eng", 0); self->stage->syncVars();
+            self->showShapeEditor("e2"); shot("shape_editor"); self->stage->over->close(); self->showGuide(); shot("guide"); self->stage->over->close();
+            { auto& fxp = *self->stage->fx; self->proc.chains[6].clear(); for (auto ty : { "deq", "mbc", "dmaster", "mbdist", "squeeze", "fatcat", "reverb", "chorus", "phaser" }) if (auto nd = self->proc.makeNode(ty)) self->proc.chains[6].push_back(nd); self->proc.commitChains(); self->setPage(3); fxp.bus = 6; fxp.rebuild(); shot("fx_rack"); }
+            self->stage->wave->click({ {}, {}, {}, Ed::WavePage::bSine, false }); self->stage->wave->frame = 31; self->stage->wave->click({ {}, {}, {}, Ed::WavePage::bFill, false }); self->setPage(6); shot("wave_user"); self->setPage(4); shot("mixer2");
+            Theme::get().apply("c"); self->setPage(0); self->repaint(); shot("theme_synthwave"); Theme::get().apply("b");
             if (auto* app = juce::JUCEApplicationBase::getInstance()) app->systemRequestedQuit();
         });
     }
 }
 Ed::~WhiskerwaveEditor() { stopTimer(); proc.patchChanged.removeChangeListener(this); tip.setLookAndFeel(nullptr); setLookAndFeel(nullptr); }
 void Ed::paint(juce::Graphics& g) { g.fillAll(cBg); const float s = getHeight() / kH; catui::drawWoodCheeks(g, getLocalBounds(), (int) std::ceil(kCheek * s)); }
-void Ed::resized() { if (stage == nullptr) return; const float s = getHeight() / kH; stage->setTransform(juce::AffineTransform::scale(s).translated(kCheek * s, 0)); }
+void Ed::resized() { if (stage == nullptr) return; proc.editorW = getWidth(); proc.editorH = getHeight(); const float s = getHeight() / kH; stage->setTransform(juce::AffineTransform::scale(s).translated(kCheek * s, 0)); }
 void Ed::timerCallback() { if (!isShowing()) return; if (auto* pr = getPeer()) if (pr->isMinimised()) return; // nothing is drawn while the window is hidden
-    for (auto* w : stage->widgets) if (w->isVisible()) w->tick(); if (page == 3) stage->fx->tick(); static int n = 0; if ((++n % 3) == 0) stage->repaint(0, 0, (int) kW, 60); if ((n % 6) == 0 && (page == 4 || page == 1 || page == 2)) stage->repaint(); }
-void Ed::changeListenerCallback(juce::ChangeBroadcaster*) { rebindAll(); if (page == 3) stage->fx->rebuild(); stage->repaint(); }
+    { int vs = envMode() + envSel * 8; for (int g2 = 1; g2 <= 3; ++g2) vs = vs * 4 + (int) proc.paramValue(pidx(std::string(1, "abcdef"[oscOf(g2)]) + ".eng")); if (vs != varSig) { varSig = vs; stage->syncVars(); } }
+    if ((++histTick % 30) == 0 && !juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()) proc.histCommit(); // one undo step per finished change
+    for (auto* w : stage->widgets) if (w->isVisible()) w->tick(); if (page == 3) stage->fx->tick(); if (page == 6) stage->wave->tick(); static int n = 0; if ((++n % 3) == 0) stage->repaint(0, 0, (int) kW, 60); if ((n % 6) == 0 && (page == 4 || page == 1 || page == 2)) stage->repaint(); }
+void Ed::changeListenerCallback(juce::ChangeBroadcaster*) { rebindAll(); stage->syncVars(); if (page == 3) stage->fx->rebuild(); stage->repaint(); }
 void Ed::setPage(int p) { page = p; stage->showPage(); }
 int Ed::rowOf(const juce::String& d)
 {
@@ -639,6 +602,7 @@ void Ed::showPresetMenu(juce::Component* at)
 {
     juce::PopupMenu m; juce::StringArray types { "Lead", "Pluck", "Bass", "Keys", "Pad", "Arp", "FX" };
     for (auto& t : types) { juce::PopupMenu sub; for (int i = 0; i < proc.numFactory(); ++i) if (proc.factoryInfo(i)["type"].toString() == t) sub.addItem(i + 1, proc.factoryName(i), true, proc.factoryName(i) == proc.patchName); if (sub.getNumItems() > 0) m.addSubMenu(t, sub); }
+    { juce::PopupMenu fm; for (int i = 0; i < proc.numFactory(); ++i) if (proc.isFav(proc.factoryName(i))) fm.addItem(i + 1, proc.factoryName(i), true, proc.factoryName(i) == proc.patchName); if (fm.getNumItems() > 0) { m.addSeparator(); m.addSubMenu("Favourites", fm); } }
     juce::PopupMenu um; auto files = proc.userPresetDir().findChildFiles(juce::File::findFiles, false, "*.wwpreset"); files.sort(); for (int i = 0; i < files.size(); ++i) um.addItem(5000 + i, files[i].getFileNameWithoutExtension()); if (um.getNumItems() > 0) m.addSubMenu("My presets", um);
     juce::Component::SafePointer<Ed> self(this);
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(at), [self, files](int r) { if (self == nullptr || r <= 0) return; if (r >= 5000) self->proc.loadUserPreset(files[r - 5000]); else self->proc.setCurrentProgram(r - 1); });
@@ -661,8 +625,8 @@ void Ed::action(int id, int grp)
                                          [](int r) { if (r == 1) juce::URL("https://ko-fi.com/studio87").launchInDefaultBrowser(); });
             break;
         case 5: proc.panicFromUi(); break;
-        case 6: stepParam(juce::String("abcdef").substring(o, o + 1) + "_tab", -1, kNumTables - 1); break;
-        case 7: stepParam(juce::String("abcdef").substring(o, o + 1) + "_tab", 1, kNumTables - 1); break;
+        case 6: proc.clearUserTable(o); stepParam(juce::String("abcdef").substring(o, o + 1) + "_tab", -1, kNumTables - 1); break;
+        case 7: proc.clearUserTable(o); stepParam(juce::String("abcdef").substring(o, o + 1) + "_tab", 1, kNumTables - 1); break;
         case 8: case 9: if (auto* p = proc.apvts.getParameter(juce::String("abcdef").substring(o, o + 1) + "_semi")) { const float v = p->convertFrom0to1(p->getValue()); p->setValueNotifyingHost(p->convertTo0to1(juce::jlimit(-48.f, 48.f, v + (id == 8 ? -12.f : 12.f)))); } break;
         case 10: { auto& r = juce::Random::getSystemRandom(); for (int i = 0; i < 16; ++i) { proc.seq.on[i] = r.nextFloat() < .8f ? 1 : 0; proc.seq.vel[i] = .5 + .5 * r.nextFloat(); proc.seq.semi[i] = r.nextFloat() < .7f ? 0 : (double) (r.nextInt(5) - 2) * 12 / 2; proc.seq.rat[i] = r.nextFloat() < .85f ? 1 : 2; } proc.commitShapes(); break; }
         case 11: proc.seq = ArpSeq(); proc.commitShapes(); break;
@@ -674,7 +638,61 @@ void Ed::action(int id, int grp)
         case 16: case 17: { const int en = (int) proc.paramValue(pidx(id == 16 ? "f1.es" : "f2.es")); if (en >= 1) envSel = en; setPage(0); rebindAll(); break; }
         case 18: if (proc.slots.size() < 64) { SlotDesc s; s.s = "l1"; s.d = "f1.cut"; s.a = .25; bool has = false; for (auto& q : proc.slots) if (q.s == s.s && q.d == s.d) has = true; if (!has) { proc.slots.push_back(s); proc.commitSlots(); } matrixList = true; setPage(page); } break;
         case 19: proc.slots.clear(); proc.commitSlots(); break;
+        case 20: proc.toggleFav(proc.patchName); break;
+        case 21: proc.undo(); break;
+        case 22: proc.redo(); break;
+        case 24: { auto& T = Theme::get(); setTheme(T.ids[(T.cur + 1) % T.ids.size()]); break; }
+        case 25: showGuide(); break;
+        case 27: proc.demoOn.store(!proc.demoOn.load()); break;
+        case 31: showShapeEditor("e" + juce::String(envSel - 1)); break;
         default: break;
     }
     stage->repaint();
+}
+
+// ================================================================= panel variants, themes, menus, window size
+int Ed::envMode() const { return juce::jlimit(0, 3, (int) proc.paramValue(pidx(("e" + juce::String(envSel) + ".mode").toStdString()))); }
+bool Ed::varOn(int var, int grp) const
+{
+    if (var == 0) return true;
+    if (var & 0x100) { if (grp < 1 || grp > 3) return true; const int eng = (int) proc.paramValue(pidx(std::string(1, "abcdef"[oscOf(grp)]) + ".eng")); return (var & (eng == 0 ? 1 : 2)) != 0; }
+    if (var & 0x10) return (var & (1 << envMode())) != 0;
+    return true;
+}
+void Ed::defaultSize()
+{
+    float s = 1.f; if (auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay()) if (d->userBounds.getHeight() < 1000) s = juce::jmax(.6f, (float) (d->userBounds.getHeight() - 90) / kH);
+    setSize((int) ((kW + 2 * kCheek) * s), (int) (kH * s));
+}
+void Ed::mouseDoubleClick(const juce::MouseEvent&) { defaultSize(); } // only the wood sides belong to the editor itself
+bool Ed::keyPressed(const juce::KeyPress& k)
+{
+    if (k == juce::KeyPress('z', juce::ModifierKeys::commandModifier, 0)) { proc.undo(); return true; }
+    if (k == juce::KeyPress('z', juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier, 0) || k == juce::KeyPress('y', juce::ModifierKeys::commandModifier, 0)) { proc.redo(); return true; }
+    return false;
+}
+void Ed::setTheme(const juce::String& id) { Theme::get().apply(id); proc.setSetting("theme", id); respCache.clear(); if (page == 3) stage->fx->rebuild(); repaint(); }
+void Ed::showGuide() { stage->over->open(1); }
+void Ed::showShapeEditor(const juce::String& key) { stage->over->open(2, key); }
+void Ed::historyMenu(juce::Component* at)
+{
+    proc.histCommit(); juce::PopupMenu m; m.addSectionHeader("Your last steps, newest first"); if (proc.hist.empty()) m.addItem(1, "Nothing yet", false);
+    for (int i = (int) proc.hist.size() - 1; i >= 0; --i) m.addItem(i + 1, proc.hist[(size_t) i].time + "   " + proc.hist[(size_t) i].label, true, i == proc.histPos);
+    juce::Component::SafePointer<Ed> self(this); m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(at), [self](int r) { if (self != nullptr && r > 0) self->proc.histJump(r - 1); });
+}
+void Ed::settingsMenu(juce::Component* at)
+{
+    juce::PopupMenu m, th; auto& T = Theme::get(); for (int i = 0; i < T.names.size(); ++i) th.addItem(100 + i, T.names[i], true, i == T.cur);
+    m.addSubMenu("Colour theme", th); m.addItem(1, "Info bubbles when you hover a control", true, proc.tipsOn()); m.addItem(2, "Window: back to the default size"); m.addItem(3, "Open my presets folder"); m.addItem(4, "Clear the undo history");
+    juce::Component::SafePointer<Ed> self(this);
+    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(at), [self](int r) { if (self == nullptr || r <= 0) return; auto& e = *self;
+        if (r >= 100) e.setTheme(Theme::get().ids[r - 100]); else if (r == 1) { e.proc.setSetting("tips", !e.proc.tipsOn()); e.tip.setMillisecondsBeforeTipAppears(e.proc.tipsOn() ? 500 : 100000000); e.tip.hideTip(); }
+        else if (r == 2) e.defaultSize(); else if (r == 3) { e.proc.userPresetDir().createDirectory(); e.proc.userPresetDir().revealToUser(); } else if (r == 4) { e.proc.hist.clear(); e.proc.histPos = -1; e.proc.histCommit("Start"); } });
+}
+void Ed::shapesMenu(juce::Component* at, const juce::String& key)
+{
+    juce::PopupMenu m; auto list = std::make_shared<std::vector<juce::var>>();
+    if (auto* o = Theme::get().shapes.getDynamicObject()) for (auto& cat : o->getProperties()) { juce::PopupMenu sub; if (auto* so = cat.value.getDynamicObject()) for (auto& sh : so->getProperties()) { list->push_back(sh.value); sub.addItem((int) list->size(), sh.name.toString()); } m.addSubMenu(cat.name.toString(), sub); }
+    juce::Component::SafePointer<Ed> self(this);
+    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(at), [self, list, key](int r) { if (self == nullptr || r <= 0 || r > (int) list->size()) return; ShapeEdit se(*self); se.key = key; se.loadPreset((*list)[(size_t) r - 1]); self->stage->repaint(); self->stage->over->repaint(); });
 }

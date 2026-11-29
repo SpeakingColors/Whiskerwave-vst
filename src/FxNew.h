@@ -1,6 +1,7 @@
 // FX: noise gate, dynamic EQ, tape, granular, freeze, envelope filter, vocoder, talk box, autotune, Fat Cat (port of dsp3e.js).
 // The voice FX need no microphone and no side input: they work on the synth's own sound.
 #pragma once
+#include <functional>
 #include "FxTime.h"
 #include "FxDist.h"
 namespace whisker {
@@ -21,16 +22,16 @@ struct FxGateI : FxInst {
 
 struct FxDeqI : FxInst {
   BiS d[3], f[3]; double e[3] = {0, 0, 0};
-  FxDeqI() { hasGr = true; }
+  FxDeqI() { hasGr = true; nvb = 3; }
   void proc(float* L, float* R, int n, const FxPar& P, const FxNode&, int) override {
     namespace q = fxp::deq; const double sr = E->sr, at = std::exp(-1 / (sr * P(q::p_att) * .001)), rl = std::exp(-1 / (sr * P(q::p_rel) * .001)); double gm = 0;
     for (int b = 0; b < 3; b++) {
-      const int o = b * 4; const double rg = P(o + 3); if (std::fabs(rg) < .05) continue;
-      const double fq = P(o), qq = P(o + 1), thr = P(o + 2); d[b].set(BT::bp, fq, qq, 0, sr); double ee = e[b];
+      const int o = b * 5; const double rg = P(o + 4), sg = P(o + 2); if (std::fabs(rg) < .05 && std::fabs(sg) < .05) { vb[b] = 0; continue; }
+      const double fq = P(o), qq = P(o + 1), thr = P(o + 3); d[b].set(BT::bp, fq, qq, 0, sr); double ee = e[b];
       for (int i = 0; i < n; i++) { const double y = std::fabs(d[b].p(0, (L[i] + R[i]) * .5)); ee = y > ee ? at * ee + (1 - at) * y : rl * ee + (1 - rl) * y; }
       e[b] = ee; const double g = rg * clampd((20 * std::log10(ee + 1e-9) - thr) / 12, 0, 1);
-      f[b].set(BT::peak, fq, qq, g, sr); for (int i = 0; i < n; i++) { L[i] = (float)f[b].p(0, L[i]); R[i] = (float)f[b].p(1, R[i]); }
-      if (g < gm) gm = g;
+      f[b].set(BT::peak, fq, qq, g + sg, sr); for (int i = 0; i < n; i++) { L[i] = (float)f[b].p(0, L[i]); R[i] = (float)f[b].p(1, R[i]); }
+      vb[b] = (float)g; if (g < gm) gm = g;
     }
     gr = gm;
   }
@@ -220,17 +221,19 @@ struct FxFatCatI : FxInst {
   struct Sh { bool pur = false, st2 = false; double g = 1, p = 1.6, nm = 1, d = 0, x = 0, z = 0, x1 = 0, z1 = 0, mk = 1;
     double operator()(double v) const { v = v > 8 ? 8 : v < -8 ? -8 : v; if (pur) return fcPurr(v, d, x, z) * mk; const double u = v * g, b = u / std::pow(1 + std::pow(std::fabs(u), p), 1 / p) * nm; return st2 ? fcPurr(b, 0, x1, z1) * mk : b; } };
   OS16 os[2], of[2]; OS2 oc[2]; BiS band, fhp, nlp; double env = 0, dc[2] = {0, 0}; float er[8] = {}; int ew = 0; float tr[4096] = {}; int tp = 0; Sh S; double kd = -1, kx = -1, kz = -1; int kp = -1;
+  std::unique_ptr<ShTab> tab{new ShTab()}; ShTab::St ss[2], sf[2]; const ShTab* tt = &tanhTab(); // the curve lives in a table (rebuilt when Drive, Transistor, Grit or Character change) and is read with antiderivative anti-aliasing
   FxFatCatI() { for (int c = 0; c < 2; c++) oc[c].warm(); }
   void proc(float* L, float* R, int n, const FxPar& P, const FxNode&, int) override {
     namespace q = fxp::fatcat; const double sr = E->sr, drive = P(q::p_drive) * .01, xs = P(q::p_xs) * .01, gz = P(q::p_grit) * .01, fuzz = P(q::p_fuzz) * .01, color = P(q::p_color), og = dbv(P(q::p_out)); const bool pur = P.ix(q::p_char) == 1;
     if (drive != kd || xs != kx || gz != kz || (int)pur != kp) { kd = drive; kx = xs; kz = gz; kp = pur; S.pur = pur; S.d = drive; S.x = xs; S.z = gz;
       if (pur) { S.mk = fcMake(drive, xs, gz, .7); S.st2 = false; }
-      else { const double b = 1.4, t = clampd((drive - .75) / .25, 0, 1), sm = t * t * (3 - 2 * t); S.g = 1 + 22 * drive * b; S.p = 1.6 + 4.4 * sm; S.nm = std::pow(1 + std::pow(S.g, S.p), 1 / S.p) / S.g; S.x1 = std::min(2.0, xs * 1.4); S.z1 = std::min(2.0, gz * 1.4); S.st2 = xs > 0 || gz > 0; S.mk = S.st2 ? fcMake(0, S.x1, S.z1, .95) : 1; } }
-    const Sh sh = S; auto shape = [&sh](double v, double, double) { return sh(v); };
+      else { const double b = 1.4, t = clampd((drive - .75) / .25, 0, 1), sm = t * t * (3 - 2 * t); S.g = 1 + 22 * drive * b; S.p = 1.6 + 4.4 * sm; S.nm = std::pow(1 + std::pow(S.g, S.p), 1 / S.p) / S.g; S.x1 = std::min(2.0, xs * 1.4); S.z1 = std::min(2.0, gz * 1.4); S.st2 = xs > 0 || gz > 0; S.mk = S.st2 ? fcMake(0, S.x1, S.z1, .95) : 1; }
+      const Sh sh = S; tab->build([&sh](double v) { return sh(v); }); }
+    const ShTab& T = *tab;
     const double nast = pur ? std::max({fcSs((drive - .8) * 5), fcSs((xs - .8) * 5), fcSs((gz - .8) * 5)}) : 0, ck = color * .01 * 1.6 * 1.4;
     band.set(BT::bp, 150 * std::pow(40.0, color * .01), 1.4, 0, sr); fhp.set(BT::hp, 1500, .7071, 0, sr); if (nast > 0) nlp.set(BT::lp, std::max(3000.0, 14000 - 10000 * nast), .7071, 0, sr);
     const double aA = std::exp(-1 / (.001 * sr)), aR = std::exp(-1 / (.05 * sr)), fzg = 4 + 24 * fuzz, dl = std::min(4094.0, P(q::p_turbo) * .01 * .012 * sr);
-    auto th = [](double x, double, double) { return std::tanh(x); }; auto cl = [](double x, double, double) { return fcClip(x); };
+    const ShTab& TT = *tt; auto cl = [](double x, double, double) { return fcClip(x); };
     for (auto& o : oc) o.prep(sr);
     for (int i = 0; i < n; i++) {
       double yl = L[i], yr = R[i];
@@ -238,10 +241,10 @@ struct FxFatCatI : FxInst {
       const double pk = std::max(std::fabs(yl), std::fabs(yr)), a = pk > env ? aA : aR; env = a * env + (1 - a) * pk;
       const double inv = 1 / (env + 1e-5); er[ew] = (float)env; const double ev = er[(ew + 2) & 7]; ew = (ew + 1) & 7; // envelope delayed 6 samples, the delay of the 16x oversampler (6.25)
       for (int c = 0; c < 2; c++) {
-        double w = os[c].p(c, (c ? yr : yl) * inv, shape, 0, 0);
+        ShTab::St& s0 = ss[c]; double w = os[c].p(c, (c ? yr : yl) * inv, [&T, &s0](double v, double, double) { return T.p(s0, v); }, 0, 0);
         if (nast > 0) w = nlp.p(c, w);
         w *= ev; dc[c] += .0005 * (w - dc[c]); w -= dc[c];
-        if (fuzz > 0) { const double aa = fhp.p(c, w) / (ev + 1e-5) * fzg; w += fuzz * .5 * of[c].p(c, aa, th, 0, 0) * ev; }
+        if (fuzz > 0) { const double aa = fhp.p(c, w) / (ev + 1e-5) * fzg; ShTab::St& s1 = sf[c]; w += fuzz * .5 * of[c].p(c, aa, [&TT, &s1](double v, double, double) { return TT.p(s1, v); }, 0, 0) * ev; }
         w = oc[c].p(c, w, cl, 0, 0) * og;
         if (c) { tr[tp] = (float)w; double rp = tp - dl; if (rp < 0) rp += 4096; const int i0 = (int)std::floor(rp); const double fr = rp - i0; w = tr[i0 & 4095] * (1 - fr) + tr[(i0 + 1) & 4095] * fr; tp = (tp + 1) & 4095; R[i] = (float)w; } else L[i] = (float)w;
       }
@@ -249,4 +252,12 @@ struct FxFatCatI : FxInst {
   }
   void alignDry(float* L, float* R, int n) override { for (int i = 0; i < n; i++) { L[i] = (float)oc[0].lin(0, os[0].lin(0, L[i])); R[i] = (float)oc[1].lin(1, os[1].lin(1, R[i])); } }
 };
+// The Fat Cat curve for one setting (same maths as FxFatCatI::proc), for the display of the effect.
+inline std::function<double(double)> fatcatShape(double drive, double xs, double gz, bool pur)
+{
+  FxFatCatI::Sh S; S.pur = pur; S.d = drive; S.x = xs; S.z = gz;
+  if (pur) { S.mk = fcMake(drive, xs, gz, .7); S.st2 = false; }
+  else { const double b = 1.4, t = clampd((drive - .75) / .25, 0, 1), sm = t * t * (3 - 2 * t); S.g = 1 + 22 * drive * b; S.p = 1.6 + 4.4 * sm; S.nm = std::pow(1 + std::pow(S.g, S.p), 1 / S.p) / S.g; S.x1 = std::min(2.0, xs * 1.4); S.z1 = std::min(2.0, gz * 1.4); S.st2 = xs > 0 || gz > 0; S.mk = S.st2 ? fcMake(0, S.x1, S.z1, .95) : 1; }
+  return [S](double v) { return S(v); };
+}
 } // namespace whisker

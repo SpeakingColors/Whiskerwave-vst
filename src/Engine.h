@@ -24,11 +24,11 @@ public:
   struct Meter { double l = 0, r = 0; }; Meter meter[11]; double limGR = 0;
   float scope[2048] = {}; int sp = 0;
   double bgL[8] = {}, bgR[8] = {}; bool bgInit[8] = {};
-  std::unique_ptr<LookLim> mlim;
+  std::unique_ptr<LookLim> mlim; std::unique_ptr<ClickBank> clickBank;
   ChainFn chainFn = nullptr; void* chainCtx = nullptr; void (*preFn)(void*) = nullptr;
   double wheelT = 0, bendT = 0, atT = 0;
 
-  explicit Engine(double sr) { S.sr = sr; for (int i = 0; i < kMaxVoices; i++) voices[i] = std::make_unique<Voice>(S, i); mlim = std::make_unique<LookLim>(sr); }
+  explicit Engine(double sr) { S.sr = sr; for (int i = 0; i < kMaxVoices; i++) voices[i] = std::make_unique<Voice>(S, i); mlim = std::make_unique<LookLim>(sr); clickBank = makeClicks(sr); S.clicks = clickBank.get(); }
   void setSampleRate(double sr) { S.sr = sr; for (auto& v : voices) v->ks = 1 - std::exp(-1 / (sr * .00035)); mlim = std::make_unique<LookLim>(sr); }
   const Idx& I() const { return idx(); }
   double pv(int k) const { return S.pv[k]; }
@@ -130,7 +130,7 @@ public:
     if (pv(ix.arpOn) != 0) tickArp(bb);
     else if (arpWas) { arpWas = false; for (int i = 0; i < nEv; i++) if (!evq[i].on) untrigger(evq[i].n); nEv = 0; for (auto& v : voices) if (v->active && v->gate) v->release(); nHeld = 0; nHeldDown = 0; }
     for (int i = 0; i < 4; i++) { const LfoIdx& x = ix.lfo[i]; const int sy = (int)pv(x.sync); const double rate = sy > 0 ? bpm / 60 / kSyncDiv[sy] : pv(x.rate);
-      S.gl[i] = glfo[i].tick(dt, rate, (int)pv(x.shape), pv(x.sm), pv(x.fade), S.custom[i], 32); }
+      S.gl[i] = glfo[i].tick(dt, rate, (int)pv(x.shape), pv(x.sm), pv(x.fade), S.custom[i], S.customN[i]); }
     { const Voice* b = nullptr; for (auto& v : voices) if (v->active && !v->kfd && (!b || v->serial > b->serial)) b = v.get(); curPitch = (b ? b->noteCur : lastNote) + S.bend * pv(ix.bendr); } // pitch of the newest voice, for the Autotune and Vocoder FX
     if (preFn) preFn(chainCtx);
     for (int t = 0; t < 4; t++) { std::fill(S.tk[t].l, S.tk[t].l + m, 0.f); std::fill(S.tk[t].r, S.tk[t].r + m, 0.f); }
