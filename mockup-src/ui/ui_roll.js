@@ -81,7 +81,7 @@ function rollSetBpm(b){ROLL.bpm=clamp(Math.round(b),40,300);if(ROLL.ui)ROLL.ui()
 function rollImport(file){const fr=new FileReader();fr.onload=()=>{try{const r=rollParseMidi(new Uint8Array(fr.result));if(!r.ev.length){toast('No notes found in that file (drums on channel 10 are skipped)');return;}
     let end=0;for(const e of r.ev)end=Math.max(end,e.t+e.d);const bars=Math.max(1,Math.ceil(end/96));const cut=Math.min(8,bars);rollSet(r.ev.filter(e=>e.t<cut*96),cut,file.name.replace(/\.[^.]+$/,''));
     if(r.bpm)rollSetBpm(r.bpm);toast('Loaded '+r.ev.length+' notes'+(bars>8?' (first 8 bars)':''));}catch(e){toast('That is not a standard MIDI file');}};fr.readAsArrayBuffer(file);}
-function rollExport(){const b=new Blob([rollMidi()],{type:'audio/midi'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(ROLL.name||'whiskerwave-roll').replace(/[^A-Za-z0-9#\- ]+/g,' ').trim().slice(0,60)+'.mid';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);}
+function rollExport(){wwSave((ROLL.name||'whiskerwave-roll').replace(/[^A-Za-z0-9#\- ]+/g,' ').trim().slice(0,60)+'.mid',rollMidi());}
 function rollGenerate(seed){if(!window.JPGen){toast('The generator is not in this build');return;}if(!seed)seed=1+Math.floor(Math.random()*16777214);ROLL.seed=seed;const g=JPGen.generate({seed,key:ROLL.scale.root,mode:rGenMode(),style:ROLL.style});if(!g||!g.ev){toast('No melody this time, try again');return;}
   rollSet(g.ev.map(e=>({t:Math.round(e[0]*RT),d:Math.max(1,Math.round(e[1]*RT)),n:e[2],v:e[3]})),Math.ceil(g.beats/4),g.name);rollSetBpm(g.bpm);toast(g.name);}
 /* the panel */

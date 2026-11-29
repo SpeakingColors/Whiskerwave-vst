@@ -32,3 +32,13 @@ function wfFilterGain(type,pos,hh){const c=Math.pow(2,pos*9);const r=hh/c;
 /* formant shift of one frame: the spectrum envelope moves by the ratio, the pitch stays */
 function wfShift(ratio){return (re,im)=>{const M=[],P=[];for(let hh=0;hh<1024;hh++){M.push(Math.hypot(re[hh],im[hh]));P.push(Math.atan2(im[hh],re[hh]));}
   for(let hh=1;hh<1024;hh++){const src=hh/ratio,a=Math.floor(src),t=src-a;const m=a<1||a>=1023?0:M[a]*(1-t)+M[a+1]*t;re[hh]=m*Math.cos(P[hh]);im[hh]=m*Math.sin(P[hh]);re[2048-hh]=re[hh];im[2048-hh]=-im[hh];}re[0]=im[0]=0;re[1024]=im[1024]=0;};}
+/* Saving a file: a plain download link in a normal browser; inside the Claude artifact viewer the page may only offer some file types,
+   so a .mid or .wav goes out inside a .zip there (open the zip to get the file). */
+function wwZip(name,u8){const crcT=wwZip.t||(wwZip.t=Array.from({length:256},(_,n)=>{let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;return c>>>0;}));let crc=0xFFFFFFFF;for(const b of u8)crc=crcT[(crc^b)&255]^(crc>>>8);crc=(crc^0xFFFFFFFF)>>>0;
+  const nm=new TextEncoder().encode(name),L=30+nm.length,C=46+nm.length,out=new Uint8Array(L+u8.length+C+22),dv=new DataView(out.buffer);
+  dv.setUint32(0,0x04034b50,true);dv.setUint16(4,20,true);dv.setUint32(14,crc,true);dv.setUint32(18,u8.length,true);dv.setUint32(22,u8.length,true);dv.setUint16(26,nm.length,true);out.set(nm,30);out.set(u8,L);
+  const c=L+u8.length;dv.setUint32(c,0x02014b50,true);dv.setUint16(c+4,20,true);dv.setUint16(c+6,20,true);dv.setUint32(c+16,crc,true);dv.setUint32(c+20,u8.length,true);dv.setUint32(c+24,u8.length,true);dv.setUint16(c+28,nm.length,true);out.set(nm,c+46);
+  const e=c+C;dv.setUint32(e,0x06054b50,true);dv.setUint16(e+8,1,true);dv.setUint16(e+10,1,true);dv.setUint32(e+12,C,true);dv.setUint32(e+16,c,true);return out;}
+let wwDl=null;if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>{wwDl=d;}).catch(()=>{});
+function wwSave(name,u8){if(wwDl){wwDl.save({filename:name.replace(/\.[^.]+$/,'')+'.zip',data:wwZip(name,u8)}).then(()=>toast('Saved '+name+' inside a zip')).catch(e=>{if(e&&e.code!=='declined')toast('This viewer cannot save files here: open the page in a browser');});return;}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([u8]));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);}

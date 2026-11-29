@@ -6115,7 +6115,7 @@ function rollSetBpm(b){ROLL.bpm=clamp(Math.round(b),40,300);if(ROLL.ui)ROLL.ui()
 function rollImport(file){const fr=new FileReader();fr.onload=()=>{try{const r=rollParseMidi(new Uint8Array(fr.result));if(!r.ev.length){toast('No notes found in that file (drums on channel 10 are skipped)');return;}
     let end=0;for(const e of r.ev)end=Math.max(end,e.t+e.d);const bars=Math.max(1,Math.ceil(end/96));const cut=Math.min(8,bars);rollSet(r.ev.filter(e=>e.t<cut*96),cut,file.name.replace(/\.[^.]+$/,''));
     if(r.bpm)rollSetBpm(r.bpm);toast('Loaded '+r.ev.length+' notes'+(bars>8?' (first 8 bars)':''));}catch(e){toast('That is not a standard MIDI file');}};fr.readAsArrayBuffer(file);}
-function rollExport(){const b=new Blob([rollMidi()],{type:'audio/midi'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(ROLL.name||'whiskerwave-roll').replace(/[^A-Za-z0-9#\- ]+/g,' ').trim().slice(0,60)+'.mid';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);}
+function rollExport(){wwSave((ROLL.name||'whiskerwave-roll').replace(/[^A-Za-z0-9#\- ]+/g,' ').trim().slice(0,60)+'.mid',rollMidi());}
 function rollGenerate(seed){if(!window.JPGen){toast('The generator is not in this build');return;}if(!seed)seed=1+Math.floor(Math.random()*16777214);ROLL.seed=seed;const g=JPGen.generate({seed,key:ROLL.scale.root,mode:rGenMode(),style:ROLL.style});if(!g||!g.ev){toast('No melody this time, try again');return;}
   rollSet(g.ev.map(e=>({t:Math.round(e[0]*RT),d:Math.max(1,Math.round(e[1]*RT)),n:e[2],v:e[3]})),Math.ceil(g.beats/4),g.name);rollSetBpm(g.bpm);toast(g.name);}
 /* the panel */
@@ -6281,6 +6281,16 @@ function wfFilterGain(type,pos,hh){const c=Math.pow(2,pos*9);const r=hh/c;
 /* formant shift of one frame: the spectrum envelope moves by the ratio, the pitch stays */
 function wfShift(ratio){return (re,im)=>{const M=[],P=[];for(let hh=0;hh<1024;hh++){M.push(Math.hypot(re[hh],im[hh]));P.push(Math.atan2(im[hh],re[hh]));}
   for(let hh=1;hh<1024;hh++){const src=hh/ratio,a=Math.floor(src),t=src-a;const m=a<1||a>=1023?0:M[a]*(1-t)+M[a+1]*t;re[hh]=m*Math.cos(P[hh]);im[hh]=m*Math.sin(P[hh]);re[2048-hh]=re[hh];im[2048-hh]=-im[hh];}re[0]=im[0]=0;re[1024]=im[1024]=0;};}
+/* Saving a file: a plain download link in a normal browser; inside the Claude artifact viewer the page may only offer some file types,
+   so a .mid or .wav goes out inside a .zip there (open the zip to get the file). */
+function wwZip(name,u8){const crcT=wwZip.t||(wwZip.t=Array.from({length:256},(_,n)=>{let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;return c>>>0;}));let crc=0xFFFFFFFF;for(const b of u8)crc=crcT[(crc^b)&255]^(crc>>>8);crc=(crc^0xFFFFFFFF)>>>0;
+  const nm=new TextEncoder().encode(name),L=30+nm.length,C=46+nm.length,out=new Uint8Array(L+u8.length+C+22),dv=new DataView(out.buffer);
+  dv.setUint32(0,0x04034b50,true);dv.setUint16(4,20,true);dv.setUint32(14,crc,true);dv.setUint32(18,u8.length,true);dv.setUint32(22,u8.length,true);dv.setUint16(26,nm.length,true);out.set(nm,30);out.set(u8,L);
+  const c=L+u8.length;dv.setUint32(c,0x02014b50,true);dv.setUint16(c+4,20,true);dv.setUint16(c+6,20,true);dv.setUint32(c+16,crc,true);dv.setUint32(c+20,u8.length,true);dv.setUint32(c+24,u8.length,true);dv.setUint16(c+28,nm.length,true);out.set(nm,c+46);
+  const e=c+C;dv.setUint32(e,0x06054b50,true);dv.setUint16(e+8,1,true);dv.setUint16(e+10,1,true);dv.setUint32(e+12,C,true);dv.setUint32(e+16,c,true);return out;}
+let wwDl=null;if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>{wwDl=d;}).catch(()=>{});
+function wwSave(name,u8){if(wwDl){wwDl.save({filename:name.replace(/\.[^.]+$/,'')+'.zip',data:wwZip(name,u8)}).then(()=>toast('Saved '+name+' inside a zip')).catch(e=>{if(e&&e.code!=='declined')toast('This viewer cannot save files here: open the page in a browser');});return;}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([u8]));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);}
 
 /* ---------- shared popup browser (search, chips, favorites, history) used by the preset and FX browsers ---------- */
 function browserPopup(c){
@@ -6588,7 +6598,7 @@ function waveLabPage(){const pg=h('div',{class:'page','data-page':'wave'});let s
   const exportWav=()=>{const a=framesOf(k()),n=a.length,N=2048,buf=new ArrayBuffer(44+n*N*2),dv=new DataView(buf);const w=(o,t)=>{for(let i=0;i<t.length;i++)dv.setUint8(o+i,t.charCodeAt(i));};
     w(0,'RIFF');dv.setUint32(4,36+n*N*2,true);w(8,'WAVEfmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);dv.setUint32(24,44100,true);dv.setUint32(28,88200,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);w(36,'data');dv.setUint32(40,n*N*2,true);
     let o=44;for(let f=0;f<n;f++)for(let j=0;j<N;j++){dv.setInt16(o,Math.round(clamp(a[f][j],-1,1)*32767),true);o+=2;}
-    const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));l.download=(S.frames[k()]?'WhiskerWave user table':S.tabs[k()]).replace(/[^A-Za-z0-9 _-]/g,'')+' '+n+'x2048.wav';document.body.appendChild(l);l.click();setTimeout(()=>{URL.revokeObjectURL(l.href);l.remove();},500);toast('Exported '+n+' frames as a WAV (2048 samples each)');};
+    wwSave((S.frames[k()]?'WhiskerWave user table':S.tabs[k()]).replace(/[^A-Za-z0-9 _-]/g,'')+' '+n+'x2048.wav',new Uint8Array(buf));toast('Exported '+n+' frames as a WAV (2048 samples each)');};
   const specOp=(f,fn)=>{const re=Float64Array.from(f),im=new Float64Array(2048);D.fft(re,im);for(let hh=1;hh<1024;hh++){const m=Math.hypot(re[hh],im[hh]),ph=Math.atan2(im[hh],re[hh]);const r=fn(hh,m,ph);re[hh]=r[0]*Math.cos(r[1]);im[hh]=r[0]*Math.sin(r[1]);re[2048-hh]=re[hh];im[2048-hh]=-im[hh];}re[0]=0;im[0]=0;re[1024]=0;im[1024]=0;D.ifft(re,im);for(let j=0;j<2048;j++)f[j]=re[j];normFrame(f);};
   const PHS=(()=>{let sd=12345;const a=new Float64Array(1024);for(let i=0;i<1024;i++){sd=(sd*16807)%2147483647;a[i]=sd/2147483647*2*Math.PI;}return a;})();
   const specRaw=(f,fn)=>{const re=Float64Array.from(f),im=new Float64Array(2048);D.fft(re,im);fn(re,im);D.ifft(re,im);for(let j=0;j<2048;j++)f[j]=re[j];normFrame(f);};
