@@ -30,12 +30,12 @@ for(let i=1;i<=16;i++){
   def('e'+i+'.lfd','Fade in',0,3000,0,{u:' ms',tip:'Time for the LFO or random source to fade in after the note starts.'});
   def('e'+i+'.len','Length',20,16000,1000,{k:'exp',u:' ms',tip:'Length of the drawn shape when Sync is off.'});
   def('e'+i+'.sync','Sync',0,8,5,{k:'list',list:'esync',tip:'Length of the drawn shape in bars and beats, locked to the tempo (default 1 bar). Off uses the Length knob in milliseconds.'});
-  def('e'+i+'.loop','Loop',0,3,0,{k:'list',list:'eloop',tip:'Off: play once and stay at the end. Loop: repeat the whole shape while the key is held. Hold: stop at the end marker while the key is held, then play the rest on release. Markers: repeat between the two markers while held, then play the rest on release.'});
+  def('e'+i+'.loop','Loop',0,3,0,{k:'list',list:'eloop',tip:'Once: plays one time per note like an envelope (for example a pitch drop for a kick) and stays at the end. Loop: repeat the whole shape while the key is held. Hold: stop at the end marker while the key is held, then play the rest on release. Markers: repeat between the two markers while held, then play the rest on release.'});
   def('e'+i+'.ls','Loop start',0,1,0,{tip:'Start marker (snaps to a point).'});
   def('e'+i+'.le','Loop end',0,1,1,{tip:'End marker (snaps to a point).'});
   def('e'+i+'.slew','Smooth',0.05,100,2,{k:'exp',u:' ms',tip:'Rounds off hard jumps in the drawn shape so they do not click. 0.5 to 2 ms keeps edges sharp but clean; more makes the shape softer.'});
 }
-LISTS.emode=['ADSR','Draw','LFO','Random'];LISTS.rshape=['S&H','Smooth','Steps 4','Steps 8','Slew','Walk','Noise','Gate','Ramp'];G.RSHAPE=[5,6,8,9,10,11,12,13,14];LISTS.esync=['Off','1/16','1/8','1/4','1/2','1 bar','2 bars','4 bars','8 bars'];LISTS.eloop=['Off','Loop','Hold','Markers'];G.ESYNCB=[0,.25,.5,1,2,4,8,16,32];LISTS.envsel=[];for(let i=1;i<=16;i++)LISTS.envsel.push('Env '+i);LISTS.fenvsel=['None'].concat(LISTS.envsel);
+LISTS.emode=['ADSR','Draw','LFO','Random'];LISTS.rshape=['S&H','Smooth','Steps 4','Steps 8','Slew','Walk','Noise','Gate','Ramp'];G.RSHAPE=[5,6,8,9,10,11,12,13,14];LISTS.esync=['Off','1/16','1/8','1/4','1/2','1 bar','2 bars','4 bars','8 bars'];LISTS.eloop=['Once (envelope)','Loop','Hold at marker','Loop markers'];G.ESYNCB=[0,.25,.5,1,2,4,8,16,32];LISTS.envsel=[];for(let i=1;i<=16;i++)LISTS.envsel.push('Env '+i);LISTS.fenvsel=['None'].concat(LISTS.envsel);
 for(const k in PR){if(/^(e(1[0-6]|[1-9])|l[1-4])\.(a|h|d|s|r|c|ca|rate|ph|fade|sm|len|lr|lph|lsm|lfd)$/.test(k))PR[k].vo=true;}
 for(const k of ['glide'])PR[k].vo=false;
 const SRCS=['e1','e2','e3','e4','e5','e6','e7','e8','e9','e10','e11','e12','e13','e14','e15','e16','l1','l2','l3','l4','m1','m2','m3','m4','m5','m6','m7','m8','vel','key','wheel','bend','at','rnd'];
@@ -271,7 +271,8 @@ class Voice{
     for(let f=0;f<2;f++){const k='f'+(f+1)+'.';const es=pv[k+'es']|0,envv=es?this.sv['e'+es]:0;
       const type=pv[k+'type'];
       let fc=Math.min(20000,R(k+'cut')*Math.pow(2,keyOct*pv[k+'kt']+5*R(k+'env')*envv)*(anl>0&&AN?1+anl*.03*AN.c[f]:1));
-      for(let s=0;s<8;s++)this.flt[s][f].set(type,fc,R(k+'res'),R(k+'drv'),R(k+'mix'),E.sr,R(k+'sh'),pv[k+'dm'],n);}
+      const hpf=R(k+'hpf'),hps=pv[k+'hps']|0,lpf=R(k+'lpf'),lps=pv[k+'lps']|0;
+      for(let s=0;s<8;s++){this.flt[s][f].set(type,fc,R(k+'res'),R(k+'drv'),R(k+'mix'),E.sr,R(k+'sh'),pv[k+'dm'],n);this.flt[s][f].cuts(hpf,hps,lpf,lps,E.sr);}}
     // sub / noise
     {const kt=pv['s.skt'],th=R('s.sth');const f0=kt?mtof(this.noteCur+pv['s.so']*12+bend+R('s.sfn')/100):R('s.sfh')*Math.pow(2,R('s.sfn')/1200);
       const nlp=R('s.nlp'),nhp=R('s.nhp'),sr_=E.sr,nf=Math.min(.45,mtof(this.noteCur+bend)/sr_);

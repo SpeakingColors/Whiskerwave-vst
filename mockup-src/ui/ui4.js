@@ -392,9 +392,10 @@ const DEMOS=(()=>{const D_=[];
   /* 90s happy hardcore piano: chord stabs in a pushed 3-3-2 rhythm, 170 BPM, F major (original pattern) */
   {const CH=[[53,57,60,65],[48,55,60,64],[50,57,62,65],[46,53,58,62]],HIT=[0,3,6,8,11,14],ev=[];CH.forEach((c,b)=>{for(const t of HIT)ev.push([b*16+t,c,t===14?2:2,t===0||t===8?.9:.75]);ev.push([b*16,[c[0]-12],14,.7]);});D_.push({n:'Happy hardcore piano 90s',bpm:170,len:64,ev});}
   /* the same patterns in 8ths (every step twice as long), to compare with the 16th versions */
-  const HALF=['Pedal tone trance','Hard house hoover','J-pop anthem','Rave piano hook','Happy hardcore lead','UK hardcore stadium','Euphoric hardstyle','Future lead','Hardstyle screech','Hardstyle lead','Happy hardcore piano 90s'];
-  const D2=[];for(const d of D_){D2.push(d);if(HALF.indexOf(d.n)>=0)D2.push(Object.assign({},d,{n:d.n+' (8ths)',len:d.len*2,ev:d.ev.map(e=>[e[0]*2,e[1],e[2]*2,e[3]])}));}
-  return D2.map(d=>{const base=d.n.replace(/ \(8ths\)$/,''),sh=DOWN.indexOf(base)>=0?-12:UP.indexOf(base)>=0?12:0;return sh?Object.assign({},d,{ev:d.ev.map(e=>[e[0],e[1].map(n=>n+sh),e[2],e[3]])}):d;});})(); /* octaves by the frequency map: leads from about D3 (147 Hz), basses 41 to 123 Hz */
+  const HALF=['Pedal tone trance','Hard house hoover','J-pop anthem','Rave piano hook','Happy hardcore lead','UK hardcore stadium','Euphoric hardstyle','Future lead','Hardstyle screech','Happy hardcore piano 90s'];
+  const D2=[];for(const d of D_){if(HALF.indexOf(d.n)>=0)D2.push(Object.assign({},d,{len:d.len*2,ev:d.ev.map(e=>[e[0]*2,e[1],e[2]*2,e[3]])}));else D2.push(d);} // the user checked: these play right in 8ths
+  const BPM={'Trance anthem':135,'Pedal tone trance':135,'JP pluck anthem':135,'Gate arp':135,'Trance stabs':135,'Acid trance':140,'Acid line F':140,'Hard house hoover':150,'DnB reese':175,'UK hardcore stadium':170,'Euphoric hardstyle':150,'Hardstyle screech':150,'Hardstyle lead':150};for(const d of D2)if(BPM[d.n])d.bpm=BPM[d.n]; // genre tempos from the user
+  return D2.map(d=>{const base=d.n,sh=DOWN.indexOf(base)>=0?-12:UP.indexOf(base)>=0?12:0;return sh?Object.assign({},d,{ev:d.ev.map(e=>[e[0],e[1].map(n=>n+sh),e[2],e[3]])}):d;});})(); /* octaves by the frequency map: leads from about D3 (147 Hz), basses 41 to 123 Hz */
 let demoOn=false,demoT=null,demoI=0,demoSel=0,demoHeld=[];
 function demoClear(){demoHeld.forEach(h=>release(h.n));demoHeld=[];}
 function demoTick(){const P=DEMOS[demoSel],ms=60000/P.bpm/4;demoHeld=demoHeld.filter(h=>{if(h.end<=demoI){release(h.n);return false;}return true;});

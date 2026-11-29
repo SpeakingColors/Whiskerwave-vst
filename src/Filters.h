@@ -3,6 +3,24 @@
 #include "Dsp.h"
 namespace whisker {
 inline const double kFormants[5][3] = {{800, 1150, 2900}, {400, 1600, 2700}, {270, 2140, 2950}, {450, 830, 2830}, {325, 700, 2530}};
+// extra high-pass and low-pass after a filter: Butterworth, 1 to 16 poles (6 to 96 dB per octave), same maths as CutChain in dsp_filt.js
+struct CutChain {
+  int n = 0, nb = 0; bool hp = false, on1 = false; double c1 = 0, p1[2] = {}, b[8][5] = {}, z[2][8][2] = {};
+  void set(bool isHp, double fc, int slope, double sr) {
+    static const int N_[7] = {0, 1, 2, 3, 4, 8, 16}; const int N = N_[std::clamp(slope, 0, 6)]; n = N; hp = isHp; if (!N) return;
+    fc = std::clamp(fc, 10.0, sr * .45); const double w = kTau * fc / sr, cs = std::cos(w), sn = std::sin(w);
+    on1 = (N & 1) == 1; if (on1) { const double k = std::tan(w / 2); c1 = k / (1 + k); }
+    nb = N >> 1; for (int i = 0; i < nb; i++) { const double q = 1 / (2 * std::cos((2 * i + 1) * kPi / (2 * N))), al = sn / (2 * q), a0 = 1 + al;
+      const double b0 = hp ? (1 + cs) / 2 : (1 - cs) / 2, b1 = hp ? -(1 + cs) : 1 - cs; b[i][0] = b0 / a0; b[i][1] = b1 / a0; b[i][2] = b0 / a0; b[i][3] = -2 * cs / a0; b[i][4] = (1 - al) / a0; }
+  }
+  double proc(int ch, double x) {
+    if (!n) return x;
+    if (on1) { const double v = (x - p1[ch]) * c1, lp = v + p1[ch]; p1[ch] = lp + v; x = hp ? x - lp : lp; }
+    for (int i = 0; i < nb; i++) { const double* c = b[i]; double* zz = z[ch][i]; const double y = c[0] * x + zz[0]; zz[0] = c[1] * x - c[3] * y + zz[1]; zz[1] = c[2] * x - c[4] * y; x = y; }
+    return x;
+  }
+  void reset() { std::memset(z, 0, sizeof z); p1[0] = p1[1] = 0; }
+};
 struct VFilt {
   static constexpr int kNS = 15;
   double s[48] = {}, c[32] = {}; float cb[2][2048] = {}; int ci = 0;
@@ -164,13 +182,16 @@ struct VFilt {
     }
     return xi;
   }
-  void proc(double l, double rr, double* out) {
+  CutChain hc, lc; bool cutOn = false;
+  void cuts(double hpf, int hps, double lpf, int lps, double sr_) { hc.set(true, hpf, hps, sr_); lc.set(false, lpf, lps, sr_); cutOn = hc.n > 0 || lc.n > 0; }
+  void proc(double l, double rr, double* out) { proc0(l, rr, out); if (cutOn) { out[0] = lc.proc(0, hc.proc(0, out[0])); out[1] = lc.proc(1, hc.proc(1, out[1])); } }
+  void proc0(double l, double rr, double* out) {
     if (type == 0) { out[0] = l; out[1] = rr; return; }
     if (rs > 0) ramp();
     const double yl = one(0, l), yr = one(1, rr);
     if (type >= 23 && type <= 28) ci = (ci + 1) & 2047;
     out[0] = l + (yl - l) * mix; out[1] = rr + (yr - rr) * mix;
   }
-  void reset() { fresh = true; rs = 0; std::memset(s, 0, sizeof s); std::memset(cb, 0, sizeof cb); }
+  void reset() { fresh = true; rs = 0; std::memset(s, 0, sizeof s); std::memset(cb, 0, sizeof cb); hc.reset(); lc.reset(); }
 };
 } // namespace whisker

@@ -28,6 +28,25 @@ const FTIP=[
 ];
 G.FTIP=FTIP;
 const fastTanh=x=>{if(x>3)return 1;if(x<-3)return -1;const x2=x*x;return x*(27+x2)/(27+9*x2);};
+LISTS.cutslope=['Off','6 dB','12 dB','18 dB','24 dB','48 dB','96 dB'];
+for(const f of ['f1','f2']){
+  def(f+'.hpf','HP cut',20,20000,20,{k:'exp',u:' Hz',vo:true,tip:'An extra high-pass on this filter, whatever its type: cuts the lows below this frequency. Pick the slope next to it.'});
+  def(f+'.hps','HP slope',0,6,0,{k:'list',list:'cutslope',tip:'Steepness of the extra high-pass, 6 to 96 dB per octave. Off skips it.'});
+  def(f+'.lpf','LP cut',20,20000,20000,{k:'exp',u:' Hz',vo:true,tip:'An extra low-pass on this filter, whatever its type: cuts the highs above this frequency. Pick the slope next to it.'});
+  def(f+'.lps','LP slope',0,6,0,{k:'list',list:'cutslope',tip:'Steepness of the extra low-pass, 6 to 96 dB per octave. Off skips it.'});
+}
+/* extra high-pass and low-pass after a filter: Butterworth, 1 to 16 poles (6 to 96 dB per octave), same maths as CutChain in Filters.h */
+const CUTN=[0,1,2,3,4,8,16];
+class CutChain{constructor(){this.n=0;this.b=[];this.z=new Float64Array(2*2*9);this.p1=[0,0];this.on1=false;this.c1=0;this.hp=false;}
+  set(hp,fc,slope,sr){const N=CUTN[slope|0]||0;this.n=N;this.hp=hp;if(!N)return;fc=clamp(fc,10,sr*.45);const w=TAU*fc/sr,cs=Math.cos(w),sn=Math.sin(w);
+    this.on1=(N&1)===1;if(this.on1){const k=Math.tan(w/2);this.c1=k/(1+k);}
+    const nb=N>>1;this.b.length=nb;for(let i=0;i<nb;i++){const q=1/(2*Math.cos((2*i+1)*Math.PI/(2*N))),al=sn/(2*q),a0=1+al;
+      const b0=hp?(1+cs)/2:(1-cs)/2,b1=hp?-(1+cs):1-cs;this.b[i]=[b0/a0,b1/a0,b0/a0,-2*cs/a0,(1-al)/a0];}}
+  proc(ch,x){if(!this.n)return x;const z=this.z;
+    if(this.on1){const o=ch;const v=(x-this.p1[o])*this.c1,lp=v+this.p1[o];this.p1[o]=lp+v;x=this.hp?x-lp:lp;}
+    for(let i=0;i<this.b.length;i++){const c=this.b[i],o=(ch*9+i)*2,y=c[0]*x+z[o];z[o]=c[1]*x-c[3]*y+z[o+1];z[o+1]=c[2]*x-c[4]*y;x=y;}return x;}
+  reset(){this.z.fill(0);this.p1[0]=this.p1[1]=0;}}
+G.CutChain=CutChain;
 for(const f of ['f1','f2']){
   PR[f+'.type'].max=FT.length-1;PR[f+'.type'].d=f==='f1'?14:0;
   def(f+'.sh','Shape',0,1,.5,{vo:true,tip:'Extra control used by some filter types: morph position, comb damping, stage spread, peak gap, harmonic tilt.'});
@@ -167,13 +186,15 @@ class VFilt{
       case 46:{s[o+20]+=this.a*(xi-s[o+20]);const lp=s[o+20],hp=xi-lp,tl=this.G;return lp*(1+tl)+hp*(1-tl);}
     }
     return xi;}
-  proc(l,r,out){
+  cuts(hpf,hps,lpf,lps,sr){if(!this.hc){this.hc=new CutChain();this.lc=new CutChain();}this.hc.set(true,hpf,hps,sr);this.lc.set(false,lpf,lps,sr);this.cutOn=this.hc.n>0||this.lc.n>0;}
+  proc(l,r,out){this.proc0(l,r,out);if(this.cutOn){out[0]=this.lc.proc(0,this.hc.proc(0,out[0]));out[1]=this.lc.proc(1,this.hc.proc(1,out[1]));}}
+  proc0(l,r,out){
     if(this.type===0){out[0]=l;out[1]=r;return;}
     if(this.rs>0)this.ramp();
     const yl=this.one(0,l),yr=this.one(1,r);
     if(this.type>=23&&this.type<=28)this.ci=(this.ci+1)&2047;
     const m=this.mix;out[0]=l+(yl-l)*m;out[1]=r+(yr-r)*m;}
-  reset(){this.fresh=true;this.rs=0;this.s.fill(0);this.cb[0].fill(0);this.cb[1].fill(0);}
+  reset(){this.fresh=true;this.rs=0;this.s.fill(0);this.cb[0].fill(0);this.cb[1].fill(0);if(this.hc){this.hc.reset();this.lc.reset();}}
 }
 VFilt.shape=(x,dg,dm)=>{const mk=1/Math.sqrt(dg);switch(dm){
   case 0:return fastTanh(x*dg)*mk*1.15;
