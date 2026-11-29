@@ -950,9 +950,9 @@ inline const ParamSpec kParams[kNumParams] = {
   {"a.on", "a_on", "OSC A", 0.0f, 1.0f, 1.0f, PK::Int, false, "", "", "Turn this oscillator on or off."},
   {"a.eng", "a_eng", "Engine", 0.0f, 2.0f, 0.0f, PK::List, false, "", "eng", "Wavetable plays a morphing wavetable. Sample plays a loaded sound across the keys. Granular plays grains from the loaded sound."},
   {"a.pos", "a_pos", "Wave Position", 0.0f, 1.0f, 0.0f, PK::Lin, true, "", "", "Scans through the frames of the wavetable. Modulate it for movement."},
-  {"a.w1", "a_w1", "Warp 1", 0.0f, 12.0f, 0.0f, PK::List, false, "", "warp", "First warp mode. Reshapes the wave in time."},
+  {"a.w1", "a_w1", "Warp 1", 0.0f, 18.0f, 0.0f, PK::List, false, "", "warp", "First warp mode. Reshapes the wave in time."},
   {"a.w1a", "a_w1a", "Warp 1 amt", 0.0f, 1.0f, 0.0f, PK::Lin, true, "", "", "Amount of warp 1."},
-  {"a.w2", "a_w2", "Warp 2", 0.0f, 12.0f, 0.0f, PK::List, false, "", "warp", "Second warp mode, applied after warp 1."},
+  {"a.w2", "a_w2", "Warp 2", 0.0f, 18.0f, 0.0f, PK::List, false, "", "warp", "Second warp mode, applied after warp 1."},
   {"a.w2a", "a_w2a", "Warp 2 amt", 0.0f, 1.0f, 0.0f, PK::Lin, true, "", "", "Amount of warp 2."},
   {"a.sw", "a_sw", "Spectral", -1.0f, 1.0f, 0.0f, PK::Lin, false, "", "", "Spectral warp of the whole table: negative stretches harmonics, positive shifts them. Static knob in this mockup."},
   {"a.sk", "a_sk", "Smear", 0.0f, 1.0f, 0.0f, PK::Lin, false, "", "", "Spectral smear: blurs the harmonics together for a vocal, metallic or washed sound. Static knob in this mockup."},
@@ -993,9 +993,9 @@ inline const ParamSpec kParams[kNumParams] = {
   {"b.on", "b_on", "OSC B", 0.0f, 1.0f, 0.0f, PK::Int, false, "", "", "Turn this oscillator on or off."},
   {"b.eng", "b_eng", "Engine", 0.0f, 2.0f, 0.0f, PK::List, false, "", "eng", "Wavetable plays a morphing wavetable. Sample plays a loaded sound across the keys. Granular plays grains from the loaded sound."},
   {"b.pos", "b_pos", "Wave Position", 0.0f, 1.0f, 0.0f, PK::Lin, true, "", "", "Scans through the frames of the wavetable. Modulate it for movement."},
-  {"b.w1", "b_w1", "Warp 1", 0.0f, 12.0f, 0.0f, PK::List, false, "", "warp", "First warp mode. Reshapes the wave in time."},
+  {"b.w1", "b_w1", "Warp 1", 0.0f, 18.0f, 0.0f, PK::List, false, "", "warp", "First warp mode. Reshapes the wave in time."},
   {"b.w1a", "b_w1a", "Warp 1 amt", 0.0f, 1.0f, 0.0f, PK::Lin, true, "", "", "Amount of warp 1."},
-  {"b.w2", "b_w2", "Warp 2", 0.0f, 12.0f, 0.0f, PK::List, false, "", "warp", "Second warp mode, applied after warp 1."},
+  {"b.w2", "b_w2", "Warp 2", 0.0f, 18.0f, 0.0f, PK::List, false, "", "warp", "Second warp mode, applied after warp 1."},
   {"b.w2a", "b_w2a", "Warp 2 amt", 0.0f, 1.0f, 0.0f, PK::Lin, true, "", "", "Amount of warp 2."},
   {"b.sw", "b_sw", "Spectral", -1.0f, 1.0f, 0.0f, PK::Lin, false, "", "", "Spectral warp of the whole table: negative stretches harmonics, positive shifts them. Static knob in this mockup."},
   {"b.sk", "b_sk", "Smear", 0.0f, 1.0f, 0.0f, PK::Lin, false, "", "", "Spectral smear: blurs the harmonics together for a vocal, metallic or washed sound. Static knob in this mockup."},
@@ -1036,9 +1036,9 @@ inline const ParamSpec kParams[kNumParams] = {
   {"c.on", "c_on", "OSC C", 0.0f, 1.0f, 0.0f, PK::Int, false, "", "", "Turn this oscillator on or off."},
   {"c.eng", "c_eng", "Engine", 0.0f, 2.0f, 0.0f, PK::List, false, "", "eng", "Wavetable plays a morphing wavetable. Sample plays a loaded sound across the keys. Granular plays grains from the loaded sound."},
   {"c.pos", "c_pos", "Wave Position", 0.0f, 1.0f, 0.0f, PK::Lin, true, "", "", "Scans through the frames of the wavetable. Modulate it for movement."},
-  {"c.w1", "c_w1", "Warp 1", 0.0f, 12.0f, 0.0f, PK::List, false, "", "warp", "First warp mode. Reshapes the wave in time."},
+  {"c.w1", "c_w1", "Warp 1", 0.0f, 18.0f, 0.0f, PK::List, false, "", "warp", "First warp mode. Reshapes the wave in time."},
   {"c.w1a", "c_w1a", "Warp 1 amt", 0.0f, 1.0f, 0.0f, PK::Lin, true, "", "", "Amount of warp 1."},
-  {"c.w2", "c_w2", "Warp 2", 0.0f, 12.0f, 0.0f, PK::List, false, "", "warp", "Second warp mode, applied after warp 1."},
+  {"c.w2", "c_w2", "Warp 2", 0.0f, 18.0f, 0.0f, PK::List, false, "", "warp", "Second warp mode, applied after warp 1."},
   {"c.w2a", "c_w2a", "Warp 2 amt", 0.0f, 1.0f, 0.0f, PK::Lin, true, "", "", "Amount of warp 2."},
   {"c.sw", "c_sw", "Spectral", -1.0f, 1.0f, 0.0f, PK::Lin, false, "", "", "Spectral warp of the whole table: negative stretches harmonics, positive shifts them. Static knob in this mockup."},
   {"c.sk", "c_sk", "Smear", 0.0f, 1.0f, 0.0f, PK::Lin, false, "", "", "Spectral smear: blurs the harmonics together for a vocal, metallic or washed sound. Static knob in this mockup."},
@@ -1079,9 +1079,9 @@ inline const ParamSpec kParams[kNumParams] = {
   {"d.on", "d_on", "OSC D", 0.0f, 1.0f, 0.0f, PK::Int, false, "", "", "Turn this oscillator on or off."},
   {"d.eng", "d_eng", "Engine", 0.0f, 2.0f, 0.0f, PK::List, false, "", "eng", "Wavetable plays a morphing wavetable. Sample plays a loaded sound across the keys. Granular plays grains from the loaded sound."},
   {"d.pos", "d_pos", "Wave Position", 0.0f, 1.0f, 0.0f, PK::Lin, true, "", "", "Scans through the frames of the wavetable. Modulate it for movement."},
-  {"d.w1", "d_w1", "Warp 1", 0.0f, 12.0f, 0.0f, PK::List, false, "", "warp", "First warp mode. Reshapes the wave in time."},
+  {"d.w1", "d_w1", "Warp 1", 0.0f, 18.0f, 0.0f, PK::List, false, "", "warp", "First warp mode. Reshapes the wave in time."},
   {"d.w1a", "d_w1a", "Warp 1 amt", 0.0f, 1.0f, 0.0f, PK::Lin, true, "", "", "Amount of warp 1."},
-  {"d.w2", "d_w2", "Warp 2", 0.0f, 12.0f, 0.0f, PK::List, false, "", "warp", "Second warp mode, applied after warp 1."},
+  {"d.w2", "d_w2", "Warp 2", 0.0f, 18.0f, 0.0f, PK::List, false, "", "warp", "Second warp mode, applied after warp 1."},
   {"d.w2a", "d_w2a", "Warp 2 amt", 0.0f, 1.0f, 0.0f, PK::Lin, true, "", "", "Amount of warp 2."},
   {"d.sw", "d_sw", "Spectral", -1.0f, 1.0f, 0.0f, PK::Lin, false, "", "", "Spectral warp of the whole table: negative stretches harmonics, positive shifts them. Static knob in this mockup."},
   {"d.sk", "d_sk", "Smear", 0.0f, 1.0f, 0.0f, PK::Lin, false, "", "", "Spectral smear: blurs the harmonics together for a vocal, metallic or washed sound. Static knob in this mockup."},
@@ -1122,9 +1122,9 @@ inline const ParamSpec kParams[kNumParams] = {
   {"e.on", "e_on", "OSC E", 0.0f, 1.0f, 0.0f, PK::Int, false, "", "", "Turn this oscillator on or off."},
   {"e.eng", "e_eng", "Engine", 0.0f, 2.0f, 0.0f, PK::List, false, "", "eng", "Wavetable plays a morphing wavetable. Sample plays a loaded sound across the keys. Granular plays grains from the loaded sound."},
   {"e.pos", "e_pos", "Wave Position", 0.0f, 1.0f, 0.0f, PK::Lin, true, "", "", "Scans through the frames of the wavetable. Modulate it for movement."},
-  {"e.w1", "e_w1", "Warp 1", 0.0f, 12.0f, 0.0f, PK::List, false, "", "warp", "First warp mode. Reshapes the wave in time."},
+  {"e.w1", "e_w1", "Warp 1", 0.0f, 18.0f, 0.0f, PK::List, false, "", "warp", "First warp mode. Reshapes the wave in time."},
   {"e.w1a", "e_w1a", "Warp 1 amt", 0.0f, 1.0f, 0.0f, PK::Lin, true, "", "", "Amount of warp 1."},
-  {"e.w2", "e_w2", "Warp 2", 0.0f, 12.0f, 0.0f, PK::List, false, "", "warp", "Second warp mode, applied after warp 1."},
+  {"e.w2", "e_w2", "Warp 2", 0.0f, 18.0f, 0.0f, PK::List, false, "", "warp", "Second warp mode, applied after warp 1."},
   {"e.w2a", "e_w2a", "Warp 2 amt", 0.0f, 1.0f, 0.0f, PK::Lin, true, "", "", "Amount of warp 2."},
   {"e.sw", "e_sw", "Spectral", -1.0f, 1.0f, 0.0f, PK::Lin, false, "", "", "Spectral warp of the whole table: negative stretches harmonics, positive shifts them. Static knob in this mockup."},
   {"e.sk", "e_sk", "Smear", 0.0f, 1.0f, 0.0f, PK::Lin, false, "", "", "Spectral smear: blurs the harmonics together for a vocal, metallic or washed sound. Static knob in this mockup."},
@@ -1165,9 +1165,9 @@ inline const ParamSpec kParams[kNumParams] = {
   {"f.on", "f_on", "OSC F", 0.0f, 1.0f, 0.0f, PK::Int, false, "", "", "Turn this oscillator on or off."},
   {"f.eng", "f_eng", "Engine", 0.0f, 2.0f, 0.0f, PK::List, false, "", "eng", "Wavetable plays a morphing wavetable. Sample plays a loaded sound across the keys. Granular plays grains from the loaded sound."},
   {"f.pos", "f_pos", "Wave Position", 0.0f, 1.0f, 0.0f, PK::Lin, true, "", "", "Scans through the frames of the wavetable. Modulate it for movement."},
-  {"f.w1", "f_w1", "Warp 1", 0.0f, 12.0f, 0.0f, PK::List, false, "", "warp", "First warp mode. Reshapes the wave in time."},
+  {"f.w1", "f_w1", "Warp 1", 0.0f, 18.0f, 0.0f, PK::List, false, "", "warp", "First warp mode. Reshapes the wave in time."},
   {"f.w1a", "f_w1a", "Warp 1 amt", 0.0f, 1.0f, 0.0f, PK::Lin, true, "", "", "Amount of warp 1."},
-  {"f.w2", "f_w2", "Warp 2", 0.0f, 12.0f, 0.0f, PK::List, false, "", "warp", "Second warp mode, applied after warp 1."},
+  {"f.w2", "f_w2", "Warp 2", 0.0f, 18.0f, 0.0f, PK::List, false, "", "warp", "Second warp mode, applied after warp 1."},
   {"f.w2a", "f_w2a", "Warp 2 amt", 0.0f, 1.0f, 0.0f, PK::Lin, true, "", "", "Amount of warp 2."},
   {"f.sw", "f_sw", "Spectral", -1.0f, 1.0f, 0.0f, PK::Lin, false, "", "", "Spectral warp of the whole table: negative stretches harmonics, positive shifts them. Static knob in this mockup."},
   {"f.sk", "f_sk", "Smear", 0.0f, 1.0f, 0.0f, PK::Lin, false, "", "", "Spectral smear: blurs the harmonics together for a vocal, metallic or washed sound. Static knob in this mockup."},
@@ -1859,7 +1859,7 @@ inline const ParamSpec kParams[kNumParams] = {
 };
 struct ListSpec { const char* name; int n; const char* const* items; };
 inline const char* const kList_eng[] = {"Wavetable", "Sample", "Granular"};
-inline const char* const kList_warp[] = {"Off", "Sync", "Bend +", "Bend -", "Bend +/-", "PWM", "Mirror", "Asym", "Quantize", "Fold", "Clip", "Crush", "Flip"};
+inline const char* const kList_warp[] = {"Off", "Sync", "Bend +", "Bend -", "Bend +/-", "PWM", "Mirror", "Asym", "Quantize", "Fold", "Clip", "Crush", "Flip", "Shape", "Sine Fold", "Rectify", "Ring", "Cubic", "Phase Dist"};
 inline const char* const kList_ustyle[] = {"Classic", "Supersaw", "JP Super", "Octaves", "Power", "Minor"};
 inline const char* const kList_rt[] = {"Dry", "F1", "F2", "F1+F2"};
 inline const char* const kList_msrc[] = {"Osc A", "Osc B", "Osc C", "Sub", "Osc D", "Osc E", "Osc F", "Noise"};
@@ -1898,7 +1898,7 @@ inline const char* const kList_envsel[] = {"Env 1", "Env 2", "Env 3", "Env 4", "
 inline const char* const kList_fenvsel[] = {"None", "Env 1", "Env 2", "Env 3", "Env 4", "Env 5", "Env 6", "Env 7", "Env 8", "Env 9", "Env 10", "Env 11", "Env 12", "Env 13", "Env 14", "Env 15", "Env 16"};
 inline const ListSpec kLists[] = {
   {"eng", 3, kList_eng},
-  {"warp", 13, kList_warp},
+  {"warp", 19, kList_warp},
   {"ustyle", 6, kList_ustyle},
   {"rt", 4, kList_rt},
   {"msrc", 8, kList_msrc},

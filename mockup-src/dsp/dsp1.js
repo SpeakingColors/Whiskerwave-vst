@@ -39,7 +39,7 @@ G.PR=PR;G.toN=toN;G.fromN=fromN;G.def=def;
 
 const LISTS={
  eng:['Wavetable','Sample','Granular'],
- warp:['Off','Sync','Bend +','Bend -','Bend +/-','PWM','Mirror','Asym','Quantize','Fold','Clip','Crush','Flip'],
+ warp:['Off','Sync','Bend +','Bend -','Bend +/-','PWM','Mirror','Asym','Quantize','Fold','Clip','Crush','Flip','Shape','Sine Fold','Rectify','Ring','Cubic','Phase Dist'],
  ustyle:['Classic','Supersaw','JP Super','Octaves','Power','Minor'],
  rt:['Dry','F1','F2','F1+F2'],
  msrc:['Osc A','Osc B','Osc C','Sub','Osc D','Osc E','Osc F','Noise'],
@@ -88,9 +88,9 @@ for(const o of ['a','b','c','d','e','f']){
   def(o+'.on','OSC '+nm,0,1,o==='a'?1:0,{k:'int',tip:'Turn this oscillator on or off.'});
   def(o+'.eng','Engine',0,2,0,{k:'list',list:'eng',tip:'Wavetable plays a morphing wavetable. Sample plays a loaded sound across the keys. Granular plays grains from the loaded sound.'});
   def(o+'.pos','Wave Position',0,1,0,{vo:true,tip:'Scans through the frames of the wavetable. Modulate it for movement.'});
-  def(o+'.w1','Warp 1',0,12,0,{k:'list',list:'warp',tip:'First warp mode. Reshapes the wave in time.'});
+  def(o+'.w1','Warp 1',0,18,0,{k:'list',list:'warp',tip:'First warp mode. Reshapes the wave in time.'});
   def(o+'.w1a','Warp 1 amt',0,1,0,{vo:true,tip:'Amount of warp 1.'});
-  def(o+'.w2','Warp 2',0,12,0,{k:'list',list:'warp',tip:'Second warp mode, applied after warp 1.'});
+  def(o+'.w2','Warp 2',0,18,0,{k:'list',list:'warp',tip:'Second warp mode, applied after warp 1.'});
   def(o+'.w2a','Warp 2 amt',0,1,0,{vo:true,tip:'Amount of warp 2.'});
   def(o+'.sw','Spectral',-1,1,0,{tip:'Spectral warp of the whole table: negative stretches harmonics, positive shifts them. Static knob in this mockup.'});
   def(o+'.sk','Smear',0,1,0,{tip:'Spectral smear: blurs the harmonics together for a vocal, metallic or washed sound. Static knob in this mockup.'});

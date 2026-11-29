@@ -205,11 +205,11 @@ class Voice{
     if(c.mm===1)q+=c.mai*msrc*.8;
     if(c.fb>0)q+=c.fbi*this.fbs[o]*.5;
     q-=Math.floor(q);
-    if(c.w1>=1&&c.w1<=8)q=wph(c.w1,c.a1i,q);
-    if(c.w2>=1&&c.w2<=8)q=wph(c.w2,c.a2i,q);
+    if(wIsPh(c.w1))q=wph(c.w1,c.a1i,q);
+    if(wIsPh(c.w2))q=wph(c.w2,c.a2i,q);
     let s=this.tableRead(o,q);
-    if(c.w1>=9)s=wamp(c.w1,c.a1i,s,q);
-    if(c.w2>=9)s=wamp(c.w2,c.a2i,s,q);
+    if(wIsAmp(c.w1))s=wamp(c.w1,c.a1i,s,q);
+    if(wIsAmp(c.w2))s=wamp(c.w2,c.a2i,s,q);
     if(c.mm===2)s*=(1-c.mai)+c.mai*(msrc*.5+.5);else if(c.mm===3)s*=(1-c.ma)+c.mai*msrc;
     return s;}
   /* block control: modulation accumulation then params, sources */
@@ -380,11 +380,11 @@ class Voice{
             if(c.mm===1)q+=c.mai*msrc*.8;
             if(c.fb>0)q+=c.fbi*this.fbs[o]*.5;
             q-=Math.floor(q);
-            if(c.w1>=1&&c.w1<=8)q=wph(c.w1,c.a1i,q);
-            if(c.w2>=1&&c.w2<=8)q=wph(c.w2,c.a2i,q);
+            if(wIsPh(c.w1))q=wph(c.w1,c.a1i,q);
+            if(wIsPh(c.w2))q=wph(c.w2,c.a2i,q);
             let s=this.tableRead(o,q);
-            if(c.w1>=9)s=wamp(c.w1,c.a1i,s,q);
-            if(c.w2>=9)s=wamp(c.w2,c.a2i,s,q);
+            if(wIsAmp(c.w1))s=wamp(c.w1,c.a1i,s,q);
+            if(wIsAmp(c.w2))s=wamp(c.w2,c.a2i,s,q);
             if(c.mm===2)s*=(1-c.mai)+c.mai*(msrc*.5+.5);else if(c.mm===3)s*=(1-c.ma)+c.mai*msrc;
             sumL+=s*gL[u];sumR+=s*gR[u];}
           this.fbs[o]=(sumL+sumR)*.5;
@@ -464,16 +464,25 @@ function wph(id,a,p){
     case 6:return p*(1-a)+(p<.5?2*p:2-2*p)*a;
     case 7:return p+a*.25*Math.sin(TAU*p)/PI*2;
     case 8:{const st=Math.max(2,Math.round(66-a*64));return p+(Math.floor(p*st)/st-p)*Math.min(1,a*3);}
+    case 17:{const d=p-.5;return p*(1-a)+(4*d*d*d+.5)*a;}
+    case 18:return p*(1-a)+(.5-.5*Math.cos(PI*p))*a;
   }return p;}
+/* which warps move the read phase and which change the level of the wave (13 to 16 are level warps, 17 and 18 phase warps) */
+function wIsPh(id){return (id>=1&&id<=8)||id===17||id===18;}
+function wIsAmp(id){return id>=9&&id<=16;}
 function wamp(id,a,s,p){
   switch(id){
     case 9:{let y=s*(1+a*6);let n=0;while((y>1||y<-1)&&n++<8)y=y>1?2-y:-2-y;return y;}
     case 10:{const g=1+a*8;return clamp(s*g,-1,1)*(1-.3*a);}
     case 11:{const q=Math.pow(2,1+(1-a)*10);return Math.round(s*q)/q;}
     case 12:return p<.5?s:s*(1-2*a);
+    case 13:return s*(1-a)+(4*s*s*s-3*s)*a;
+    case 14:return Math.sin(s*(1+a*5)*PI/2);
+    case 15:return s*(1-a)+(2*Math.abs(s)-1)*a;
+    case 16:return s*((1-a)+a*Math.cos(TAU*p*(1+Math.round(a*7))));
   }return s;}
 /* one matrix route: direction (0 both ways, 1 up only, 2 down only), curve (0 linear, 1 exponential, 2 logarithmic, 3 S-curve), smoothing in ms (state per route in st) */
 function mcurve(c,x){return c===1?x*x:c===2?1-(1-x)*(1-x):c===3?x*x*(3-2*x):x;}
 function mshape(s,v,st,i,dt){const u=s.u|0,c=s.c|0;if(u)v=(v+1)*.5;if(c){const a=Math.min(1,Math.abs(v));v=Math.sign(v)*mcurve(c,a);}if(u===2)v=-v;
   const sm=s.sm||0;if(sm>0){const y=st[i]===undefined?v:st[i];st[i]=y+(v-y)*(1-Math.exp(-dt*1000/sm));return st[i];}st[i]=v;return v;}
-G.Voice=Voice;G.subWave=subWave;G.wph=wph;G.wamp=wamp;G.mcurve=mcurve;G.mshape=mshape; // the warps, also used by the wave display
+G.Voice=Voice;G.subWave=subWave;G.wph=wph;G.wamp=wamp;G.wIsPh=wIsPh;G.wIsAmp=wIsAmp;G.mcurve=mcurve;G.mshape=mshape; // the warps, also used by the wave display

@@ -17,8 +17,8 @@ const SPC={};function shownFrames(k){const base=framesOf(k),sw=S.p[k+'.sw']||0,s
   const key=(S.frames[k]?'u':S.tabs[k])+'|'+sw.toFixed(3)+'|'+sk.toFixed(3);const c=SPC[k];if(c&&c.key===key&&c.base===base)return c.fr;
   const t=D.WTfromFrames('x','',base.map(f=>Float64Array.from(f.length>2048?f.subarray(0,2048):f))).build(sw,sk);const fr=t.lv[0];SPC[k]={key,base,fr};return fr;}
 function warpRead(k,fr,i){const w1=S.p[k+'.w1']|0,a1=S.p[k+'.w1a']||0,w2=S.p[k+'.w2']|0,a2=S.p[k+'.w2a']||0;let q=i/128;if(q>=1)q=.99999;
-  if(w1>=1&&w1<=8&&a1>0)q=D.wph(w1,a1,q);if(w2>=1&&w2<=8&&a2>0)q=D.wph(w2,a2,q);q-=Math.floor(q);let s=fr[Math.floor(q*2047)];
-  if(w1>=9&&a1>0)s=D.wamp(w1,a1,s,q);if(w2>=9&&a2>0)s=D.wamp(w2,a2,s,q);return s;}
+  if(D.wIsPh(w1)&&a1>0)q=D.wph(w1,a1,q);if(D.wIsPh(w2)&&a2>0)q=D.wph(w2,a2,q);q-=Math.floor(q);let s=fr[Math.floor(q*2047)];
+  if(D.wIsAmp(w1)&&a1>0)s=D.wamp(w1,a1,s,q);if(D.wIsAmp(w2)&&a2>0)s=D.wamp(w2,a2,s,q);return s;}
 function drawWaterfall(c,k){const g=c.g,W=c.W,H=c.H,fr=shownFrames(k),nf=fr.length;g.clearRect(0,0,W,H);g.fillStyle=cssv('--disp');g.fillRect(0,0,W,H);
   const t=performance.now()/1000,st=WFS[k]||(WFS[k]={p:S.p[k+'.pos'],l:0,ph:0});
   const pos=S.p[k+'.pos'],live=S.V&&S.V.nv>0&&S.V.pos&&S.V.pos['abcdef'.indexOf(k)]!==undefined;

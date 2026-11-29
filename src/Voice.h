@@ -148,11 +148,11 @@ public:
     if (c.mm == 1) q += c.mai * msrc * .8;
     if (c.fb > 0) q += c.fbi * fbs[o] * .5;
     q -= std::floor(q);
-    if (c.w1 >= 1 && c.w1 <= 8) q = wph(c.w1, c.a1i, q);
-    if (c.w2 >= 1 && c.w2 <= 8) q = wph(c.w2, c.a2i, q);
+    if (wIsPh(c.w1)) q = wph(c.w1, c.a1i, q);
+    if (wIsPh(c.w2)) q = wph(c.w2, c.a2i, q);
     double s = tableRead(o, q);
-    if (c.w1 >= 9) s = wamp(c.w1, c.a1i, s, q);
-    if (c.w2 >= 9) s = wamp(c.w2, c.a2i, s, q);
+    if (wIsAmp(c.w1)) s = wamp(c.w1, c.a1i, s, q);
+    if (wIsAmp(c.w2)) s = wamp(c.w2, c.a2i, s, q);
     if (c.mm == 2) s *= (1 - c.mai) + c.mai * (msrc * .5 + .5); else if (c.mm == 3) s *= (1 - c.ma) + c.mai * msrc;
     return s;
   }
@@ -362,11 +362,11 @@ inline void Voice::render(int n) {
           if (c.mm == 1) q += c.mai * msrc * .8;
           if (c.fb > 0) q += c.fbi * fbs[o] * .5;
           q -= std::floor(q);
-          if (c.w1 >= 1 && c.w1 <= 8) q = wph(c.w1, c.a1i, q);
-          if (c.w2 >= 1 && c.w2 <= 8) q = wph(c.w2, c.a2i, q);
+          if (wIsPh(c.w1)) q = wph(c.w1, c.a1i, q);
+          if (wIsPh(c.w2)) q = wph(c.w2, c.a2i, q);
           double s = tableRead(o, q);
-          if (c.w1 >= 9) s = wamp(c.w1, c.a1i, s, q);
-          if (c.w2 >= 9) s = wamp(c.w2, c.a2i, s, q);
+          if (wIsAmp(c.w1)) s = wamp(c.w1, c.a1i, s, q);
+          if (wIsAmp(c.w2)) s = wamp(c.w2, c.a2i, s, q);
           if (c.mm == 2) s *= (1 - c.mai) + c.mai * (msrc * .5 + .5); else if (c.mm == 3) s *= (1 - c.ma) + c.mai * msrc;
           sumL += s * gL[u]; sumR += s * gR[u];
         }

@@ -173,6 +173,8 @@ inline double wph(int id, double a, double p)
         case 6: return p * (1 - a) + (p < .5 ? 2 * p : 2 - 2 * p) * a;
         case 7: return p + a * .25 * std::sin(kTau * p) / kPi * 2;
         case 8: { const double st = std::max(2.0, std::round(66 - a * 64)); return p + (std::floor(p * st) / st - p) * std::min(1.0, a * 3); }
+        case 17: { const double d = p - .5; return p * (1 - a) + (4 * d * d * d + .5) * a; }
+        case 18: return p * (1 - a) + (.5 - .5 * std::cos(kPi * p)) * a;
         default: return p;
     }
 }
@@ -184,9 +186,16 @@ inline double wamp(int id, double a, double s, double p)
         case 10: { const double g = 1 + a * 8; return clampd(s * g, -1, 1) * (1 - .3 * a); }
         case 11: { const double q = std::pow(2.0, 1 + (1 - a) * 10); return std::round(s * q) / q; }
         case 12: return p < .5 ? s : s * (1 - 2 * a);
+        case 13: return s * (1 - a) + (4 * s * s * s - 3 * s) * a;
+        case 14: return std::sin(s * (1 + a * 5) * kPi / 2);
+        case 15: return s * (1 - a) + (2 * std::abs(s) - 1) * a;
+        case 16: return s * ((1 - a) + a * std::cos(kTau * p * (1 + std::round(a * 7))));
         default: return s;
     }
 }
+// which warps move the read phase and which change the level (13 to 16 level, 17 and 18 phase); same as wIsPh / wIsAmp in the mockup
+inline bool wIsPh(int id) { return (id >= 1 && id <= 8) || id == 17 || id == 18; }
+inline bool wIsAmp(int id) { return id >= 9 && id <= 16; }
 
 // ---------------------------------------------------------------- envelope (Env.tick in JS)
 } // namespace whisker

@@ -257,7 +257,7 @@ void Ed::Widget::paintDisplay(juce::Graphics& g, juce::Rectangle<float> r)
         const float lv = P.voicesOn.load() > 0 ? juce::jlimit(0.f, 1.f, P.outL.load() * 2.f) : 0.f;
         // what the oscillator plays: the warps on top of the table (Spec and Smear are already in the table), then the unison ghosts
         const int w1 = (int) P.paramValue(I.osc[o].w1), w2 = (int) P.paramValue(I.osc[o].w2); const double a1 = P.paramValue(I.osc[o].w1a), a2 = P.paramValue(I.osc[o].w2a);
-        auto rd = [&](const float* fr, int i) { double q = std::min(.99999, i / 128.0); if (w1 >= 1 && w1 <= 8 && a1 > 0) q = wph(w1, a1, q); if (w2 >= 1 && w2 <= 8 && a2 > 0) q = wph(w2, a2, q); q -= std::floor(q); double s = fr[(int) (q * 2047)]; if (w1 >= 9 && a1 > 0) s = wamp(w1, a1, s, q); if (w2 >= 9 && a2 > 0) s = wamp(w2, a2, s, q); return (float) s; };
+        auto rd = [&](const float* fr, int i) { double q = std::min(.99999, i / 128.0); if (wIsPh(w1) && a1 > 0) q = wph(w1, a1, q); if (wIsPh(w2) && a2 > 0) q = wph(w2, a2, q); q -= std::floor(q); double s = fr[(int) (q * 2047)]; if (wIsAmp(w1) && a1 > 0) s = wamp(w1, a1, s, q); if (wIsAmp(w2) && a2 > 0) s = wamp(w2, a2, s, q); return (float) s; };
         if (t != nullptr)
         {
             for (int f = nf - 1; f >= 0; --f)
