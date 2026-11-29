@@ -275,3 +275,8 @@ select.sel:focus,select.sel:focus-visible{outline:none;box-shadow:none}
 .strip[data-bus=x1] h3,.strip[data-bus=x2] h3{color:#6cc9f5}
 .strip[data-bus=fx] h3{color:#b493ff}
 .strip.mst h3{color:#ff6fb0}
+/* bigger window (1440 x 960): oscillator rows spread over the wider panel */
+.page[data-page=sound] .sgrow{justify-content:space-between;width:100%}
+#pages{height:672px} /* 1440 x 960 window: the pages get the extra height */
+.ftabs b{min-width:26px;text-align:center}.flink.on{background:var(--selbg);border-color:var(--acc4);color:var(--acc4)}
+.fcuts .knob.sm{margin:0}

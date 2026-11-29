@@ -17,7 +17,7 @@ void paintWordmark(juce::Graphics& g, float x, float y)
     g.setColour(juce::Colour(0xffa9adb8)); g.setFont(font(9.5f, 600, false, 3.f)); g.drawText("STUDIO 87", juce::Rectangle<float>(x + 50, wy - 7, 120, 14), juce::Justification::centredLeft, false);
 }
 }
-namespace { constexpr int kCheek = 36; constexpr float kPageX = 10.f, kPageY = 96.f, kPageW = kW - 20.f, kPageH = 646.f;
+namespace { constexpr int kCheek = 36; constexpr float kPageX = 10.f, kPageY = 96.f, kPageW = kW - 20.f, kPageH = kH - 304.f; // pages fill the space between the tabs and the scopes
 juce::Rectangle<float> rc(float x, float y, float w, float h) { return { x, y, w, h }; } }
 using Ed = WhiskerwaveEditor;
 #include "EditorShape.inc"
@@ -33,7 +33,16 @@ struct Ed::Widget : public juce::Component, public juce::SettableTooltipClient
     void rebind()
     {
         if (c == nullptr) return;
-        if (type == 'k' || type == 's' || type == 'g' || type == 't' || type == 'l' || type == 'f') b = bindParam(ed.proc, ed.keyFor(c->key, c->grp));
+        if (type == 'k' || type == 's' || type == 'g' || type == 't' || type == 'l' || type == 'f' || type == 'P') b = bindParam(ed.proc, ed.keyFor(c->key, c->grp));
+        if (c->grp == 5 && type == 'k' && b.valid())
+        {   // FILTER module with ALL on: the same knob on the other two filters follows (frequencies keep their ratio, the rest move by the same step)
+            const juce::String key = b.key; const auto orig = b.set; auto get = b.get; Ed* e = &ed;
+            b.set = [e, key, orig, get](double v) {
+                const double old = get(); orig(v); if (!e->fLink || key.length() < 4 || key[0] != 'f') return; const juce::String rest = key.substring(2);
+                if (!juce::StringArray({ "cut", "res", "env", "drv", "kt", "sh", "mix", "hpf", "lpf" }).contains(rest)) return; const bool ratio = rest == "cut" || rest == "hpf" || rest == "lpf";
+                for (int fi = 1; fi <= 3; ++fi) { const juce::String ok = "f" + juce::String(fi) + "." + rest; if (ok == key) continue; auto ob = bindParam(e->proc, ok); if (!ob.valid()) continue; const double cur = ob.get(); ob.set(juce::jlimit(ob.mn, ob.mx, ratio ? cur * (v / std::max(old, 1.0e-6)) : cur + (v - old))); }
+            };
+        }
         juce::String t = juce::String::fromUTF8(c->tip); if (t.isEmpty()) t = b.tip; setTooltip(t); last = -1.0e30; repaint();
     }
     int tabIdx() const { return ed.proc.tableOf(ed.oscOf(c->grp)); }
@@ -108,21 +117,22 @@ void Ed::Widget::paint(juce::Graphics& g)
             juce::Path ch; const float ax = r.getRight() - 12, ay = r.getCentreY() - 2; ch.startNewSubPath(ax - 4, ay); ch.lineTo(ax, ay + 4); ch.lineTo(ax + 4, ay); g.setColour(cText.withMultipliedAlpha(al)); g.strokePath(ch, juce::PathStrokeType(1.8f));
             break;
         }
-        case 'g': case 'G': case 'N': case 'L': case 'X': case 'V':
+        case 'g': case 'G': case 'N': case 'L': case 'X': case 'V': case 'F':
         {
-            int cur = 0; if (type == 'g' && b.valid()) cur = (int) std::lround(b.get()); else if (type == 'G') cur = ed.oscSel[c->grp - 1]; else if (type == 'N') cur = ed.envSel - 1; else if (type == 'L') cur = ed.proc.seq.len / 4 - 1; else if (type == 'X') cur = ed.padSel; else if (type == 'V') cur = ed.matrixList ? 1 : 0;
+            int cur = 0; if (type == 'g' && b.valid()) cur = (int) std::lround(b.get()); else if (type == 'F') cur = ed.fSel - 1; else if (type == 'G') cur = ed.oscSel[c->grp - 1]; else if (type == 'N') cur = ed.envSel - 1; else if (type == 'L') cur = ed.proc.seq.len / 4 - 1; else if (type == 'X') cur = ed.padSel; else if (type == 'V') cur = ed.matrixList ? 1 : 0;
             g.saveState(); juce::Path clip; clip.addRoundedRectangle(r, 5.f); g.reduceClipRegion(clip);
             for (int i = c->a; i < c->b; ++i) { const auto& ce = kCells[i]; const auto cr = rc(ce.x - (float) getX(), ce.y - (float) getY(), ce.w, ce.h); const bool on = i - c->a == cur; g.setColour((on ? cSelBg : cBtn).withMultipliedAlpha(al)); g.fillRect(cr); paintText(g, juce::String::fromUTF8(ce.s), cr, (on ? cMist : cDim).withMultipliedAlpha(al), font(11, 600, false, .2f)); }
             g.restoreState(); g.setColour(cLine.withMultipliedAlpha(al)); g.drawRoundedRectangle(r.reduced(.5f), 5.f, 1.f);
             break;
         }
+        case 'P': { paintBox(g, r, cBtn, cLine); paintText(g, c->a < 0 ? "<" : ">", r, cText, font(12)); break; } // step a menu one item back or forward
         case 't': { const bool on = b.valid() && b.get() >= .5; paintBox(g, r, on ? cSelBg : cBtn, on ? cLilac : cLine); paintText(g, c ? juce::String::fromUTF8(c->label) : b.label, r, on ? cMist : cText, font(on ? 11.f : 12.f)); break; }
         case 'l': { const bool on = b.valid() && b.get() >= .5; juce::ColourGradient gr(on ? juce::Colour(0xffb8ffc9) : juce::Colour(0xffffb8b8), r.getX() + r.getWidth() * .35f, r.getY() + r.getHeight() * .35f, on ? juce::Colour(0xff2fe07a) : juce::Colour(0xffd92c2c), r.getRight(), r.getBottom(), true);
             if (on) { g.setColour(juce::Colour(0x553be07a)); g.fillEllipse(r.expanded(3)); } g.setGradientFill(gr); g.fillEllipse(r); break; }
         case 'a':
         {
             const int id = c->a; juce::String t = juce::String::fromUTF8(c->label); bool lit = t == "Save"; float a2 = 1.f; auto& P = ed.proc;
-            if (id == 27) { lit = P.demoOn.load(); t = lit ? "Stop demo" : "Play demo"; } else if (id == 28) lit = P.muted[juce::jlimit(0, 10, c->b)].load(); else if (id == 29) lit = P.solo[juce::jlimit(0, kNTk - 1, c->b)].load();
+            if (id == 40) lit = ed.fLink; else if (id == 27) { lit = P.demoOn.load(); t = lit ? "Stop demo" : "Play demo"; } else if (id == 28) lit = P.muted[juce::jlimit(0, 10, c->b)].load(); else if (id == 29) lit = P.solo[juce::jlimit(0, kNTk - 1, c->b)].load();
             else if (id == 21) a2 = P.histPos > 0 ? 1.f : .35f; else if (id == 22) a2 = P.histPos + 1 < (int) P.hist.size() ? 1.f : .35f;
             paintBox(g, r, lit ? (id == 28 ? cPink.withAlpha(.35f) : id == 29 ? cGold.withAlpha(.3f) : cSelBg) : cBtn, lit ? (id == 28 ? cPink : id == 29 ? cGold : cLilac) : cLine);
             const float cx = r.getCentreX(), cy = r.getCentreY();
@@ -281,6 +291,21 @@ void Ed::Widget::paintDisplay(juce::Graphics& g, juce::Rectangle<float> r)
         }
         else paintText(g, "No envelope", r, cDim, font(10));
     }
+    else if (kind == 11) // FILTER module: the filter being edited bright, the other two faint
+    {
+        const float W = r.getWidth(), H = r.getHeight(); auto toY = [&](double v) { return r.getY() + juce::jlimit(0.f, H, (float) (H - 10 - (v + 48) / 66.0 * (H - 14))); };
+        g.setFont(font(8, 400, true)); for (int db : { -36, -12, 12 }) { g.setColour(cGrid); g.fillRect(r.getX() + 24, toY(db), W - 24, 1.f); g.setColour(cDim); g.drawText(juce::String(db), juce::Rectangle<float>(r.getX() + 2, toY(db) - 5, 22, 10), juce::Justification::centredLeft, false); }
+        for (double f : { 100.0, 1000.0, 10000.0 }) { const float x = r.getX() + 24 + (float) (std::log(f / 20) / std::log(1000.0)) * (W - 24); g.setColour(cGrid); g.fillRect(x, r.getY(), 1.f, H - 10); g.setColour(cDim); g.drawText(f >= 1000 ? juce::String((int) (f / 1000)) + "k" : juce::String((int) f), juce::Rectangle<float>(x - 14, r.getBottom() - 10, 28, 10), juce::Justification::centred, false); }
+        const int n = juce::jmax(2, (int) W - 24); const juce::Colour cols[3] = { cGold, juce::Colour(0xff6CC9F5), cPink };
+        for (int fi = 1; fi <= 3; ++fi)
+        {
+            const juce::String k = "f" + juce::String(fi) + "."; if (pvk(k + "type") == 0 && pvk(k + "hps") == 0 && pvk(k + "lps") == 0) continue; const bool me = fi == ed.fSel;
+            const auto rs = ed.filterRespFull(fi, n); juce::Path p; for (int i = 0; i < n; ++i) { const float y = toY(rs[(size_t) i]), x = r.getX() + 24 + i; if (i) p.lineTo(x, y); else p.startNewSubPath(x, y); }
+            g.setColour(me ? cAcc : cols[fi - 1].withAlpha(.35f)); g.strokePath(p, juce::PathStrokeType(me ? 2.f : 1.f));
+        }
+        const juce::String k = "f" + juce::String(ed.fSel) + "."; const double cut = pvk(k + "cut"); g.setColour(cGold);
+        g.drawText("F" + juce::String(ed.fSel) + "  " + juce::String(kFilterNames[juce::jlimit(0, kNumFilterTypes - 1, (int) pvk(k + "type"))]) + "  " + (cut >= 1000 ? juce::String(cut / 1000, 1) + "k" : juce::String((int) cut)) + "Hz", juce::Rectangle<float>(r.getX() + 30, r.getY() + 1, W - 40, 10), juce::Justification::centredLeft, false);
+    }
     else if (kind == 6 || kind == 8) // filter curve measured from the real filter code, with dB and Hz scales (kind 8: both filters together)
     {
         const float W = r.getWidth(), H = r.getHeight(); auto fmtHz = [](double f) { return f >= 10000 ? juce::String((int) (f / 1000)) + "k" : f >= 1000 ? juce::String(f / 1000, 1) + "k" : juce::String((int) f); };
@@ -369,11 +394,12 @@ void Ed::Widget::mouseDown(const juce::MouseEvent& e)
         case 'M': gridClick(); break;
         case 'D': { auto fxIds = std::make_shared<juce::StringArray>(); auto m = ed.destMenu(*fxIds); juce::Component::SafePointer<Widget> self(this); m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this), [self, fxIds](int r2) { if (self == nullptr || r2 <= 0) return; const juce::String src = "e" + juce::String(self->ed.envSel); if (r2 >= 50000) self->ed.addRoute(src, (*fxIds)[r2 - 50000]); else if (r2 >= 10000) self->ed.addRoute(src, kParams[r2 - 10000].key); }); break; }
         case 'c': if (c->a == 9 || c->a == 6) padDrag(e); else if (drawMode()) { se.key = drawKey(); se.down(e, area(), this); repaint(); } else if (c->a == 5 && ed.envMode() == 2 && (int) pvk("e" + juce::String(ed.envSel) + ".lsh") == 7) ed.showShapeEditor("l" + juce::String(3 + ed.envSel)); break;
-        case 'g': case 'G': case 'N': case 'L': case 'X': case 'V':
+        case 'g': case 'G': case 'N': case 'L': case 'X': case 'V': case 'F':
             for (int i = c->a; i < c->b; ++i) if (rc(kCells[i].x - (float) getX(), kCells[i].y - (float) getY(), kCells[i].w, kCells[i].h).contains(e.position))
-            { const int k = i - c->a; if (type == 'g' && b.valid()) { b.begin(); b.set(k); b.end(); } else if (type == 'G') { ed.oscSel[c->grp - 1] = k; ed.rebindAll(); } else if (type == 'N') { ed.envSel = k + 1; ed.rebindAll(); } else if (type == 'L') { ed.proc.seq.len = (k + 1) * 4; ed.proc.commitShapes(); } else if (type == 'X') { ed.padSel = k; repaint(); } else if (type == 'V') { ed.matrixList = k == 1; ed.setPage(ed.page); } }
+            { const int k = i - c->a; if (type == 'g' && b.valid()) { b.begin(); b.set(k); b.end(); } else if (type == 'F') { ed.fSel = k + 1; ed.rebindAll(); } else if (type == 'G') { ed.oscSel[c->grp - 1] = k; ed.rebindAll(); } else if (type == 'N') { ed.envSel = k + 1; ed.rebindAll(); } else if (type == 'L') { ed.proc.seq.len = (k + 1) * 4; ed.proc.commitShapes(); } else if (type == 'X') { ed.padSel = k; repaint(); } else if (type == 'V') { ed.matrixList = k == 1; ed.setPage(ed.page); } }
             break;
         case 't': case 'l': if (b.valid()) { b.begin(); b.set(b.get() >= .5 ? 0 : 1); b.end(); } break;
+        case 'P': if (b.valid()) { const int n = (int) std::lround(b.mx - b.mn) + 1; int v = (int) std::lround(b.get() - b.mn) + (c->a < 0 ? -1 : 1); v = ((v % n) + n) % n; b.begin(); b.set(b.mn + v); b.end(); } break;
         case 'a': if (c->a == 23) ed.historyMenu(this); else if (c->a == 26) ed.settingsMenu(this); else if (c->a == 30) ed.shapesMenu(this, drawKeyOf());
             else if (c->a == 28) { auto& m = ed.proc.muted[juce::jlimit(0, 10, c->b)]; m.store(!m.load()); repaint(); } else if (c->a == 29) { auto& m = ed.proc.solo[juce::jlimit(0, kNTk - 1, c->b)]; m.store(!m.load()); repaint(); } else ed.action(c->a, c->grp); break;
         case 'b': ed.setPage(c->a); break;
@@ -797,6 +823,18 @@ void Ed::dragEnd(juce::Point<float> pos)
     for (juce::Component* t = stage->getComponentAt(pos.toInt()); t != nullptr && t != stage.get(); t = t->getParentComponent())
         if (auto* w = dynamic_cast<Widget*>(t)) { if ((w->type == 'k' || w->type == 'f') && w->b.valid() && w->b.key.isNotEmpty() && w->b.kind != PK::List) addRoute(src, w->b.key); return; }
 }
+const std::vector<float>& Ed::filterRespFull(int fi, int w)
+{   // the whole filter as it sounds: type, cutoff, resonance, shape and the extra high-pass and low-pass (same as filterRespFull in the mockup)
+    const juce::String k = "f" + juce::String(fi) + "."; auto pv = [&](const char* s) { const int i = pidx((k + s).toStdString()); return i >= 0 ? (double) proc.paramValue(i) : 0.0; };
+    const int ty = (int) pv("type"), hps = (int) pv("hps"), lps = (int) pv("lps");
+    const juce::String key = "full|" + juce::String(ty) + "|" + juce::String(pv("cut"), 1) + "|" + juce::String(pv("res"), 3) + "|" + juce::String(pv("sh"), 2) + "|" + juce::String(pv("hpf"), 1) + "|" + juce::String(hps) + "|" + juce::String(pv("lpf"), 1) + "|" + juce::String(lps) + "|" + juce::String(w);
+    auto it = respCache.find(key); if (it != respCache.end()) return it->second; if (respCache.size() > 200) respCache.clear();
+    const double sr = 44100; const int N = 16384; VFilt f; f.set(ty, pv("cut"), pv("res"), 0, 1, sr, pv("sh"), 0); f.cuts(pv("hpf"), hps, pv("lpf"), lps, sr); std::vector<double> x((size_t) N), im((size_t) N, 0.0); double o[2];
+    for (int i = 0; i < N; ++i) { f.proc(i == 0 ? .01 : 0, 0, o); x[(size_t) i] = o[0] * 100; } fftInPlace(x, im, false);
+    std::vector<float> out((size_t) w); for (int i = 0; i < w; ++i) { const double fr = 20 * std::pow(1000.0, i / (w - 1.0)), b = fr / sr * N; const int b0 = juce::jlimit(0, N / 2 - 1, (int) std::floor(b)); const double t = b - b0;
+        out[(size_t) i] = (float) (20 * std::log10(std::hypot(x[(size_t) b0], im[(size_t) b0]) * (1 - t) + std::hypot(x[(size_t) b0 + 1], im[(size_t) b0 + 1]) * t + 1e-6)); }
+    return respCache[key] = std::move(out);
+}
 const std::vector<float>& Ed::filterResp(int type, double cut, double res, double sh, int w)
 {
     const juce::String key = juce::String(type) + "|" + juce::String(cut, 1) + "|" + juce::String(res, 3) + "|" + juce::String(sh, 2) + "|" + juce::String(w);
@@ -812,6 +850,7 @@ juce::String Ed::keyFor(const char* key, int grp) const
     juce::String k(key); if (k.isEmpty()) return k;
     if (grp >= 1 && grp <= 3 && k.length() > 2 && k[1] == '.') return juce::String::charToString((juce::juce_wchar) "abcdef"[oscOf(grp)]) + k.substring(1);
     if (grp == 4 && k.startsWith("e1.")) return "e" + juce::String(envSel) + k.substring(2);
+    if (grp == 5 && k.length() > 3 && k[0] == 'f' && k[1] == '1' && k[2] == '.') return "f" + juce::String(fSel) + k.substring(2); // FILTER module: the filter picked with 1, 2, 3
     return k;
 }
 void Ed::showPresetMenu(juce::Component* at)
@@ -829,6 +868,7 @@ void Ed::action(int id, int grp)
     auto stepParam = [&](const juce::String& pid, int delta, int n) { if (auto* p = proc.apvts.getParameter(pid)) { const float v = p->convertFrom0to1(p->getValue()); p->setValueNotifyingHost(p->convertTo0to1((float) juce::jlimit(0, n, (int) std::lround(v) + delta))); } };
     switch (id)
     {
+        case 40: fLink = !fLink; stage->repaint(); return; // FILTER module ALL: one knob moves the same knob on the three filters
         case 1: proc.setCurrentProgram((proc.getCurrentProgram() + proc.getNumPrograms() - 1) % proc.getNumPrograms()); break;
         case 2: proc.setCurrentProgram((proc.getCurrentProgram() + 1) % proc.getNumPrograms()); break;
         case 3:

@@ -26,10 +26,12 @@ def emit(page, items, glob):
     pns = sorted([i['r'] for i in its if i['t'] == 'box' and i['cls'].split(' ')[0] == 'pn'], key=lambda r: (round(r[1] / 50), r[0]))
     oscp = pns[:3] if page == 'sound' and not glob else []
     modp = next((i['r'] for i in its if i['t'] == 'box' and i['cls'].startswith('pn') and any(t['t'] == 'text' and t['txt'] == 'MODULATORS' and inside(t['r'], i['r']) for t in its)), None) if page == 'sound' and not glob else None
+    filtp = next((i['r'] for i in its if i['t'] == 'box' and i['cls'].startswith('pn') and any(t['t'] == 'text' and t['txt'] == 'FILTER' and inside(t['r'], i['r']) for t in its)), None) if page == 'sound' and not glob else None
     def grp(r):
         for k, p in enumerate(oscp):
             if inside(r, p): return k + 1
         if modp and inside(r, modp): return 4
+        if filtp and inside(r, filtp): return 5
         return 0
     strips = sorted([i['r'] for i in its if i['t'] == 'box' and i['cls'].startswith('strip')], key=lambda r: r[0])
     def bus(r):
@@ -37,7 +39,11 @@ def emit(page, items, glob):
             if inside(r, p): return k
         return -1
     tabboxes = sorted([i for i in its if glob and i['t'] == 'box' and i.get('eid') == 'tabs' and i.get('id') != 'tabs'], key=lambda i: i['r'][0])
-    for k, tb in enumerate(tabboxes): ctl(-1, 'b', '', tb['r'], a=k, label=PAGES[k])
+    TABTXT = {'SOUND': 'sound', 'FILTER': 'filter', 'MATRIX': 'mod', 'FX': 'fx', 'MIXER': 'mixer', 'ARP': 'arp', 'WAVE LAB': 'wave', 'PRESETS': 'presets'}
+    for k, tb in enumerate(tabboxes):  # each tab opens the page named on it (the page numbers stay the same whatever the tab order)
+        tx = next((t['txt'] for t in its if t['t'] == 'text' and inside(t['r'], tb['r']) and t.get('txt', '').upper() in TABTXT), None)
+        pg_ = PAGES.index(TABTXT[tx.upper()]) if tx else k
+        ctl(-1, 'b', '', tb['r'], a=pg_, label=PAGES[pg_])
     ncanvas = 0; nq = {}
     srcboxes = [i['r'] for i in its if i['t'] == 'box' and i.get('src')]
     mg = [i['r'] for i in its if i['t'] == 'box' and i['cls'].startswith('mgc')]; mgx = sorted(set(round(r[0]) for r in mg)); mgy = sorted(set(round(r[1]) for r in mg))
@@ -93,12 +99,13 @@ def emit(page, items, glob):
         elif t == 'seg':
             tx = [c['txt'] for c in i['cells']]; a = len(cells)
             for c in i['cells']: cells.append('{%.1ff, %.1ff, %.1ff, %.1ff, %s}' % (c['r'][0], c['r'][1], c['r'][2], c['r'][3], esc(c['txt'])))
-            typ = 'g' if i['k'] else 'G' if tx in (['A', 'D'], ['B', 'E'], ['C', 'F']) else 'N' if tx[:2] == ['AMP', 'FLT'] else 'L' if tx == ['4', '8', '12', '16'] else 'X' if tx == ['Filter 1', 'Filter 2', 'Both'] else 'V' if tx == ['Grid', 'List'] else ''
+            typ = 'g' if i['k'] else 'G' if tx in (['A', 'D'], ['B', 'E'], ['C', 'F']) else 'N' if tx[:2] == ['AMP', 'FLT'] else 'L' if tx == ['4', '8', '12', '16'] else 'X' if tx == ['Filter 1', 'Filter 2', 'Both'] else 'V' if tx == ['Grid', 'List'] else 'F' if tx == ['1', '2', '3'] else ''
             if typ: ctl(pidx, typ, i['k'], r, tip=i['tip'], grp=g, a=a, b=len(cells))
             else: del cells[a:]
         elif t == 'btn':
             tx = i['txt']
             if i.get('id') in SKIP_BTN_ID or tx in SKIP_BTN_TXT: continue
+            if i['k'] and tx in ('<', '>'): ctl(pidx, 'P', i['k'], r, tip=i['tip'], grp=g, a=-1 if tx == '<' else 1); continue  # step a menu
             if i['k']: ctl(pidx, 't', i['k'], r, label=tx, tip=i['tip'], grp=g); continue
             act = BTN_ID_ACT.get(i.get('id'), 0) or BTN_TXT_ACT.get(tx, 0)
             if tx in ('Mute', 'Solo') and page == 'mixer': ctl(pidx, 'a', '', r, label=tx, tip=i['tip'], a=28 if tx == 'Mute' else 29, b=ebus(bus(r))); continue
@@ -111,6 +118,7 @@ def emit(page, items, glob):
             elif tx == 'Save': act = 3
             elif tx == 'About': act = 4
             elif tx == 'Panic': act = 5
+            elif tx == 'ALL' and g == 5: act = 40
             elif tx == 'Random': act = 10
             elif tx == 'Reset': act = 11
             elif tx == 'Copy 1 to 2': act = 12
@@ -125,7 +133,7 @@ def emit(page, items, glob):
         elif t == 'canvas':
             kind = 0; idx = 0
             if glob: kind = [1, 2, 3][min(ncanvas, 2)]
-            elif page == 'sound': kind = 4 if g in (1, 2, 3) else 5
+            elif page == 'sound': kind = 4 if g in (1, 2, 3) else 11 if g == 5 else 5
             elif page == 'filter': idx = 1 if r[0] < 600 else 2; kind = 8 if r[3] > 195 else 6 if r[3] > 165 else 9 if r[3] > 100 else 10
             elif page == 'mixer': kind = 7; idx = ebus(bus(r))
             ncanvas += 1

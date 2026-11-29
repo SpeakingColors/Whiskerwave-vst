@@ -22,14 +22,14 @@ public:
     void setTheme(const juce::String& id); void defaultSize(); void showGuide(); void showShapeEditor(const juce::String& key); void historyMenu(juce::Component* at); void settingsMenu(juce::Component* at); void shapesMenu(juce::Component* at, const juce::String& key);
     int envMode() const;
     WhiskerwaveProcessor& proc;
-    int page = 0, oscSel[3] = {0, 0, 0}, envSel = 1, padSel = 0; bool matrixList = true; // Matrix page: true shows the route rows, false the grid
+    int page = 0, oscSel[3] = {0, 0, 0}, envSel = 1, padSel = 0, fSel = 1; bool fLink = false, matrixList = true; // fSel: filter edited in the FILTER module; fLink: ALL moves all three filters; matrixList: Matrix page shows route rows (else the grid)
     juce::String dragSrc; juce::Point<float> dragPos; // a modulation source being dragged onto a knob
     void dragMove(const juce::String& src, juce::Point<float> stagePos); void dragEnd(juce::Point<float> stagePos);
     void addRoute(const juce::String& src, const juce::String& dest, double amt = .5);
     int useCount(const juce::String& src) const;
     juce::PopupMenu destMenu(juce::StringArray& fxIds, int onlyRow = -1) const; static int rowOf(const juce::String& destKey);
     juce::String destName(const juce::String& d) const;
-    const std::vector<float>& filterResp(int type, double cut, double res, double sh, int w);
+    const std::vector<float>& filterResp(int type, double cut, double res, double sh, int w); const std::vector<float>& filterRespFull(int fi, int w);
     void setPage(int p); void rebindAll(); void action(int id, int grp);
     juce::String keyFor(const char* key, int grp) const;
     int oscOf(int grp) const { return grp >= 1 && grp <= 3 ? (grp - 1) + (oscSel[grp - 1] ? 3 : 0) : 0; }

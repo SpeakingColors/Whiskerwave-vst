@@ -27,7 +27,7 @@ JS = r"""
 """
 async def main():
     async with async_playwright() as p:
-        b=await p.chromium.launch(); pg=await b.new_page(viewport={'width':1351,'height':950})
+        b=await p.chromium.launch(); pg=await b.new_page(viewport={'width':1700,'height':1100})
         await pg.goto('file://'+sys.argv[1]); await pg.wait_for_timeout(1200)
         await pg.evaluate("()=>{VIEW.zoom=950/900;fit();setV('b.on',1);setV('c.on',1);}"); await pg.wait_for_timeout(200)  # the mockup opens at its default size (1280 x 900); the plugin layout is read at 950 high
         out={}
