@@ -63,7 +63,7 @@ function oscPanel(o){const k='abcdef'[o],p=k+'.';
     h('div',{class:'row',style:'gap:0;align-items:flex-start'},[h('div',{class:'col',style:'gap:0'},[wtRow,smpRow]),C1(p+'mm',62,'ma','Mod amt'),C1(p+'ms',66,'fb','Fdbk',{prefix:'by '})]),
     h('div',{class:'sgrow'},[SG(['Unison',selStep(p+'us',58)],[['uv','Voices'],['ud','Detune'],['ub','Blend'],['usp','Spread']],4,'',42),
       h('div',{class:'sg',style:'width:92px','data-tip':'Wave travel: the wavetable position moves by itself with each note (Loop, Once or Ping-pong), at the Rate or locked to the tempo.'},[h('div',{class:'sgh'},[h('span',{class:'cap gc',text:'Travel'})]),
-        h('div',{class:'row',style:'gap:2px;align-items:flex-start'},[kn(['trr','Rate']),h('div',{class:'col',style:'gap:3px;margin-top:2px'},[msel(p+'tr',46),msel(p+'trs',46)])])]),pitchSG]),
+        h('div',{class:'row',style:'gap:2px;align-items:flex-start'},[kn(['trr','Rate']),h('div',{class:'col',style:'gap:2px;margin-top:0'},[msel(p+'tr',46),msel(p+'trs',46),h('button',{class:'btn sm wenvb',text:'Env','data-tip':'Opens the 6 point wave envelope of this oscillator. Set Travel to Env Once or Env Loop to use it: drag the points up and down to set the wave position at each step.',onclick:e=>waveEnvPop(p,e.currentTarget)})])])]),pitchSG]),
     h('div',{class:'sgrow tight'},[SG(['Start',(()=>{const t=seg(p+'frn',{short:['Trig','Free']});t.classList.add('tight','tiny');return t;})()],[['ph','Phase'],['rnd','Rand']],2,'',42),SG(['Dive'],[['dv','Dive'],['dt','Time']],2,'',42),SG(['Analog'],[['anl','Analog']],1,'',42),SG(['Atk',selStep(p+'ck',64)],[['ckl','Level'],['ckh','Low cut'],['ckt','High cut']],3,'',42),h('span',{class:'sp'}),SG(['Out',msel(p+'env',52)],[['lvl','Level'],['pan','Pan']],2,'',42)])],'width:444px');
   const mmUpd=()=>{if(!alive(pn))return false;const m=S.p[p+'mm'],ka=pn.querySelector('[data-p="'+p+'ma"]'),ss=pn.querySelector('select[data-p="'+p+'ms"]')||pn.querySelectorAll('.sgc select')[3];if(ka){const l=ka.querySelector('.l');if(l)l.textContent=['Mod amt','FM amt','AM amt','Ring amt'][m]||'Mod amt';ka.style.opacity=m?1:.4;}if(ss)ss.style.opacity=m?1:.4;};bind(p+'mm',mmUpd);setTimeout(mmUpd,0);
   const ckUpd=()=>{if(!alive(pn))return false;const on=S.p[p+'ck']>0;for(const k of ['ckl','ckh','ckt']){const e=pn.querySelector('[data-p="'+p+k+'"]');if(e)e.style.opacity=on?1:.4;}};bind(p+'ck',ckUpd);setTimeout(ckUpd,0);
@@ -339,3 +339,23 @@ PAGES.sound=soundPage;PAGES.matrix=matrixPage;PAGES.filter=filterPage;PAGES.mod=
 
 function supersawAll(){let n=0;for(const k of 'abcdef'){if(!S.p[k+'.on'])continue;S.p[k+'.us']=1;S.p[k+'.uv']=Math.max(S.p[k+'.uv'],7);if(S.p[k+'.ud']<.3)S.p[k+'.ud']=.38;S.p[k+'.ub']=.55;S.p[k+'.usp']=.85;S.p[k+'.rnd']=1;n++;}
   syncAll();refreshAll();toast(n?'Supersaw on '+n+' oscillator'+(n>1?'s':'')+'. Shape it with Detune, Blend and Spread':'Turn an oscillator on first');}
+
+/* the 6 point wave envelope editor (Travel Env Once / Env Loop): a small popup, drag a point up or down */
+function waveEnvPop(p,at){const old=document.querySelector('.wepop');if(old){old.remove();if(old.dataset.p===p)return;}
+  const W=264,H=124,cv=h('canvas',{width:W,height:H,style:'display:block;cursor:ns-resize;border-radius:6px;background:var(--bg2,#14161c)'});
+  const pop=h('div',{class:'wepop','data-p':p,style:'position:fixed;z-index:60;padding:8px;border-radius:9px;background:var(--panel,#1c1f27);border:1px solid var(--acc,#e0a040);box-shadow:0 8px 28px #0009'},[
+    h('div',{class:'row',style:'align-items:center;gap:6px;margin-bottom:6px'},[h('b',{text:'Wave envelope, OSC '+p[0].toUpperCase(),style:'font-size:12px'}),h('span',{class:'sp'}),h('button',{class:'btn sm',text:'Ramp','data-tip':'Resets the six points to a straight ramp from 0 to 100%.',onclick:()=>{for(let n=1;n<=6;n++)setV(p+'we'+n,(n-1)/5);draw();}}),h('button',{class:'btn sm',text:'Close',onclick:()=>pop.remove()})]),cv,
+    h('div',{class:'cap',style:'margin-top:4px;font-size:10px;opacity:.8',text:'Dashed line: the way back from 6 to 1 in Env Loop.'})]);
+  document.body.appendChild(pop);const r=at.getBoundingClientRect();pop.style.left=Math.max(4,Math.min(innerWidth-W-24,r.left-90))+'px';pop.style.top=Math.max(4,Math.min(innerHeight-H-70,r.bottom+4))+'px';
+  const X=i=>14+i*(W-28)/5,Y=v=>H-12-v*(H-24);
+  function draw(){if(!pop.isConnected)return false;const g=cv.getContext('2d'),cs=getComputedStyle(document.body),acc=cs.getPropertyValue('--acc').trim()||'#e0a040';g.clearRect(0,0,W,H);
+    g.strokeStyle='#ffffff18';g.lineWidth=1;for(let i=0;i<=4;i++){g.beginPath();g.moveTo(8,Y(i/4));g.lineTo(W-8,Y(i/4));g.stroke();}
+    const v=[];for(let n=1;n<=6;n++)v.push(S.p[p+'we'+n]);
+    g.strokeStyle=acc;g.lineWidth=2;g.beginPath();v.forEach((y,i)=>i?g.lineTo(X(i),Y(y)):g.moveTo(X(i),Y(y)));g.stroke();
+    g.setLineDash([4,4]);g.globalAlpha=.5;g.beginPath();g.moveTo(X(5),Y(v[5]));g.lineTo(W-4,Y((v[5]+v[0])/2));g.stroke();g.setLineDash([]);g.globalAlpha=1;
+    v.forEach((y,i)=>{g.fillStyle=acc;g.beginPath();g.arc(X(i),Y(y),5,0,7);g.fill();g.fillStyle='#000';g.font='9px sans-serif';g.fillText(String(i+1),X(i)-2.5,Y(y)+3);});return true;}
+  let dn=-1;const pick=e=>{const b=cv.getBoundingClientRect(),x=e.clientX-b.left;let best=0,bd=1e9;for(let i=0;i<6;i++){const d=Math.abs(X(i)-x);if(d<bd){bd=d;best=i;}}return best;};
+  const mv=e=>{if(dn<0)return;const b=cv.getBoundingClientRect(),y=e.clientY-b.top;setV(p+'we'+(dn+1),clamp((H-12-y)/(H-24),0,1));draw();};
+  cv.addEventListener('pointerdown',e=>{dn=pick(e);cv.setPointerCapture(e.pointerId);mv(e);});cv.addEventListener('pointermove',mv);cv.addEventListener('pointerup',()=>{dn=-1;});
+  for(let n=1;n<=6;n++)bind(p+'we'+n,draw);draw();
+  setTimeout(()=>{const off=e=>{if(!pop.isConnected){document.removeEventListener('pointerdown',off,true);return;}if(!pop.contains(e.target)&&!e.target.classList.contains('wenvb')){pop.remove();document.removeEventListener('pointerdown',off,true);}};document.addEventListener('pointerdown',off,true);},0);}

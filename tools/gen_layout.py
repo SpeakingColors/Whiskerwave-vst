@@ -9,7 +9,7 @@ def ebus(k): return ENGBUS.index(BUS[k]) if k >= 0 else -1
 SKIP_BTN_ID = {'audiobtn'}
 SKIP_BTN_TXT = set()
 BTN_ID_ACT = {'favbtn': 20, 'undobtn': 21, 'redobtn': 22, 'demobtn': 27}
-BTN_TXT_ACT = {'History': 23, 'Theme': 24, 'Guide': 25, 'Settings': 26, 'Shapes': 30, 'Edit': 31}
+BTN_TXT_ACT = {'History': 23, 'Theme': 24, 'Guide': 25, 'Settings': 26, 'Shapes': 30, 'Edit': 31, 'Env': 41}
 CURVAR = 0  # which variant of a panel the item belongs to (0 = always); see Ctl::var in Layout.h
 boxes, texts, ctls, cells, keys = [], [], [], [], []
 def esc(s): return json.dumps(s, ensure_ascii=False)

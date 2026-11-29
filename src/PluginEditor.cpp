@@ -927,12 +927,46 @@ void Ed::showPresetMenu(juce::Component* at)
     juce::Component::SafePointer<Ed> self(this);
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(at), [self, files](int r) { if (self == nullptr || r <= 0) return; if (r >= 5000) self->proc.loadUserPreset(files[r - 5000]); else self->proc.setCurrentProgram(r - 1); });
 }
+// the 6 point wave envelope editor (Travel Env Once / Env Loop), opened by the Env button; same as waveEnvPop in the mockup
+struct WaveEnvEd : juce::Component, juce::Timer
+{
+    juce::AudioProcessorValueTreeState& st; juce::String k; int dn = -1; static constexpr int W = 264, H = 124;
+    WaveEnvEd(juce::AudioProcessorValueTreeState& s, juce::String key) : st(s), k(key) { setSize(W + 16, H + 62); startTimerHz(20); }
+    juce::RangedAudioParameter* par(int n) const { return st.getParameter(k + "_we" + juce::String(n + 1)); }
+    double v(int n) const { if (auto* p = par(n)) return p->convertFrom0to1(p->getValue()); return 0; }
+    float X(int i) const { return 8 + 14 + i * (W - 28) / 5.f; } float Y(double y) const { return 30 + H - 12 - (float) y * (H - 24); }
+    juce::Rectangle<int> rampR() const { return { getWidth() - 62, 4, 54, 20 }; }
+    void paint(juce::Graphics& g) override
+    {
+        g.setColour(cText); g.setFont(juce::FontOptions(12.f, juce::Font::bold)); g.drawText("Wave envelope, OSC " + k.toUpperCase(), 8, 4, 200, 20, juce::Justification::centredLeft);
+        g.setColour(cBtn); g.fillRoundedRectangle(rampR().toFloat(), 4); g.setColour(cText); g.setFont(11.f); g.drawText("Ramp", rampR(), juce::Justification::centred);
+        g.setColour(cDisp); g.fillRoundedRectangle(8, 30, (float) W, (float) H, 6); g.setColour(juce::Colours::white.withAlpha(.09f));
+        for (int i = 0; i <= 4; ++i) g.fillRect(16.f, Y(i / 4.0), W - 16.f, 1.f);
+        juce::Path pth; for (int i = 0; i < 6; ++i) { if (i) pth.lineTo(X(i), Y(v(i))); else pth.startNewSubPath(X(i), Y(v(i))); }
+        g.setColour(cAcc); g.strokePath(pth, juce::PathStrokeType(2.f));
+        juce::Path back; back.startNewSubPath(X(5), Y(v(5))); back.lineTo(8 + W - 4.f, Y((v(5) + v(0)) / 2)); juce::Path dsh; const float dl[] = { 4, 4 }; juce::PathStrokeType(1.5f).createDashedStroke(dsh, back, dl, 2); g.setColour(cAcc.withAlpha(.5f)); g.fillPath(dsh);
+        for (int i = 0; i < 6; ++i) { g.setColour(cAcc); g.fillEllipse(X(i) - 5, Y(v(i)) - 5, 10, 10); g.setColour(juce::Colours::black); g.setFont(9.f); g.drawText(juce::String(i + 1), (int) X(i) - 5, (int) Y(v(i)) - 5, 10, 10, juce::Justification::centred); }
+        g.setColour(cText.withAlpha(.75f)); g.setFont(10.f); g.drawText("Dashed line: the way back from 6 to 1 in Env Loop.", 8, 30 + H + 4, W, 16, juce::Justification::centredLeft);
+    }
+    void set(const juce::MouseEvent& e) { if (dn < 0) return; if (auto* p = par(dn)) p->setValueNotifyingHost(p->convertTo0to1((float) juce::jlimit(0.0, 1.0, (30 + H - 12 - e.position.y) / (double) (H - 24)))); repaint(); }
+    void mouseDown(const juce::MouseEvent& e) override
+    {
+        if (rampR().contains(e.getPosition())) { for (int n = 0; n < 6; ++n) if (auto* p = par(n)) p->setValueNotifyingHost(p->convertTo0to1(n / 5.f)); repaint(); return; }
+        int best = 0; float bd = 1e9f; for (int i = 0; i < 6; ++i) { const float d = std::abs(X(i) - e.position.x); if (d < bd) { bd = d; best = i; } }
+        dn = best; if (auto* p = par(dn)) p->beginChangeGesture(); set(e);
+    }
+    void mouseDrag(const juce::MouseEvent& e) override { set(e); }
+    void mouseUp(const juce::MouseEvent&) override { if (dn >= 0) if (auto* p = par(dn)) p->endChangeGesture(); dn = -1; }
+    void timerCallback() override { repaint(); }
+};
 void Ed::action(int id, int grp)
 {
     const int o = oscOf(grp);
     auto stepParam = [&](const juce::String& pid, int delta, int n) { if (auto* p = proc.apvts.getParameter(pid)) { const float v = p->convertFrom0to1(p->getValue()); p->setValueNotifyingHost(p->convertTo0to1((float) juce::jlimit(0, n, (int) std::lround(v) + delta))); } };
     switch (id)
     {
+        case 41: { const juce::String k = juce::String::charToString((juce::juce_wchar) "abcdef"[o]); auto* src = stage->getComponentAt(getMouseXYRelative()); juce::Rectangle<int> r(getMouseXYRelative().x - 8, getMouseXYRelative().y - 8, 16, 16); juce::ignoreUnused(src);
+            juce::CallOutBox::launchAsynchronously(std::make_unique<WaveEnvEd>(proc.apvts, k), localAreaToGlobal(r), nullptr); return; } // wave envelope editor of this oscillator
         case 40: fLink = !fLink; stage->repaint(); return; // FILTER module ALL: one knob moves the same knob on the three filters
         case 1: proc.setCurrentProgram((proc.getCurrentProgram() + proc.getNumPrograms() - 1) % proc.getNumPrograms()); break;
         case 2: proc.setCurrentProgram((proc.getCurrentProgram() + 1) % proc.getNumPrograms()); break;

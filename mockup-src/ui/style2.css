@@ -287,3 +287,4 @@ select.sel:focus,select.sel:focus-visible{outline:none;box-shadow:none}
 .sel.fxtype{font-weight:700;font-size:12px;width:96px}
 .seg.tiny b{padding:0 3px;font-size:9px}
 .envk.env8 .knob.sm{width:34px}.envk.env8 .knob.sm .l{max-width:34px;font-size:8.5px}.envk.env8 .knob.sm .v{font-size:8.5px;letter-spacing:-.3px}
+.wenvb{height:16px;padding:0 6px;font-size:10px;line-height:14px}

@@ -48,7 +48,7 @@ const LISTS={
  ftype:['Off','LP 12','LP 24 Ladder','LP 18 Acid','HP 12','HP 24','BP','Notch','Peak','Comb +','Comb -','Formant','Phaser'],
  frt:['Serial','Parallel'],
  lshape:['Sine','Triangle','Saw Up','Saw Down','Square','S&H','Smooth Rnd','Custom','Rnd Steps 4','Rnd Steps 8','Rnd Slew','Rnd Walk','Rnd Noise','Rnd Gate','Rnd Ramp','Chaos Lorenz','Chaos Rossler','Chaos Logistic'],
- travel:['Off','Loop','Once','Ping-pong'],
+ travel:['Off','Loop','Once','Ping-pong','Env Once','Env Loop'],
  flm:['Together','Opposite','Half'],
  frn:['Retrig','Free'],
  vin:['Off','8-bit','Stepped','Lo-fi'],
@@ -112,9 +112,10 @@ for(const o of ['a','b','c','d','e','f']){
   def(o+'.ms','Mod from',0,7,o==='a'?1:0,{k:'list',list:'msrc',tip:'Which source does the modulating: any of the six oscillators, the sub or the noise. The source does not need to be heard: turn its Level down and it still modulates.'});
   def(o+'.vin','Vintage',0,3,0,{k:'list',list:'vin',tip:'Old wavetable synth modes: 8-bit rounds the wave to 8 bits and steps from frame to frame (no smooth morph), Stepped only steps the frames, Lo-fi adds a coarse 128 point wave for extra grit. Off is the clean modern sound.'});
   def(o+'.frn','Phase mode',0,1,0,{k:'list',list:'frn',tip:'Retrig: every note starts the wave at the Phase knob (plus Rand), so the attack is the same each time. Free: the oscillator keeps running between notes and a new note starts wherever it is, like an analog synth.'});
-  def(o+'.tr','Travel',0,3,0,{k:'list',list:'travel',tip:'Wave travel: the wavetable position moves by itself with each note. Loop wraps around the table, Once runs from Wave Pos to the end and stays there, Ping-pong goes to the end and back. Off: the position only moves with the knob and modulation.'});
+  def(o+'.tr','Travel',0,5,0,{k:'list',list:'travel',tip:'Wave travel: the wavetable position moves by itself with each note. Loop wraps around the table, Once runs from Wave Pos to the end and stays there, Ping-pong goes to the end and back. Env Once and Env Loop follow your own 6 point wave envelope (Env button). Off: the position only moves with the knob and modulation.'});
   def(o+'.trr','Travel rate',.01,20,.5,{k:'exp',u:' Hz',tip:'Speed of the wave travel (when Travel sync is Hz): 0.5 Hz crosses the table in 2 seconds.'});
   def(o+'.trs','Travel sync',0,12,0,{k:'list',list:'sync',tip:'Locks the wave travel to the tempo: one trip per note value. Hz uses the Travel rate knob.'});
+  for(let n=1;n<=6;n++)def(o+'.we'+n,'Wave env '+n,0,1,(n-1)/5,{tip:'Wave envelope point '+n+' of 6 (Travel set to Env Once or Env Loop): the wave position at this step. The six points are spread evenly over one trip (Travel rate or sync); Env Loop runs back from point 6 to point 1 and repeats while the note plays.'});
   def(o+'.ck','Attack sound',0,39,0,{k:'list',list:'clicks',tip:'A short built-in sound played at the start of every note of this oscillator: clicks, plucks, hammers and thumps that give the note a clear front. It follows the level, envelope, filter route and effects of this oscillator. Plucks and chimes follow the key.'});
   def(o+'.ckl','Attack level',0,1.5,.7,{tip:'Level of the attack sound.'});
   def(o+'.ckt','Attack high cut',300,16000,5000,{k:'exp',u:' Hz',tip:'Low-pass of the attack sound: lower is rounder and less clicky.'});

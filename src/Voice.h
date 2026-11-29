@@ -97,6 +97,12 @@ inline double kcurveV(double t, int n, double seed, int cv, double en) {
   switch (cv) { case 1: return a + (b - a) * f; case 2: { const double u = f * f * (3 - 2 * f); return a + (b - a) * u; } case 3: return a * f; case 4: { const double u = f * f; return a + (b - a) * u; } default: return a; }
 }
 inline double komplexV(double ph, int na, int nb, int sa, int sb, int cv, double bl, double en) { na = std::max(2, na); nb = std::max(2, nb); const double A = kcurveV(ph, na, sa, cv, en), B = kcurveV(ph * nb / na, nb, sb + 100, cv, en); return A * (1 - bl) + B * bl; }
+// wave envelope (Travel Env Once / Env Loop): six points spread over one trip q; the loop adds a segment from point 6 back to point 1 (wenv in the mockup)
+inline double wenv(const double* pv, const OscIdx& x, double q, bool loop)
+{
+    double xx; if (loop) xx = (q - std::floor(q)) * 6; else { xx = std::min(1.0, q) * 5; if (xx >= 5) return pv[x.we[5]]; }
+    const int i = (int) xx; const double f = xx - i; const double a = pv[x.we[i]], b = pv[x.we[(i + 1) % 6]]; return a + (b - a) * f;
+}
 class Voice {
 public:
   Shared& E; int vindex;
@@ -307,7 +313,7 @@ inline bool Voice::control(int n) {
     c.posP = c.pos; c.w1aP = c.w1a; c.w2aP = c.w2a; c.maP = c.ma; c.fbP = c.fb; c.lvlP = c.lvl;
     c.vin = x.vin >= 0 ? (int)pv[x.vin] : 0; c.pos = R(x.pos);
     { const int tr = x.tr >= 0 ? (int)pv[x.tr] : 0; if (tr > 0) { const int ts = (int)pv[x.trs]; const double rate = ts > 0 ? pv[I.bpm] / 60 / kSyncDiv[ts] : R(x.trr); trp[o] += rate * dt; // wave travel
-        const double q = trp[o], u = tr == 1 ? q - std::floor(q) : tr == 2 ? std::min(1.0, q) : (std::fmod(q, 2.0) < 1 ? std::fmod(q, 2.0) : 2 - std::fmod(q, 2.0)); c.pos = tr == 1 ? std::fmod(c.pos + u, 1.0) : c.pos + u * (1 - c.pos); } }
+        const double q = trp[o], u = tr >= 4 ? wenv(pv, x, q, tr == 5) : tr == 1 ? q - std::floor(q) : tr == 2 ? std::min(1.0, q) : (std::fmod(q, 2.0) < 1 ? std::fmod(q, 2.0) : 2 - std::fmod(q, 2.0)); c.pos = tr == 1 ? std::fmod(c.pos + u, 1.0) : c.pos + u * (1 - c.pos); } }
     c.w1 = (int)pv[x.w1]; c.w1a = R(x.w1a); c.w2 = (int)pv[x.w2]; c.w2a = R(x.w2a); c.lvl = R(x.lvl);
     c.ckl = pv[x.ckl]; c.ckk = 1 - std::exp(-kTau * pv[x.ckt] / sr); c.ckhk = 1 - std::exp(-kTau * (x.ckh >= 0 ? pv[x.ckh] : 20.0) / sr); c.mm = (int)pv[x.mm]; c.ms = (int)pv[x.ms]; c.ma = R(x.ma); c.fb = R(x.fb); c.eng = eng;
     c.os = eng == 0 && ((c.w1 > 0 && c.w1a > 0) || (c.w2 > 0 && c.w2a > 0) || (c.mm > 0 && c.ma > 0) || c.fb > 0);

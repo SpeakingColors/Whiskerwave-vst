@@ -321,7 +321,7 @@ class Voice{
       const pc=this.pcache||(this.pcache=[{},{},{},{},{},{}]);const c=pc[o];
       c.posP=c.pos;c.w1aP=c.w1a;c.w2aP=c.w2a;c.maP=c.ma;c.fbP=c.fb;c.lvlP=c.lvl;
       c.vin=pv[k+'.vin']|0;c.pos=R(k+'.pos');{const tr=pv[k+'.tr']|0;if(tr>0){const tp=this.trp||(this.trp=new Float64Array(6)),ts=pv[k+'.trs']|0,rate=ts>0?pv.bpm/60/SYNCDIV[ts]:R(k+'.trr');tp[o]+=rate*dt; // wave travel: the position moves by itself
-        const q=tp[o],u=tr===1?q-Math.floor(q):tr===2?Math.min(1,q):(q%2<1?q%2:2-q%2);c.pos=tr===1?(c.pos+u)%1:c.pos+u*(1-c.pos);}}c.w1=pv[k+'.w1'];c.w1a=R(k+'.w1a');c.w2=pv[k+'.w2'];c.w2a=R(k+'.w2a');c.lvl=R(k+'.lvl');
+        const q=tp[o],u=tr>=4?wenv(pv,k,q,tr===5):tr===1?q-Math.floor(q):tr===2?Math.min(1,q):(q%2<1?q%2:2-q%2);c.pos=tr===1?(c.pos+u)%1:c.pos+u*(1-c.pos);}}c.w1=pv[k+'.w1'];c.w1a=R(k+'.w1a');c.w2=pv[k+'.w2'];c.w2a=R(k+'.w2a');c.lvl=R(k+'.lvl');
       c.ckl=pv[k+'.ckl'];c.ckk=1-Math.exp(-TAU*pv[k+'.ckt']/E.sr);c.ckhk=1-Math.exp(-TAU*(pv[k+'.ckh']||20)/E.sr);c.mm=pv[k+'.mm'];c.ms=pv[k+'.ms'];c.ma=R(k+'.ma');c.fb=R(k+'.fb');c.eng=eng;c.os=eng===0&&((c.w1>0&&c.w1a>0)||(c.w2>0&&c.w2a>0)||(c.mm>0&&c.ma>0)||c.fb>0);c.fmax=this.inc[o][0]*E.sr;
       if(c.posP===undefined||this.pfresh){c.posP=c.pos;c.w1aP=c.w1a;c.w2aP=c.w2a;c.maP=c.ma;c.fbP=c.fb;c.lvlP=c.lvl;}
       let fm=0;for(let u=0;u<nU;u++)fm=Math.max(fm,this.inc[o][u]*E.sr);c.fmax=fm;
@@ -507,6 +507,8 @@ function wph(id,a,p){
 function wwin(id,a,p0){return id===19?(1-a)+a*(.5-.5*Math.cos(TAU*p0))*1.6:1;}
 /* which warps move the read phase and which change the level of the wave (13 to 16 are level warps, 17 and 18 phase warps) */
 function wIsPh(id){return (id>=1&&id<=8)||id===17||id===18||id===19;}
+/* wave envelope (Travel Env Once / Env Loop): six points spread over one trip q (0..1); the loop adds a 6th segment from point 6 back to point 1 */
+function wenv(pv,k,q,loop){let x;if(loop){x=(q-Math.floor(q))*6;}else{x=Math.min(1,q)*5;if(x>=5)return pv[k+'.we6'];}const i=Math.floor(x),f=x-i;const a=pv[k+'.we'+(i+1)],b=pv[k+'.we'+((i+1)%6+1)];return a+(b-a)*f;}
 function wIsAmp(id){return id>=9&&id<=16;}
 function wamp(id,a,s,p){
   switch(id){
