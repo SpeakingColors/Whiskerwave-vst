@@ -660,11 +660,15 @@ struct Ed::Stage : public juce::Component
     void setPoly(int v) { if (auto* p = ed.proc.apvts.getParameter("poly")) { p->beginChangeGesture(); p->setValueNotifyingHost(p->convertTo0to1((float) v)); p->endChangeGesture(); } repaint(); }
     static juce::Rectangle<float> arrowArea(bool up) { const char* want = up ? "\xe2\x96\xb2" : "\xe2\x96\xbc"; for (int i = 0; i < kNumTexts; ++i) if (kTexts[i].page < 0 && std::strcmp(kTexts[i].s, want) == 0) return rc(kTexts[i].x - 8, kTexts[i].y - 3, kTexts[i].w + 16, kTexts[i].h + 6); return {}; }
     void stepPoly(int d) { const auto& L = polys(); const int cur = (int) ed.proc.paramValue(idx().poly); int i = 0; while (i + 1 < (int) L.size() && L[(size_t) i] < cur) ++i; if (L[(size_t) i] > cur && d < 0) --i; i += d > 0 ? 1 : -1; if (i >= 0 && L[(size_t) juce::jlimit(0, (int) L.size() - 1, i)] == cur) i += d > 0 ? 1 : -1; setPoly(L[(size_t) juce::jlimit(0, (int) L.size() - 1, i)]); }
-    float wheelAcc = 0;
+    float wheelAcc = 0, polyY = 0; bool polyDrag = false, polyMoved = false;
     void mouseDown(const juce::MouseEvent& e) override
     {
-        if (arrowArea(true).contains(e.position)) { stepPoly(1); return; } if (arrowArea(false).contains(e.position)) { stepPoly(-1); return; } // the arrows over and under the voice count
-        if (!polyArea().contains(e.position)) return; juce::PopupMenu m; m.addSectionHeader("Polyphony"); const int cur = (int) ed.proc.paramValue(idx().poly);
+        polyDrag = polyArea().contains(e.position); polyMoved = false; polyY = e.position.y; // press and drag up or down changes polyphony; a press without dragging opens the list
+    }
+    void mouseDrag(const juce::MouseEvent& e) override { if (!polyDrag) return; const float d = polyY - e.position.y; if (std::abs(d) >= 14) { stepPoly(d > 0 ? 1 : -1); polyY = e.position.y; polyMoved = true; } }
+    void mouseUp(const juce::MouseEvent& e) override
+    {
+        const bool was = polyDrag && !polyMoved; polyDrag = false; if (!was || !polyArea().contains(e.position)) return; juce::PopupMenu m; m.addSectionHeader("Polyphony"); const int cur = (int) ed.proc.paramValue(idx().poly);
         for (int v : polys()) m.addItem(v, juce::String(v) + (v == 1 ? " voice" : " voices"), true, v == cur);
         juce::Component::SafePointer<Stage> self(this); m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withTargetScreenArea(localAreaToGlobal(polyArea().toNearestInt())), [self](int r) { if (self != nullptr && r > 0) self->setPoly(r); });
     }
@@ -672,7 +676,7 @@ struct Ed::Stage : public juce::Component
     {
         if (!polyArea().contains(e.position) || w.deltaY == 0) return; wheelAcc += w.deltaY; if (std::abs(wheelAcc) < .12f) return; stepPoly(wheelAcc > 0 ? 1 : -1); wheelAcc = 0; // trackpads send many small steps: add them up
     }
-    void mouseMove(const juce::MouseEvent& e) override { setMouseCursor(polyArea().contains(e.position) ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor); }
+    void mouseMove(const juce::MouseEvent& e) override { setMouseCursor(polyArea().contains(e.position) ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::NormalCursor); }
     Ed& ed; juce::OwnedArray<Widget> widgets; std::unique_ptr<juce::Drawable> logo; std::unique_ptr<Keyboard> kb; std::unique_ptr<FxPage> fx; std::unique_ptr<MatrixPage> matrix; std::unique_ptr<PresetPage> presets; std::unique_ptr<WavePage> wave; std::unique_ptr<Overlay> over;
     explicit Stage(Ed& e) : ed(e)
     {
@@ -714,7 +718,7 @@ struct Ed::Stage : public juce::Component
 // ================================================================= editor
 Ed::WhiskerwaveEditor(WhiskerwaveProcessor& p) : juce::AudioProcessorEditor(&p), proc(p)
 {
-    setLookAndFeel(&laf); tip.setLookAndFeel(&laf); Theme::get().apply(proc.theme()); tip.setMillisecondsBeforeTipAppears(proc.tipsOn() ? 500 : 100000000); setWantsKeyboardFocus(true);
+    setLookAndFeel(&laf); tip.setLookAndFeel(&laf); Theme::get().apply(proc.theme()); tip.setMillisecondsBeforeTipAppears(proc.tipsOn() ? 500 : 100000000); setWantsKeyboardFocus(true); std::fill(std::begin(qDown), std::end(qDown), -1);
     stage = std::make_unique<Stage>(*this); addAndMakeVisible(*stage);
     const float aspect = (kW + 2 * kCheek) / kH; limits.setFixedAspectRatio(aspect); limits.setSizeLimits((int) ((kW + 2 * kCheek) * .55f), (int) (kH * .55f), (int) ((kW + 2 * kCheek) * 2.f), (int) (kH * 2.f));
     setConstrainer(&limits); setResizable(true, true);
@@ -741,7 +745,7 @@ Ed::WhiskerwaveEditor(WhiskerwaveProcessor& p) : juce::AudioProcessorEditor(&p),
         });
     }
 }
-Ed::~WhiskerwaveEditor() { stopTimer(); proc.patchChanged.removeChangeListener(this); tip.setLookAndFeel(nullptr); setLookAndFeel(nullptr); }
+Ed::~WhiskerwaveEditor() { stopTimer(); for (int c = 0; c < 128; ++c) if (qDown[c] >= 0) proc.noteFromUi(qDown[c], 0, false); proc.patchChanged.removeChangeListener(this); tip.setLookAndFeel(nullptr); setLookAndFeel(nullptr); }
 void Ed::paint(juce::Graphics& g) { g.fillAll(cBg); const float s = getHeight() / kH; catui::drawWoodCheeks(g, getLocalBounds(), (int) std::ceil(kCheek * s)); }
 void Ed::resized() { if (stage == nullptr) return; proc.editorW = getWidth(); proc.editorH = getHeight(); const float s = getHeight() / kH; stage->setTransform(juce::AffineTransform::scale(s).translated(kCheek * s, 0)); }
 void Ed::timerCallback() { if (!isShowing()) return; if (auto* pr = getPeer()) if (pr->isMinimised()) return; // nothing is drawn while the window is hidden
@@ -877,8 +881,22 @@ void Ed::defaultSize()
     setSize((int) ((kW + 2 * kCheek) * s), (int) (kH * s));
 }
 void Ed::mouseDoubleClick(const juce::MouseEvent&) { defaultSize(); } // only the wood sides belong to the editor itself
+static int qwertyStep(int c) { static const char* m = "awsedftgyhujkolp;'"; if (c >= 'A' && c <= 'Z') c += 32; if (const char* p = std::strchr(m, c)) return c != 0 ? (int) (p - m) : -1; return -1; }
+bool Ed::keyStateChanged(bool)
+{   // releases: any held note key that is no longer down stops its note
+    bool any = false; for (int c = 0; c < 128; ++c) if (qDown[c] >= 0 && !juce::KeyPress::isKeyCurrentlyDown(c) && !juce::KeyPress::isKeyCurrentlyDown(c >= 'a' && c <= 'z' ? c - 32 : c)) { proc.noteFromUi(qDown[c], 0, false); qDown[c] = -1; any = true; }
+    return any;
+}
 bool Ed::keyPressed(const juce::KeyPress& k)
 {
+    if (proc.qwertyOn() && !k.getModifiers().isCommandDown() && !k.getModifiers().isAltDown())
+    {
+        int c = k.getTextCharacter(); if (c == 0) c = k.getKeyCode(); if (c >= 'A' && c <= 'Z') c += 32;
+        if (c == 'z') { qOct = juce::jmax(0, qOct - 1); return true; } if (c == 'x') { qOct = juce::jmin(8, qOct + 1); return true; }
+        if (c == 'c') { qVel = juce::jmax(.1f, qVel - .15f); return true; } if (c == 'v') { qVel = juce::jmin(1.f, qVel + .15f); return true; }
+        const int st = c > 0 && c < 128 ? qwertyStep(c) : -1;
+        if (st >= 0) { if (qDown[c] < 0) { const int n = juce::jlimit(0, 127, qOct * 12 + 12 + st); qDown[c] = n; proc.noteFromUi(n, qVel, true); } return true; }
+    }
     if (k == juce::KeyPress('z', juce::ModifierKeys::commandModifier, 0)) { proc.undo(); return true; }
     if (k == juce::KeyPress('z', juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier, 0) || k == juce::KeyPress('y', juce::ModifierKeys::commandModifier, 0)) { proc.redo(); return true; }
     return false;
@@ -895,11 +913,11 @@ void Ed::historyMenu(juce::Component* at)
 void Ed::settingsMenu(juce::Component* at)
 {
     juce::PopupMenu m, th; auto& T = Theme::get(); for (int i = 0; i < T.names.size(); ++i) th.addItem(100 + i, T.names[i], true, i == T.cur);
-    m.addSubMenu("Colour theme", th); m.addItem(1, "Info bubbles when you hover a control", true, proc.tipsOn()); m.addItem(2, "Window: back to the default size"); m.addItem(3, "Open my presets folder"); m.addItem(4, "Clear the undo history");
+    m.addSubMenu("Colour theme", th); m.addItem(1, "Info bubbles when you hover a control", true, proc.tipsOn()); m.addItem(2, "Window: back to the default size"); m.addItem(3, "Open my presets folder"); m.addItem(4, "Clear the undo history"); m.addItem(5, "Computer keys play notes (A to L, Z and X change octave)", true, proc.qwertyOn());
     juce::Component::SafePointer<Ed> self(this);
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(at), [self](int r) { if (self == nullptr || r <= 0) return; auto& e = *self;
         if (r >= 100) e.setTheme(Theme::get().ids[r - 100]); else if (r == 1) { e.proc.setSetting("tips", !e.proc.tipsOn()); e.tip.setMillisecondsBeforeTipAppears(e.proc.tipsOn() ? 500 : 100000000); e.tip.hideTip(); }
-        else if (r == 2) e.defaultSize(); else if (r == 3) { e.proc.userPresetDir().createDirectory(); e.proc.userPresetDir().revealToUser(); } else if (r == 4) { e.proc.hist.clear(); e.proc.histPos = -1; e.proc.histCommit("Start"); } });
+        else if (r == 2) e.defaultSize(); else if (r == 3) { e.proc.userPresetDir().createDirectory(); e.proc.userPresetDir().revealToUser(); } else if (r == 4) { e.proc.hist.clear(); e.proc.histPos = -1; e.proc.histCommit("Start"); } else if (r == 5) e.proc.setSetting("qwerty", !e.proc.qwertyOn()); });
 }
 void Ed::shapesMenu(juce::Component* at, const juce::String& key)
 {

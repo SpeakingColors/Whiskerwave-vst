@@ -14,7 +14,9 @@ public:
     void paint(juce::Graphics&) override;
     void resized() override;
     struct Stage; struct Widget; struct FxPage; struct MatrixPage; struct PresetPage; struct WavePage; struct Keyboard; struct Overlay; struct ShapeEdit;
-    void mouseDoubleClick(const juce::MouseEvent&) override; bool keyPressed(const juce::KeyPress&) override;
+    void mouseDoubleClick(const juce::MouseEvent&) override; bool keyPressed(const juce::KeyPress&) override; bool keyStateChanged(bool isKeyDown) override;
+    void focusLost(FocusChangeType) override { for (int c = 0; c < 128; ++c) if (qDown[c] >= 0) { proc.noteFromUi(qDown[c], 0, false); qDown[c] = -1; } } // no stuck notes when the window loses focus
+    int qOct = 4; float qVel = .8f; int qDown[128]; // computer keys as a keyboard, same map as the mockup: A W S E D F T G Y H U J K O L P ; '
     int shapeVer = 0, varSig = -1, histTick = 0;
     bool varOn(int var, int grp) const; // is this variant of a panel showing right now (see Ctl::var in Layout.h)
     void setTheme(const juce::String& id); void defaultSize(); void showGuide(); void showShapeEditor(const juce::String& key); void historyMenu(juce::Component* at); void settingsMenu(juce::Component* at); void shapesMenu(juce::Component* at, const juce::String& key);

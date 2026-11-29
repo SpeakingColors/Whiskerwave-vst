@@ -5123,13 +5123,17 @@ function buildApp(){const app=$('#app');
   const stkGrp=h('div',{class:'stkgrp','data-tip':'Voice stack: every note plays this many whole voices (all oscillators, filters and envelopes), detuned, spread and each a little different. Notes picks which interval each stacked voice plays.'},[h('div',{class:'row',style:'gap:2px;align-items:center'},[knob('stk',{sm:true,label:'Stack'}),h('div',{class:'col',style:'gap:2px;justify-content:center;margin:0 6px 0 2px'},[h('span',{class:'cap stkh',text:'NOTES'}),ssel]),...[['stkd','Detune'],['stkw','Width'],['stkv','Vintage']].map(x=>knob(x[0],{sm:true,label:x[1]}))])]);
   const vbox=h('div',{class:'vbox'},[vmode,stkGrp,knob('glide',{sm:true,label:'Glide'})]);
   const scopes=h('div',{id:'scopes'},[h('div',{id:'modbar'},mtiles),vbox,osc,spec,(()=>{const mx=h('span',{class:'cap',id:'polymax',style:'text-transform:none'});const upd=()=>{if(!alive(mx))return false;mx.textContent='of '+getV('poly');};bind('poly',upd);upd();
-    const box=h('div',{class:'col polybox','data-p':'poly',style:'align-items:center;justify-content:center;gap:0;width:52px;cursor:pointer','data-tip':'Notes playing now, and the most that can play at once (polyphony). Click to pick it, or scroll on it. Stacked voices count too.'},[arr('▲',1,'More voices'),nv,h('span',{class:'cap',text:'voices'}),mx,arr('▼',-1,'Fewer voices')]);
+    const box=h('div',{class:'col polybox','data-p':'poly',style:'align-items:center;justify-content:center;gap:0;width:52px;cursor:pointer','data-tip':'Notes playing now, and the most notes that can play at once (polyphony). Press and drag up or down to change it (or scroll on it). A click without dragging opens the list.'},[nv,h('span',{class:'cap',text:'voices'}),mx]);
     const stepPoly=d=>{const L=POLYS,c=getV('poly');let i=L.findIndex(x=>x>=c);if(i<0)i=L.length-1;if(L[i]>c&&d<0)i--;i=clamp(i+(d>0?1:-1),0,L.length-1);if(L[i]===c)i=clamp(i+(d>0?1:-1),0,L.length-1);setV('poly',L[i]);toast('Polyphony '+L[i]);};
     let wacc=0;box.addEventListener('wheel',e=>{e.preventDefault();e.stopPropagation();wacc+=(e.deltaMode===1?e.deltaY*30:e.deltaY);if(Math.abs(wacc)<20)return;stepPoly(wacc<0?1:-1);wacc=0;},{passive:false,capture:true}); // trackpads send many small steps: add them up
-    function arr(t,d,tip){return h('b',{class:'polyarr',text:t,'data-tip':tip,onclick:e=>{e.stopPropagation();stepPoly(d);}});}
-    box.addEventListener('click',e=>{const old=$('#kmenu');if(old)old.remove();const m=h('div',{id:'kmenu',style:'min-width:150px'});m.appendChild(h('div',{class:'kmh',text:'Polyphony'}));
+    /* press and drag: every 14 px up is one step more, down is one step less; a press without dragging opens the list */
+    let drag=null;box.style.cursor='ns-resize';box.style.touchAction='none';
+    box.addEventListener('pointerdown',e=>{drag={y:e.clientY,moved:false};box.setPointerCapture(e.pointerId);});
+    box.addEventListener('pointermove',e=>{if(!drag)return;const d=drag.y-e.clientY;if(Math.abs(d)>=14){stepPoly(d>0?1:-1);drag.y=e.clientY;drag.moved=true;}});
+    box.addEventListener('pointerup',e=>{const was=drag;drag=null;if(was&&!was.moved)openList();});
+    const openList=()=>{const old=$('#kmenu');if(old)old.remove();const m=h('div',{id:'kmenu',style:'min-width:150px'});m.appendChild(h('div',{class:'kmh',text:'Polyphony'}));
       for(const v of POLYS)m.appendChild(h('div',{class:'kmi'+(v===getV('poly')?' on':''),onclick:()=>{setV('poly',v);m.remove();}},[h('span',{text:v+(v===1?' voice':' voices')})]));
-      document.body.appendChild(m);const r=box.getBoundingClientRect();m.style.left=Math.max(4,r.left-160)+'px';m.style.top=Math.max(4,r.bottom-m.offsetHeight)+'px';const off=ev=>{if(!m.contains(ev.target)){m.remove();document.removeEventListener('pointerdown',off,true);}};setTimeout(()=>document.addEventListener('pointerdown',off,true),0);});
+      document.body.appendChild(m);const r=box.getBoundingClientRect();m.style.left=Math.max(4,r.left-160)+'px';m.style.top=Math.max(4,r.bottom-m.offsetHeight)+'px';const off=ev=>{if(!m.contains(ev.target)){m.remove();document.removeEventListener('pointerdown',off,true);}};setTimeout(()=>document.addEventListener('pointerdown',off,true),0);};
     return box;})()]);
   const POLYS=[1,2,4,6,8,12,16,24,32,48,64,96,128,192,256];
   animators.push({draw:()=>{for(const k of $$('.knob[data-mod="1"]'))if(k.offsetParent!==null)k.draw();}});
@@ -5191,7 +5195,11 @@ function release(n){if(!downKeys.has(n))return;downKeys.delete(n);keyEls[n]&&key
 const QW={KeyA:0,KeyW:1,KeyS:2,KeyE:3,KeyD:4,KeyF:5,KeyT:6,KeyG:7,KeyY:8,KeyH:9,KeyU:10,KeyJ:11,KeyK:12,KeyO:13,KeyL:14,KeyP:15,Semicolon:16,Quote:17};
 let qOct=4,qVel=.8;const qDown={};
 const noteName=n=>['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'][n%12]+(Math.floor(n/12)-1);
-addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;const t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'))return;
+/* a slider or menu you just used must not keep the computer keyboard: play notes right after moving any control */
+const typingIn=t=>t&&((t.tagName==='INPUT'&&!/^(range|checkbox|button|radio)$/.test(t.type))||t.tagName==='TEXTAREA');
+addEventListener('change',e=>{const t=e.target;if(t&&(t.tagName==='SELECT'||(t.tagName==='INPUT'&&t.type==='range')))setTimeout(()=>t.blur(),0);},true);
+addEventListener('pointerup',e=>{const t=e.target;if(t&&t.tagName==='INPUT'&&t.type==='range')setTimeout(()=>t.blur(),0);},true);
+addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;const t=e.target;if(typingIn(t))return;if(t&&t.tagName==='SELECT'){if(!/^Key/.test(e.code))return;e.preventDefault();t.blur();}
   const c=e.code;
   if(c==='KeyZ'){qOct=Math.max(0,qOct-1);toast('Keys start at '+noteName(qOct*12+12));return;}
   if(c==='KeyX'){qOct=Math.min(8,qOct+1);toast('Keys start at '+noteName(qOct*12+12));return;}

@@ -65,6 +65,7 @@ public:
     bool isFav(const juce::String& name) const; void toggleFav(const juce::String& name);
     juce::String theme() const { return settings.getProperty("theme", "b").toString(); } void setSetting(const juce::Identifier& k, const juce::var& v);
     bool tipsOn() const { return (bool) settings.getProperty("tips", true); }
+    bool qwertyOn() const { return (bool) settings.getProperty("qwerty", true); } // computer keys play notes while the window has focus
     int editorW = 0, editorH = 0;
     void commitSlots(); void commitChains(); void commitShapes();
     whisker::NodeP makeNode(const juce::String& type, const juce::String& id = {});

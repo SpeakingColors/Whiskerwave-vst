@@ -448,11 +448,28 @@ struct Ed::FxPage : public juce::Component
         paintBox(g, rc(240, 50, kPageW - 240, kPageH - 54), cPanel, cLine, 7); paintText(g, "RACK", rc(250, 58, 200, 16), cMist, font(13, 700, false, 1.f), juce::Justification::centredLeft);
         if (l.empty()) { g.setColour(cDim); g.setFont(font(12)); g.drawFittedText("The rack is empty. Add an effect with + Add effect: every effect you add is stacked here, top to bottom, in the order the sound passes through them.", 262, 84, 520, 40, juce::Justification::topLeft, 3); }
     }
+    // preview while choosing: the effect under the mouse is added for real at the end of this chain, so you hear it while you play; it goes away when you pick another one or close the menu
+    NodeP previewNode; std::vector<NodeP> previewBase;
+    void preview(int t) { unpreview(); if (t < 0) return; previewBase = list(); if (auto n = ed.proc.makeNode(kFx[t].type)) { previewNode = n; auto l = previewBase; l.push_back(n); ed.proc.chains[bus] = withList(ed.proc.chains[bus], path, 0, l); ed.proc.commitChains(); } }
+    void unpreview() { if (!previewNode) return; ed.proc.chains[bus] = withList(ed.proc.chains[bus], path, 0, previewBase); ed.proc.commitChains(); previewNode.reset(); previewBase.clear(); }
+    struct PreviewItem : juce::PopupMenu::CustomComponent
+    {
+        juce::Component::SafePointer<FxPage> pg; int t; bool was = false;
+        PreviewItem(FxPage* p, int type) : pg(p), t(type) {}
+        void getIdealSize(int& w, int& h) override { w = 190; h = 24; }
+        void paint(juce::Graphics& g) override
+        {
+            const bool on = isItemHighlighted(); if (on) { g.setColour(cSelBg); g.fillRect(getLocalBounds()); }
+            paintText(g, kFx[t].name, getLocalBounds().toFloat().withTrimmedLeft(12), on ? cMist : cText, font(13), juce::Justification::centredLeft);
+            if (on != was) { was = on; if (on && pg != nullptr) { auto p = pg; const int ty = t; juce::MessageManager::callAsync([p, ty] { if (p != nullptr) p->preview(ty); }); } }
+        }
+    };
     void addMenu()
     {
-        juce::PopupMenu m; for (int cI = 0; cI < kNumFxCats; ++cI) { juce::PopupMenu sub; for (int t = 0; t < kNumFxTypes; ++t) if (juce::String(kFx[t].cat) == kFxCats[cI]) sub.addItem(t + 1, kFx[t].name); if (sub.getNumItems() > 0) m.addSubMenu(kFxCats[cI], sub); }
+        juce::PopupMenu m; m.addSectionHeader("Rest the mouse on an effect to hear it, click to add it");
+        for (int cI = 0; cI < kNumFxCats; ++cI) { juce::PopupMenu sub; for (int t = 0; t < kNumFxTypes; ++t) if (juce::String(kFx[t].cat) == kFxCats[cI]) sub.addCustomItem(t + 1, std::make_unique<PreviewItem>(this, t), nullptr, kFx[t].name); if (sub.getNumItems() > 0) m.addSubMenu(kFxCats[cI], sub); }
         juce::Component::SafePointer<FxPage> self(this);
-        m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withTargetScreenArea(localAreaToGlobal(addRect().toNearestInt())), [self](int r) { if (self == nullptr || r <= 0) return; auto l = self->list(); if (auto n = self->ed.proc.makeNode(kFx[r - 1].type)) { l.push_back(n); self->sel = n->id; self->setList(l); self->scrollTo(self->sel); } });
+        m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withTargetScreenArea(localAreaToGlobal(addRect().toNearestInt())), [self](int r) { if (self == nullptr) return; self->unpreview(); if (r <= 0) return; auto l = self->list(); if (auto n = self->ed.proc.makeNode(kFx[r - 1].type)) { l.push_back(n); self->sel = n->id; self->setList(l); self->scrollTo(self->sel); } });
     }
     juce::File userFxDir(int type) const { return ed.proc.userPresetDir().getSiblingFile("fxpresets").getChildFile(kFx[type].type); }
     void modPresetMenu(const NodeP& n, juce::Component* at, juce::Rectangle<int> area)
