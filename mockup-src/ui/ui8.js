@@ -34,7 +34,7 @@ function browserPopup(c){
     const hs=c.history?c.history():[];if(hs.length)right.append(h('div',{},[h('div',{class:'pbcap',text:'HISTORY (CLICK TO GO BACK)'}),h('div',{class:'pbchips'},hs.map(n=>chip(n,false,()=>{c.histPick(n);redraw();})))]));
     if(c.hint)right.append(h('div',{class:'pbhint',text:c.hint}));
     if(c.extra)right.append(c.extra);};
-  const redraw=()=>{const all=drawList();drawRight(all);q.value=st.q;if(document.activeElement!==q&&c.keepFocus!==false)q.focus();};
+  const redraw=()=>{const all=drawList();drawRight(all);q.value=st.q;};
   q.oninput=()=>{st.q=q.value;const pos=q.selectionStart;const all=drawList();cnt.textContent=cnt.textContent;};
   q.onkeydown=e=>{e.stopPropagation();
     if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!vis.length)return;let i=vis.findIndex(x=>x.sel&&x.sel());i=e.key==='ArrowDown'?Math.min(vis.length-1,i+1):Math.max(0,i<0?0:i-1);c.pick(vis[i]);drawList();const on=list.querySelector('.pbr.on');if(on)on.scrollIntoView({block:'nearest'});}
@@ -42,7 +42,7 @@ function browserPopup(c){
   const foot=h('div',{class:'pbf'},[cnt,h('span',{class:'sp'}),...(c.footer||[]),h('button',{class:'btn on',text:'Close',onclick:close})]);
   const box=h('div',{class:'pbox'},[h('div',{class:'pbh'},[h('h2',{text:c.title})]),h('div',{class:'pbbody'},[list,right]),foot]);
   d.appendChild(box);d.classList.add('on');d.onclick=e=>{if(e.target===d)close();};document.addEventListener('keydown',esc,true);
-  c.redraw=redraw;redraw();setTimeout(()=>{q.focus();const on=list.querySelector('.pbr.on');if(on)on.scrollIntoView({block:'center'});},30);return c;}
+  c.redraw=redraw;redraw();setTimeout(()=>{const on=list.querySelector('.pbr.on');if(on)on.scrollIntoView({block:'center'});},30);return c;}
 
 /* main preset browser */
 let presetPop=null;
