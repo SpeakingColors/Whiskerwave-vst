@@ -20,6 +20,7 @@ for(const x of ['a','b','c','sub','nz','d','e','f']){
 }
 for(let i=1;i<=16;i++)def('e'+i+'.ca','Atk curve',-1,1,0,{vo:true,tip:'Attack curve: positive is fast at the start, negative is slow at the start.'});
 for(let i=1;i<=16;i++){
+  def('e'+i+'.em','Character',0,1,0,{k:'list',list:'eem',tip:'Digital: exact segments shaped by the curve knobs (Serum style). Analog: capacitor style, the attack bends like an RC charge and decay and release fall exponentially, like hardware envelopes; the curve knobs are not used.'});
   def('e'+i+'.tb','Time',0,1,0,{k:'list',list:'etb',tip:'ms: attack, hold, decay and release are free times. BPM: each time snaps to the nearest 1/64 note at the song tempo, so the envelope locks to the beat.'});
   def('e'+i+'.mode','Type',0,3,0,{k:'list',list:'emode',tip:'What this modulator slot is: ADSR envelope, a drawn shape, an LFO, or a random source. All of them run per voice and start with each note.'});
   def('e'+i+'.lr','Rate',0.02,40,2,{k:'exp',u:' Hz',tip:'Speed of the LFO or random source in Hz (when Sync is Hz).'});
@@ -36,7 +37,7 @@ for(let i=1;i<=16;i++){
   def('e'+i+'.le','Loop end',0,1,1,{tip:'End marker (snaps to a point).'});
   def('e'+i+'.slew','Smooth',0.05,100,2,{k:'exp',u:' ms',tip:'Rounds off hard jumps in the drawn shape so they do not click. 0.5 to 2 ms keeps edges sharp but clean; more makes the shape softer.'});
 }
-LISTS.emode=['ADSR','Draw','LFO','Random'];LISTS.etb=['ms','BPM'];LISTS.rshape=['S&H','Smooth','Steps 4','Steps 8','Slew','Walk','Noise','Gate','Ramp'];G.RSHAPE=[5,6,8,9,10,11,12,13,14];LISTS.esync=['Off','1/16','1/8','1/4','1/2','1 bar','2 bars','4 bars','8 bars'];LISTS.eloop=['Once (envelope)','Loop','Hold at marker','Loop markers'];G.ESYNCB=[0,.25,.5,1,2,4,8,16,32];LISTS.envsel=[];for(let i=1;i<=16;i++)LISTS.envsel.push('Env '+i);LISTS.fenvsel=['None'].concat(LISTS.envsel);
+LISTS.emode=['ADSR','Draw','LFO','Random'];LISTS.etb=['ms','BPM'];LISTS.eem=['Digital','Analog'];LISTS.rshape=['S&H','Smooth','Steps 4','Steps 8','Slew','Walk','Noise','Gate','Ramp'];G.RSHAPE=[5,6,8,9,10,11,12,13,14];LISTS.esync=['Off','1/16','1/8','1/4','1/2','1 bar','2 bars','4 bars','8 bars'];LISTS.eloop=['Once (envelope)','Loop','Hold at marker','Loop markers'];G.ESYNCB=[0,.25,.5,1,2,4,8,16,32];LISTS.envsel=[];for(let i=1;i<=16;i++)LISTS.envsel.push('Env '+i);LISTS.fenvsel=['None'].concat(LISTS.envsel);
 for(const k in PR){if(/^(e(1[0-6]|[1-9])|l[1-4])\.(a|h|d|s|r|c|ca|rate|ph|fade|sm|len|lr|lph|lsm|lfd)$/.test(k))PR[k].vo=true;}
 for(const k of ['glide'])PR[k].vo=false;
 const SRCS=['e1','e2','e3','e4','e5','e6','e7','e8','e9','e10','e11','e12','e13','e14','e15','e16','l1','l2','l3','l4','m1','m2','m3','m4','m5','m6','m7','m8','vel','key','wheel','bend','at','rnd'];
@@ -66,12 +67,23 @@ class Env{
   on(){this.a0=this.st===0?0:this.v;this.st=1;this.x=0;this.t=0;} // retrigger starts the attack from the current level (no drop to zero, no click)
   off(){if(this.st!==0&&this.st!==5){this.st=5;this.x=0;this.v0=this.v;}}
   tick(dt,a,h,d,s,r,ca,c){ // dt seconds, times in ms
+    if(this.an)return this.tickA(dt,a,h,d,s,r);
     switch(this.st){
       case 1:this.x+=dt*1000/a;if(this.x>=1){this.x=0;this.v=1;this.st=h>0?2:3;}else this.v=this.a0+(1-this.a0)*g_(this.x,ca*5);break;
       case 2:this.x+=dt*1000/h;this.v=1;if(this.x>=1){this.x=0;this.st=3;}break;
       case 3:this.x+=dt*1000/d;if(this.x>=1){this.x=1;this.st=4;this.v=s;}else this.v=s+(1-s)*(1-g_(this.x,-c*5));break;
       case 4:this.v=s;break;
       case 5:this.x+=dt*1000/r;if(this.x>=1){this.v=0;this.st=0;}else this.v=this.v0*(1-g_(this.x,-c*5));break;
+      default:this.v=0;}
+    return this.v;}
+  tickA(dt,a,h,d,s,r){ // analog character: RC charge attack, exponential decay and release, each still ends exactly at its set time
+    const KA=1.2,KD=5,ra=1/(1-Math.exp(-KA)),rd=1/(1-Math.exp(-KD)),ed=Math.exp(-KD);
+    switch(this.st){
+      case 1:this.x+=dt*1000/a;if(this.x>=1){this.x=0;this.v=1;this.st=h>0?2:3;}else this.v=this.a0+(1-this.a0)*(1-Math.exp(-KA*this.x))*ra;break;
+      case 2:this.x+=dt*1000/h;this.v=1;if(this.x>=1){this.x=0;this.st=3;}break;
+      case 3:this.x+=dt*1000/d;if(this.x>=1){this.x=1;this.st=4;this.v=s;}else this.v=s+(1-s)*(Math.exp(-KD*this.x)-ed)*rd;break;
+      case 4:this.v=s;break;
+      case 5:this.x+=dt*1000/r;if(this.x>=1){this.v=0;this.st=0;}else this.v=this.v0*(Math.exp(-KD*this.x)-ed)*rd;break;
       default:this.v=0;}
     return this.v;}
   drawTick(dt,len,lm,ls,le,pts,rel,slew){ // drawn shape; lm 0 off, 1 loop all, 2 hold at end marker, 3 loop markers
@@ -208,7 +220,7 @@ class Voice{
     for(let i=0;i<16;i++){const e=this.env[i],k='e'+(i+1)+'.',md=pv[k+'mode']|0;
       if(md>=2&&i>0){const sy=pv[k+'lsy']|0;const rate=sy>0?pv.bpm/60/SYNCDIV[sy]:R(k+'lr');const sh=md===2?pv[k+'lsh']|0:G.RSHAPE[pv[k+'rsh']|0];
         this.sv['e'+(i+1)]=(this.elfo[i].tick(dt,rate,sh,R(k+'lsm'),R(k+'lfd'),E.custom[3+i+1]||E.custom[0])+1)*.5;continue;} // LFO or random in a modulator slot: 0..1, restarts with the note
-      this.sv['e'+(i+1)]=(md===1&&E.draw[i]&&E.draw[i].length>1)?e.drawTick(dt,pv[k+'sync']?60000/Math.max(20,pv.bpm||120)*G.ESYNCB[pv[k+'sync']|0]:R(k+'len'),pv[k+'loop']|0,R(k+'ls'),R(k+'le'),E.draw[i],R(k+'r'),R(k+'slew')):(pv[k+'tb']?e.tick(dt,bsnap(R(k+'a')*aef,pv.bpm),bsnap(R(k+'h'),pv.bpm),bsnap(R(k+'d')*aef,pv.bpm),R(k+'s'),bsnap(R(k+'r')*aef,pv.bpm),R(k+'ca'),R(k+'c')):e.tick(dt,R(k+'a')*aef,R(k+'h'),R(k+'d')*aef,R(k+'s'),R(k+'r')*aef,R(k+'ca'),R(k+'c')));}
+      this.sv['e'+(i+1)]=(md===1&&E.draw[i]&&E.draw[i].length>1)?e.drawTick(dt,pv[k+'sync']?60000/Math.max(20,pv.bpm||120)*G.ESYNCB[pv[k+'sync']|0]:R(k+'len'),pv[k+'loop']|0,R(k+'ls'),R(k+'le'),E.draw[i],R(k+'r'),R(k+'slew')):(e.an=pv[k+'em']|0,pv[k+'tb']?e.tick(dt,bsnap(R(k+'a')*aef,pv.bpm),bsnap(R(k+'h'),pv.bpm),bsnap(R(k+'d')*aef,pv.bpm),R(k+'s'),bsnap(R(k+'r')*aef,pv.bpm),R(k+'ca'),R(k+'c')):e.tick(dt,R(k+'a')*aef,R(k+'h'),R(k+'d')*aef,R(k+'s'),R(k+'r')*aef,R(k+'ca'),R(k+'c')));}
     // per-source envelopes
     const SK=['a','b','c','sub','nz','d','e','f'];
     for(let i=0;i<8;i++){const x=SK[i],e=this.sen[i];this.senP[i]=this.senV[i];
