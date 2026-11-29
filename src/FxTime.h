@@ -1,9 +1,10 @@
 // FX: delay, quad taps, pitch shifter, reverb, disperser, imager, wide, utility, bass weight, exciter, stutter (port of dsp3c.js).
 #pragma once
 #include "FxDyn.h"
+#include "PurrReverb.h"
 namespace whisker {
 struct FxDelayI : FxInst {
-  DelayLine dl[2]; double tl = 0, tr = 0; bool init = false; BiS hp[2], lp[2]; double wp = 0; OS2 os[2];
+  DelayLine dl[2]; double tl = 0, tr = 0; bool init = false; BiS hp[2], lp[2]; double wp = 0, mp = 0, rc = 0; OS2 os[2];
   void prepare(double sr) override { const int m = (int)std::floor(sr * 4) + 16; dl[0].init(m); dl[1].init(m); init = false; }
   void proc(float* L, float* R, int n, const FxPar& P, const FxNode&, int) override {
     namespace q = fxp::delay; const double sr = E->sr, beat = 60000 / E->bpm; const int mode = P.ix(q::p_mode), sl = P.ix(q::p_syncl), srr = P.ix(q::p_syncr);
@@ -12,16 +13,21 @@ struct FxDelayI : FxInst {
     for (int c = 0; c < 2; c++) { hp[c].set(BT::hp, P(q::p_lc), .7071, 0, sr); lp[c].set(BT::lp, hc, .7071, 0, sr); }
     const double tgL = clampd(msL * sr * .001, 8, sr * 3.9), tgR = clampd(msR * sr * .001, 8, sr * 3.9);
     if (!init) { tl = tgL; tr = tgR; init = true; }
-    const double k = .0012, satg = 1 + sat * 3, satn = 1 / (1 + sat * 1.2); for (auto& o : os) o.prep(sr);
+    const double k = .0012, satg = 1 + sat * 3, satn = 1 / (1 + sat * 1.2), modd = mode == 4 ? .0025 * sr : 0; const bool hold = mode == 6; const double fbx = hold ? 1 : fb; for (auto& o : os) o.prep(sr);
     auto dsat = [](double x, double g, double nn) { return std::tanh(x * g) * nn; };
     for (int i = 0; i < n; i++) {
       tl += (tgL - tl) * k; tr += (tgR - tr) * k;
       const double wl = wow > 0 ? 1 + wow * .004 * std::sin(kTau * wp) : 1, wr = wow > 0 ? 1 + wow * .004 * std::sin(kTau * wp * 1.13 + 1) : 1; wp += .6 / sr; if (wp > 1) wp -= 1;
-      const double yl = dl[0].read(tl * wl - 1), yr = dl[1].read(tr * wr - 1);
+      double yl, yr;
+      if (mode == 5) { const double W = std::min(tl, sr * 1.9), c2 = std::fmod(rc + W * .5, W), g1 = 1 - std::abs(2 * rc / W - 1), g2 = 1 - std::abs(2 * c2 / W - 1); // reverse: two crossfaded heads read backwards
+        yl = dl[0].read(2 * rc + 8) * g1 + dl[0].read(2 * c2 + 8) * g2; yr = dl[1].read(2 * rc + 8) * g1 + dl[1].read(2 * c2 + 8) * g2; rc += 1; if (rc >= W) rc -= W; }
+      else { const double mo = modd > 0 ? modd * (1 + std::sin(kTau * mp)) : 0, mo2 = modd > 0 ? modd * (1 + std::sin(kTau * mp + 2.1)) : 0; mp += .9 / sr; if (mp > 1) mp -= 1;
+        yl = dl[0].read(tl * wl - 1 + mo); yr = dl[1].read(tr * wr - 1 + mo2); }
       double fl = lp[0].p(0, hp[0].p(0, yl)), fr = lp[1].p(1, hp[1].p(1, yr));
       if (sat > 0) { fl = os[0].p(0, fl, dsat, satg, satn); fr = os[1].p(1, fr, dsat, satg, satn); }
-      if (mode == 1) { const double m = (L[i] + R[i]) * .5; dl[0].write(m + fb * fr); dl[1].write(fb * fl); }
-      else { dl[0].write(L[i] + fb * fl); dl[1].write(R[i] + fb * fr); }
+      if (hold) { dl[0].write(yl); dl[1].write(yr); }
+      else if (mode == 1) { const double m = (L[i] + R[i]) * .5; dl[0].write(m + fbx * fr); dl[1].write(fbx * fl); }
+      else { dl[0].write(L[i] + fbx * fl); dl[1].write(R[i] + fbx * fr); }
       L[i] = (float)yl; R[i] = (float)yr;
     }
   }
@@ -69,9 +75,19 @@ struct FxPitchI : FxInst {
 
 struct AP1 { DelayLine d; void init(int mx) { d.init(mx); } double p(double x, double D, double g) { const double z = d.read(D - 1), w = x + g * z; d.write(w); return z - g * w; } };
 struct FxVerbI : FxInst {
+  wm::engine::ReverbUnit pu; wm::engine::ReverbSettings pus; // types 10 to 23: the Purrrverb engine and its Lexicat modes (same mapping as procPurr() in the mockup)
+  void procPurr(float* L, float* R, int n, const FxPar& P, int ty) {
+    namespace q = fxp::verb; const double rt = P(q::p_decay); const bool lx = ty >= 19; auto& p = pus.p;
+    pus.type = (wm::engine::ReverbType)(lx ? 1 : ty - 10); p.decay = (float)clampd(std::log(rt / .3) / std::log(60.0), 0, 1); p.size = (float)(.3 + 1.7 * P(q::p_size)); p.preDelayMs = (float)std::min(250.0, P(q::p_pre)); p.dampHz = (float)clampd(P(q::p_damp), 800, 16000);
+    p.modDepth = (float)P(q::p_mod); p.color = 0; p.special = .5f; pus.shimmer = true; pus.shimmerAmount = 0; pus.shimmerSemis = 12; pus.shimmer2Amount = 0; pus.shimmer2Semis = 7; pus.lexBlend = lx ? 1.f : 0.f; p.lexMode = lx ? ty - 19 : 0;
+    p.bass = 1; p.xoverHz = 500; p.shape = .5f; p.spread = .5f; p.diffusion = (float)P(q::p_diff); p.spin = .5f; p.wander = .5f; p.early = .5f; pus.wetHpHz = (float)P(q::p_lc); pus.wetLpHz = 20000; pus.mix = 1; pus.level = 1; pus.spGain = pus.shGain = pus.lxGain = 1;
+    for (int i = 0; i < n; i++) { float ol, orr; pu.process(L[i], R[i], ol, orr, pus); L[i] = ol; R[i] = orr; }
+    const double w = P(q::p_width); if (w < .999) for (int i = 0; i < n; i++) { const double m = (L[i] + R[i]) * .5, sd = (L[i] - R[i]) * .5 * w; L[i] = (float)(m + sd); R[i] = (float)(m - sd); }
+  }
   DelayLine ln[8], pre[2]; double lps[8] = {}, lph[8]; AP1 apl[4], apr[4], spl[6], spr[6]; BiS hp[2]; PShift ps; double sh = 0, gate = 0, hold = 0, swell = 0; double dl[8] = {}, o[8] = {}, gn[8] = {};
   FxVerbI() { for (int i = 0; i < 8; i++) lph[i] = i * .37; }
   void prepare(double sr) override {
+    pu.prepare((float)sr);
     const int m = (int)std::floor(16384 * sr / 44100) + 64; for (auto& l : ln) l.init(m);
     const int am = (int)(2048 * std::max(1.0, sr / 44100)), sm = (int)(512 * std::max(1.0, sr / 44100));
     for (int i = 0; i < 4; i++) { apl[i].init(am); apr[i].init(am); } for (int i = 0; i < 6; i++) { spl[i].init(sm); spr[i].init(sm); }
@@ -79,6 +95,7 @@ struct FxVerbI : FxInst {
   }
   void proc(float* L, float* R, int n, const FxPar& P, const FxNode&, int) override {
     namespace q = fxp::verb;
+    { const int ty0 = P.ix(q::p_type); if (ty0 >= 10) { procPurr(L, R, n, P, std::min(ty0, 23)); return; } }
     static const double VBASE[8] = {1087, 1283, 1471, 1699, 1949, 2203, 2467, 2749};
     static const double VT[10][4] = {{.45, .6, .15, .9}, {.8, .8, .3, 0}, {1.4, .7, .3, .4}, {2.6, .75, .35, .2}, {.7, .65, .2, .6}, {.35, .3, .05, 0}, {1.6, .75, .45, 0}, {.8, .7, .2, .3}, {1.8, .8, .4, 0}, {2.0, .85, .6, 0}};
     static const double ERT[6] = {11, 17, 23, 31, 43, 59}, ERG[6] = {.7, .6, .5, .45, .35, .3};
@@ -121,7 +138,7 @@ struct FxVerbI : FxInst {
       L[i] = (float)hp[0].p(0, wl); R[i] = (float)hp[1].p(1, wr);
     }
   }
-  void reset() override { for (auto& l : ln) l.clear(); for (auto& a : apl) a.d.clear(); for (auto& a : apr) a.d.clear(); for (auto& a : spl) a.d.clear(); for (auto& a : spr) a.d.clear(); pre[0].clear(); pre[1].clear(); ps.d.clear(); std::fill(lps, lps + 8, 0.0); sh = 0; hp[0].reset(); hp[1].reset(); }
+  void reset() override { pu.reset(); for (auto& l : ln) l.clear(); for (auto& a : apl) a.d.clear(); for (auto& a : apr) a.d.clear(); for (auto& a : spl) a.d.clear(); for (auto& a : spr) a.d.clear(); pre[0].clear(); pre[1].clear(); ps.d.clear(); std::fill(lps, lps + 8, 0.0); sh = 0; hp[0].reset(); hp[1].reset(); }
 };
 
 struct FxDispI : FxInst {

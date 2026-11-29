@@ -147,8 +147,17 @@ fx('filt','Filter','Filter','All 47 filters from the synth, usable on any track 
 ],FxFilt,1);
 
 /* ================= Chorus ================= */
-class FxChorus{constructor(E){this.E=E;const m=Math.floor(E.sr*.06);this.d=[new Delay(m),new Delay(m)];this.ph=0;this.hp=new BiS();this.fbs=[0,0];}
-  proc(L,R,n,P){const E=this.E,sr=E.sr,mode=P('mode'),nv=[1,3,2,1][mode],base=P('delay')*.001*sr,dep=P('depth'),fb=P('fb'),w=P('spread'),inc=rateOf(E,P)/sr;
+class FxChorus{constructor(E){this.E=E;const m=Math.floor(E.sr*.06);this.d=[new Delay(m),new Delay(m)];this.ph=0;this.hp=new BiS();this.fbs=[0,0];this.vp=[0,0,0,0];this.lp=[0,0,0,0];}
+  /* modes 4 to 8: BBD (one dark, slightly saturated voice), Juno I, Juno II, Juno I+II (triangle LFO, wet path rolled off, opposite movement left and right), Virus (four voices at drifting rates) */
+  proc2(L,R,n,P,mode){const sr=this.E.sr,base=P('delay')*.001*sr,dep=P('depth'),fb=P('fb'),w=P('spread'),inc=rateOf(this.E,P)/sr;
+    const RM=mode===7?[1,1.68]:mode===8?[1,1.13,.91,1.27]:mode===6?[1.68]:[1],nv=RM.length,tri=mode<=7,fc=mode===4?5200:mode===8?12000:8500,a=1-Math.exp(-TAU*fc/sr),sat=mode===4,vp=this.vp,lp=this.lp;
+    this.hp.set('hp',P('hp'),.7071,0,sr);
+    for(let i=0;i<n;i++){let oL=0,oR=0;
+      for(let c=0;c<2;c++){const X=c?R:L,x=this.hp.p(c,X[i]);this.d[c].write(x+this.fbs[c]*fb);let s=0;
+        for(let v=0;v<nv;v++){const pp=(vp[v]+v/nv*(mode===8?1:0)+c*.5)%1,lf=tri?(pp<.5?4*pp-1:3-4*pp):Math.sin(TAU*pp),d=Math.max(1.5,base*(1+dep*.85*lf));s+=this.d[c].read(d-1);}
+        s/=Math.sqrt(nv);lp[c]+=a*(s-lp[c]);lp[c+2]+=a*(lp[c]-lp[c+2]);s=lp[c+2];if(sat)s=Math.tanh(s*1.3)/1.3;this.fbs[c]=s;if(c)oR=s;else oL=s;}
+      const m=(oL+oR)*.5,sd=(oL-oR)*.5*w*2;L[i]=m+sd;R[i]=m-sd;for(let v=0;v<nv;v++){vp[v]+=inc*RM[v];if(vp[v]>=1)vp[v]-=1;}}}
+  proc(L,R,n,P){const E=this.E,sr=E.sr,mode=P('mode');if(mode>=4)return this.proc2(L,R,n,P,mode);const nv=[1,3,2,1][mode],base=P('delay')*.001*sr,dep=P('depth'),fb=P('fb'),w=P('spread'),inc=rateOf(E,P)/sr;
     this.hp.set('hp',P('hp'),.7071,0,sr);let ph=this.ph;
     for(let i=0;i<n;i++){let oL=0,oR=0;
       for(let c=0;c<2;c++){const X=c?R:L,x=this.hp.p(c,X[i]);this.d[c].write(x+this.fbs[c]*fb);let s=0;
@@ -156,8 +165,8 @@ class FxChorus{constructor(E){this.E=E;const m=Math.floor(E.sr*.06);this.d=[new 
         s/=Math.sqrt(nv);this.fbs[c]=s;if(c)oR=s;else oL=s;}
       const m=(oL+oR)*.5,sd=(oL-oR)*.5*w*2;L[i]=m+sd;R[i]=m-sd;ph+=inc;if(ph>=1)ph-=1;}
     this.ph=ph;}}
-fx('chorus','Chorus','Modulation','Four chorus modes: classic two voice, wide ensemble, dimension and vibrato.',[
- ['mode','Mode',0,0,0,{list:['Classic','Ensemble','Dimension','Vibrato'],tip:'Classic is two voices. Ensemble is six and lush. Dimension is subtle width. Vibrato is pitch wobble only: use 100% mix.'}],
+fx('chorus','Chorus','Modulation','Nine chorus modes: classic, ensemble, dimension, vibrato, BBD, Juno I, II and I+II style, and Virus style.',[
+ ['mode','Mode',0,0,0,{list:['Classic','Ensemble','Dimension','Vibrato','BBD','Juno I','Juno II','Juno I+II','Virus'],tip:'Classic is two voices. Ensemble is six and lush. Dimension is subtle width. Vibrato is pitch wobble only: use 100% mix. BBD is one dark, slightly gritty bucket brigade voice. Juno I, II and I+II copy the idea of the 80s poly chorus: a triangle sweep, rolled off highs, opposite movement left and right (II is faster, I+II runs both). Virus is four voices at drifting rates, wide and bright. Style names only: our own maths.'}],
  ['rate','Rate',.02,10,.6,{k:'exp',u:' Hz',tip:'Speed of the movement.'}],RSYNC,
  ['depth','Depth',0,1,.5,{tip:'Amount of pitch movement.'}],['delay','Delay',2,30,12,{u:' ms',tip:'Base delay. Longer sounds more like a doubler.'}],
  ['fb','Feedback',-.6,.6,0,{tip:'Feeds the chorus back into itself for a flanging edge.'}],['spread','Width',0,1,.8,{tip:'Stereo width of the effect.'}],['hp','Low cut',20,1000,120,{k:'exp',u:' Hz',tip:'Keeps the bass out of the chorus so it stays tight.'}]

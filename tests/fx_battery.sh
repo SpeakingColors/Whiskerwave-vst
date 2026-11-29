@@ -3,7 +3,7 @@
 JS=${1:-/home/claude/ww-src/ww-dsp.js}
 g++ -O2 -std=c++17 tests/fx_parity.cpp -o /tmp/fx_parity || exit 1
 fail=0
-run() { a=$(/tmp/fx_parity "$1" "$2" | awk '{printf "%s %.5f %.5f", $1, $3, $5}'); b=$(node tools/fx_parity_js.js "$JS" "$1" "$2" | tail -1 | awk '{printf "%s %.5f %.5f", $1, $3, $5}'); if [ "$a" = "$b" ]; then echo "ok   $a  [$2]"; elif { [ "$1" = purr ] || [ "$1" = sdelay ]; } && echo "$a $b" | awk '{dp=$2-$5; if(dp<0)dp=-dp; dr=$3-$6; if(dr<0)dr=-dr; exit !(dp<=0.02*$5+0.001 && dr<=0.01*$6+0.0005)}'; then echo "ok   $a  [$2] (float engine: within 2 percent of js $b)"; else echo "DIFF c++ $a | js $b  [$2]"; fail=1; fi; }
+run() { a=$(/tmp/fx_parity "$1" "$2" | awk '{printf "%s %.5f %.5f", $1, $3, $5}'); b=$(node tools/fx_parity_js.js "$JS" "$1" "$2" | tail -1 | awk '{printf "%s %.5f %.5f", $1, $3, $5}'); if [ "$a" = "$b" ]; then echo "ok   $a  [$2]"; elif { [ "$1" = purr ] || [ "$1" = sdelay ] || { [ "$1" = verb ] && echo "$2" | grep -q "type=[12][0-9]"; }; } && echo "$a $b" | awk '{dp=$2-$5; if(dp<0)dp=-dp; dr=$3-$6; if(dr<0)dr=-dr; exit !(dp<=0.02*$5+0.001 && dr<=0.01*$6+0.0005)}'; then echo "ok   $a  [$2] (float engine: within 2 percent of js $b)"; else echo "DIFF c++ $a | js $b  [$2]"; fail=1; fi; }
 for t in eq comp maxi squeeze pump tgate trans dist fat crush folder fshift ring vowel filt chorus flanger phaser trem delay taps pitch verb disp image haas util subx exciter split; do run $t ""; done
 run eq "hp=120;lg=6;m1g=-9;m1q=4;m2g=5;hg=-6;lp=6000"
 run comp "thr=-30;ratio=8;att=1;rel=40;knee=0;makeup=6;mix=.5"
@@ -17,7 +17,7 @@ run crush "bits=4;rate=8;smooth=.6"; run folder "drive=24;stages=4;sym=.6"
 run fshift "shift=-240;fb=.6;spread=.4"; run ring "freq=1200;wave=2;mix=1"; run ring "wave=3"; run ring "wave=1"
 run vowel "vowel=2.6;shift=.5;res=1;drive=18"
 for k in 0 5 9 14 20 27 33 40 46; do run filt "type=$k;cut=900;res=.8;drive=.5;shape=.2;dm=2"; done
-for k in 1 2 3; do run chorus "mode=$k;sync=4;depth=1;fb=.5"; done
+for k in 1 2 3 4 5 6 7 8; do run chorus "mode=$k;sync=4;depth=1;fb=.5"; done
 run flanger "sync=3;depth=1;fb=-.9;spread=1"; run phaser "stages=3;fb=.9;spread=1;depth=1"; run phaser "stages=0;sync=5"
 run trem "mode=1;shape=2;stereo=1;depth=1"; run trem "shape=3;sync=5"
 run delay "mode=1;syncl=5;fb=.8;sat=.7"; run delay "mode=2;syncl=0;timel=120;wow=1"; run delay "mode=3;syncl=4;syncr=7;lc=400;hc=2000"
@@ -36,7 +36,6 @@ for k in 1 3 4; do run voc "carrier=$k;shift=5;tune=-12;spread=1"; done; run voc
 for k in 0 2 3; do run talk "mode=$k;pos=.4;steps=8;res=1;shift=-.5"; done; run talk "sync=5;glide=0;drive=0"
 run tune "shift=7;mix=.5"; run tune "scale=4;key=1;speed=100"; run tune "fine=50;win=80"
 run fatcat "drive=100"; run fatcat "char=1;drive=70;xs=70;grit=40"; run fatcat "drive=60;fuzz=80;color=60;turbo=50;mix=.5"; run fatcat "char=1;drive=95;xs=95;grit=95;out=-12"; run fatcat "drive=30;xs=60;grit=55;color=15"
-[ $fail = 0 ] && echo "ALL OK" || echo "SOME DIFFS"
 for t in dmaster mbc mbdist fatcat gate deq tape; do run $t ""; done
 run dmaster "drive=1;clip=1;low=.5;high=-.5"; run dmaster "drive=.2;xlo=300;xhi=6000;mix=1"
 run mbc "rel=0;blim=1;t1=-40;r3=8"; run mbc "lim=0;t2=-50;r2=10;g4=6;att=.25;mix=1"; run mbc "knee=0;ceil=-6;out=12"
@@ -49,3 +48,6 @@ for c in 0 1 2; do run thick "char=$c"; run thick "char=$c;amount=.9;rel=.4;weig
 run sdelay ""; for t in 1 2 3 4 5 6 7 8 9; do run sdelay "at=$t;bt=$t;bpre=1;bmd=2;asp=4;fb=.7"; done; run sdelay "at=8;bt=7;bpre=1;amd=3;agl=0;pp=0;time=4"; run sdelay "at=1;amd=1;bt=2;bmd=3;bsp=5;mix=1"
 run mbw ""; run mbw "wl=1;wm=1.6;wh=2;st=.8"; run mbw "st=1;md=1;sd=1;x1=300;x2=6000;out=-6"; run mbw "wl=0;wm=0;wh=0;mix=.5"
 run voc "bw=.4;lo=200;hi=6000"; run voc "bw=3;g1=-24;g4=12;g8=6;bands=3"; run voc "carrier=3;bw=.5;g2=-12;g6=9"
+for k in 4 5 6; do run delay "mode=$k;fb=.6;timel=230;syncl=0"; done
+for k in 10 13 16 18 19 21 23; do run verb "type=$k;decay=3"; done
+[ $fail = 0 ] && echo "ALL OK" || echo "SOME DIFFS"

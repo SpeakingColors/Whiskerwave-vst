@@ -215,10 +215,10 @@ inline const FxParamSpec kFxPs_filt[] = {
   {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
   {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
 };
-inline const char* const kFxList_chorus_mode[] = {"Classic", "Ensemble", "Dimension", "Vibrato"};
+inline const char* const kFxList_chorus_mode[] = {"Classic", "Ensemble", "Dimension", "Vibrato", "BBD", "Juno I", "Juno II", "Juno I+II", "Virus"};
 inline const char* const kFxList_chorus_sync[] = {"Hz", "1/1", "1/2", "1/4", "1/8", "1/16", "1/32", "1/4T", "1/8T", "1/16T", "1/4.", "1/8.", "1/16."};
 inline const FxParamSpec kFxPs_chorus[] = {
-  {"mode", "Mode", 0.0f, 3.0f, 0.0f, PK::List, "", "Classic is two voices. Ensemble is six and lush. Dimension is subtle width. Vibrato is pitch wobble only: use 100% mix.", kFxList_chorus_mode, 4},
+  {"mode", "Mode", 0.0f, 8.0f, 0.0f, PK::List, "", "Classic is two voices. Ensemble is six and lush. Dimension is subtle width. Vibrato is pitch wobble only: use 100% mix. BBD is one dark, slightly gritty bucket brigade voice. Juno I, II and I+II copy the idea of the 80s poly chorus: a triangle sweep, rolled off highs, opposite movement left and right (II is faster, I+II runs both). Virus is four voices at drifting rates, wide and bright. Style names only: our own maths.", kFxList_chorus_mode, 9},
   {"rate", "Rate", 0.02f, 10.0f, 0.6f, PK::Exp, " Hz", "Speed of the movement.", nullptr, 0},
   {"sync", "Sync", 0.0f, 12.0f, 0.0f, PK::List, "", "Hz uses the Rate knob. Any other value locks the cycle to the tempo.", kFxList_chorus_sync, 13},
   {"depth", "Depth", 0.0f, 1.0f, 0.5f, PK::Lin, "", "Amount of pitch movement.", nullptr, 0},
@@ -270,11 +270,11 @@ inline const FxParamSpec kFxPs_trem[] = {
   {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
   {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
 };
-inline const char* const kFxList_delay_mode[] = {"Stereo", "Ping-Pong", "Tape", "Dual"};
+inline const char* const kFxList_delay_mode[] = {"Stereo", "Ping-Pong", "Tape", "Dual", "Modulated", "Reverse", "Hold"};
 inline const char* const kFxList_delay_syncl[] = {"Hz", "1/1", "1/2", "1/4", "1/8", "1/16", "1/32", "1/4T", "1/8T", "1/16T", "1/4.", "1/8.", "1/16."};
 inline const char* const kFxList_delay_syncr[] = {"Hz", "1/1", "1/2", "1/4", "1/8", "1/16", "1/32", "1/4T", "1/8T", "1/16T", "1/4.", "1/8.", "1/16."};
 inline const FxParamSpec kFxPs_delay[] = {
-  {"mode", "Mode", 0.0f, 3.0f, 0.0f, PK::List, "", "Stereo uses one time. Ping-Pong bounces left and right. Tape adds wobble and warm repeats. Dual has a different time on each side.", kFxList_delay_mode, 4},
+  {"mode", "Mode", 0.0f, 6.0f, 0.0f, PK::List, "", "Stereo uses one time. Ping-Pong bounces left and right. Tape adds wobble and warm repeats. Dual has a different time on each side. Modulated: the repeats chorus. Reverse: every repeat plays backwards (the window is the delay time, up to 1.9 s). Hold: freezes the repeats so they loop for ever and no new sound goes in; switch back to let them die away.", kFxList_delay_mode, 7},
   {"syncl", "Time sync", 0.0f, 12.0f, 11.0f, PK::List, "", "Hz means use the free time below. Anything else locks the delay to the tempo.", kFxList_delay_syncl, 13},
   {"timel", "Time", 1.0f, 2000.0f, 350.0f, PK::Exp, " ms", "Free delay time. Used when Time sync is Hz.", nullptr, 0},
   {"syncr", "Right sync", 0.0f, 12.0f, 11.0f, PK::List, "", "Right channel time in Dual mode.", kFxList_delay_syncr, 13},
@@ -325,9 +325,9 @@ inline const FxParamSpec kFxPs_pitch[] = {
   {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
   {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
 };
-inline const char* const kFxList_verb_type[] = {"Room", "Plate", "Hall", "Cathedral", "Chamber", "Spring", "Shimmer", "Gated", "Bloom", "Ambient"};
+inline const char* const kFxList_verb_type[] = {"Room", "Plate", "Hall", "Cathedral", "Chamber", "Spring", "Shimmer", "Gated", "Bloom", "Ambient", "Purrr Plate", "Purrr Hall", "Velvet", "Purrr Room", "Purrr Chamber", "Arena", "Purrr Spring", "Purrr Gated", "Reverse", "Lexicat Hall", "Lexicat Random Hall", "Lexicat Plate", "Lexicat Chamber", "Lexicat Room"};
 inline const FxParamSpec kFxPs_verb[] = {
-  {"type", "Type", 0.0f, 9.0f, 2.0f, PK::List, "", "Room is small and lively. Plate is bright and dense. Hall and Cathedral are big. Chamber is in between. Spring drips. Shimmer adds an octave up. Gated cuts the tail. Bloom swells in. Ambient is a huge soft wash.", kFxList_verb_type, 10},
+  {"type", "Type", 0.0f, 23.0f, 2.0f, PK::List, "", "The first ten use this engine. Purrr types and Velvet, Arena and Reverse use the Purrrverb engine; Lexicat types use its Lexicat hall engine (there Early and Shimmer do nothing, Width still works). Room is small and lively. Plate is bright and dense. Hall and Cathedral are big. Chamber is in between. Spring drips. Shimmer adds an octave up. Gated cuts the tail. Bloom swells in. Ambient is a huge soft wash.", kFxList_verb_type, 24},
   {"size", "Size", 0.0f, 1.0f, 0.5f, PK::Lin, "", "Size of the space. Larger is more spacious and slower to build.", nullptr, 0},
   {"decay", "Decay", 0.1f, 30.0f, 2.6f, PK::Exp, " s", "How long the tail lasts.", nullptr, 0},
   {"pre", "Pre-delay", 0.0f, 300.0f, 15.0f, PK::Lin, " ms", "Gap before the reverb starts. Keeps the sound clear in front.", nullptr, 0},
@@ -783,14 +783,14 @@ inline const FxSpec kFx[kNumFxTypes] = {
   {"ring", "Ring Mod", "Distort", "Multiplies the sound with an oscillator for bell-like and robot tones.", 5, kFxPs_ring, 2, false},
   {"vowel", "Vowel", "Filter", "Talking filter. Morphs through A, E, I, O, U.", 8, kFxPs_vowel, 5, false},
   {"filt", "Filter", "Filter", "All 47 filters from the synth, usable on any track or band.", 9, kFxPs_filt, 6, false},
-  {"chorus", "Chorus", "Modulation", "Four chorus modes: classic two voice, wide ensemble, dimension and vibrato.", 11, kFxPs_chorus, 8, false},
+  {"chorus", "Chorus", "Modulation", "Nine chorus modes: classic, ensemble, dimension, vibrato, BBD, Juno I, II and I+II style, and Virus style.", 11, kFxPs_chorus, 8, false},
   {"flanger", "Flanger", "Modulation", "Short swept delay with feedback. Jet sweeps and metallic ringing.", 9, kFxPs_flanger, 6, false},
   {"phaser", "Phaser", "Modulation", "Swirling notches. Four to twelve stages with feedback.", 10, kFxPs_phaser, 7, false},
   {"trem", "Tremolo / Pan", "Modulation", "Volume wobble or auto panning.", 9, kFxPs_trem, 6, false},
-  {"delay", "Delay", "Time", "Stereo, ping-pong, tape and dual delay with tempo sync, filtered and saturated repeats.", 13, kFxPs_delay, 10, false},
+  {"delay", "Delay", "Time", "Stereo, ping-pong, tape, dual, modulated, reverse and hold delay with tempo sync, filtered and saturated repeats (the Purrrverb delay types).", 13, kFxPs_delay, 10, false},
   {"taps", "Quad Taps", "Time", "Four independent delay taps, each with its own note value, level and pan. Rhythmic echoes.", 22, kFxPs_taps, 19, false},
   {"pitch", "Pitch Shift", "Time", "Shifts the pitch without changing the length. Can build rising or falling echoes with feedback.", 7, kFxPs_pitch, 4, false},
-  {"verb", "Reverb", "Space", "Ten reverb characters on one dense engine: room, plate, hall, cathedral, chamber, spring, shimmer, gated, bloom and ambient.", 14, kFxPs_verb, 11, false},
+  {"verb", "Reverb", "Space", "Twenty four reverb characters: the ten of this engine (room, plate, hall, cathedral, chamber, spring, shimmer, gated, bloom, ambient), the nine Purrrverb rooms and the five Lexicat modes.", 14, kFxPs_verb, 11, false},
   {"disp", "Disperser", "Tools", "Phase smear: a chain of allpass filters that delays frequencies by different amounts. The level stays flat but transients turn into pitched chirps and zaps.", 9, kFxPs_disp, 6, false},
   {"image", "Imager", "Space", "Stereo width, mid and side levels, balance and a bass mono maker.", 8, kFxPs_image, 5, false},
   {"haas", "Wide", "Space", "Widens a sound with a short delay on one side and smearing filters. Check it in mono.", 6, kFxPs_haas, 3, false},

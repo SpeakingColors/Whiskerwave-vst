@@ -3,27 +3,32 @@
 /* ================= Delay ================= */
 const dsat=(x,g,nn)=>Math.tanh(x*g)*nn;
 class FxDelay{constructor(E){this.E=E;const m=Math.floor(E.sr*4)+16;this.dl=[new Delay(m),new Delay(m)];this.tl=0;this.tr=0;this.init=false;
-  this.hp=[new BiS(),new BiS()];this.lp=[new BiS(),new BiS()];this.wp=0;this.y=[0,0];this.os=[new OS2(),new OS2()];}
+  this.hp=[new BiS(),new BiS()];this.lp=[new BiS(),new BiS()];this.wp=0;this.y=[0,0];this.os=[new OS2(),new OS2()];this.mp=0;this.rc=0;}
   proc(L,R,n,P){const E=this.E,sr=E.sr,beat=60000/E.pv.bpm,mode=P('mode'),sl=P('syncl'),srr=P('syncr');
     const msL=sl>0?beat*SYNCDIV[sl]:P('timel'),msR=mode===3?(srr>0?beat*SYNCDIV[srr]:P('timer')):msL;
     const tape=mode===2,fb=Math.min(.98,P('fb')),sat=Math.max(P('sat'),tape?.35:0),wow=Math.max(P('wow'),tape?.3:0),hc=tape?Math.min(P('hc'),5500):P('hc');
     for(let c=0;c<2;c++){this.hp[c].set('hp',P('lc'),.7071,0,sr);this.lp[c].set('lp',hc,.7071,0,sr);}
     const tgL=clamp(msL*sr*.001,8,sr*3.9),tgR=clamp(msR*sr*.001,8,sr*3.9);
     if(!this.init){this.tl=tgL;this.tr=tgR;this.init=true;}
-    const k=.0012,satg=1+sat*3,satn=1/(1+sat*1.2);let wp=this.wp;for(const o of this.os)o.prep(sr);
+    const k=.0012,satg=1+sat*3,satn=1/(1+sat*1.2),modd=mode===4?.0025*sr:0,hold=mode===6,fbx=hold?1:fb;let wp=this.wp,mp=this.mp,rc=this.rc;for(const o of this.os)o.prep(sr);
     for(let i=0;i<n;i++){
       this.tl+=(tgL-this.tl)*k;this.tr+=(tgR-this.tr)*k;
       const wl=wow>0?1+wow*.004*Math.sin(TAU*wp):1,wr=wow>0?1+wow*.004*Math.sin(TAU*wp*1.13+1):1;wp+=.6/sr;if(wp>1)wp-=1;
-      const yl=this.dl[0].read(this.tl*wl-1),yr=this.dl[1].read(this.tr*wr-1);
+      let yl,yr;
+      if(mode===5){const W=Math.min(this.tl,sr*1.9),c2=(rc+W*.5)%W,g1=1-Math.abs(2*rc/W-1),g2=1-Math.abs(2*c2/W-1); // reverse: two heads read backwards through the last window, crossfaded so there are no clicks
+        yl=this.dl[0].read(2*rc+8)*g1+this.dl[0].read(2*c2+8)*g2;yr=this.dl[1].read(2*rc+8)*g1+this.dl[1].read(2*c2+8)*g2;rc+=1;if(rc>=W)rc-=W;}
+      else{const mo=modd>0?modd*(1+Math.sin(TAU*mp)):0,mo2=modd>0?modd*(1+Math.sin(TAU*mp+2.1)):0;mp+=.9/sr;if(mp>1)mp-=1;
+        yl=this.dl[0].read(this.tl*wl-1+mo);yr=this.dl[1].read(this.tr*wr-1+mo2);}
       let fl=yl,fr=yr;
       fl=this.lp[0].p(0,this.hp[0].p(0,fl));fr=this.lp[1].p(1,this.hp[1].p(1,fr));
       if(sat>0){fl=this.os[0].p(0,fl,dsat,satg,satn);fr=this.os[1].p(1,fr,dsat,satg,satn);}
-      if(mode===1){const m=(L[i]+R[i])*.5;this.dl[0].write(m+fb*fr);this.dl[1].write(fb*fl);}
-      else{this.dl[0].write(L[i]+fb*fl);this.dl[1].write(R[i]+fb*fr);}
+      if(hold){this.dl[0].write(yl);this.dl[1].write(yr);}
+      else if(mode===1){const m=(L[i]+R[i])*.5;this.dl[0].write(m+fbx*fr);this.dl[1].write(fbx*fl);}
+      else{this.dl[0].write(L[i]+fbx*fl);this.dl[1].write(R[i]+fbx*fr);}
       L[i]=yl;R[i]=yr;}
-    this.wp=wp;}}
-fx('delay','Delay','Time','Stereo, ping-pong, tape and dual delay with tempo sync, filtered and saturated repeats.',[
- ['mode','Mode',0,0,0,{list:['Stereo','Ping-Pong','Tape','Dual'],tip:'Stereo uses one time. Ping-Pong bounces left and right. Tape adds wobble and warm repeats. Dual has a different time on each side.'}],
+    this.wp=wp;this.mp=mp;this.rc=rc;}}
+fx('delay','Delay','Time','Stereo, ping-pong, tape, dual, modulated, reverse and hold delay with tempo sync, filtered and saturated repeats (the Purrrverb delay types).',[
+ ['mode','Mode',0,0,0,{list:['Stereo','Ping-Pong','Tape','Dual','Modulated','Reverse','Hold'],tip:'Stereo uses one time. Ping-Pong bounces left and right. Tape adds wobble and warm repeats. Dual has a different time on each side. Modulated: the repeats chorus. Reverse: every repeat plays backwards (the window is the delay time, up to 1.9 s). Hold: freezes the repeats so they loop for ever and no new sound goes in; switch back to let them die away.'}],
  ['syncl','Time sync',0,12,11,{list:SYNCL,tip:'Hz means use the free time below. Anything else locks the delay to the tempo.'}],['timel','Time',1,2000,350,{k:'exp',u:' ms',tip:'Free delay time. Used when Time sync is Hz.'}],
  ['syncr','Right sync',0,12,11,{list:SYNCL,tip:'Right channel time in Dual mode.'}],['timer','Right time',1,2000,350,{k:'exp',u:' ms',tip:'Free right delay time in Dual mode.'}],
  ['fb','Feedback',0,.98,.4,{tip:'How many repeats. High values go on for a long time.'}],['lc','Low cut',20,2000,80,{k:'exp',u:' Hz',tip:'Removes lows from the repeats so they do not build up.'}],['hc','High cut',500,20000,8000,{k:'exp',u:' Hz',tip:'Darkens each repeat.'}],
@@ -81,7 +86,10 @@ class FxVerb{
     this.pre=[new Delay(Math.floor(sr*.55)),new Delay(Math.floor(sr*.55))];
     this.hp=[new BiS(),new BiS()];this.ps=new PS(sr);this.sh=0;this.gate=0;this.hold=0;this.env=0;this.swell=0;this.mo=new Float64Array(8);
     this.dl=new Float64Array(8);this.o=new Float64Array(8);this.gn=new Float64Array(8);this.ty=-1;}
-  proc(L,R,n,P){const E=this.E,sr=E.sr,k=sr/44100,ty=P('type'),T=VTYPES[ty],size=P('size'),rt=P('decay'),pd=P('pre')*.001*sr,diff=clamp(T[2]*(.6+.6*P('diff')),.1,.86),md=T[3]*P('mod'),er=T[4]*P('early'),wid=P('width'),shim=P('shim');
+  /* types 10 to 23: the Purrrverb engine (its nine room types, then the five Lexicat modes), driven by this reverb's knobs */
+  procPurr(L,R,n,P,ty){if(!this.pu)this.pu=new G.FxPurr(this.E);const rt=P('decay'),lx=ty>=19,V={type:lx?1:ty-10,decay:clamp(Math.log(rt/.3)/Math.log(60),0,1),size:.3+1.7*P('size'),pre:Math.min(250,P('pre')),damp:clamp(P('damp'),800,16000),mod:P('mod'),color:0,special:.5,shim:0,spit:12,shim2:0,spit2:7,lex:lx?1:0,lmode:lx?ty-19:0,bass:1,shape:.5,diff:P('diff'),spin:.5,lc:P('lc'),hc:20000};
+    this.pu.proc(L,R,n,k=>V[k]);const w=P('width');if(w<.999)for(let i=0;i<n;i++){const m=(L[i]+R[i])*.5,sd=(L[i]-R[i])*.5*w;L[i]=m+sd;R[i]=m-sd;}}
+  proc(L,R,n,P){if(P('type')>=10)return this.procPurr(L,R,n,P,P('type'));const E=this.E,sr=E.sr,k=sr/44100,ty=P('type'),T=VTYPES[ty],size=P('size'),rt=P('decay'),pd=P('pre')*.001*sr,diff=clamp(T[2]*(.6+.6*P('diff')),.1,.86),md=T[3]*P('mod'),er=T[4]*P('early'),wid=P('width'),shim=P('shim');
     const scale=T[1]*(.5+size)*k;
     for(let i=0;i<8;i++){this.dl[i]=Math.max(32,Math.floor(VBASE[i]*scale));this.gn[i]=Math.pow(10,-3*this.dl[i]/(sr*rt));}
     const dk=1-Math.exp(-TAU*P('damp')/sr),hpf=P('lc');for(let c=0;c<2;c++)this.hp[c].set('hp',hpf,.7071,0,sr);
@@ -125,8 +133,8 @@ class FxVerb{
       if(lm){wl*=this.gate;wr*=this.gate;}
       const mm=(wl+wr)*.5,ss=(wl-wr)*.5*wid*2;wl=mm+ss;wr=mm-ss;
       L[i]=this.hp[0].p(0,wl);R[i]=this.hp[1].p(1,wr);}}}
-fx('verb','Reverb','Space','Ten reverb characters on one dense engine: room, plate, hall, cathedral, chamber, spring, shimmer, gated, bloom and ambient.',[
- ['type','Type',0,0,2,{list:VTYPES.map(t=>t[0]),tip:'Room is small and lively. Plate is bright and dense. Hall and Cathedral are big. Chamber is in between. Spring drips. Shimmer adds an octave up. Gated cuts the tail. Bloom swells in. Ambient is a huge soft wash.'}],
+fx('verb','Reverb','Space','Twenty four reverb characters: the ten of this engine (room, plate, hall, cathedral, chamber, spring, shimmer, gated, bloom, ambient), the nine Purrrverb rooms and the five Lexicat modes.',[
+ ['type','Type',0,0,2,{list:VTYPES.map(t=>t[0]).concat(['Purrr Plate','Purrr Hall','Velvet','Purrr Room','Purrr Chamber','Arena','Purrr Spring','Purrr Gated','Reverse','Lexicat Hall','Lexicat Random Hall','Lexicat Plate','Lexicat Chamber','Lexicat Room']),tip:'The first ten use this engine. Purrr types and Velvet, Arena and Reverse use the Purrrverb engine; Lexicat types use its Lexicat hall engine (there Early and Shimmer do nothing, Width still works). Room is small and lively. Plate is bright and dense. Hall and Cathedral are big. Chamber is in between. Spring drips. Shimmer adds an octave up. Gated cuts the tail. Bloom swells in. Ambient is a huge soft wash.'}],
  ['size','Size',0,1,.5,{tip:'Size of the space. Larger is more spacious and slower to build.'}],['decay','Decay',.1,30,2.6,{k:'exp',u:' s',tip:'How long the tail lasts.'}],['pre','Pre-delay',0,300,15,{u:' ms',tip:'Gap before the reverb starts. Keeps the sound clear in front.'}],
  ['damp','Damping',800,20000,7000,{k:'exp',u:' Hz',tip:'Darkens the tail. Lower is warmer.'}],['lc','Low cut',20,1000,120,{k:'exp',u:' Hz',tip:'Removes lows from the reverb so the mix stays clean.'}],
  ['diff','Diffusion',0,1,.6,{tip:'Smoothness of the tail. High is a smooth wash, low is grainier.'}],['mod','Modulation',0,1,.5,{tip:'Slow movement that removes metallic ringing and adds shimmer.'}],

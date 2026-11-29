@@ -234,4 +234,4 @@ fx('purr','Purrrverb','Space','The reverb engine of our Purrrverb plugin: nine r
  ['bass','Bass time',.5,2,1,{tip:'Lexicat: length of the low end of the tail against the mids. Above 1 the bass rings longer.'}],['shape','Shape',0,1,.5,{tip:'Lexicat: 0 the reverb is there at once, higher it builds up slowly.'}],
  ['diff','Diffusion',0,1,.7,{tip:'Lexicat: how fast the echoes get dense.'}],['spin','Spin',0,1,.5,{tip:'Lexicat: speed of the slow random movement.'}],
  ['lc','Low cut',20,1000,120,{k:'exp',u:' Hz',tip:'Removes lows from the reverb only. 20 Hz is off.'}],['hc','High cut',1000,20000,20000,{k:'exp',u:' Hz',tip:'Removes highs from the reverb only. 20 kHz is off.'}]
-],FxPurr,.3);
+],FxPurr,.3);G.FxPurr=FxPurr;

@@ -159,10 +159,28 @@ struct FxFiltI : FxInst {
 };
 
 struct FxChorusI : FxInst {
-  DelayLine d[2]; double ph = 0; BiS hp; double fbs[2] = {0, 0};
+  DelayLine d[2]; double ph = 0; BiS hp; double fbs[2] = {0, 0}, vp[4] = {0, 0, 0, 0}, lp[4] = {0, 0, 0, 0};
   void prepare(double sr) override { const int m = (int)std::floor(sr * .06); d[0].init(m); d[1].init(m); }
+  // modes 4 to 8: BBD, Juno I, Juno II, Juno I+II, Virus (same maths as proc2() in the mockup)
+  void proc2(float* L, float* R, int n, const FxPar& P, int mode) {
+    namespace q = fxp::chorus; const double sr = E->sr, base = P(q::p_delay) * .001 * sr, dep = P(q::p_depth), fb = P(q::p_fb), w = P(q::p_spread), inc = rateOf(E, P.ix(q::p_sync), P(q::p_rate)) / sr;
+    double RM[4] = {1, 1, 1, 1}; int nv = 1;
+    if (mode == 7) { RM[1] = 1.68; nv = 2; } else if (mode == 8) { RM[1] = 1.13; RM[2] = .91; RM[3] = 1.27; nv = 4; } else if (mode == 6) RM[0] = 1.68;
+    const bool tri = mode <= 7, sat = mode == 4; const double fc = mode == 4 ? 5200 : mode == 8 ? 12000 : 8500, a = 1 - std::exp(-kTau * fc / sr);
+    hp.set(BT::hp, P(q::p_hp), .7071, 0, sr);
+    for (int i = 0; i < n; i++) {
+      double oL = 0, oR = 0;
+      for (int c = 0; c < 2; c++) {
+        float* X = c ? R : L; const double x = hp.p(c, X[i]); d[c].write(x + fbs[c] * fb); double s = 0;
+        for (int v = 0; v < nv; v++) { const double pp = std::fmod(vp[v] + (mode == 8 ? (double)v / nv : 0.0) + c * .5, 1.0), lf = tri ? (pp < .5 ? 4 * pp - 1 : 3 - 4 * pp) : std::sin(kTau * pp), dd = std::max(1.5, base * (1 + dep * .85 * lf)); s += d[c].read(dd - 1); }
+        s /= std::sqrt((double)nv); lp[c] += a * (s - lp[c]); lp[c + 2] += a * (lp[c] - lp[c + 2]); s = lp[c + 2]; if (sat) s = std::tanh(s * 1.3) / 1.3; fbs[c] = s; if (c) oR = s; else oL = s;
+      }
+      const double m = (oL + oR) * .5, sd = (oL - oR) * .5 * w * 2; L[i] = (float)(m + sd); R[i] = (float)(m - sd);
+      for (int v = 0; v < nv; v++) { vp[v] += inc * RM[v]; if (vp[v] >= 1) vp[v] -= 1; }
+    }
+  }
   void proc(float* L, float* R, int n, const FxPar& P, const FxNode&, int) override {
-    namespace q = fxp::chorus; const double sr = E->sr; const int mode = std::clamp(P.ix(q::p_mode), 0, 3); static const int NV[4] = {1, 3, 2, 1}; const int nv = NV[mode];
+    namespace q = fxp::chorus; const double sr = E->sr; { const int m2 = std::clamp(P.ix(q::p_mode), 0, 8); if (m2 >= 4) { proc2(L, R, n, P, m2); return; } } const int mode = std::clamp(P.ix(q::p_mode), 0, 3); static const int NV[4] = {1, 3, 2, 1}; const int nv = NV[mode];
     const double base = P(q::p_delay) * .001 * sr, dep = P(q::p_depth), fb = P(q::p_fb), w = P(q::p_spread), inc = rateOf(E, P.ix(q::p_sync), P(q::p_rate)) / sr;
     hp.set(BT::hp, P(q::p_hp), .7071, 0, sr); double p = ph;
     for (int i = 0; i < n; i++) {
