@@ -186,8 +186,8 @@ function mixerPage(){const pg=h('div',{class:'page','data-page':'mixer'});
 function sp0(key){return specOf(key);}
 /* ---------- arp ---------- */
 function arpPage(){const pg=h('div',{class:'page','data-page':'arp',style:'flex-direction:column'});
-  const top=panel('ARPEGGIATOR',[h('div',{class:'row',style:'align-items:center;gap:8px'},[tog('arp.on','On'),sel('arp.mode'),sel('arp.rate'),tog('arp.hold','Hold'),h('span',{class:'sp'}),knobs(['arp.oct','arp.gate','arp.swing','bpm'],{sm:true})]),
-    h('span',{class:'cap',style:'white-space:normal;text-transform:none',text:'Hold some keys and the arp steps through them. The 16 step grid below shapes each step: on or off, velocity, transpose and ratchets (repeats inside a step).'})]);
+  const top=panel('ARPEGGIATOR',[h('div',{class:'row',style:'align-items:center;gap:8px'},[tog('arp.on','On'),(()=>{const e=seg('arp.type');e.classList.add('tight');return e;})(),sel('arp.mode'),sel('arp.rate'),tog('arp.hold','Hold'),h('span',{class:'sp'}),knobs(['arp.oct','arp.gate','arp.swing','bpm'],{sm:true})]),
+    h('span',{class:'cap',style:'white-space:normal;text-transform:none',text:'Arp steps through the held keys. Sequencer plays the 16 step grid below from the lowest held key (transpose it with the keys). Both: the arp steps through the keys and the grid shapes each step: on or off, velocity, transpose and ratchets (repeats inside a step).'})]);
   const grid=h('div',{class:'seqgrid'});const rows=[['on','On'],['vel','Velocity'],['semi','Semitones'],['rat','Ratchet']];const cells={};
   const SQ=S.seq;const commit=()=>send({t:'seq',seq:S.seq});
   for(const [k,lbl] of rows){const row=h('div',{class:'srow'},[h('span',{class:'cap',text:lbl})]);cells[k]=[];

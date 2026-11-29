@@ -60,6 +60,7 @@ const LISTS={
  nzt:['White','Pink','Brown','Crackle','Blue','Violet','Dust','Sample and Hold','Vinyl','Wind','Chaos','Geiger','Digital','8-bit','Static','Rain','Fire','Hum'],
  arpm:['Up','Down','Up/Down','Random','As Played','Chord'],
  arpr:['1/4','1/8','1/16','1/32','1/8T','1/16T'],
+ arpt:['Arp','Sequencer','Both'],
  dest:['Master','Aux 1','Aux 2'],
  tdest:['Master','FX 1','FX 2','OSC B','OSC C','Sub','OSC D','OSC E','OSC F','Noise'],fxdest:['Master','Direct out'],xdest:['FX Out','Into FX 2','Main'],x2dest:['FX Out','Main'],
 };
@@ -209,6 +210,7 @@ def('arp.oct','Octaves',1,4,1,{k:'int',tip:'Octave range.'});
 def('arp.gate','Gate',0.05,1,.6,{tip:'Note length inside the step.'});
 def('arp.swing','Swing',0,.5,0,{tip:'Delays every second step.'});
 def('arp.hold','Hold',0,1,0,{k:'int',tip:'Keep playing after keys are released.'});
+def('arp.type','Plays',0,2,2,{k:'list',list:'arpt',tip:'Arp: steps through the held keys (Mode, Octaves), the step grid is ignored. Sequencer: plays the step grid from the lowest held key (each step: on, velocity, semitones, ratchet), like a mono step sequencer you transpose with the keys. Both: the arp steps through the keys and the grid shapes every step.'});
 // mixer buses
 for(const b of ['t0','t1','t2','t3','t4','t5','t6','t7','x1','x2','fx','mst']){ // one channel per oscillator, sub and noise (t3 is the sub, t7 the noise), the two FX buses, FX out and master
   const nm={t0:'OSC A',t1:'OSC B',t2:'OSC C',t3:'Sub',t4:'OSC D',t5:'OSC E',t6:'OSC F',t7:'Noise',x1:'FX 1',x2:'FX 2',fx:'FX Out',mst:'Master'}[b];

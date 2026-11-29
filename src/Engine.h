@@ -125,17 +125,19 @@ public:
         if ((int)pv(ix.arpMode) != 4) std::sort(base, base + bn, [](const Note& a, const Note& b) { return a.n < b.n; });
         const int oc = std::max(1, (int)pv(ix.arpOct)); for (int o = 0; o < oc; o++) for (int i = 0; i < bn && ln < 256; i++) list[ln++] = {base[i].n + 12 * o, base[i].v}; }
       if (ln) {
-        const int L = seq.len, i = (int)(si % L), mode = (int)pv(ix.arpMode);
-        if (seq.on[i] != 0) {
+        const int L = seq.len, i = (int)(si % L), mode = (int)pv(ix.arpMode), ty = ix.arpType >= 0 ? (int)pv(ix.arpType) : 2; // Plays: 0 Arp (grid ignored), 1 Sequencer (grid from the lowest key), 2 Both
+        const bool son = ty == 0 ? true : seq.on[i] != 0; const double svel = ty == 0 ? 1 : seq.vel[i], ssemi = ty == 0 ? 0 : seq.semi[i], srat = ty == 0 ? 1 : (seq.rat[i] ? seq.rat[i] : 1);
+        if (son) {
           const double swing = (si % 2) ? pv(ix.arpSwing) * div : 0; Note notes[256]; int nn = 0;
-          if (mode == 5) { for (int k = 0; k < ln; k++) notes[nn++] = list[k]; }
+          if (ty == 1) { Note lo = list[0]; for (int k = 1; k < ln; k++) if (list[k].n < lo.n) lo = list[k]; notes[nn++] = lo; }
+          else if (mode == 5) { for (int k = 0; k < ln; k++) notes[nn++] = list[k]; }
           else { int idxn = (int)(si % ln);
             if (mode == 0 || mode == 4) idxn = (int)(si % ln); else if (mode == 1) idxn = ln - 1 - (int)(si % ln);
             else if (mode == 2) { const int per = std::max(1, 2 * ln - 2), p = (int)(si % per); idxn = p < ln ? p : per - p; } else idxn = (int)std::floor(gRng.next() * ln);
             notes[nn++] = list[idxn]; }
-          const double r = seq.rat[i] ? seq.rat[i] : 1; const double sub = div / r, gl_ = sub * pv(ix.arpGate);
+          const double r = srat; const double sub = div / r, gl_ = sub * pv(ix.arpGate);
           for (int k = 0; k < (int)r; k++) for (int q = 0; q < nn; q++) {
-            const int nnn = notes[q].n + (int)seq.semi[i]; const double v = clampd(notes[q].v * seq.vel[i], .05, 1), t0 = t + swing + k * sub;
+            const int nnn = notes[q].n + (int)ssemi; const double v = clampd(notes[q].v * svel, .05, 1), t0 = t + swing + k * sub;
             if (nEv < 254) { evq[nEv++] = {t0, 1, nnn, v}; evq[nEv++] = {t0 + gl_, 0, nnn, 0}; }
           }
         }

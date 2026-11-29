@@ -158,15 +158,16 @@ class Engine{
     if(!this.arpWas){this.arpWas=true;this.si=Math.ceil(this.beat/div);this.nextStep=this.si*div;}
     while(this.nextStep<end){
       const t=this.nextStep,list=this.arpNotes();
-      if(list.length){const L=this.seq.len,i=this.si%L,mode=pv['arp.mode'];
-        if(this.seq.on[i]){const swing=(this.si%2)?pv['arp.swing']*div:0;let notes=[];
-          if(mode===5)notes=list;
+      if(list.length){const L=this.seq.len,i=this.si%L,mode=pv['arp.mode'],ty=pv['arp.type']|0,Q=this.seq,son=ty===0?1:Q.on[i],svel=ty===0?1:Q.vel[i],ssemi=ty===0?0:Q.semi[i],srat=ty===0?1:(Q.rat[i]||1); // Plays: 0 Arp (grid ignored), 1 Sequencer (grid from the lowest key), 2 Both
+        if(son){const swing=(this.si%2)?pv['arp.swing']*div:0;let notes=[];
+          if(ty===1){let lo=list[0];for(const x of list)if(x.n<lo.n)lo=x;notes=[lo];}
+          else if(mode===5)notes=list;
           else{const len=list.length;let idx=this.si;
             if(mode===0||mode===4)idx=idx%len;else if(mode===1)idx=len-1-(idx%len);
             else if(mode===2){const per=Math.max(1,2*len-2),p=idx%per;idx=p<len?p:per-p;}else idx=Math.floor(Math.random()*len);
             notes=[list[idx]];}
-          const r=this.seq.rat[i]||1,sub=div/r,gl=sub*pv['arp.gate'];
-          for(let k=0;k<r;k++)for(const nt of notes){const n=nt.n+this.seq.semi[i],v=clamp(nt.v*this.seq.vel[i],.05,1),t0=t+swing+k*sub;
+          const r=srat,sub=div/r,gl=sub*pv['arp.gate'];
+          for(let k=0;k<r;k++)for(const nt of notes){const n=nt.n+ssemi,v=clamp(nt.v*svel,.05,1),t0=t+swing+k*sub;
             this.evq.push({t:t0,on:1,n,v});this.evq.push({t:t0+gl,on:0,n,v:0});}}}
       this.si++;this.nextStep=this.si*div;}
     this.evq.sort((a,b)=>a.t-b.t);

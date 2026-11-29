@@ -458,6 +458,7 @@ const LISTS={
  nzt:['White','Pink','Brown','Crackle','Blue','Violet','Dust','Sample and Hold','Vinyl','Wind','Chaos','Geiger','Digital','8-bit','Static','Rain','Fire','Hum'],
  arpm:['Up','Down','Up/Down','Random','As Played','Chord'],
  arpr:['1/4','1/8','1/16','1/32','1/8T','1/16T'],
+ arpt:['Arp','Sequencer','Both'],
  dest:['Master','Aux 1','Aux 2'],
  tdest:['Master','FX 1','FX 2','OSC B','OSC C','Sub','OSC D','OSC E','OSC F','Noise'],fxdest:['Master','Direct out'],xdest:['FX Out','Into FX 2','Main'],x2dest:['FX Out','Main'],
 };
@@ -607,6 +608,7 @@ def('arp.oct','Octaves',1,4,1,{k:'int',tip:'Octave range.'});
 def('arp.gate','Gate',0.05,1,.6,{tip:'Note length inside the step.'});
 def('arp.swing','Swing',0,.5,0,{tip:'Delays every second step.'});
 def('arp.hold','Hold',0,1,0,{k:'int',tip:'Keep playing after keys are released.'});
+def('arp.type','Plays',0,2,2,{k:'list',list:'arpt',tip:'Arp: steps through the held keys (Mode, Octaves), the step grid is ignored. Sequencer: plays the step grid from the lowest held key (each step: on, velocity, semitones, ratchet), like a mono step sequencer you transpose with the keys. Both: the arp steps through the keys and the grid shapes every step.'});
 // mixer buses
 for(const b of ['t0','t1','t2','t3','t4','t5','t6','t7','x1','x2','fx','mst']){ // one channel per oscillator, sub and noise (t3 is the sub, t7 the noise), the two FX buses, FX out and master
   const nm={t0:'OSC A',t1:'OSC B',t2:'OSC C',t3:'Sub',t4:'OSC D',t5:'OSC E',t6:'OSC F',t7:'Noise',x1:'FX 1',x2:'FX 2',fx:'FX Out',mst:'Master'}[b];
@@ -3508,15 +3510,16 @@ class Engine{
     if(!this.arpWas){this.arpWas=true;this.si=Math.ceil(this.beat/div);this.nextStep=this.si*div;}
     while(this.nextStep<end){
       const t=this.nextStep,list=this.arpNotes();
-      if(list.length){const L=this.seq.len,i=this.si%L,mode=pv['arp.mode'];
-        if(this.seq.on[i]){const swing=(this.si%2)?pv['arp.swing']*div:0;let notes=[];
-          if(mode===5)notes=list;
+      if(list.length){const L=this.seq.len,i=this.si%L,mode=pv['arp.mode'],ty=pv['arp.type']|0,Q=this.seq,son=ty===0?1:Q.on[i],svel=ty===0?1:Q.vel[i],ssemi=ty===0?0:Q.semi[i],srat=ty===0?1:(Q.rat[i]||1); // Plays: 0 Arp (grid ignored), 1 Sequencer (grid from the lowest key), 2 Both
+        if(son){const swing=(this.si%2)?pv['arp.swing']*div:0;let notes=[];
+          if(ty===1){let lo=list[0];for(const x of list)if(x.n<lo.n)lo=x;notes=[lo];}
+          else if(mode===5)notes=list;
           else{const len=list.length;let idx=this.si;
             if(mode===0||mode===4)idx=idx%len;else if(mode===1)idx=len-1-(idx%len);
             else if(mode===2){const per=Math.max(1,2*len-2),p=idx%per;idx=p<len?p:per-p;}else idx=Math.floor(Math.random()*len);
             notes=[list[idx]];}
-          const r=this.seq.rat[i]||1,sub=div/r,gl=sub*pv['arp.gate'];
-          for(let k=0;k<r;k++)for(const nt of notes){const n=nt.n+this.seq.semi[i],v=clamp(nt.v*this.seq.vel[i],.05,1),t0=t+swing+k*sub;
+          const r=srat,sub=div/r,gl=sub*pv['arp.gate'];
+          for(let k=0;k<r;k++)for(const nt of notes){const n=nt.n+ssemi,v=clamp(nt.v*svel,.05,1),t0=t+swing+k*sub;
             this.evq.push({t:t0,on:1,n,v});this.evq.push({t:t0+gl,on:0,n,v:0});}}}
       this.si++;this.nextStep=this.si*div;}
     this.evq.sort((a,b)=>a.t-b.t);
@@ -4673,8 +4676,8 @@ function mixerPage(){const pg=h('div',{class:'page','data-page':'mixer'});
 function sp0(key){return specOf(key);}
 /* ---------- arp ---------- */
 function arpPage(){const pg=h('div',{class:'page','data-page':'arp',style:'flex-direction:column'});
-  const top=panel('ARPEGGIATOR',[h('div',{class:'row',style:'align-items:center;gap:8px'},[tog('arp.on','On'),sel('arp.mode'),sel('arp.rate'),tog('arp.hold','Hold'),h('span',{class:'sp'}),knobs(['arp.oct','arp.gate','arp.swing','bpm'],{sm:true})]),
-    h('span',{class:'cap',style:'white-space:normal;text-transform:none',text:'Hold some keys and the arp steps through them. The 16 step grid below shapes each step: on or off, velocity, transpose and ratchets (repeats inside a step).'})]);
+  const top=panel('ARPEGGIATOR',[h('div',{class:'row',style:'align-items:center;gap:8px'},[tog('arp.on','On'),(()=>{const e=seg('arp.type');e.classList.add('tight');return e;})(),sel('arp.mode'),sel('arp.rate'),tog('arp.hold','Hold'),h('span',{class:'sp'}),knobs(['arp.oct','arp.gate','arp.swing','bpm'],{sm:true})]),
+    h('span',{class:'cap',style:'white-space:normal;text-transform:none',text:'Arp steps through the held keys. Sequencer plays the 16 step grid below from the lowest held key (transpose it with the keys). Both: the arp steps through the keys and the grid shapes each step: on or off, velocity, transpose and ratchets (repeats inside a step).'})]);
   const grid=h('div',{class:'seqgrid'});const rows=[['on','On'],['vel','Velocity'],['semi','Semitones'],['rat','Ratchet']];const cells={};
   const SQ=S.seq;const commit=()=>send({t:'seq',seq:S.seq});
   for(const [k,lbl] of rows){const row=h('div',{class:'srow'},[h('span',{class:'cap',text:lbl})]);cells[k]=[];

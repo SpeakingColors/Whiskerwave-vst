@@ -365,7 +365,7 @@ inline const Text kTexts[] = {
   {4, 1168.5f, 690.3f, 15.8f, 10.6f, "-60", 8.0f, 400, 0xffa9adb8, 1, 0, 0.2f, 1.00f, 0, 0, 0},
   {4, 1200.8f, 707.2f, 43.1f, 14.8f, "0.0 dB", 11.0f, 400, 0xffffd100, 1, 0, 0.2f, 1.00f, 0, 21, 0},
   {5, 20.1f, 108.7f, 82.6f, 16.9f, "ARPEGGIATOR", 13.0f, 700, 0xffe1cbf4, 0, 0, 1.4f, 1.00f, 0, 0, 0},
-  {5, 20.1f, 200.6f, 688.5f, 12.7f, "Hold some keys and the arp steps through them. The 16 step grid below shapes each step: on or off, velocity, transpose and ratchets (repeats inside a step).", 10.0f, 400, 0xffa9adb8, 0, 0, 0.8f, 1.00f, 0, 0, 0},
+  {5, 20.1f, 200.6f, 1148.5f, 12.7f, "Arp steps through the held keys. Sequencer plays the 16 step grid below from the lowest held key (transpose it with the keys). Both: the arp steps through the keys and the grid shapes each step: on or off, velocity, transpose and ratchets (repeats inside a step).", 10.0f, 400, 0xffa9adb8, 0, 0, 0.8f, 1.00f, 0, 0, 0},
   {5, 20.1f, 236.4f, 105.0f, 16.9f, "STEP SEQUENCER", 13.0f, 700, 0xffe1cbf4, 0, 0, 1.4f, 1.00f, 0, 0, 0},
   {5, 20.1f, 262.3f, 73.5f, 12.7f, "Pattern length", 10.0f, 400, 0xffa9adb8, 0, 1, 0.8f, 1.00f, 0, 0, 0},
   {5, 20.1f, 307.2f, 11.7f, 12.7f, "On", 10.0f, 400, 0xffa9adb8, 0, 1, 0.8f, 1.00f, 0, 0, 0},
@@ -891,14 +891,15 @@ inline const Ctl kCtls[] = {
   {4, 'f', "bus.mst.vol", 1181.9f, 271.3f, 34.3f, 425.4f, 0.0f, 0.0f, 0.0f, 0.0f, "", "", 0, 11, 0, 9.0f, 9.0f, 0},
   {4, 'c', "", 1227.6f, 264.9f, 38.0f, 316.7f, 0.0f, 0.0f, 0.0f, 0.0f, "", "", 0, 7, 11, 9.0f, 9.0f, 0},
   {5, 't', "arp.on", 20.1f, 154.1f, 25.0f, 17.9f, 0.0f, 0.0f, 0.0f, 0.0f, "On", "Turn the arpeggiator on or off.", 0, 0, 0, 9.0f, 9.0f, 0},
-  {5, 's', "arp.mode", 53.5f, 151.5f, 72.8f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Arp note order.", 0, 0, 0, 9.0f, 9.0f, 0},
-  {5, 's', "arp.rate", 134.8f, 151.5f, 53.8f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Arp step length.", 0, 0, 0, 9.0f, 9.0f, 0},
-  {5, 't', "arp.hold", 197.1f, 154.1f, 32.1f, 17.9f, 0.0f, 0.0f, 0.0f, 0.0f, "Hold", "Keep playing after keys are released.", 0, 0, 0, 9.0f, 9.0f, 0},
+  {5, 'g', "arp.type", 53.5f, 152.0f, 122.1f, 22.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Arp: steps through the held keys (Mode, Octaves), the step grid is ignored. Sequencer: plays the step grid from the lowest held key (each step: on, velocity, semitones, ratchet), like a mono step sequencer you transpose with the keys. Both: the arp steps through the keys and the grid shapes every step.", 0, 46, 49, 9.0f, 9.0f, 0},
+  {5, 's', "arp.mode", 184.1f, 151.5f, 72.8f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Arp note order.", 0, 0, 0, 9.0f, 9.0f, 0},
+  {5, 's', "arp.rate", 265.4f, 151.5f, 53.8f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Arp step length.", 0, 0, 0, 9.0f, 9.0f, 0},
+  {5, 't', "arp.hold", 327.7f, 154.1f, 32.1f, 17.9f, 0.0f, 0.0f, 0.0f, 0.0f, "Hold", "Keep playing after keys are released.", 0, 0, 0, 9.0f, 9.0f, 0},
   {5, 'k', "arp.oct", 1223.4f, 130.9f, 46.4f, 64.4f, 1229.7f, 130.9f, 33.8f, 33.8f, "Octaves", "Octave range. Drag a modulator onto it.", 0, 338, 528, 9.0f, 9.0f, 0},
   {5, 'k', "arp.gate", 1276.2f, 130.9f, 46.4f, 64.4f, 1282.5f, 130.9f, 33.8f, 33.8f, "Gate", "Note length inside the step. Drag a modulator onto it.", 0, 338, 528, 9.0f, 9.0f, 0},
   {5, 'k', "arp.swing", 1328.9f, 130.9f, 46.4f, 64.4f, 1335.3f, 130.9f, 33.8f, 33.8f, "Swing", "Delays every second step. Drag a modulator onto it.", 0, 338, 528, 9.0f, 9.0f, 0},
   {5, 'k', "bpm", 1381.7f, 130.9f, 46.4f, 64.4f, 1388.1f, 130.9f, 33.8f, 33.8f, "Tempo", "Tempo for synced LFOs, arp and delays. In the plugin it follows the host.", 0, 338, 528, 9.0f, 9.0f, 0},
-  {5, 'L', "", 99.9f, 258.6f, 92.4f, 20.1f, 0.0f, 0.0f, 0.0f, 0.0f, "", "", 0, 46, 50, 9.0f, 9.0f, 0},
+  {5, 'L', "", 99.9f, 258.6f, 92.4f, 20.1f, 0.0f, 0.0f, 0.0f, 0.0f, "", "", 0, 49, 53, 9.0f, 9.0f, 0},
   {5, 'a', "", 198.6f, 259.7f, 46.9f, 17.9f, 0.0f, 0.0f, 0.0f, 0.0f, "Random", "Fill the grid with a random pattern.", 0, 10, 0, 9.0f, 9.0f, 0},
   {5, 'a', "", 251.8f, 259.7f, 36.7f, 17.9f, 0.0f, 0.0f, 0.0f, 0.0f, "Reset", "Back to a plain pattern.", 0, 11, 0, 9.0f, 9.0f, 0},
   {5, 'q', "", 97.1f, 283.9f, 65.4f, 59.1f, 0.0f, 0.0f, 0.0f, 0.0f, "", "", 0, 0, 0, 9.0f, 9.0f, 0},
@@ -1013,6 +1014,9 @@ inline const Cell kCells[] = {
   {1356.0f, 745.2f, 20.0f, 11.6f, "PPG"},
   {1313.1f, 703.5f, 39.7f, 20.1f, "Retrig"},
   {1352.8f, 703.5f, 28.2f, 20.1f, "Env"},
+  {54.6f, 153.1f, 28.4f, 20.1f, "Arp"},
+  {83.0f, 153.1f, 59.3f, 20.1f, "Sequencer"},
+  {142.3f, 153.1f, 32.3f, 20.1f, "Both"},
   {100.9f, 259.7f, 21.4f, 17.9f, "4"},
   {122.3f, 259.7f, 21.1f, 17.9f, "8"},
   {143.4f, 259.7f, 24.4f, 17.9f, "12"},
@@ -1081,5 +1085,5 @@ inline const Key kKeys[] = {
   {1218.9f, 893.0f, 32.9f, 109.8f, 0, 95},
   {1251.7f, 893.0f, 32.9f, 109.8f, 0, 96}
 };
-constexpr int kNumBoxes = 154, kNumTexts = 254, kNumCtls = 543, kNumCells = 50, kNumKeys = 61;
+constexpr int kNumBoxes = 154, kNumTexts = 254, kNumCtls = 544, kNumCells = 53, kNumKeys = 61;
 }
