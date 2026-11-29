@@ -61,13 +61,28 @@ struct Ed::Widget : public juce::Component, public juce::SettableTooltipClient
     void setV(double v) { if (b.valid()) { b.set(juce::jlimit(b.mn, b.mx, v)); } }
     void paint(juce::Graphics& g) override;
     void paintDisplay(juce::Graphics& g, juce::Rectangle<float> r);
+    juce::Point<float> envNode[3]; double envT = 0, envDragT = 0; int envHov = 0, envDrag = 0; juce::Rectangle<float> envR; // ADSR nodes for dragging
+    static juce::String fmtMs(double ms) { return ms >= 1000 ? juce::String(ms / 1000, ms >= 10000 ? 0 : 2) + " s" : ms < 10 ? juce::String(ms, 1) + " ms" : juce::String((int) std::lround(ms)) + " ms"; }
+    static juce::String fmtBeat(double ms, double bpm) { const double q = 60000.0 / std::max(20.0, bpm > 0 ? bpm : 120.0) / 16; int u = (int) std::lround(ms / q); if (u <= 0) return "0"; if (u % 64 == 0) return juce::String(u / 64) + (u == 64 ? " bar" : " bars"); int d = 64; while (u % 2 == 0 && d > 1) { u /= 2; d /= 2; } return juce::String(u) + "/" + juce::String(d); }
+    bool adsrEditable() const { return c != nullptr && c->a == 5 && ed.envMode() == 0 && ed.envSel >= 1; }
+    int envNear(juce::Point<float> q) const { int best = 0; float bd = 10; for (int k = 0; k < 3; ++k) { const float dd = envNode[k].getDistanceFrom(q); if (dd < bd) { bd = dd; best = k + 1; } } return best; }
+    void envDragTo(juce::Point<float> q)
+    {
+        const juce::String e = "e" + juce::String(ed.envSel) + "."; const double ms = std::max(0.0, (q.x - envR.getX()) / std::max(1.f, envR.getWidth() - 1) * envDragT);
+        auto lim = [&](const juce::String& k, double v) { if (auto* pp = ed.proc.apvts.getParameter((e + k).replaceCharacter('.', '_'))) { const auto rg = pp->getNormalisableRange(); return juce::jlimit((double) rg.start, (double) rg.end, v); } return v; };
+        const double a = pvk(e + "a"), hd = pvk(e + "h"), d = pvk(e + "d");
+        if (envDrag == 1) setK(e + "a", lim("a", ms));
+        else if (envDrag == 2) { setK(e + "d", lim("d", ms - a - hd)); setK(e + "s", juce::jlimit(0.0, 1.0, (double) ((envR.getBottom() - 11 - q.y) / std::max(1.f, envR.getHeight() - 27)))); }
+        else if (envDrag == 3) { const double ea = std::min(a, 4000.0), eh = std::min(hd, 2000.0), ed2 = std::min(d, 4000.0), sus = std::max(120.0, (ea + eh + ed2) * .35); setK(e + "r", lim("r", ms - (ea + eh + ed2 + sus))); }
+        repaint();
+    }
     double pvk(const juce::String& k) const { const int i = pidx(k.toStdString()); return i >= 0 ? (double) ed.proc.paramValue(i) : 0.0; }
     double dispSig() const; // changes when the picture of a display has to be drawn again
     void setK(const juce::String& k, double v) { if (auto* p = ed.proc.apvts.getParameter(k.replaceCharacter('.', '_'))) p->setValueNotifyingHost(p->convertTo0to1((float) v)); }
     void padDrag(const juce::MouseEvent& e);
     void mouseDown(const juce::MouseEvent& e) override;
     void mouseDrag(const juce::MouseEvent& e) override;
-    void mouseUp(const juce::MouseEvent& e) override { if (type == 'c') { se.up(); return; } if (type == 'h') { if (ed.dragSrc.isNotEmpty()) ed.dragEnd(e.getEventRelativeTo(getParentComponent()).position); return; }
+    void mouseUp(const juce::MouseEvent& e) override { if (type == 'c') { envDrag = 0; envDragT = 0; se.up(); return; } if (type == 'h') { if (ed.dragSrc.isNotEmpty()) ed.dragEnd(e.getEventRelativeTo(getParentComponent()).position); return; }
         if ((type == 'k' || type == 'f') && b.valid() && dragging) { b.end(); dragging = false; } if (type == 'w' && c && c->a == 0) { wheelV = 0; ed.proc.midiFromUi(juce::MidiMessage::pitchWheel(1, 8192)); repaint(); } }
     void mouseDoubleClick(const juce::MouseEvent& e) override { if (drawMode()) { se.key = drawKey(); se.dbl(e, area()); repaint(); return; } if ((type == 'k' || type == 'f') && b.valid()) { b.begin(); b.set(b.def); b.end(); } }
     void mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails& w) override {
@@ -79,7 +94,7 @@ struct Ed::Widget : public juce::Component, public juce::SettableTooltipClient
         m.setLookAndFeel(&getLookAndFeel()); m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this), [fn](int r) { if (r > 0) fn(r - 1); });
     }
     float hoverX = -1; // mouse x over a frequency display, -1 when the mouse is elsewhere
-    void mouseMove(const juce::MouseEvent& e) override { if (type == 'c' && (c->a == 3 || c->a == 6 || c->a == 8)) { hoverX = e.position.x; repaint(); } if (drawMode()) { se.key = drawKey(); if (se.move(e.position, area())) repaint(); return; } if (type == 'M') { const int cc2 = (int) ((e.position.x - ox()) / c->lfs), rr2 = (int) ((e.position.y - oy()) / c->vfs); if (cc2 != hotC || rr2 != hotR) { hotC = cc2; hotR = rr2; repaint(); } } }
+    void mouseMove(const juce::MouseEvent& e) override { if (type == 'c' && adsrEditable()) { const int h = envNear(e.position); if (h != envHov) { envHov = h; setMouseCursor(h ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::NormalCursor); repaint(); } } if (type == 'c' && (c->a == 3 || c->a == 6 || c->a == 8)) { hoverX = e.position.x; repaint(); } if (drawMode()) { se.key = drawKey(); if (se.move(e.position, area())) repaint(); return; } if (type == 'M') { const int cc2 = (int) ((e.position.x - ox()) / c->lfs), rr2 = (int) ((e.position.y - oy()) / c->vfs); if (cc2 != hotC || rr2 != hotR) { hotC = cc2; hotR = rr2; repaint(); } } }
     void mouseExit(const juce::MouseEvent&) override { if (hoverX >= 0) { hoverX = -1; repaint(); } if (type == 'M') { hotC = hotR = -1; repaint(); } }
     void gridClick();
     bool dragging = false; double wheelV = 0; int seqStart = 0, hotR = -1, hotC = -1; ShapeEdit se;
@@ -283,11 +298,28 @@ void Ed::Widget::paintDisplay(juce::Graphics& g, juce::Rectangle<float> r)
         g.setColour(cGrid); for (int i = 1; i < 4; ++i) g.fillRect(r.getX(), r.getY() + r.getHeight() * i / 4, r.getWidth(), 1.f);
         if (en >= 1)
         {
-            const juce::String e = "e" + juce::String(en) + "."; const double a = pvk(e + "a"), hd = pvk(e + "h"), d = pvk(e + "d"), sv = pvk(e + "s"), rl = pvk(e + "r"), ca = pvk(e + "ca"), cv = pvk(e + "c");
-            const double ea = std::min(a, 4000.0), ed2 = std::min(d, 4000.0), er = std::min(rl, 4000.0), eh = std::min(hd, 2000.0), sus = std::max(120.0, (ea + eh + ed2) * .35), T = ea + eh + ed2 + sus + er;
-            Env env; env.on(); bool off = false; const int w = juce::jmax(2, (int) r.getWidth()); const float H = r.getHeight(); juce::Path p;
-            for (int i = 0; i < w; ++i) { const double tt = i / (w - 1.0) * T; if (!off && tt >= ea + eh + ed2 + sus) { env.off(); off = true; } const float v = (float) env.tick(T / w / 1000, a, hd, d, sv, rl, ca, cv), x = r.getX() + i, y = r.getY() + H - 4 - v * (H - 8); if (i) p.lineTo(x, y); else p.startNewSubPath(x, y); }
-            juce::Path fill = p; fill.lineTo(r.getRight(), r.getBottom()); fill.lineTo(r.getX(), r.getBottom()); fill.closeSubPath(); g.setColour(cGold.withAlpha(.12f)); g.fillPath(fill); g.setColour(cGold); g.strokePath(p, juce::PathStrokeType(2.f));
+            // Serum style: time grid with labels, draggable nodes, values row on top; BPM mode snaps the times to 1/64 notes (same as drawEnv() in the mockup)
+            const juce::String e = "e" + juce::String(en) + "."; const bool tb = pvk(e + "tb") >= .5; const double bpm = pvk("bpm");
+            auto bs = [&](double x) { return tb ? bsnap(x, bpm) : x; };
+            const double a = bs(pvk(e + "a")), hd = bs(pvk(e + "h")), d = bs(pvk(e + "d")), sv = pvk(e + "s"), rl = bs(pvk(e + "r")), ca = pvk(e + "ca"), cv = pvk(e + "c");
+            const double ea = std::min(a, 4000.0), ed2 = std::min(d, 4000.0), er = std::min(rl, 4000.0), eh = std::min(hd, 2000.0), sus = std::max(120.0, (ea + eh + ed2) * .35), T = envDragT > 0 && envDrag ? envDragT : ea + eh + ed2 + sus + er;
+            const bool big = r.getHeight() >= 40 && kind == 5; const float PT = big ? 16.f : 3.f, PB = big ? 11.f : 3.f, H = r.getHeight();
+            auto Y = [&](double v) { return r.getY() + H - PB - (float) v * (H - PB - PT); }; auto X = [&](double ms) { return r.getX() + (float) (ms / T) * (r.getWidth() - 1); };
+            envT = T; envR = r;
+            if (tb) { double q = 60000.0 / std::max(20.0, bpm > 0 ? bpm : 120.0) / 4, st = q; while (T / st > 16) st *= 2; for (double t = st; t < T; t += st) { const bool beat = std::fmod(t / (q * 4), 1.0) < 1e-6; g.setColour(cGrid.withAlpha(beat ? .9f : .4f)); g.fillRect(X(t), r.getY() + PT, 1.f, H - PT - PB); } }
+            else { const double C[] = {1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000}; double st = 10000; for (double cc : C) if (T / cc <= 7) { st = cc; break; }
+                for (double t = st; t < T; t += st) { g.setColour(cGrid.withAlpha(.5f)); g.fillRect(X(t), r.getY() + PT, 1.f, H - PT - PB); if (big) { g.setColour(cDim); g.setFont(font(8)); g.drawText(fmtMs(t).removeCharacters(" "), juce::Rectangle<float>(X(t) + 2, r.getBottom() - 10, 48, 10), juce::Justification::left, false); } } }
+            Env env; env.on(); bool off = false; const int w = juce::jmax(2, (int) r.getWidth()); juce::Path p;
+            for (int i = 0; i < w; ++i) { const double tt = i / (w - 1.0) * T; if (!off && tt >= ea + eh + ed2 + sus) { env.off(); off = true; } const float v = (float) env.tick(T / w / 1000, a, hd, d, sv, rl, ca, cv), x = r.getX() + i, y = Y(v); if (i) p.lineTo(x, y); else p.startNewSubPath(x, y); }
+            juce::Path fill = p; fill.lineTo(r.getRight(), r.getBottom() - PB); fill.lineTo(r.getX(), r.getBottom() - PB); fill.closeSubPath(); g.setColour(cGold.withAlpha(.12f)); g.fillPath(fill); g.setColour(cGold); g.strokePath(p, juce::PathStrokeType(2.f));
+            envNode[0] = {X(ea), Y(1)}; envNode[1] = {X(ea + eh + ed2), Y(sv)}; envNode[2] = {X(ea + eh + ed2 + sus + er), Y(0)};
+            if (big)
+            {
+                for (int k = 0; k < 3; ++k) { const float rr = envHov == k + 1 ? 5.f : 3.5f; g.setColour(envHov == k + 1 ? cAcc : cText); g.fillEllipse(envNode[k].x - rr, envNode[k].y - rr, rr * 2, rr * 2); g.setColour(juce::Colours::black); g.drawEllipse(envNode[k].x - rr, envNode[k].y - rr, rr * 2, rr * 2, 1.f); }
+                auto f = [&](double ms) { return tb ? fmtBeat(ms, bpm) : fmtMs(ms).removeCharacters(" "); };
+                const juce::String db = sv <= .0001 ? juce::String("-inf") : juce::String(20 * std::log10(sv), 1) + "dB";
+                g.setColour(cText); g.setFont(font(8.5f)); g.drawText("A " + f(a) + "  H " + f(hd) + "  D " + f(d) + "  S " + db + "  R " + f(rl), juce::Rectangle<float>(r.getX() + 3, r.getY() + 1, r.getWidth() - 6, 11), juce::Justification::left, false);
+            }
         }
         else paintText(g, "No envelope", r, cDim, font(10));
     }
@@ -352,7 +384,7 @@ double Ed::Widget::dispSig() const
 {
     auto& P = ed.proc; double sg = c->a * 1000.0 + ed.envSel * 7 + ed.oscSel[0] + ed.oscSel[1] * 2 + ed.oscSel[2] * 4;
     if (c->a == 4) { const int o = ed.oscOf(c->grp); const auto& I = idx(); sg += P.tableOf(o) * 13 + P.userTabVer[o] * 7.5 + P.paramValue(I.osc[o].pos) * 311 + P.paramValue(I.osc[o].sw) * 17 + P.paramValue(I.osc[o].sk) * 19 + P.paramValue(I.osc[o].on) + P.paramValue(I.osc[o].w1) * 23 + P.paramValue(I.osc[o].w1a) * 29 + P.paramValue(I.osc[o].w2) * 31 + P.paramValue(I.osc[o].w2a) * 37 + P.paramValue(I.osc[o].uv) * 41 + P.paramValue(I.osc[o].ud) * 43 + (P.paramValue(I.osc[o].uv) > 1 ? std::fmod(juce::Time::getMillisecondCounterHiRes() * .01, 1000.0) : 0) + (P.voicesOn.load() > 0 ? std::round(P.outL.load() * 40) : 0); }
-    else if (c->a == 5 || c->a == 10) { const int en = c->a == 5 ? ed.envSel : (int) pvk("f" + juce::String(c->b) + ".es"); sg += en * 3; if (c->a == 5) { const juce::String e = "e" + juce::String(en) + "."; sg += ed.envMode() * 31 + ed.shapeVer * 17 + pvk(e + "lsh") * 5 + pvk(e + "rsh") * 3 + pvk(e + "lph"); } if (en >= 1) { const juce::String e = "e" + juce::String(en) + "."; for (auto k : { "a", "h", "d", "s", "r", "ca", "c" }) sg = sg * 1.0001 + pvk(e + k); } }
+    else if (c->a == 5 || c->a == 10) { const int en = c->a == 5 ? ed.envSel : (int) pvk("f" + juce::String(c->b) + ".es"); sg += en * 3; if (c->a == 5) { const juce::String e = "e" + juce::String(en) + "."; sg += ed.envMode() * 31 + ed.shapeVer * 17 + pvk(e + "lsh") * 5 + pvk(e + "rsh") * 3 + pvk(e + "lph"); } if (en >= 1) { const juce::String e = "e" + juce::String(en) + "."; for (auto k : { "a", "h", "d", "s", "r", "ca", "c", "tb" }) sg = sg * 1.0001 + pvk(e + k); sg += pvk("bpm") * .001 + envHov * 7; } }
     else { for (auto k : { "f1.type", "f1.cut", "f1.res", "f1.sh", "f2.type", "f2.cut", "f2.res", "f2.sh", "frt" }) sg = sg * 1.0001 + pvk(k); sg += ed.padSel; }
     return sg;
 }
@@ -393,7 +425,7 @@ void Ed::Widget::mouseDown(const juce::MouseEvent& e)
         case 'h': ed.dragMove(c->key, e.getEventRelativeTo(getParentComponent()).position); break;
         case 'M': gridClick(); break;
         case 'D': { auto fxIds = std::make_shared<juce::StringArray>(); auto m = ed.destMenu(*fxIds); juce::Component::SafePointer<Widget> self(this); m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this), [self, fxIds](int r2) { if (self == nullptr || r2 <= 0) return; const juce::String src = "e" + juce::String(self->ed.envSel); if (r2 >= 50000) self->ed.addRoute(src, (*fxIds)[r2 - 50000]); else if (r2 >= 10000) self->ed.addRoute(src, kParams[r2 - 10000].key); }); break; }
-        case 'c': if (c->a == 9 || c->a == 6) padDrag(e); else if (drawMode()) { se.key = drawKey(); se.down(e, area(), this); repaint(); } else if (c->a == 5 && ed.envMode() == 2 && (int) pvk("e" + juce::String(ed.envSel) + ".lsh") == 7) ed.showShapeEditor("l" + juce::String(3 + ed.envSel)); break;
+        case 'c': if (adsrEditable() && (envDrag = envNear(e.position)) != 0) { envDragT = envT; break; } if (c->a == 9 || c->a == 6) padDrag(e); else if (drawMode()) { se.key = drawKey(); se.down(e, area(), this); repaint(); } else if (c->a == 5 && ed.envMode() == 2 && (int) pvk("e" + juce::String(ed.envSel) + ".lsh") == 7) ed.showShapeEditor("l" + juce::String(3 + ed.envSel)); break;
         case 'g': case 'G': case 'N': case 'L': case 'X': case 'V': case 'F':
             for (int i = c->a; i < c->b; ++i) if (rc(kCells[i].x - (float) getX(), kCells[i].y - (float) getY(), kCells[i].w, kCells[i].h).contains(e.position))
             { const int k = i - c->a; if (type == 'g' && b.valid()) { b.begin(); b.set(k); b.end(); } else if (type == 'F') { ed.fSel = k + 1; ed.rebindAll(); } else if (type == 'G') { ed.oscSel[c->grp - 1] = k; ed.rebindAll(); } else if (type == 'N') { ed.envSel = k + 1; ed.rebindAll(); } else if (type == 'L') { ed.proc.seq.len = (k + 1) * 4; ed.proc.commitShapes(); } else if (type == 'X') { ed.padSel = k; repaint(); } else if (type == 'V') { ed.matrixList = k == 1; ed.setPage(ed.page); } }
@@ -413,6 +445,7 @@ void Ed::Widget::mouseDrag(const juce::MouseEvent& e)
 {
     const auto r = area();
     if (type == 'h') { ed.dragMove(c->key, e.getEventRelativeTo(getParentComponent()).position); return; }
+    if (type == 'c' && envDrag) { envDragTo(e.position); return; }
     if (type == 'c') { if (c->a == 9 || c->a == 6) padDrag(e); else if (drawMode()) { se.key = drawKey(); se.dragTo(e, area()); repaint(); } return; }
     if (type == 'k' && dragging) b.set(b.fromN(startN - e.getDistanceFromDragStartY() / (e.mods.isShiftDown() ? 900.0 : 170.0)));
     else if (type == 'f' && dragging) b.set(6.0 - juce::jlimit(0.0, 1.0, (double) ((e.position.y - r.getY()) / r.getHeight())) * 66.0);

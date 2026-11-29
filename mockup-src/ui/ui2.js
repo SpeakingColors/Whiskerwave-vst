@@ -78,15 +78,42 @@ function setOscPg(slot,pgi){oscPg[slot]=pgi;if(oscWrap[slot])[...oscWrap[slot].c
 function oscPair(slot){const w=h('div',{class:'col',style:'gap:0'},[oscPanel(slot),oscPanel(slot+3)]);oscWrap[slot]=w;w.children[1].style.display='none';return w;}
 function stepTable(o,d){const k='abcdef'[o],i=RECIPE_LIST.findIndex(r=>r.name===S.tabs[k]);loadTable(o,RECIPE_LIST[(i+d+RECIPE_LIST.length)%RECIPE_LIST.length].name);}
 /* envelope preview using the real envelope code */
-function envPoints(o,w){const a=o.a,hd=o.h||0,d=o.d,sv=o.s,r=o.r,ca=o.ca||0,c=o.c===undefined?-.4:o.c;
-  const ea=Math.min(a,4000),ed=Math.min(d,4000),er=Math.min(r,4000),eh=Math.min(hd,2000),sus=Math.max(120,(ea+eh+ed)*.35),T=ea+eh+ed+sus+er;const e=new D.Env();e.on();const out=[];let off=false;
-  for(let i=0;i<w;i++){const t=i/(w-1)*T;if(!off&&t>=ea+eh+ed+sus){e.off();off=true;}out.push(e.tick(T/w/1000,a,hd,d,sv,r,ca,c));}return out;}
-function envOf(pre){const g=k=>S.p[pre+k];return {a:g('a'),h:g('h'),d:g('d'),s:g('s'),r:g('r'),ca:g('ca'),c:g('c')};}
-function drawEnv(cvs,o,live){const g=cvs.g,W=cvs.W,H=cvs.H;g.clearRect(0,0,W,H);g.fillStyle=cssv('--disp');g.fillRect(0,0,W,H);
-  g.strokeStyle=cssv('--grid');g.lineWidth=1;for(let i=1;i<4;i++){g.beginPath();g.moveTo(0,H*i/4);g.lineTo(W,H*i/4);g.stroke();}
-  const pts=envPoints(o,W);g.beginPath();pts.forEach((v,i)=>{const y=H-4-v*(H-8);i?g.lineTo(i,y):g.moveTo(i,y);});g.strokeStyle=cssv('--acc4');g.lineWidth=2;g.stroke();
-  g.lineTo(W,H);g.lineTo(0,H);g.fillStyle=cssv('--acc4');g.globalAlpha=.12;g.fill();g.globalAlpha=1;
-  if(live!==undefined&&live>0){g.fillStyle=cssv('--text');g.fillRect(2,H-4-live*(H-8)-1,W-4,1);}}
+function envPoints(o,w){const a=o.a,hd=o.h||0,d=o.d,sv=o.s,r=o.r,ca=o.ca||0,c=o.c===undefined?-.4:o.c,bs=o.tb?(x=>D.bsnap(x,S.p.bpm)):(x=>x);
+  const A=bs(a),Hh=bs(hd),Dd=bs(d),Rr=bs(r);
+  const ea=Math.min(A,4000),ed=Math.min(Dd,4000),er=Math.min(Rr,4000),eh=Math.min(Hh,2000),sus=Math.max(120,(ea+eh+ed)*.35),T=o.T||(ea+eh+ed+sus+er);const e=new D.Env();e.on();const out=[];let off=false;
+  for(let i=0;i<w;i++){const t=i/(w-1)*T;if(!off&&t>=ea+eh+ed+sus){e.off();off=true;}out.push(e.tick(T/w/1000,A,Hh,Dd,sv,Rr,ca,c));}
+  out.T=T;out.seg=[ea,ea+eh,ea+eh+ed,ea+eh+ed+sus,ea+eh+ed+sus+er];return out;}
+function envOf(pre){const g=k=>S.p[pre+k];return {a:g('a'),h:g('h'),d:g('d'),s:g('s'),r:g('r'),ca:g('ca'),c:g('c'),tb:g('tb')|0};}
+const fmtMs=ms=>ms>=1000?(ms/1000).toFixed(ms>=10000?0:2)+' s':ms<10?ms.toFixed(1)+' ms':Math.round(ms)+' ms';
+const fmtBeat=ms=>{const q=60000/Math.max(20,S.p.bpm||120)/16,u=Math.round(ms/q);if(u<=0)return '0';if(u%64===0)return (u/64)+(u===64?' bar':' bars');let n=u,d=64;while(n%2===0&&d>1){n/=2;d/=2;}return n+'/'+d;}; // note value of a time: 1/64 steps, shown as a fraction of a bar
+const dbOf=v=>v<=0.0001?'-inf':(20*Math.log10(v)).toFixed(1)+' dB';
+/* ADSR display, Serum style: time grid with labels, nodes you can drag (attack peak, decay end and sustain level, release end), values row on top */
+function drawEnv(cvs,o,live){const g=cvs.g,W=cvs.W,H=cvs.H,big=H>=40,PT=big?16:3,PB=big?11:3;g.clearRect(0,0,W,H);g.fillStyle=cssv('--disp');g.fillRect(0,0,W,H);
+  const pts=envPoints(o,W),T=pts.T,Y=v=>H-PB-v*(H-PB-PT),X=ms=>ms/T*(W-1);cvs.T=T;
+  g.strokeStyle=cssv('--grid');g.lineWidth=1;for(let i=0;i<=4;i++){g.globalAlpha=i===0||i===4?.6:.3;const y=Math.round(Y(i/4))+.5;g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke();}
+  if(o.tb){const q=60000/Math.max(20,S.p.bpm||120)/4;let st=q;while(T/st>16)st*=2;for(let t=st,k=1;t<T;t+=st,k++){g.globalAlpha=(t/(q*4))%1<1e-6?.75:.3;const x=Math.round(X(t))+.5;g.beginPath();g.moveTo(x,PT);g.lineTo(x,H-PB);g.stroke();}}
+  else{const C=[1,2,5,10,20,50,100,200,500,1000,2000,5000,10000];let st=C[C.length-1];for(const c of C)if(T/c<=7){st=c;break;}
+    for(let t=st;t<T;t+=st){g.globalAlpha=.35;const x=Math.round(X(t))+.5;g.beginPath();g.moveTo(x,PT);g.lineTo(x,H-PB);g.stroke();if(big){g.globalAlpha=.9;g.fillStyle=cssv('--dim');g.font='8px JetBrains Mono,monospace';g.fillText(fmtMs(t).replace(' ',''),x+2,H-2);}}}
+  g.globalAlpha=1;
+  g.beginPath();pts.forEach((v,i)=>{const y=Y(v);i?g.lineTo(i,y):g.moveTo(i,y);});g.strokeStyle=cssv('--acc4');g.lineWidth=2;g.stroke();
+  g.lineTo(W,H-PB);g.lineTo(0,H-PB);g.fillStyle=cssv('--acc4');g.globalAlpha=.12;g.fill();g.globalAlpha=1;
+  const sg=pts.seg,nodes=[{k:'a',x:X(sg[0]),y:Y(1)},{k:'d',x:X(sg[2]),y:Y(o.s)},{k:'r',x:X(sg[4]),y:Y(0)}];cvs.nodes=nodes;
+  if(big)nodes.forEach(n=>{g.beginPath();g.arc(n.x,n.y,cvs.hov===n.k?5:3.5,0,7);g.fillStyle=cvs.hov===n.k?cssv('--acc'):cssv('--text');g.fill();g.strokeStyle='#000';g.lineWidth=1;g.stroke();});
+  if(big){const bs=o.tb?(x=>D.bsnap(x,S.p.bpm)):(x=>x),f=o.tb?fmtBeat:fmtMs;g.font='8.5px JetBrains Mono,monospace';g.fillStyle=cssv('--text');
+    const txt='A '+f(bs(o.a))+'  H '+f(bs(o.h||0))+'  D '+f(bs(o.d))+'  S '+dbOf(o.s)+'  R '+f(bs(o.r));g.fillText(txt.replace(/ ms/g,'ms').replace(/ dB/g,'dB'),3,10);}
+  if(live!==undefined&&live>0){g.fillStyle=cssv('--m1');g.fillRect(2,Y(live),W-4,1);}}
+/* drag the ADSR nodes: attack peak sets Att, the decay node sets Dec (left/right) and Sus (up/down), the release end sets Rel */
+function envDrag(cvs,pre){let dr=null,T0=0;const pos=e=>{const r=cvs.getBoundingClientRect();return [(e.clientX-r.left)*cvs.W/r.width,(e.clientY-r.top)*cvs.H/r.height];};
+  const near=e=>{const [x,y]=pos(e);let b=null,bd=10;for(const n of cvs.nodes||[]){const d=Math.hypot(n.x-x,n.y-y);if(d<bd){bd=d;b=n.k;}}return b;};
+  cvs.addEventListener('pointermove',e=>{if(!dr){const k=near(e);if(k!==cvs.hov){cvs.hov=k;cvs.style.cursor=k?'move':'';cvs.draw&&cvs.draw();}return;}
+    const [x,y]=pos(e),ms=Math.max(0,x/(cvs.W-1)*T0),o=envOf(pre),H=cvs.H,lv=clamp((H-11-y)/(H-28),0,1),sp=k=>specOf(pre+k),cl=(k,v)=>clamp(v,sp(k).min,sp(k).max);
+    if(dr==='a')setV(pre+'a',cl('a',ms));
+    else if(dr==='d'){setV(pre+'d',cl('d',ms-o.a-(o.h||0)));setV(pre+'s',lv);}
+    else if(dr==='r'){const sg=envPoints(Object.assign({},o,{T:T0}),4).seg;setV(pre+'r',cl('r',ms-sg[3]));}});
+  cvs.addEventListener('pointerdown',e=>{const k=near(e);if(!k)return;dr=k;T0=cvs.T||1000;cvs.setPointerCapture(e.pointerId);e.preventDefault();});
+  const up=()=>{dr=null;};cvs.addEventListener('pointerup',up);cvs.addEventListener('pointercancel',up);
+  cvs.addEventListener('pointerleave',()=>{if(!dr&&cvs.hov){cvs.hov=null;cvs.draw&&cvs.draw();}});
+  cvs.dataset.tip='Drag the dots: the top dot sets the attack time, the middle dot sets decay (left and right) and sustain (up and down), the last dot sets the release. Values show on top; ms or BPM below the knobs.';}
 const SRCK=['a','b','c','sub','nz','d','e','f'],SRCSHOW=['a','b','c','d','e','f','sub','nz'],SRCLBL={a:'A',b:'B',c:'C',d:'D',e:'E',f:'F',sub:'Sub',nz:'Noise'};
 function sourceEnvPanel(){let cur='sub';const ed=cv(146,54),sv=h('div',{class:'seg'}),body=h('div',{class:'col'});
   const build=()=>{body.innerHTML='';body.append(h('div',{class:'row'},[ed,h('div',{class:'col',style:'gap:3px'},[tog(cur+'.eo','Own envelope'),h('span',{class:'cap',style:'max-width:150px;white-space:normal;text-transform:none',text:'Off: follows Env 1. On: this source has its own attack and tail.'})])]),knobs([cur+'.ea',cur+'.ed',cur+'.es',cur+'.er'],{sm:true}));
@@ -181,10 +208,10 @@ function filterPage(){const pg=h('div',{class:'page','data-page':'filter'});
   pg.append(filterPanel(1),mid,filterPanel(2));
   animators.push({draw:()=>{if(S.page!=='filter')return;$$('canvas[data-f]',pg).forEach(c=>drawFilter(c,+c.dataset.f));}});return pg;}
 /* ---------- mod page ---------- */
-function envBody(i,bank){const pre='e'+i+'.',c=cv(274,bank?46:48);let draw=true;const CH=bank?44:48;
+function envBody(i,bank){const pre='e'+i+'.',c=cv(274,bank?62:64);let draw=true;const CH=bank?44:48;
   const dcv=draw?envEditor(i-1,274,bank?46:80,false):cv(274,46);dcv.style.display='none';if(!dcv.draw)dcv.draw=()=>{};
   const getMode=()=>draw?S.p[pre+'mode']:0;
-  const row1=h('div',{class:'row envk',style:'gap:0'},[pre+'a',pre+'h',pre+'d',pre+'s',pre+'r',pre+'ca',pre+'c'].map((k,j)=>knob(k,{sm:true,label:['Att','Hold','Dec','Sus','Rel','A.crv','Curve'][j]}))),row2=draw?h('div',{class:'row envk',style:'align-items:center;gap:0'},[knob(pre+'len',{sm:true,label:'Length'}),knob(pre+'r',{sm:true,label:'Release'}),knob(pre+'slew',{sm:true,label:'Smooth'}),h('div',{class:'col',style:'gap:3px;margin-left:2px'},[(()=>{const e=sel(pre+'sync');e.style.width='62px';return e;})(),(()=>{const e=sel(pre+'loop');e.style.width='62px';return e;})()]),h('div',{class:'col',style:'gap:3px;margin-left:3px'},[h('button',{class:'btn sm',text:'Shapes','data-tip':'Open the shape browser: previews by category, plus your own saved shapes.',onclick:()=>shapeBrowser('e'+(i-1))}),h('button',{class:'btn sm',text:'Edit','data-tip':'Open the large editor with grid, loop markers and all tools.',onclick:()=>envBigDialog(i-1)})])]):h('div');
+  const row1=h('div',{class:'row envk',style:'gap:0'},[pre+'a',pre+'h',pre+'d',pre+'s',pre+'r',pre+'ca',pre+'c'].map((k,j)=>knob(k,{sm:true,label:['Att','Hold','Dec','Sus','Rel','A.crv','Curve'][j]})).concat([(()=>{const t=seg(pre+'tb',{short:['ms','BPM']});t.classList.add('tight','vseg');t.dataset.tip='ms: free times. BPM: attack, hold, decay and release snap to 1/64 notes at the song tempo and the display shows note values.';return t;})()])),row2=draw?h('div',{class:'row envk',style:'align-items:center;gap:0'},[knob(pre+'len',{sm:true,label:'Length'}),knob(pre+'r',{sm:true,label:'Release'}),knob(pre+'slew',{sm:true,label:'Smooth'}),h('div',{class:'col',style:'gap:3px;margin-left:2px'},[(()=>{const e=sel(pre+'sync');e.style.width='62px';return e;})(),(()=>{const e=sel(pre+'loop');e.style.width='62px';return e;})()]),h('div',{class:'col',style:'gap:3px;margin-left:3px'},[h('button',{class:'btn sm',text:'Shapes','data-tip':'Open the shape browser: previews by category, plus your own saved shapes.',onclick:()=>shapeBrowser('e'+(i-1))}),h('button',{class:'btn sm acc editbig',text:'✎ Edit','data-tip':'Open the large editor: beat grid, loop markers, curves and all tools.',onclick:()=>envBigDialog(i-1)})])]):h('div');
   const lc=cv(274,bank?46:48);lc.dataset.tip='Preview of the LFO or random shape over two cycles. Each note restarts it.';
   const ss=(key,w)=>{const e=sel(key);e.style.width=(w||66)+'px';return e;};
   const row3=h('div',{class:'row envk',style:'align-items:center;gap:0'},[knob(pre+'lr',{sm:true,label:'Rate'}),knob(pre+'lph',{sm:true,label:'Phase'}),knob(pre+'lsm',{sm:true,label:'Smooth'}),knob(pre+'lfd',{sm:true,label:'Fade in'}),h('div',{class:'col',style:'gap:3px;margin-left:4px'},[ss(pre+'lsh',84),ss(pre+'lsy',84)])]);
@@ -195,13 +222,13 @@ function envBody(i,bank){const pre='e'+i+'.',c=cv(274,bank?46:48);let draw=true;
       for(let x=0;x<W;x++){const q=x/W*n,f=q-Math.floor(q);if(x&&Math.floor(q)!==Math.floor((x-1)/W*n)){a=b;b=rn();}const v=sm?a+(b-a)*(f*f*(3-2*f)):(S.p[pre+'rsh']===7?(a>0?.9:-.9):a);const y=H/2-v*(H/2-5);x?g.lineTo(x,y):g.moveTo(x,y);}}
     g.strokeStyle=srcColor('e'+i);g.lineWidth=2;g.stroke();};
   const CI=3+i,led=envEditor(CI,274,bank?46:48,false,'l');led.style.display='none';const ltools=h('div',{class:'row ltl',style:'gap:3px;align-items:center;display:none'},envTools(CI,false,'l'+CI).filter((x,j)=>j===1).concat([h('button',{class:'btn sm',text:'Big',onclick:()=>lfoBigDialog(CI)})]));const lw=h('div',{class:'ledwrap'},[led,ltools]);animators.push({draw:()=>{if(led.offsetParent)led.draw();}});
-  const upd=()=>{if(!alive(row1))return false;const md=draw?(S.p[pre+'mode']|0):0,m=md===1;c.style.display=md===0?'':'none';dcv.style.display=m?'':'none';const cu=md===2&&(S.p[pre+'lsh']|0)===7;lc.style.display=(md>=2&&!cu)?'':'none';led.style.display=cu?'':'none';ltools.style.display=cu?'flex':'none';lw.style.display=cu?'block':'none';row1.style.display=md===0?'':'none';row2.style.display=m?'':'none';row3.style.display=md===2?'':'none';row4.style.display=md===3?'':'none';if(md>=2)lc.draw();};
+  const upd=()=>{if(!alive(row1))return false;const md=draw?(S.p[pre+'mode']|0):0,m=md===1;if(m&&!(S.draw[i-1]&&S.draw[i-1].length>1)&&typeof epBake==='function')epBake('e'+(i-1),true);c.style.display=md===0?'':'none';dcv.style.display=m?'':'none';const cu=md===2&&(S.p[pre+'lsh']|0)===7;lc.style.display=(md>=2&&!cu)?'':'none';led.style.display=cu?'':'none';ltools.style.display=cu?'flex':'none';lw.style.display=cu?'block':'none';row1.style.display=md===0?'':'none';row2.style.display=m?'':'none';row3.style.display=md===2?'':'none';row4.style.display=md===3?'':'none';if(md>=2)lc.draw();};
   ['lsh','lph','rsh'].forEach(x=>bind(pre+x,()=>{if(!alive(lc))return false;if(lc.style.display!=='none')lc.draw();upd();}));
   if(draw)bind(pre+'mode',upd);
   const ROLE=i===1?'Main amp envelope, shapes the volume of every source by default (ADSR or Draw)':i===2?'Filter envelope, raise Env on a filter to use it':'Free modulator: ADSR, drawn shape, LFO or random';
   const modeSeg=draw?seg(pre+'mode',{short:['ADSR','Draw']}):null;if(modeSeg)modeSeg.classList.add('tight');
   const header=bank?null:h('div',{class:'row',style:'align-items:center'},[src('e'+i),h('span',{class:'sp'}),draw?seg(pre+'mode',{short:['ADSR','Draw']}):null]);
-  c.draw=()=>{const live=S.V&&S.V.env?S.V.env[i-1]:undefined;drawEnv(c,envOf(pre),live);};
+  c.draw=()=>{const live=S.V&&S.V.env?S.V.env[i-1]:undefined;drawEnv(c,envOf(pre),live);};envDrag(c,pre);
   animators.push({draw:()=>{if(S.page!==(bank?'sound':'mod')||!c.offsetParent&&!dcv.offsetParent)return;c.draw();dcv.draw();}});upd();
   const out=[header,c,dcv,lc,lw,row1,row2,row3,row4].filter(Boolean);out.modeSeg=modeSeg;out.role=ROLE;return out;}
 function envPanel(i){return panel('ENVELOPE '+i,envBody(i),'width:292px');}

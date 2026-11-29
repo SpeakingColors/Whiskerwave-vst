@@ -86,6 +86,8 @@ struct OscCache {
 };
 struct SubNzCache { double sl, nl, sf, sf2, sf3, th, spn, sph, spw, sfm, sdr, npn, nw, lpc, hpc, ntn, ng, tc, nd, nrp; };
 
+// BPM time mode: snap a time in ms to the nearest 1/64 note (zero stays zero); same as bsnap() in the mockup
+inline double bsnap(double ms, double bpm) { if (!(ms > 0)) return ms; const double q = 60000.0 / std::max(20.0, bpm > 0 ? bpm : 120.0) / 16; return std::max(q, std::round(ms / q) * q); }
 class Voice {
 public:
   Shared& E; int vindex;
@@ -217,7 +219,8 @@ inline bool Voice::control(int n) {
     if (md == 1 && E.drawN[i] > 1)
       sv[S_E1 + i] = e.drawTick(dt, pv[x.sync] >= 1 ? 60000 / std::max(20.0, pv[I.bpm] > 0 ? pv[I.bpm] : 120.0) * kESyncB[(int)pv[x.sync]] : R(x.len), (int)pv[x.loop], R(x.ls), R(x.le), E.draw[i], E.drawN[i], R(x.r), R(x.slew));
     else
-      sv[S_E1 + i] = e.tick(dt, R(x.a) * aef, R(x.h), R(x.d) * aef, R(x.s), R(x.r) * aef, R(x.ca), R(x.c));
+      if (x.tb >= 0 && pv[x.tb] >= .5) { const double bp = pv[I.bpm]; sv[S_E1 + i] = e.tick(dt, bsnap(R(x.a) * aef, bp), bsnap(R(x.h), bp), bsnap(R(x.d) * aef, bp), R(x.s), bsnap(R(x.r) * aef, bp), R(x.ca), R(x.c)); }
+      else sv[S_E1 + i] = e.tick(dt, R(x.a) * aef, R(x.h), R(x.d) * aef, R(x.s), R(x.r) * aef, R(x.ca), R(x.c));
   }
   // per-source envelopes
   for (int i = 0; i < 8; i++) { senP[i] = senV[i]; senV[i] = sen[i].tick(dt, R(I.srcEnv[i][0]), 0, R(I.srcEnv[i][1]), R(I.srcEnv[i][2]), R(I.srcEnv[i][3]), 0, -.4); }

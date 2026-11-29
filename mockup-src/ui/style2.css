@@ -280,3 +280,5 @@ select.sel:focus,select.sel:focus-visible{outline:none;box-shadow:none}
 #pages{height:672px} /* 1440 x 960 window: the pages get the extra height */
 .ftabs b{min-width:26px;text-align:center}.flink.on{background:var(--selbg);border-color:var(--acc4);color:var(--acc4)}
 .fcuts .knob.sm{margin:0}
+.btn.acc{background:var(--acc);color:#120c1e;font-weight:700;border-color:var(--acc)}.btn.acc:hover{filter:brightness(1.15)}
+.envk .vseg b{padding:1px 2px;font-size:8px;letter-spacing:0}

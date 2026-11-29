@@ -1,6 +1,7 @@
 /* ---------- drawn envelopes (MSEG): points, grid snap, curves, segment types, loop markers, shape library ---------- */
 S.envpts={};let ENVSNAP=true,ENVGX=16,ENVGY=8,EPCLIP=null;
-function epDefault(key){const L=key[0]==='l',i=+key.slice(1),a=(L?S.custom:S.draw)[i]||[],n=a.length||1,K=L?16:8,pts=[];for(let k=0;k<=K;k++){const v=a.length?a[Math.min(n-1,Math.round(k/K*n))%n]:(L?0:Math.exp(-k));pts.push({x:k/K,y:L?(v+1)/2:v,c:0});}return pts;}
+/* a new drawn envelope starts with 4 points: rise, peak, fall, end */
+function epDefault(key){const L=key[0]==='l',i=+key.slice(1),a=(L?S.custom:S.draw)[i]||[],n=a.length||1,K=L?16:8,pts=[];if(!L&&!a.length)return [{x:0,y:0,c:0},{x:.04,y:1,c:-.5},{x:.45,y:.35,c:-.4},{x:1,y:0,c:0}];if(!L){let mono=true;for(let k=1;k<a.length;k++)if(a[k]>a[k-1]+1e-6){mono=false;break;}if(mono){const at=x=>a[Math.min(n-1,Math.round(x*(n-1)))];return [{x:0,y:at(0),c:-.45},{x:.2,y:at(.2),c:-.35},{x:.55,y:at(.55),c:-.3},{x:1,y:at(1),c:0}];}}for(let k=0;k<=K;k++){const v=a.length?a[Math.min(n-1,Math.round(k/K*n))%n]:(L?0:Math.exp(-k));pts.push({x:k/K,y:L?(v+1)/2:v,c:0});}return pts;}
 function epGet(key){return S.envpts[key]||(S.envpts[key]=epDefault(key));}
 function epCurve(t,c){return c>=0?Math.pow(t,1+3*c):1-Math.pow(1-t,1-3*c);}
 function epSeg(a,b,t){const ty=a.t|0;if(ty===2)return a.y;if(ty===1){const u=epCurve(t,a.c||0);return a.y+(b.y-a.y)*(u*u*(3-2*u));}return a.y+(b.y-a.y)*epCurve(t,a.c||0);}
