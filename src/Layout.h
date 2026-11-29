@@ -3,7 +3,7 @@
 #include <cstdint>
 namespace wwl {
 constexpr float kW = 1448.2f, kH = 1013.3f;
-// var: 0 = always shown; 0x100 | bits = oscillator panel (1 wavetable mode, 2 sample or granular mode); 0x1000 | bits = modulator panel (1 ADSR, 2 Draw, 4 LFO, 8 Random, 16 Komplex)
+// var: 0 = always shown; 0x100 | bits = oscillator panel (1 wavetable mode, 2 sample or granular mode, 4 algorithm mode); 0x1000 | bits = modulator panel (1 ADSR, 2 Draw, 4 LFO, 8 Random, 16 Komplex)
 struct Box { int page; float x, y, w, h; uint32_t bg, bc; float bw, rad, op; int grp, var; };
 struct Text { int page; float x, y, w, h; const char* s; float fs; int fw; uint32_t col; int mono, up; float ls, op; int grp, dyn, var; };
 struct Ctl { int page; char type; const char* key; float x, y, w, h, cx, cy, cw, ch; const char* label; const char* tip; int grp, a, b; float lfs, vfs; int var; };
@@ -475,14 +475,11 @@ inline const Ctl kCtls[] = {
   {0, 'l', "a.on", 22.2f, 114.5f, 11.6f, 11.6f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Switches this oscillator on or off.", 1, 0, 0, 9.0f, 9.0f, 0},
   {0, 'G', "", 74.9f, 110.3f, 52.4f, 20.1f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Each oscillator slot has two pages. Switch between OSC A and OSC D. A dot means the other page is on.", 1, 3, 5, 9.0f, 9.0f, 0},
   {0, 'P', "a.eng", 133.6f, 108.7f, 16.9f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Previous: Engine.", 1, -1, 0, 9.0f, 9.0f, 0},
-  {0, 's', "a.eng", 151.5f, 108.7f, 67.6f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Wavetable plays a morphing wavetable. Sample plays a loaded sound across the keys. Granular plays grains from the loaded sound.", 1, 0, 0, 9.0f, 9.0f, 0},
+  {0, 's', "a.eng", 151.5f, 108.7f, 67.6f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Wavetable plays a morphing wavetable. Sample plays a loaded sound across the keys. Granular plays grains from the loaded sound. Algorithm plays one of the sound algorithms (FM, String, Modal, Vowel, Additive); pick them in the wavetable browser under Algorithms.", 1, 0, 0, 9.0f, 9.0f, 0},
   {0, 'P', "a.eng", 220.1f, 108.7f, 16.9f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Next: Engine.", 1, 1, 0, 9.0f, 9.0f, 0},
   {0, 's', "a.vin", 325.0f, 108.7f, 65.4f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Old wavetable synth modes: 8-bit rounds the wave to 8 bits and steps from frame to frame (no smooth morph), Stepped only steps the frames, Lo-fi adds a coarse 128 point wave for extra grit. Off is the clean modern sound.", 1, 0, 0, 9.0f, 9.0f, 0},
   {0, 's', "a.rt", 413.8f, 108.7f, 55.9f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Send this oscillator to filter 1, filter 2, both or neither (dry).", 1, 0, 0, 9.0f, 9.0f, 0},
   {0, 'c', "", 20.1f, 137.2f, 443.3f, 109.8f, 0.0f, 0.0f, 0.0f, 0.0f, "", "", 1, 4, 0, 9.0f, 9.0f, 0},
-  {0, 'T', "", 24.3f, 252.8f, 97.1f, 20.1f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Wavetable of this oscillator.", 1, 0, 0, 9.0f, 9.0f, 257},
-  {0, 'a', "", 122.4f, 252.8f, 16.9f, 20.1f, 0.0f, 0.0f, 0.0f, 0.0f, "<", "Previous wavetable.", 1, 6, 0, 9.0f, 9.0f, 257},
-  {0, 'a', "", 140.4f, 252.8f, 16.9f, 20.1f, 0.0f, 0.0f, 0.0f, 0.0f, ">", "Next wavetable.", 1, 7, 0, 9.0f, 9.0f, 257},
   {0, 'k', "a.pos", 21.1f, 274.4f, 46.4f, 64.4f, 27.4f, 274.4f, 33.8f, 33.8f, "Wave Pos", "Scans through the frames of the wavetable. Modulate it for movement. Drag a modulator onto it.", 1, 338, 528, 9.0f, 9.0f, 257},
   {0, 'k', "a.sw", 67.6f, 274.4f, 46.4f, 64.4f, 73.9f, 274.4f, 33.8f, 33.8f, "Spec", "Spectral warp of the whole table: negative stretches harmonics, positive shifts them. Static knob in this mockup. Drag a modulator onto it.", 1, 338, 528, 9.0f, 9.0f, 257},
   {0, 'k', "a.sk", 114.0f, 274.4f, 46.4f, 64.4f, 120.3f, 274.4f, 33.8f, 33.8f, "Smear", "Spectral smear: blurs the harmonics together for a vocal, metallic or washed sound. Static knob in this mockup. Drag a modulator onto it.", 1, 338, 528, 9.0f, 9.0f, 257},
@@ -532,14 +529,11 @@ inline const Ctl kCtls[] = {
   {0, 'l', "b.on", 499.3f, 114.5f, 11.6f, 11.6f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Switches this oscillator on or off.", 2, 0, 0, 9.0f, 9.0f, 0},
   {0, 'G', "", 552.0f, 110.3f, 52.0f, 20.1f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Each oscillator slot has two pages. Switch between OSC B and OSC E. A dot means the other page is on.", 2, 7, 9, 9.0f, 9.0f, 0},
   {0, 'P', "b.eng", 610.4f, 108.7f, 16.9f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Previous: Engine.", 2, -1, 0, 9.0f, 9.0f, 0},
-  {0, 's', "b.eng", 628.3f, 108.7f, 67.6f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Wavetable plays a morphing wavetable. Sample plays a loaded sound across the keys. Granular plays grains from the loaded sound.", 2, 0, 0, 9.0f, 9.0f, 0},
+  {0, 's', "b.eng", 628.3f, 108.7f, 67.6f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Wavetable plays a morphing wavetable. Sample plays a loaded sound across the keys. Granular plays grains from the loaded sound. Algorithm plays one of the sound algorithms (FM, String, Modal, Vowel, Additive); pick them in the wavetable browser under Algorithms.", 2, 0, 0, 9.0f, 9.0f, 0},
   {0, 'P', "b.eng", 696.9f, 108.7f, 16.9f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Next: Engine.", 2, 1, 0, 9.0f, 9.0f, 0},
   {0, 's', "b.vin", 802.1f, 108.7f, 65.4f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Old wavetable synth modes: 8-bit rounds the wave to 8 bits and steps from frame to frame (no smooth morph), Stepped only steps the frames, Lo-fi adds a coarse 128 point wave for extra grit. Off is the clean modern sound.", 2, 0, 0, 9.0f, 9.0f, 0},
   {0, 's', "b.rt", 890.9f, 108.7f, 55.9f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Send this oscillator to filter 1, filter 2, both or neither (dry).", 2, 0, 0, 9.0f, 9.0f, 0},
   {0, 'c', "", 497.2f, 137.2f, 443.3f, 109.8f, 0.0f, 0.0f, 0.0f, 0.0f, "", "", 2, 4, 0, 9.0f, 9.0f, 0},
-  {0, 'T', "", 501.4f, 252.8f, 97.1f, 20.1f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Wavetable of this oscillator.", 2, 0, 0, 9.0f, 9.0f, 257},
-  {0, 'a', "", 599.6f, 252.8f, 16.9f, 20.1f, 0.0f, 0.0f, 0.0f, 0.0f, "<", "Previous wavetable.", 2, 6, 0, 9.0f, 9.0f, 257},
-  {0, 'a', "", 617.5f, 252.8f, 16.9f, 20.1f, 0.0f, 0.0f, 0.0f, 0.0f, ">", "Next wavetable.", 2, 7, 0, 9.0f, 9.0f, 257},
   {0, 'k', "b.pos", 498.2f, 274.4f, 46.4f, 64.4f, 504.6f, 274.4f, 33.8f, 33.8f, "Wave Pos", "Scans through the frames of the wavetable. Modulate it for movement. Drag a modulator onto it.", 2, 338, 528, 9.0f, 9.0f, 257},
   {0, 'k', "b.sw", 544.7f, 274.4f, 46.4f, 64.4f, 551.0f, 274.4f, 33.8f, 33.8f, "Spec", "Spectral warp of the whole table: negative stretches harmonics, positive shifts them. Static knob in this mockup. Drag a modulator onto it.", 2, 338, 528, 9.0f, 9.0f, 257},
   {0, 'k', "b.sk", 591.1f, 274.4f, 46.4f, 64.4f, 597.4f, 274.4f, 33.8f, 33.8f, "Smear", "Spectral smear: blurs the harmonics together for a vocal, metallic or washed sound. Static knob in this mockup. Drag a modulator onto it.", 2, 338, 528, 9.0f, 9.0f, 257},
@@ -589,14 +583,11 @@ inline const Ctl kCtls[] = {
   {0, 'l', "c.on", 976.4f, 114.5f, 11.6f, 11.6f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Switches this oscillator on or off.", 3, 0, 0, 9.0f, 9.0f, 0},
   {0, 'G', "", 1029.1f, 110.3f, 51.7f, 20.1f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Each oscillator slot has two pages. Switch between OSC C and OSC F. A dot means the other page is on.", 3, 11, 13, 9.0f, 9.0f, 0},
   {0, 'P', "c.eng", 1087.2f, 108.7f, 16.9f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Previous: Engine.", 3, -1, 0, 9.0f, 9.0f, 0},
-  {0, 's', "c.eng", 1105.1f, 108.7f, 67.6f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Wavetable plays a morphing wavetable. Sample plays a loaded sound across the keys. Granular plays grains from the loaded sound.", 3, 0, 0, 9.0f, 9.0f, 0},
+  {0, 's', "c.eng", 1105.1f, 108.7f, 67.6f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Wavetable plays a morphing wavetable. Sample plays a loaded sound across the keys. Granular plays grains from the loaded sound. Algorithm plays one of the sound algorithms (FM, String, Modal, Vowel, Additive); pick them in the wavetable browser under Algorithms.", 3, 0, 0, 9.0f, 9.0f, 0},
   {0, 'P', "c.eng", 1173.7f, 108.7f, 16.9f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Next: Engine.", 3, 1, 0, 9.0f, 9.0f, 0},
   {0, 's', "c.vin", 1279.2f, 108.7f, 65.4f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Old wavetable synth modes: 8-bit rounds the wave to 8 bits and steps from frame to frame (no smooth morph), Stepped only steps the frames, Lo-fi adds a coarse 128 point wave for extra grit. Off is the clean modern sound.", 3, 0, 0, 9.0f, 9.0f, 0},
   {0, 's', "c.rt", 1368.0f, 108.7f, 55.9f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Send this oscillator to filter 1, filter 2, both or neither (dry).", 3, 0, 0, 9.0f, 9.0f, 0},
   {0, 'c', "", 974.3f, 137.2f, 443.3f, 109.8f, 0.0f, 0.0f, 0.0f, 0.0f, "", "", 3, 4, 0, 9.0f, 9.0f, 0},
-  {0, 'T', "", 978.5f, 252.8f, 97.1f, 20.1f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Wavetable of this oscillator.", 3, 0, 0, 9.0f, 9.0f, 257},
-  {0, 'a', "", 1076.7f, 252.8f, 16.9f, 20.1f, 0.0f, 0.0f, 0.0f, 0.0f, "<", "Previous wavetable.", 3, 6, 0, 9.0f, 9.0f, 257},
-  {0, 'a', "", 1094.6f, 252.8f, 16.9f, 20.1f, 0.0f, 0.0f, 0.0f, 0.0f, ">", "Next wavetable.", 3, 7, 0, 9.0f, 9.0f, 257},
   {0, 'k', "c.pos", 975.3f, 274.4f, 46.4f, 64.4f, 981.7f, 274.4f, 33.8f, 33.8f, "Wave Pos", "Scans through the frames of the wavetable. Modulate it for movement. Drag a modulator onto it.", 3, 338, 528, 9.0f, 9.0f, 257},
   {0, 'k', "c.sw", 1021.8f, 274.4f, 46.4f, 64.4f, 1028.1f, 274.4f, 33.8f, 33.8f, "Spec", "Spectral warp of the whole table: negative stretches harmonics, positive shifts them. Static knob in this mockup. Drag a modulator onto it.", 3, 338, 528, 9.0f, 9.0f, 257},
   {0, 'k', "c.sk", 1068.2f, 274.4f, 46.4f, 64.4f, 1074.6f, 274.4f, 33.8f, 33.8f, "Smear", "Spectral smear: blurs the harmonics together for a vocal, metallic or washed sound. Static knob in this mockup. Drag a modulator onto it.", 3, 338, 528, 9.0f, 9.0f, 257},
@@ -746,6 +737,24 @@ inline const Ctl kCtls[] = {
   {0, 'k', "c.ma", 1227.1f, 274.4f, 46.4f, 64.4f, 1233.4f, 274.4f, 33.8f, 33.8f, "Mod amt", "Amount of FM, AM or ring modulation. Drag a modulator onto it.", 3, 338, 528, 9.0f, 9.0f, 258},
   {0, 's', "c.ms", 1287.8f, 252.8f, 63.3f, 20.1f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Which source does the modulating: any of the six oscillators, the sub or the noise. The source does not need to be heard: turn its Level down and it still modulates.", 3, 0, 0, 9.0f, 9.0f, 258},
   {0, 'k', "c.fb", 1294.6f, 274.4f, 46.4f, 64.4f, 1301.0f, 274.4f, 33.8f, 33.8f, "Fdbk", "Feeds the oscillator output back into its own phase. Adds screech and growl. Drag a modulator onto it.", 3, 338, 528, 9.0f, 9.0f, 258},
+  {0, 'k', "a.ash", 21.1f, 274.4f, 46.4f, 64.4f, 27.4f, 274.4f, 33.8f, 33.8f, "Shape", "Algorithm Shape: its job changes per algorithm (see the Algorithm menu tip). Modulate it like any knob. Drag a modulator onto it.", 1, 338, 528, 9.0f, 9.0f, 260},
+  {0, 'k', "a.amd", 67.6f, 274.4f, 46.4f, 64.4f, 73.9f, 274.4f, 33.8f, 33.8f, "Mod", "Algorithm Mod: its job changes per algorithm (see the Algorithm menu tip). Modulate it like any knob. Drag a modulator onto it.", 1, 338, 528, 9.0f, 9.0f, 260},
+  {0, 's', "a.mm", 171.0f, 252.8f, 59.1f, 20.1f, 0.0f, 0.0f, 0.0f, 0.0f, "", "How another sound source modulates this oscillator. FM bends its pitch at audio rate (bells, growls, metal). AM changes its level (tremolo to buzz). Ring mod multiplies the two (clangy, robotic). Pick who does it in the menu on the right, and how much with Mod amt.", 1, 0, 0, 9.0f, 9.0f, 260},
+  {0, 'k', "a.ma", 175.8f, 274.4f, 46.4f, 64.4f, 182.1f, 274.4f, 33.8f, 33.8f, "Mod amt", "Amount of FM, AM or ring modulation. Drag a modulator onto it.", 1, 338, 528, 9.0f, 9.0f, 260},
+  {0, 's', "a.ms", 236.4f, 252.8f, 63.3f, 20.1f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Which source does the modulating: any of the six oscillators, the sub or the noise. The source does not need to be heard: turn its Level down and it still modulates.", 1, 0, 0, 9.0f, 9.0f, 260},
+  {0, 'k', "a.fb", 243.3f, 274.4f, 46.4f, 64.4f, 249.6f, 274.4f, 33.8f, 33.8f, "Fdbk", "Feeds the oscillator output back into its own phase. Adds screech and growl. Drag a modulator onto it.", 1, 338, 528, 9.0f, 9.0f, 260},
+  {0, 'k', "b.ash", 498.2f, 274.4f, 46.4f, 64.4f, 504.6f, 274.4f, 33.8f, 33.8f, "Shape", "Algorithm Shape: its job changes per algorithm (see the Algorithm menu tip). Modulate it like any knob. Drag a modulator onto it.", 2, 338, 528, 9.0f, 9.0f, 260},
+  {0, 'k', "b.amd", 544.7f, 274.4f, 46.4f, 64.4f, 551.0f, 274.4f, 33.8f, 33.8f, "Mod", "Algorithm Mod: its job changes per algorithm (see the Algorithm menu tip). Modulate it like any knob. Drag a modulator onto it.", 2, 338, 528, 9.0f, 9.0f, 260},
+  {0, 's', "b.mm", 648.1f, 252.8f, 59.1f, 20.1f, 0.0f, 0.0f, 0.0f, 0.0f, "", "How another sound source modulates this oscillator. FM bends its pitch at audio rate (bells, growls, metal). AM changes its level (tremolo to buzz). Ring mod multiplies the two (clangy, robotic). Pick who does it in the menu on the right, and how much with Mod amt.", 2, 0, 0, 9.0f, 9.0f, 260},
+  {0, 'k', "b.ma", 652.9f, 274.4f, 46.4f, 64.4f, 659.2f, 274.4f, 33.8f, 33.8f, "Mod amt", "Amount of FM, AM or ring modulation. Drag a modulator onto it.", 2, 338, 528, 9.0f, 9.0f, 260},
+  {0, 's', "b.ms", 713.6f, 252.8f, 63.3f, 20.1f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Which source does the modulating: any of the six oscillators, the sub or the noise. The source does not need to be heard: turn its Level down and it still modulates.", 2, 0, 0, 9.0f, 9.0f, 260},
+  {0, 'k', "b.fb", 720.4f, 274.4f, 46.4f, 64.4f, 726.8f, 274.4f, 33.8f, 33.8f, "Fdbk", "Feeds the oscillator output back into its own phase. Adds screech and growl. Drag a modulator onto it.", 2, 338, 528, 9.0f, 9.0f, 260},
+  {0, 'k', "c.ash", 975.3f, 274.4f, 46.4f, 64.4f, 981.7f, 274.4f, 33.8f, 33.8f, "Shape", "Algorithm Shape: its job changes per algorithm (see the Algorithm menu tip). Modulate it like any knob. Drag a modulator onto it.", 3, 338, 528, 9.0f, 9.0f, 260},
+  {0, 'k', "c.amd", 1021.8f, 274.4f, 46.4f, 64.4f, 1028.1f, 274.4f, 33.8f, 33.8f, "Mod", "Algorithm Mod: its job changes per algorithm (see the Algorithm menu tip). Modulate it like any knob. Drag a modulator onto it.", 3, 338, 528, 9.0f, 9.0f, 260},
+  {0, 's', "c.mm", 1125.2f, 252.8f, 59.1f, 20.1f, 0.0f, 0.0f, 0.0f, 0.0f, "", "How another sound source modulates this oscillator. FM bends its pitch at audio rate (bells, growls, metal). AM changes its level (tremolo to buzz). Ring mod multiplies the two (clangy, robotic). Pick who does it in the menu on the right, and how much with Mod amt.", 3, 0, 0, 9.0f, 9.0f, 260},
+  {0, 'k', "c.ma", 1130.0f, 274.4f, 46.4f, 64.4f, 1136.3f, 274.4f, 33.8f, 33.8f, "Mod amt", "Amount of FM, AM or ring modulation. Drag a modulator onto it.", 3, 338, 528, 9.0f, 9.0f, 260},
+  {0, 's', "c.ms", 1190.7f, 252.8f, 63.3f, 20.1f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Which source does the modulating: any of the six oscillators, the sub or the noise. The source does not need to be heard: turn its Level down and it still modulates.", 3, 0, 0, 9.0f, 9.0f, 260},
+  {0, 'k', "c.fb", 1197.5f, 274.4f, 46.4f, 64.4f, 1203.9f, 274.4f, 33.8f, 33.8f, "Fdbk", "Feeds the oscillator output back into its own phase. Adds screech and growl. Drag a modulator onto it.", 3, 338, 528, 9.0f, 9.0f, 260},
   {0, 'c', "", 1119.9f, 594.3f, 289.2f, 48.6f, 0.0f, 0.0f, 0.0f, 0.0f, "", "", 4, 5, 0, 9.0f, 9.0f, 4126},
   {0, 'k', "e1.len", 1119.9f, 644.9f, 41.2f, 54.9f, 1123.6f, 644.9f, 33.8f, 33.8f, "Length", "Length of the drawn shape when Sync is off. Drag a modulator onto it.", 4, 338, 433, 9.0f, 9.0f, 4098},
   {0, 'k', "e1.r", 1161.1f, 644.9f, 41.2f, 54.9f, 1164.8f, 644.9f, 33.8f, 33.8f, "Release", "Release time. Drag a modulator onto it.", 4, 338, 433, 9.0f, 9.0f, 4098},
@@ -1064,5 +1073,5 @@ inline const Key kKeys[] = {
   {1218.9f, 893.0f, 32.9f, 109.8f, 0, 95},
   {1251.7f, 893.0f, 32.9f, 109.8f, 0, 96}
 };
-constexpr int kNumBoxes = 152, kNumTexts = 252, kNumCtls = 530, kNumCells = 50, kNumKeys = 61;
+constexpr int kNumBoxes = 152, kNumTexts = 252, kNumCtls = 539, kNumCells = 50, kNumKeys = 61;
 }

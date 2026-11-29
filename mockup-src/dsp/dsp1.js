@@ -38,7 +38,8 @@ const fromN=(key,n)=>{const p=PR[key];n=clamp(n,0,1);
 G.PR=PR;G.toN=toN;G.fromN=fromN;G.def=def;
 
 const LISTS={
- eng:['Wavetable','Sample','Granular'],
+ eng:['Wavetable','Sample','Granular','Algorithm'],
+ alg:['FM 2-op','FM 4-op','FM 6-op','String','Modal','Vowel','Additive'],
  warp:['Off','Sync','Bend +','Bend -','Bend +/-','PWM','Mirror','Asym','Quantize','Fold','Clip','Crush','Flip','Shape','Sine Fold','Rectify','Ring','Cubic','Phase Dist','Formant'],
  ustyle:['Classic','Supersaw','JP Super','Octaves','Power','Minor'],
  rt:['Dry','F1','F2','F1+F2'],
@@ -87,7 +88,10 @@ def('ceil','Ceiling',-12,0,-0.3,{u:' dB',tip:'Output limiter ceiling.'});
 for(const o of ['a','b','c','d','e','f']){
   const nm=o.toUpperCase();
   def(o+'.on','OSC '+nm,0,1,o==='a'?1:0,{k:'int',tip:'Turn this oscillator on or off.'});
-  def(o+'.eng','Engine',0,2,0,{k:'list',list:'eng',tip:'Wavetable plays a morphing wavetable. Sample plays a loaded sound across the keys. Granular plays grains from the loaded sound.'});
+  def(o+'.eng','Engine',0,3,0,{k:'list',list:'eng',tip:'Wavetable plays a morphing wavetable. Sample plays a loaded sound across the keys. Granular plays grains from the loaded sound. Algorithm plays one of the sound algorithms (FM, String, Modal, Vowel, Additive); pick them in the wavetable browser under Algorithms.'});
+  def(o+'.alg','Algorithm',0,6,0,{k:'list',list:'alg',tip:'Sound algorithm (engine Algorithm). FM 2-op, 4-op and 6-op: Shape sets the operator ratios, Mod the FM depth. String: a plucked string, Shape brightness, Mod sustain. Modal: struck modes from harmonic to bell or bar, Shape inharmonic, Mod decay. Vowel: a voice through three formants, Shape A E I O U, Mod breath. Additive: 24 harmonics, Shape brightness, Mod takes out the even harmonics (hollow, square-like).'});
+  def(o+'.ash','Shape',0,1,.5,{vo:true,tip:'Algorithm Shape: its job changes per algorithm (see the Algorithm menu tip). Modulate it like any knob.'});
+  def(o+'.amd','Mod',0,1,.3,{vo:true,tip:'Algorithm Mod: its job changes per algorithm (see the Algorithm menu tip). Modulate it like any knob.'});
   def(o+'.pos','Wave Position',0,1,0,{vo:true,tip:'Scans through the frames of the wavetable. Modulate it for movement.'});
   def(o+'.w1','Warp 1',0,19,0,{k:'list',list:'warp',tip:'First warp mode. Reshapes the wave in time.'});
   def(o+'.w1a','Warp 1 amt',0,1,0,{vo:true,tip:'Amount of warp 1.'});

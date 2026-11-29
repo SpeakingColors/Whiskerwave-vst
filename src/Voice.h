@@ -6,6 +6,7 @@
 #include "Filters.h"
 #include "ParamIdx.h"
 #include "Clicks.h"
+#include "Alg.h"
 namespace whisker {
 inline double fromNorm(int k, double n) {
   const ParamSpec& p = kParams[k]; n = clampd(n, 0, 1);
@@ -82,7 +83,7 @@ struct Grain { double pos, age, len, pan, rate; };
 struct OscCache {
   bool init = false; double pos = 0, posP = 0, w1a = 0, w1aP = 0, w2a = 0, w2aP = 0, ma = 0, maP = 0, fb = 0, fbP = 0, lvl = 0, lvlP = 0;
   int vin = 0; double ckl = 0, ckk = 1, ckhk = 0; int w1 = 0, w2 = 0, mm = 0, ms = 0, eng = 0, loop = 0; bool os = false, jp = false; int mip = 0; double fmax = 0, jg = 0, gp = 0, gs = 0, gd = 0, gj = 0, root = 60, pr = 1;
-  double pi = 0, a1i = 0, a2i = 0, mai = 0, fbi = 0, lvi = 0;
+  double pi = 0, a1i = 0, a2i = 0, mai = 0, fbi = 0, lvi = 0; int alg = 0; double ash = .5, amd = .3;
 };
 struct SubNzCache { double sl, nl, sf, sf2, sf3, th, spn, sph, spw, sfm, sdr, npn, nw, lpc, hpc, ntn, ng, tc, nd, nrp; };
 
@@ -111,7 +112,7 @@ public:
   Env env[16]; Lfo elfo[16], lfo[4]; Env sen[8]; double senV[8] = {}, senP[8] = {};
   double sv[kNumSrc] = {};
   double ph[6][16] = {}, inc[6][16] = {}, gl[6][16] = {}, gr[6][16] = {}, spos[6][16] = {}; int nU[6] = {1, 1, 1, 1, 1, 1};
-  double ckp[6] = {-1, -1, -1, -1, -1, -1}, ckr[6] = {1, 1, 1, 1, 1, 1}, ckz[6] = {}, ckh[6] = {}, trp[6] = {}, kph[16] = {}; const std::vector<float>* ckb[6] = {};
+  AlgState alg[6]; double ckp[6] = {-1, -1, -1, -1, -1, -1}, ckr[6] = {1, 1, 1, 1, 1, 1}, ckz[6] = {}, ckh[6] = {}, trp[6] = {}, kph[16] = {}; const std::vector<float>* ckb[6] = {};
   double last[8] = {}, fbs[6] = {}, oh[6][512] = {}; int ow[6][16] = {};
   double diveT[6] = {};
   Grain grains[6][24]; int ngr[6] = {}; double gacc[6] = {};
@@ -145,7 +146,7 @@ public:
         const OscIdx& x = I.osc[o]; const double rn = E.pv[x.rnd], p0 = E.pv[x.ph];
         const bool fr = x.frn >= 0 && E.pv[x.frn] == 1 && E.fphSet; for (int u = 0; u < 16; u++) { ph[o][u] = fr ? E.fph[o * 16 + u] : std::fmod(p0 + gRng.next() * rn, 1.0); spos[o][u] = 0; }
         diveT[o] = 0; ngr[o] = 0;
-        { trp[o] = 0; const int ck = (int)E.pv[x.ck]; ckz[o] = 0; ckh[o] = 0; if (ck > 0 && ck < kClickCount && E.clicks && E.pv[x.on] != 0 && E.clicks->d[ck].size() > 2) { ckp[o] = 0; ckb[o] = &E.clicks->d[ck]; ckr[o] = clickKeyed(ck) ? std::pow(2.0, (n - 60) / 12.0) : 1; } else ckp[o] = -1; }
+        { alg[o].init(n, o); trp[o] = 0; const int ck = (int)E.pv[x.ck]; ckz[o] = 0; ckh[o] = 0; if (ck > 0 && ck < kClickCount && E.clicks && E.pv[x.on] != 0 && E.clicks->d[ck].size() > 2) { ckp[o] = 0; ckb[o] = &E.clicks->d[ck]; ckr[o] = clickKeyed(ck) ? std::pow(2.0, (n - 60) / 12.0) : 1; } else ckp[o] = -1; }
       }
     } else { for (auto& e : env) if (e.st == 5) e.on(); }
     fade = 0; pfresh = true; kf = 1; kfd = 0;
@@ -284,7 +285,7 @@ inline bool Voice::control(int n) {
     const double diveSt = dv * std::exp(-diveT[o] / dtm * 3);
     const int eng = (int)pv[x.eng];
     const double base = noteCur + R(x.oct) * 12 + R(x.semi) + R(x.fine) / 100 + R(x.pit) + bend + diveSt;
-    int nu = eng == 2 ? 1 : (int)pv[x.uv]; nu = std::max(1, nu); nU[o] = nu;
+    int nu = eng >= 2 ? 1 : (int)pv[x.uv]; nu = std::max(1, nu); nU[o] = nu;
     const double ud = R(x.ud); const int us = (int)pv[x.us]; const double ub = R(x.ub), usp = R(x.usp);
     const double maxc = std::pow(ud, 1.6) * 120;
     double gsum = 0; double gg[16] = {};
@@ -318,7 +319,7 @@ inline bool Voice::control(int n) {
     c.ckl = pv[x.ckl]; c.ckk = 1 - std::exp(-kTau * pv[x.ckt] / sr); c.ckhk = 1 - std::exp(-kTau * (x.ckh >= 0 ? pv[x.ckh] : 20.0) / sr); c.mm = (int)pv[x.mm]; c.ms = (int)pv[x.ms]; c.ma = R(x.ma); c.fb = R(x.fb); c.eng = eng;
     c.os = eng == 0 && ((c.w1 > 0 && c.w1a > 0) || (c.w2 > 0 && c.w2a > 0) || (c.mm > 0 && c.ma > 0) || c.fb > 0);
     if (!c.init || pfresh) { c.posP = c.pos; c.w1aP = c.w1a; c.w2aP = c.w2a; c.maP = c.ma; c.fbP = c.fb; c.lvlP = c.lvl; c.init = true; }
-    double fm = 0; for (int u = 0; u < nu; u++) fm = std::max(fm, inc[o][u] * sr); c.fmax = fm;
+    double fm = 0; for (int u = 0; u < nu; u++) fm = std::max(fm, inc[o][u] * sr); c.fmax = fm; if (eng == 3) { c.alg = (int) pv[x.alg]; c.ash = R(x.ash); c.amd = R(x.amd); alg[o].ctl(c.alg, c.ash, c.amd, c.fmax, E.sr); }
     { const int maxH = std::max(1, (int)std::floor(sr * .5 / fm)); c.mip = maxH < 1024 ? std::min(10, (int)std::ceil(std::log2(1024.0 / maxH))) : 0; }
     c.jp = eng == 0 && us == 2 && nu > 1; if (c.jp) { const double fh = std::min(.45 * sr, mtof(base)); c.jg = std::tan(kPi * fh / sr); }
     c.gp = R(x.gp); c.gs = R(x.gs); c.gd = R(x.gd); c.gj = pv[x.gj]; c.root = pv[x.sroot]; c.loop = (int)pv[x.sloop]; c.pr = std::pow(2.0, (base - c.root) / 12);
@@ -404,6 +405,8 @@ inline void Voice::render(int n) {
             sumL += s * gL[u]; sumR += s * gR[u];
           }
         }
+      } else if (c.eng == 3) {
+        const double s = alg[o].tick(c.alg, c.ash, c.amd, inc_[0]); sumL += s * gL[0]; sumR += s * gR[0]; fbs[o] = s;
       } else {
         const Sample* buf = E.smp[o];
         if (buf && buf->d.size() > 2) {

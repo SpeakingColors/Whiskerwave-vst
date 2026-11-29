@@ -5,8 +5,9 @@ const RECIPE_LIST=D.recipeNames();
 const RCATS=[];for(const r of RECIPE_LIST)if(!RCATS.includes(r.cat))RCATS.push(r.cat);
 function tableSelect(o){const k='abcdef'[o];const s=h('select',{class:'sel',style:'width:128px','data-tip':'Wavetable of this oscillator. Open the Wave Lab to draw, import, morph or make your own.'});
   for(const c of RCATS){const g=h('optgroup',{label:c});for(const r of RECIPE_LIST)if(r.cat===c)g.appendChild(h('option',{value:r.name,text:r.name}));s.appendChild(g);}
-  const upd=()=>{if(!alive(s))return false;if(S.frames[k]){if(!s.querySelector('option[data-user]'))s.insertBefore(h('option',{value:'__user',text:'User wave','data-user':1}),s.firstChild);s.value='__user';}else s.value=S.tabs[k];};
-  s.onchange=()=>{if(s.value==='__user')return;loadTable(o,s.value);};tableBinds.push(upd);upd();return s;}
+  {const g=h('optgroup',{label:'Algorithms'});listOf(specOf(k+'.alg')).forEach((n,i)=>g.appendChild(h('option',{value:'__alg'+i,text:n})));s.appendChild(g);}
+  const upd=()=>{if(!alive(s))return false;if(S.p[k+'.eng']===3){s.value='__alg'+(S.p[k+'.alg']|0);return;}if(S.frames[k]){if(!s.querySelector('option[data-user]'))s.insertBefore(h('option',{value:'__user',text:'User wave','data-user':1}),s.firstChild);s.value='__user';}else s.value=S.tabs[k];};
+  s.onchange=()=>{if(s.value==='__user')return;if(s.value.startsWith('__alg')){const ai=+s.value.slice(5);setV(k+'.alg',ai);setV(k+'.eng',3);return;}if(S.p[k+'.eng']===3)setV(k+'.eng',0);loadTable(o,s.value);};tableBinds.push(upd);bind(k+'.eng',upd);bind(k+'.alg',upd);upd();return s;}
 const tableBinds=[];
 function loadTable(o,name){const k='abcdef'[o];S.tabs[k]=name;delete S.frames[k];send({t:'table',o,name,sw:S.p[k+'.sw'],sk:S.p[k+'.sk']});tableCache[k]=null;tableBinds.forEach(f=>f());}
 const tableCache={};
@@ -19,7 +20,7 @@ const SPC={};function shownFrames(k){const base=framesOf(k),sw=S.p[k+'.sw']||0,s
 function warpRead(k,fr,i){const w1=S.p[k+'.w1']|0,a1=S.p[k+'.w1a']||0,w2=S.p[k+'.w2']|0,a2=S.p[k+'.w2a']||0;let q=i/128;if(q>=1)q=.99999;
   if(D.wIsPh(w1)&&a1>0)q=D.wph(w1,a1,q);if(D.wIsPh(w2)&&a2>0)q=D.wph(w2,a2,q);q-=Math.floor(q);let s=fr[Math.floor(q*2047)];
   if(D.wIsAmp(w1)&&a1>0)s=D.wamp(w1,a1,s,q);if(D.wIsAmp(w2)&&a2>0)s=D.wamp(w2,a2,s,q);if(D.wwin)s*=D.wwin(w1,a1,i/128)*D.wwin(w2,a2,i/128);return s;}
-function drawWaterfall(c,k){const g=c.g,W=c.W,H=c.H,fr=shownFrames(k),nf=fr.length;g.clearRect(0,0,W,H);g.fillStyle=cssv('--disp');g.fillRect(0,0,W,H);
+function drawWaterfall(c,k){if(S.p[k+'.eng']===3){drawAlg(c,k);return;}const g=c.g,W=c.W,H=c.H,fr=shownFrames(k),nf=fr.length;g.clearRect(0,0,W,H);g.fillStyle=cssv('--disp');g.fillRect(0,0,W,H);
   const t=performance.now()/1000,st=WFS[k]||(WFS[k]={p:S.p[k+'.pos'],l:0,ph:0});
   const pos=S.p[k+'.pos'],live=S.V&&S.V.nv>0&&S.V.pos&&S.V.pos['abcdef'.indexOf(k)]!==undefined;
   const tgt=live?S.V.pos['abcdef'.indexOf(k)]:pos;st.p+=(tgt-st.p)*.22;st.l+=((live?1:0)-st.l)*.08;st.ph+=.02+.05*st.l;
@@ -40,6 +41,14 @@ function drawWaterfall(c,k){const g=c.g,W=c.W,H=c.H,fr=shownFrames(k),nf=fr.leng
   g.globalAlpha=1;g.fillStyle=cssv('--dim');g.font='9px JetBrains Mono,monospace';g.fillText(S.frames[k]?'User wave':S.tabs[k],5,10);
   g.fillText('frame '+(fp+1).toFixed(1)+'/'+nf,W-76,10);}
 function drawSmallFrame(c,k){/* live single frame */}
+/* engine Algorithm: what the algorithm plays, run with the real engine code (4 cycles at a low note; String and Modal show their decay) */
+const ALGC={};
+function algWave(k){const a=S.p[k+'.alg']|0,sh=S.p[k+'.ash'],md=S.p[k+'.amd'],key=a+'|'+sh.toFixed(3)+'|'+md.toFixed(3);if(ALGC[k]&&ALGC[k].key===key)return ALGC[k].w;
+  const sr=44100,f=sr/256,A=D.algInit(null,48,0),w=new Float32Array(1024);D.algCtl(A,a,sh,md,f,sr);for(let i=0;i<1024;i++)w[i]=D.algTick(A,a,sh,md,f/sr,sr);let m=1e-9;for(const v of w)m=Math.max(m,Math.abs(v));for(let i=0;i<1024;i++)w[i]/=m;ALGC[k]={key,w};return w;}
+function drawAlg(c,k){const g=c.g,W=c.W,H=c.H,w=algWave(k),ca=cssv('--acc');g.clearRect(0,0,W,H);g.fillStyle=cssv('--disp');g.fillRect(0,0,W,H);
+  g.strokeStyle=cssv('--grid');g.globalAlpha=.6;g.beginPath();g.moveTo(0,H/2);g.lineTo(W,H/2);g.stroke();g.globalAlpha=1;
+  g.beginPath();for(let i=0;i<w.length;i++){const x=6+i/(w.length-1)*(W-12),y=H/2-w[i]*(H/2-14);i?g.lineTo(x,y):g.moveTo(x,y);}g.strokeStyle=ca;g.lineWidth=1.5;g.shadowColor=ca;g.shadowBlur=5;g.stroke();g.shadowBlur=0;
+  g.fillStyle=cssv('--dim');g.font='9px JetBrains Mono,monospace';g.fillText('Algorithm: '+D.ALG_NAMES[S.p[k+'.alg']|0],5,10);}
 function oscPanel(o){const k='abcdef'[o],p=k+'.';
   const disp=cv(420,104);disp.dataset.osc=k;
   const L=(arr)=>h('div',{class:'row',style:'gap:2px'},arr.map(x=>knob(p+x[0],{sm:true,label:x[1]})));
@@ -52,15 +61,16 @@ function oscPanel(o){const k='abcdef'[o],p=k+'.';
   const engSel=selStep(p+'eng',64);engSel.classList.add('engsel');
   const tbar=h('div',{class:'row',style:'gap:1px;align-items:center;flex:none'},[tsel,h('button',{class:'btn sm stp',text:'<','data-tip':'Previous wavetable.',onclick:()=>stepTable(o,-1)}),h('button',{class:'btn sm stp',text:'>','data-tip':'Next wavetable.',onclick:()=>stepTable(o,1)})]);
   const C1=(key,w,kk,lab,o2)=>h('div',{class:'sg sgc',style:'width:'+w+'px'},[h('div',{class:'sgh'},[w>=80?selStep(key,w-34,o2):msel(key,w-4,o2)]),h('div',{class:'row',style:'gap:0;justify-content:center'},[kn([kk,lab])])]); // one menu with its own knob right under it
-  const wtRow=h('div',{class:'sgrow'},[SG([tbar],[['pos','Wave Pos'],['sw','Spec'],['sk','Smear']],3),C1(p+'w1',84,'w1a','Warp 1'),C1(p+'w2',84,'w2a','Warp 2')]);
+  const wtHead=h('span',{style:'display:contents'},[tbar]);const wtRow=h('div',{class:'sgrow'},[SG([wtHead],[['pos','Wave Pos'],['sw','Spec'],['sk','Smear']],3),C1(p+'w1',84,'w1a','Warp 1'),C1(p+'w2',84,'w2a','Warp 2')]);
+  const algHead=h('span',{style:'display:contents'}),algRow=h('div',{class:'sgrow',style:'display:none'},[SG([algHead],[['ash','Shape'],['amd','Mod']],3)]);
   const smpRow=h('div',{class:'sgrow',style:'display:none'},[SG(['Sample',h('span',{class:'sp'}),tog(p+'sloop','Loop')],[['sroot','Root'],['gp','G.pos'],['gs','G.size'],['gd','Dens.'],['gj','Jitter']],5)]);
-  const engUpd=()=>{if(!alive(wtRow))return false;const e=S.p[p+'eng'];wtRow.style.display=e===0?'':'none';smpRow.style.display=e===0?'none':'';};bind(p+'eng',engUpd);engUpd();
+  const engUpd=()=>{if(!alive(wtRow))return false;const e=S.p[p+'eng'];wtRow.style.display=e===0?'':'none';smpRow.style.display=e===1||e===2?'':'none';algRow.style.display=e===3?'':'none';const hd=e===3?algHead:wtHead;if(tbar.parentNode!==hd)hd.insertBefore(tbar,hd.firstChild);};bind(p+'eng',engUpd);engUpd();
   const semiStep=d=>h('button',{class:'btn sm stp',text:d<0?'<':'>','data-tip':(d<0?'Down':'Up')+' one octave (12 semitones). Tip: hold Ctrl, Cmd or Alt while dragging or scrolling the Semi knob to do the same.',onclick:()=>{const sp=specOf(p+'semi');setV(p+'semi',clamp(S.p[p+'semi']+12*d,sp.min,sp.max));}});
   const pitchSG=h('div',{class:'sg',style:'width:172px'},[h('div',{class:'sgh'},[h('span',{class:'cap gc',text:'Pitch'})]),h('div',{class:'row',style:'gap:0;align-items:flex-start'},[h('span',{style:'margin-top:10px'},[semiStep(-1)]),knob(p+'semi',{sm:true,label:'Semi',coarse:true}),h('span',{style:'margin-top:10px'},[semiStep(1)]),kn(['fine','Fine']),kn(['pit','Pitch'])])]);
   const pn=panel(null,[
     h('div',{class:'row',style:'align-items:center'},[oscPower(p+'on'),h('h3',{text:'OSC',style:'margin:0;font-size:14px'}),oscSwitch(o%3),engSel,h('span',{class:'sp'}),h('span',{class:'cap',text:'Vintage'}),(()=>{const e=sel(p+'vin');e.style.width='62px';e.classList.add('vinsel');return e;})(),h('span',{class:'cap',text:'To'}),sel(p+'rt')]),
     disp,
-    h('div',{class:'row',style:'gap:0;align-items:flex-start'},[h('div',{class:'col',style:'gap:0'},[wtRow,smpRow]),C1(p+'mm',62,'ma','Mod amt'),C1(p+'ms',66,'fb','Fdbk',{prefix:'by '})]),
+    h('div',{class:'row',style:'gap:0;align-items:flex-start'},[h('div',{class:'col',style:'gap:0'},[wtRow,smpRow,algRow]),C1(p+'mm',62,'ma','Mod amt'),C1(p+'ms',66,'fb','Fdbk',{prefix:'by '})]),
     h('div',{class:'sgrow'},[SG(['Unison',selStep(p+'us',58)],[['uv','Voices'],['ud','Detune'],['ub','Blend'],['usp','Spread']],4,'',42),
       h('div',{class:'sg',style:'width:92px','data-tip':'Wave travel: the wavetable position moves by itself with each note (Loop, Once or Ping-pong), at the Rate or locked to the tempo.'},[h('div',{class:'sgh'},[h('span',{class:'cap gc',text:'Travel'})]),
         h('div',{class:'row',style:'gap:2px;align-items:flex-start'},[kn(['trr','Rate']),h('div',{class:'col',style:'gap:2px;margin-top:0'},[msel(p+'tr',46),msel(p+'trs',46),h('button',{class:'btn sm wenvb',text:'Env','data-tip':'Opens the 6 point wave envelope of this oscillator. Set Travel to Env Once or Env Loop to use it: drag the points up and down to set the wave position at each step.',onclick:e=>waveEnvPop(p,e.currentTarget)})])])]),pitchSG]),
@@ -78,7 +88,7 @@ function oscSwitch(slot){const L='abcdef',sw=h('div',{class:'seg oscsw','data-ti
   sw._upd=upd;(oscSwitch.all=oscSwitch.all||[]).push(sw);upd();return sw;}
 function setOscPg(slot,pgi){oscPg[slot]=pgi;if(oscWrap[slot])[...oscWrap[slot].children].forEach((c,i)=>c.style.display=i===pgi?'':'none');(oscSwitch.all||[]).forEach(w=>w._upd&&w._upd());}
 function oscPair(slot){const w=h('div',{class:'col',style:'gap:0'},[oscPanel(slot),oscPanel(slot+3)]);oscWrap[slot]=w;w.children[1].style.display='none';return w;}
-function stepTable(o,d){const k='abcdef'[o],i=RECIPE_LIST.findIndex(r=>r.name===S.tabs[k]);loadTable(o,RECIPE_LIST[(i+d+RECIPE_LIST.length)%RECIPE_LIST.length].name);}
+function stepTable(o,d){const k='abcdef'[o];if(S.p[k+'.eng']===3){const n=listOf(specOf(k+'.alg')).length;setV(k+'.alg',((S.p[k+'.alg']|0)+d+n)%n);return;}const i=RECIPE_LIST.findIndex(r=>r.name===S.tabs[k]);loadTable(o,RECIPE_LIST[(i+d+RECIPE_LIST.length)%RECIPE_LIST.length].name);}
 /* envelope preview using the real envelope code */
 function envPoints(o,w){const a=o.a,hd=o.h||0,d=o.d,sv=o.s,r=o.r,ca=o.ca||0,c=o.c===undefined?-.4:o.c,bs=o.tb?(x=>D.bsnap(x,S.p.bpm)):(x=>x);
   const A=bs(a),Hh=bs(hd),Dd=bs(d),Rr=bs(r);

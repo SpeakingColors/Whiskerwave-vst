@@ -126,7 +126,7 @@ void Ed::Widget::paint(juce::Graphics& g)
         case 's': case 'T': case 'd':
         {
             paintBox(g, r, cBtn.withMultipliedAlpha(al), cLine.withMultipliedAlpha(al));
-            juce::String t = type == 'T' ? ed.proc.tableName(ed.oscOf(c->grp)) : type == 'd' ? (ed.proc.demos.empty() ? juce::String("No demo") : ed.proc.demos[(size_t) juce::jlimit(0, (int) ed.proc.demos.size() - 1, ed.proc.demoSel.load())].name) : (b.valid() ? b.text(b.get()) : juce::String());
+            juce::String t = type == 'T' ? ((int) ed.proc.paramValue(idx().osc[ed.oscOf(c->grp)].eng) == 3 ? juce::String(kAlgNames[juce::jlimit(0, kAlgCount - 1, (int) ed.proc.paramValue(idx().osc[ed.oscOf(c->grp)].alg))]) : ed.proc.tableName(ed.oscOf(c->grp))) : type == 'd' ? (ed.proc.demos.empty() ? juce::String("No demo") : ed.proc.demos[(size_t) juce::jlimit(0, (int) ed.proc.demos.size() - 1, ed.proc.demoSel.load())].name) : (b.valid() ? b.text(b.get()) : juce::String());
             if (type == 's' && b.key.endsWith(".ms")) t = "by " + t; if (b.key == "bendr") t = "Bend " + t;
             paintText(g, t, r.withTrimmedLeft(8).withTrimmedRight(18), cText.withMultipliedAlpha(al), font(12), juce::Justification::centredLeft);
             juce::Path ch; const float ax = r.getRight() - 12, ay = r.getCentreY() - 2; ch.startNewSubPath(ax - 4, ay); ch.lineTo(ax, ay + 4); ch.lineTo(ax + 4, ay); g.setColour(cText.withMultipliedAlpha(al)); g.strokePath(ch, juce::PathStrokeType(1.8f));
@@ -248,6 +248,16 @@ void Ed::Widget::paintDisplay(juce::Graphics& g, juce::Rectangle<float> r)
         for (auto f : { 100.0, 1000.0, 10000.0 }) { g.setColour(cGrid); g.fillRect(xf(f), r.getY() + 3, 1.f, r.getHeight() - 14); g.setColour(cDim); g.drawText(f >= 1000 ? juce::String((int) (f / 1000)) + "k" : juce::String((int) f), juce::Rectangle<float>(xf(f) - 12, r.getBottom() - 10, 24, 9), juce::Justification::centred, false); }
         juce::Path p; bool st = false; for (int k = 1; k < 512; ++k) { const double f = k * sr / 1024.0; if (f < 30 || f > 20000) continue; const double db = toDb(buf[k] / 256.0); const float x = xf(f), y = yd(db); if (st) p.lineTo(x, y); else { p.startNewSubPath(x, y); st = true; } }
         g.setColour(cPurple); g.strokePath(p, juce::PathStrokeType(1.2f));
+    }
+    else if (kind == 4 && (int) P.paramValue(idx().osc[ed.oscOf(c->grp)].eng) == 3) // engine Algorithm: what it plays, run with the real engine code (4 cycles at a low note; String and Modal show their decay)
+    {
+        const int o = ed.oscOf(c->grp); const auto& I = idx(); const int a = (int) P.paramValue(I.osc[o].alg); const double sh = P.paramValue(I.osc[o].ash), md = P.paramValue(I.osc[o].amd);
+        static thread_local std::unique_ptr<AlgState> st; if (st == nullptr) st = std::make_unique<AlgState>(); const double sr = 44100, f = sr / 256; st->init(48, 0); st->ctl(a, sh, md, f, sr);
+        std::vector<float> w(1024); float m = 1e-9f; for (auto& v : w) { v = (float) st->tick(a, sh, md, f / sr); m = std::max(m, std::abs(v)); }
+        g.setColour(cGrid); g.fillRect(r.getX(), r.getCentreY(), r.getWidth(), 1.f); juce::Path p;
+        for (int i = 0; i < 1024; ++i) { const float X = r.getX() + 6 + i / 1023.f * (r.getWidth() - 12), Y = r.getCentreY() - w[(size_t) i] / m * (r.getHeight() / 2 - 14); if (i) p.lineTo(X, Y); else p.startNewSubPath(X, Y); }
+        g.setColour(cAcc); g.strokePath(p, juce::PathStrokeType(1.5f));
+        g.setColour(cText.withAlpha(.6f)); g.setFont(font(9)); g.drawText(juce::String("Algorithm: ") + kAlgNames[juce::jlimit(0, kAlgCount - 1, a)], r.withTrimmedLeft(5).withHeight(14), juce::Justification::centredLeft);
     }
     else if (kind == 4) // wavetable: every frame stacked towards the back, the playing frame lit (same geometry as the mockup)
     {
@@ -450,7 +460,13 @@ void Ed::Widget::mouseDown(const juce::MouseEvent& e)
         case 's': if (b.valid()) { juce::Component::SafePointer<Widget> self(this); menuFor(b.items, (int) std::lround(b.get()), [self](int i) { if (self == nullptr) return; self->b.begin(); self->b.set(i); self->b.end(); const auto k = self->b.key;
                 if (i == 7 && k.endsWith(".lsh")) self->ed.showShapeEditor("l" + juce::String(3 + k.substring(1).getIntValue())); else if (i == 7 && k.startsWithChar('l') && k.endsWith(".shape")) self->ed.showShapeEditor("l" + juce::String(k.substring(1).getIntValue() - 1)); }); } break;
         case 'd': { juce::Component::SafePointer<Widget> self(this); juce::StringArray n; for (auto& d : ed.proc.demos) n.add(d.name); menuFor(n, ed.proc.demoSel.load(), [self](int i) { if (self != nullptr) { self->ed.proc.demoSel.store(i); self->repaint(); } }); break; }
-        case 'T': { juce::Component::SafePointer<Widget> self(this); juce::StringArray n; for (int i = 0; i < kNumTables; ++i) n.add(kTableNames[i]); menuFor(n, ed.proc.userTab[ed.oscOf(c->grp)].empty() ? tabIdx() : -1, [self](int i) { if (self == nullptr) return; self->ed.proc.clearUserTable(self->ed.oscOf(self->c->grp)); if (auto* p = self->ed.proc.apvts.getParameter(juce::String("abcdef").substring(self->ed.oscOf(self->c->grp), self->ed.oscOf(self->c->grp) + 1) + "_tab")) p->setValueNotifyingHost(p->convertTo0to1((float) i)); }); break; }
+        case 'T': { juce::Component::SafePointer<Widget> self(this); juce::StringArray n; for (int i = 0; i < kNumTables; ++i) n.add(kTableNames[i]); for (int i = 0; i < kAlgCount; ++i) n.add(juce::String("Algorithms: ") + kAlgNames[i]); // the Algorithms bank sits at the end of the browser
+            const int o = ed.oscOf(c->grp); const bool isAlg = (int) ed.proc.paramValue(idx().osc[o].eng) == 3;
+            menuFor(n, isAlg ? kNumTables + (int) ed.proc.paramValue(idx().osc[o].alg) : ed.proc.userTab[o].empty() ? tabIdx() : -1, [self](int i) { if (self == nullptr) return; const int oo = self->ed.oscOf(self->c->grp); const juce::String k = juce::String("abcdef").substring(oo, oo + 1);
+                auto setP = [&](const juce::String& id, float v) { if (auto* p = self->ed.proc.apvts.getParameter(id)) p->setValueNotifyingHost(p->convertTo0to1(v)); };
+                if (i >= kNumTables) { setP(k + "_alg", (float) (i - kNumTables)); setP(k + "_eng", 3.f); return; }
+                if ((int) self->ed.proc.paramValue(idx().osc[oo].eng) == 3) setP(k + "_eng", 0.f);
+                self->ed.proc.clearUserTable(oo); setP(k + "_tab", (float) i); }); break; }
         case 'h': ed.dragMove(c->key, e.getEventRelativeTo(getParentComponent()).position); break;
         case 'M': gridClick(); break;
         case 'D': { auto fxIds = std::make_shared<juce::StringArray>(); auto m = ed.destMenu(*fxIds); juce::Component::SafePointer<Widget> self(this); m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this), [self, fxIds](int r2) { if (self == nullptr || r2 <= 0) return; const juce::String src = "e" + juce::String(self->ed.envSel); if (r2 >= 50000) self->ed.addRoute(src, (*fxIds)[r2 - 50000]); else if (r2 >= 10000) self->ed.addRoute(src, kParams[r2 - 10000].key); }); break; }
@@ -980,8 +996,8 @@ void Ed::action(int id, int grp)
                                          [](int r) { if (r == 1) juce::URL("https://ko-fi.com/studio87").launchInDefaultBrowser(); });
             break;
         case 5: proc.panicFromUi(); break;
-        case 6: proc.clearUserTable(o); stepParam(juce::String("abcdef").substring(o, o + 1) + "_tab", -1, kNumTables - 1); break;
-        case 7: proc.clearUserTable(o); stepParam(juce::String("abcdef").substring(o, o + 1) + "_tab", 1, kNumTables - 1); break;
+        case 6: if ((int) proc.paramValue(idx().osc[o].eng) == 3) { stepParam(juce::String("abcdef").substring(o, o + 1) + "_alg", -1, kAlgCount - 1); break; } proc.clearUserTable(o); stepParam(juce::String("abcdef").substring(o, o + 1) + "_tab", -1, kNumTables - 1); break;
+        case 7: if ((int) proc.paramValue(idx().osc[o].eng) == 3) { stepParam(juce::String("abcdef").substring(o, o + 1) + "_alg", 1, kAlgCount - 1); break; } proc.clearUserTable(o); stepParam(juce::String("abcdef").substring(o, o + 1) + "_tab", 1, kNumTables - 1); break;
         case 8: case 9: if (auto* p = proc.apvts.getParameter(juce::String("abcdef").substring(o, o + 1) + "_semi")) { const float v = p->convertFrom0to1(p->getValue()); p->setValueNotifyingHost(p->convertTo0to1(juce::jlimit(-48.f, 48.f, v + (id == 8 ? -12.f : 12.f)))); } break;
         case 10: { auto& r = juce::Random::getSystemRandom(); for (int i = 0; i < 16; ++i) { proc.seq.on[i] = r.nextFloat() < .8f ? 1 : 0; proc.seq.vel[i] = .5 + .5 * r.nextFloat(); proc.seq.semi[i] = r.nextFloat() < .7f ? 0 : (double) (r.nextInt(5) - 2) * 12 / 2; proc.seq.rat[i] = r.nextFloat() < .85f ? 1 : 2; } proc.commitShapes(); break; }
         case 11: proc.seq = ArpSeq(); proc.commitShapes(); break;
@@ -1010,7 +1026,7 @@ int Ed::envMode() const { return juce::jlimit(0, 3, (int) proc.paramValue(pidx((
 bool Ed::varOn(int var, int grp) const
 {
     if (var == 0) return true;
-    if (var & 0x100) { if (grp < 1 || grp > 3) return true; const int eng = (int) proc.paramValue(pidx(std::string(1, "abcdef"[oscOf(grp)]) + ".eng")); return (var & (eng == 0 ? 1 : 2)) != 0; }
+    if (var & 0x100) { if (grp < 1 || grp > 3) return true; const int eng = (int) proc.paramValue(pidx(std::string(1, "abcdef"[oscOf(grp)]) + ".eng")); return (var & (eng == 0 ? 1 : eng == 3 ? 4 : 2)) != 0; }
     if (var & 0x1000) return (var & (1 << envMode())) != 0;
     return true;
 }

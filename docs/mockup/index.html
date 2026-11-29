@@ -436,7 +436,8 @@ const fromN=(key,n)=>{const p=PR[key];n=clamp(n,0,1);
 G.PR=PR;G.toN=toN;G.fromN=fromN;G.def=def;
 
 const LISTS={
- eng:['Wavetable','Sample','Granular'],
+ eng:['Wavetable','Sample','Granular','Algorithm'],
+ alg:['FM 2-op','FM 4-op','FM 6-op','String','Modal','Vowel','Additive'],
  warp:['Off','Sync','Bend +','Bend -','Bend +/-','PWM','Mirror','Asym','Quantize','Fold','Clip','Crush','Flip','Shape','Sine Fold','Rectify','Ring','Cubic','Phase Dist','Formant'],
  ustyle:['Classic','Supersaw','JP Super','Octaves','Power','Minor'],
  rt:['Dry','F1','F2','F1+F2'],
@@ -485,7 +486,10 @@ def('ceil','Ceiling',-12,0,-0.3,{u:' dB',tip:'Output limiter ceiling.'});
 for(const o of ['a','b','c','d','e','f']){
   const nm=o.toUpperCase();
   def(o+'.on','OSC '+nm,0,1,o==='a'?1:0,{k:'int',tip:'Turn this oscillator on or off.'});
-  def(o+'.eng','Engine',0,2,0,{k:'list',list:'eng',tip:'Wavetable plays a morphing wavetable. Sample plays a loaded sound across the keys. Granular plays grains from the loaded sound.'});
+  def(o+'.eng','Engine',0,3,0,{k:'list',list:'eng',tip:'Wavetable plays a morphing wavetable. Sample plays a loaded sound across the keys. Granular plays grains from the loaded sound. Algorithm plays one of the sound algorithms (FM, String, Modal, Vowel, Additive); pick them in the wavetable browser under Algorithms.'});
+  def(o+'.alg','Algorithm',0,6,0,{k:'list',list:'alg',tip:'Sound algorithm (engine Algorithm). FM 2-op, 4-op and 6-op: Shape sets the operator ratios, Mod the FM depth. String: a plucked string, Shape brightness, Mod sustain. Modal: struck modes from harmonic to bell or bar, Shape inharmonic, Mod decay. Vowel: a voice through three formants, Shape A E I O U, Mod breath. Additive: 24 harmonics, Shape brightness, Mod takes out the even harmonics (hollow, square-like).'});
+  def(o+'.ash','Shape',0,1,.5,{vo:true,tip:'Algorithm Shape: its job changes per algorithm (see the Algorithm menu tip). Modulate it like any knob.'});
+  def(o+'.amd','Mod',0,1,.3,{vo:true,tip:'Algorithm Mod: its job changes per algorithm (see the Algorithm menu tip). Modulate it like any knob.'});
   def(o+'.pos','Wave Position',0,1,0,{vo:true,tip:'Scans through the frames of the wavetable. Modulate it for movement.'});
   def(o+'.w1','Warp 1',0,19,0,{k:'list',list:'warp',tip:'First warp mode. Reshapes the wave in time.'});
   def(o+'.w1a','Warp 1 amt',0,1,0,{vo:true,tip:'Amount of warp 1.'});
@@ -1048,6 +1052,41 @@ VFilt.shape=(x,dg,dm)=>{const mk=1/Math.sqrt(dg);switch(dm){
   default:{let y=x*dg*.7,n=0;while((y>1||y<-1)&&n++<8)y=y>1?2-y:-2-y;return y*mk*1.1;}}};
 VFilt.SC=['gg','a','kfb','G','fg','rate','D','fb','damp','cap','dg','mk','mix','res','sh'];
 G.VFilt=VFilt;
+/* ---- Algorithm oscillators (engine 3): picked from the Algorithms bank of the wavetable browser. Each has two knobs, Shape and Mod, whose job changes per algorithm.
+   FM 2-op, 4-op, 6-op: phase modulation (Kernel FM idea): Shape picks or bends the operator ratios, Mod is the FM index.
+   String: plucked string (Karplus-Strong): Shape is brightness, Mod is sustain.  Modal: six struck modes, harmonic to bar-like: Shape is inharmonicity, Mod is decay.
+   Vowel: a voice-like source through three formant filters: Shape morphs A E I O U, Mod adds breath.  Additive: 24 harmonics: Shape tilts the brightness, Mod removes the even harmonics. */
+const ALG_NAMES=['FM 2-op','FM 4-op','FM 6-op','String','Modal','Vowel','Additive'];
+const FM2R=[.5,1,1.5,2,3,4,5,7,8],BARR=[1,2.756,5.404,8.933,13.344,18.64];
+const VOW=[[730,1090,2440],[530,1840,2480],[270,2290,3010],[570,840,2410],[300,870,2240]],VBW=[80,90,120],VGN=[1,.6,.35];
+function algInit(A,note,o){if(!A)A={p:new Float64Array(6),buf:new Float32Array(4096),w:0,lp:0,ex:0,m1:new Float64Array(6),m2:new Float64Array(6),mc:new Float64Array(6),mr:new Float64Array(6),mg:new Float64Array(6),
+  s1:new Float64Array(3),s2:new Float64Array(3),fg:new Float64Array(3),fk:new Float64Array(3),ha:new Float64Array(24),rs:0,t:0,L:100,d:.5,g:.99,nh:1,nk:1};
+  A.p.fill(0);A.buf.fill(0);A.w=0;A.lp=0;A.ex=0;A.m1.fill(0);A.m2.fill(0);A.s1.fill(0);A.s2.fill(0);A.rs=(12345+note*977+o*131)>>>0;A.t=0;return A;}
+function algNoise(A){A.rs=(Math.imul(A.rs,1664525)+1013904223)>>>0;return A.rs/4294967296*2-1;}
+/* block rate: coefficients from the note frequency f */
+function algCtl(A,alg,sh,md,f,sr){
+  if(alg===3){A.d=.25+.75*sh;A.g=Math.exp(-6.9078/((.3+md*md*10)*Math.max(1,f)));A.L=Math.min(4090,Math.max(2,sr/Math.max(1,f)-(1-A.d)/A.d));}
+  else if(alg===4){const T=.1+md*md*6;for(let k=0;k<6;k++){const fk=f*((k+1)*(1-sh)+BARR[k]*sh);if(fk>sr*.45){A.mg[k]=0;A.mc[k]=0;A.mr[k]=0;continue;}const w=TAU*fk/sr,r=Math.exp(-1/((T/(1+k*.5))*sr));A.mc[k]=2*r*Math.cos(w);A.mr[k]=r*r;A.mg[k]=Math.sin(w)/(k+1);}}
+  else if(alg===5){const x=sh*4,i=Math.min(3,Math.floor(x)),fr=x-i;for(let j=0;j<3;j++){const F=Math.min(sr*.45,VOW[i][j]*(1-fr)+VOW[i+1][j]*fr);A.fg[j]=Math.tan(PI*F/sr);A.fk[j]=VBW[j]/F;}}
+  else if(alg===6){let n=0,sa=0;for(let k=1;k<=24;k++){if(k*f>sr*.45)break;n=k;A.ha[k-1]=Math.pow(k,-(.5+sh*2))*(k%2===0?1-md:1);sa+=A.ha[k-1];}A.nh=n;A.nk=1/Math.max(1,sa*.6);}}
+/* one sample; dt = cycles per sample */
+function algTick(A,alg,sh,md,dt,sr){const p=A.p;let s=0;
+  switch(alg){
+    case 0:{const r=FM2R[Math.round(sh*8)],ix=md*6;s=Math.sin(TAU*p[0]+ix*Math.sin(TAU*p[1]));p[0]+=dt;p[1]+=dt*r;break;}
+    case 1:{const ix=md*2.5;s=Math.sin(TAU*p[0]+ix*Math.sin(TAU*p[1]+ix*Math.sin(TAU*p[2]+ix*Math.sin(TAU*p[3]))));p[0]+=dt;p[1]+=dt*(1+sh);p[2]+=dt*(2+sh*2);p[3]+=dt*(3+sh*4);break;}
+    case 2:{const ix=md*3,a=Math.sin(TAU*p[0]+ix*Math.sin(TAU*p[1]+ix*.6*Math.sin(TAU*p[2]))),b=Math.sin(TAU*p[3]+ix*.7*Math.sin(TAU*p[4]+ix*.5*Math.sin(TAU*p[5])));s=.65*a+.35*b;
+      p[0]+=dt;p[1]+=dt*(1+sh*2);p[2]+=dt*(1+sh*5);const d2=dt*1.004;p[3]+=d2*2;p[4]+=d2*(2+sh*3);p[5]+=d2*(3+sh*6);break;}
+    case 3:{const B=A.buf,rp=A.w-A.L,i0=Math.floor(rp),fr=rp-i0,y=B[i0&4095]*(1-fr)+B[(i0+1)&4095]*fr;A.lp+=(y-A.lp)*A.d;
+      let x=0;if(A.t<A.L){A.ex+=(algNoise(A)-A.ex)*(.1+.9*sh);x=A.ex*.9;}const v=x+A.lp*A.g;B[A.w]=v;A.w=(A.w+1)&4095;s=v;break;}
+    case 4:{const x=A.t===0?1:0;for(let k=0;k<6;k++){const y=A.mc[k]*A.m1[k]-A.mr[k]*A.m2[k]+x*A.mg[k];A.m2[k]=A.m1[k];A.m1[k]=y;s+=y;}s*=.45;break;}
+    case 5:{p[0]+=dt;p[0]-=Math.floor(p[0]);const q=p[0],gl=q<.4?.5*(1-Math.cos(PI*q/.4)):q<.56?Math.cos(PI*(q-.4)/.32):0;
+      const src=(gl-.302)*1.5+md*algNoise(A)*.5*(.3+gl);
+      for(let j=0;j<3;j++){const g=A.fg[j],k=A.fk[j],hp=(src-(k+g)*A.s1[j]-A.s2[j])/(1+k*g+g*g),bp=g*hp+A.s1[j];A.s1[j]=g*hp+bp;const lp=g*bp+A.s2[j];A.s2[j]=g*bp+lp;s+=k*bp*VGN[j];}s*=2.5;break;}
+    case 6:{const th=TAU*p[0],c2=2*Math.cos(th);let a=0,b=Math.sin(th);for(let k=1;k<=A.nh;k++){s+=b*A.ha[k-1];const nb=c2*b-a;a=b;b=nb;}s*=A.nk;p[0]+=dt;break;}
+  }
+  if(alg<=2||alg===6)for(let j=0;j<6;j++)p[j]-=Math.floor(p[j]);
+  A.t++;return s;}
+G.ALG_NAMES=ALG_NAMES;G.algInit=algInit;G.algCtl=algCtl;G.algTick=algTick;
 const JPOFF=[-0.11002313,-0.06288439,-0.01952356,0.01991221,0.06216538,0.10745242];
 const JPC=[10028.7312891634,-50818.8652045924,111363.4808729368,-138150.6761080548,106649.6679158292,-53046.9642751875,17019.9518580080,-3425.0836591318,404.2703938388,-24.1878824391,0.6717417634,0.0030115596];
 function jpCurve(x){let y=0;for(const c of JPC)y=y*x+c;return Math.max(0,y);}
@@ -1269,7 +1308,7 @@ class Voice{
       this.rnd=Math.random()*2-1;this.punch=1;if(E.pv['s.srs']){this.subph=0;this.subph2=.31;this.subph3=.67;}
       for(let o=0;o<6;o++){const k=OSK[o];const rnd=E.pv[k+'.rnd'],ph=E.pv[k+'.ph'];
         const fr=E.pv[k+'.frn']===1&&E.fph;for(let u=0;u<16;u++){this.ph[o][u]=fr?E.fph[o*16+u]:(ph+Math.random()*rnd)%1;this.spos[o][u]=0;}
-        this.diveT[o]=0;this.grains[o].length=0;
+        this.diveT[o]=0;this.grains[o].length=0;(this.alg||(this.alg=[]))[o]=algInit(this.alg[o],this.note,o);
         {(this.trp||(this.trp=new Float64Array(6)))[o]=0;const ck=E.pv[k+'.ck']|0;this.ckz[o]=0;if(this.ckh)this.ckh[o]=0;if(ck>0&&E.pv[k+'.on']){if(!E.clicks)E.clicks=makeClicks(E.sr);this.ckp[o]=0;this.ckb[o]=E.clicks[ck];this.ckr[o]=clickKeyed(ck)?Math.pow(2,(this.note-60)/12):1;}else this.ckp[o]=-1;}}
     }else{for(const e of this.env){if(e.st===5)e.on();}}
     this.fade=0;this.pfresh=true;this.kf=1;this.kfd=0;}
@@ -1344,7 +1383,7 @@ class Voice{
       const diveSt=dv*Math.exp(-this.diveT[o]/dtm*3);
       const eng=pv[k+'.eng'];
       const base=this.noteCur+R(k+'.oct')*12+R(k+'.semi')+R(k+'.fine')/100+R(k+'.pit')+bend+diveSt;
-      let nU=eng===2?1:pv[k+'.uv'];nU=Math.max(1,nU);this.nU[o]=nU;
+      let nU=eng>=2?1:pv[k+'.uv'];nU=Math.max(1,nU);this.nU[o]=nU;
       const ud=R(k+'.ud'),us=pv[k+'.us'],ub=R(k+'.ub'),usp=R(k+'.usp');
       const maxc=Math.pow(ud,1.6)*120;
       let gsum=0;const g=this.gl[o],gr=this.gr[o],gg=new Float64Array(16);
@@ -1372,7 +1411,7 @@ class Voice{
       c.posP=c.pos;c.w1aP=c.w1a;c.w2aP=c.w2a;c.maP=c.ma;c.fbP=c.fb;c.lvlP=c.lvl;
       c.vin=pv[k+'.vin']|0;c.pos=R(k+'.pos');{const tr=pv[k+'.tr']|0;if(tr>0){const tp=this.trp||(this.trp=new Float64Array(6)),ts=pv[k+'.trs']|0,rate=ts>0?pv.bpm/60/SYNCDIV[ts]:R(k+'.trr');tp[o]+=rate*dt; // wave travel: the position moves by itself
         const q=tp[o],u=tr>=4?wenv(pv,k,q,tr===5):tr===1?q-Math.floor(q):tr===2?Math.min(1,q):(q%2<1?q%2:2-q%2);c.pos=tr===1?(c.pos+u)%1:c.pos+u*(1-c.pos);}}c.w1=pv[k+'.w1'];c.w1a=R(k+'.w1a');c.w2=pv[k+'.w2'];c.w2a=R(k+'.w2a');c.lvl=R(k+'.lvl');
-      c.ckl=pv[k+'.ckl'];c.ckk=1-Math.exp(-TAU*pv[k+'.ckt']/E.sr);c.ckhk=1-Math.exp(-TAU*(pv[k+'.ckh']||20)/E.sr);c.mm=pv[k+'.mm'];c.ms=pv[k+'.ms'];c.ma=R(k+'.ma');c.fb=R(k+'.fb');c.eng=eng;c.os=eng===0&&((c.w1>0&&c.w1a>0)||(c.w2>0&&c.w2a>0)||(c.mm>0&&c.ma>0)||c.fb>0);c.fmax=this.inc[o][0]*E.sr;
+      c.ckl=pv[k+'.ckl'];c.ckk=1-Math.exp(-TAU*pv[k+'.ckt']/E.sr);c.ckhk=1-Math.exp(-TAU*(pv[k+'.ckh']||20)/E.sr);c.mm=pv[k+'.mm'];c.ms=pv[k+'.ms'];c.ma=R(k+'.ma');c.fb=R(k+'.fb');c.eng=eng;c.os=eng===0&&((c.w1>0&&c.w1a>0)||(c.w2>0&&c.w2a>0)||(c.mm>0&&c.ma>0)||c.fb>0);c.fmax=this.inc[o][0]*E.sr;if(eng===3){c.alg=pv[k+'.alg']|0;c.ash=R(k+'.ash');c.amd=R(k+'.amd');if(this.alg&&this.alg[o])algCtl(this.alg[o],c.alg,c.ash,c.amd,c.fmax,E.sr);}
       if(c.posP===undefined||this.pfresh){c.posP=c.pos;c.w1aP=c.w1a;c.w2aP=c.w2a;c.maP=c.ma;c.fbP=c.fb;c.lvlP=c.lvl;}
       let fm=0;for(let u=0;u<nU;u++)fm=Math.max(fm,this.inc[o][u]*E.sr);c.fmax=fm;
       c.jp=eng===0&&us===2&&nU>1;if(c.jp){const fh=Math.min(.45*E.sr,mtof(base));c.jg=Math.tan(PI*fh/E.sr);}
@@ -1481,6 +1520,8 @@ class Voice{
               pos+=stepR;if(c.loop&&pos>=bl)pos-=bl*Math.floor(pos/bl);else if(pos>=bl-1){pos=bl-1;}
               this.spos[o][u]=pos;const i0=pos|0,fq=pos-i0,s=buf.d[i0]*(1-fq)+buf.d[Math.min(bl-1,i0+1)]*fq;
               sumL+=s*gL[u];sumR+=s*gR[u];}}
+        }else if(c.eng===3){
+          if(this.alg&&this.alg[o]){const s=algTick(this.alg[o],c.alg,c.ash,c.amd,inc[0],sr);sumL+=s*gL[0];sumR+=s*gR[0];this.fbs[o]=s;}
         }else{
           const buf=E.smp[o];
           if(buf){const bl=buf.d.length,G_=this.grains[o];
@@ -3986,8 +4027,9 @@ const RECIPE_LIST=D.recipeNames();
 const RCATS=[];for(const r of RECIPE_LIST)if(!RCATS.includes(r.cat))RCATS.push(r.cat);
 function tableSelect(o){const k='abcdef'[o];const s=h('select',{class:'sel',style:'width:128px','data-tip':'Wavetable of this oscillator. Open the Wave Lab to draw, import, morph or make your own.'});
   for(const c of RCATS){const g=h('optgroup',{label:c});for(const r of RECIPE_LIST)if(r.cat===c)g.appendChild(h('option',{value:r.name,text:r.name}));s.appendChild(g);}
-  const upd=()=>{if(!alive(s))return false;if(S.frames[k]){if(!s.querySelector('option[data-user]'))s.insertBefore(h('option',{value:'__user',text:'User wave','data-user':1}),s.firstChild);s.value='__user';}else s.value=S.tabs[k];};
-  s.onchange=()=>{if(s.value==='__user')return;loadTable(o,s.value);};tableBinds.push(upd);upd();return s;}
+  {const g=h('optgroup',{label:'Algorithms'});listOf(specOf(k+'.alg')).forEach((n,i)=>g.appendChild(h('option',{value:'__alg'+i,text:n})));s.appendChild(g);}
+  const upd=()=>{if(!alive(s))return false;if(S.p[k+'.eng']===3){s.value='__alg'+(S.p[k+'.alg']|0);return;}if(S.frames[k]){if(!s.querySelector('option[data-user]'))s.insertBefore(h('option',{value:'__user',text:'User wave','data-user':1}),s.firstChild);s.value='__user';}else s.value=S.tabs[k];};
+  s.onchange=()=>{if(s.value==='__user')return;if(s.value.startsWith('__alg')){const ai=+s.value.slice(5);setV(k+'.alg',ai);setV(k+'.eng',3);return;}if(S.p[k+'.eng']===3)setV(k+'.eng',0);loadTable(o,s.value);};tableBinds.push(upd);bind(k+'.eng',upd);bind(k+'.alg',upd);upd();return s;}
 const tableBinds=[];
 function loadTable(o,name){const k='abcdef'[o];S.tabs[k]=name;delete S.frames[k];send({t:'table',o,name,sw:S.p[k+'.sw'],sk:S.p[k+'.sk']});tableCache[k]=null;tableBinds.forEach(f=>f());}
 const tableCache={};
@@ -4000,7 +4042,7 @@ const SPC={};function shownFrames(k){const base=framesOf(k),sw=S.p[k+'.sw']||0,s
 function warpRead(k,fr,i){const w1=S.p[k+'.w1']|0,a1=S.p[k+'.w1a']||0,w2=S.p[k+'.w2']|0,a2=S.p[k+'.w2a']||0;let q=i/128;if(q>=1)q=.99999;
   if(D.wIsPh(w1)&&a1>0)q=D.wph(w1,a1,q);if(D.wIsPh(w2)&&a2>0)q=D.wph(w2,a2,q);q-=Math.floor(q);let s=fr[Math.floor(q*2047)];
   if(D.wIsAmp(w1)&&a1>0)s=D.wamp(w1,a1,s,q);if(D.wIsAmp(w2)&&a2>0)s=D.wamp(w2,a2,s,q);if(D.wwin)s*=D.wwin(w1,a1,i/128)*D.wwin(w2,a2,i/128);return s;}
-function drawWaterfall(c,k){const g=c.g,W=c.W,H=c.H,fr=shownFrames(k),nf=fr.length;g.clearRect(0,0,W,H);g.fillStyle=cssv('--disp');g.fillRect(0,0,W,H);
+function drawWaterfall(c,k){if(S.p[k+'.eng']===3){drawAlg(c,k);return;}const g=c.g,W=c.W,H=c.H,fr=shownFrames(k),nf=fr.length;g.clearRect(0,0,W,H);g.fillStyle=cssv('--disp');g.fillRect(0,0,W,H);
   const t=performance.now()/1000,st=WFS[k]||(WFS[k]={p:S.p[k+'.pos'],l:0,ph:0});
   const pos=S.p[k+'.pos'],live=S.V&&S.V.nv>0&&S.V.pos&&S.V.pos['abcdef'.indexOf(k)]!==undefined;
   const tgt=live?S.V.pos['abcdef'.indexOf(k)]:pos;st.p+=(tgt-st.p)*.22;st.l+=((live?1:0)-st.l)*.08;st.ph+=.02+.05*st.l;
@@ -4021,6 +4063,14 @@ function drawWaterfall(c,k){const g=c.g,W=c.W,H=c.H,fr=shownFrames(k),nf=fr.leng
   g.globalAlpha=1;g.fillStyle=cssv('--dim');g.font='9px JetBrains Mono,monospace';g.fillText(S.frames[k]?'User wave':S.tabs[k],5,10);
   g.fillText('frame '+(fp+1).toFixed(1)+'/'+nf,W-76,10);}
 function drawSmallFrame(c,k){/* live single frame */}
+/* engine Algorithm: what the algorithm plays, run with the real engine code (4 cycles at a low note; String and Modal show their decay) */
+const ALGC={};
+function algWave(k){const a=S.p[k+'.alg']|0,sh=S.p[k+'.ash'],md=S.p[k+'.amd'],key=a+'|'+sh.toFixed(3)+'|'+md.toFixed(3);if(ALGC[k]&&ALGC[k].key===key)return ALGC[k].w;
+  const sr=44100,f=sr/256,A=D.algInit(null,48,0),w=new Float32Array(1024);D.algCtl(A,a,sh,md,f,sr);for(let i=0;i<1024;i++)w[i]=D.algTick(A,a,sh,md,f/sr,sr);let m=1e-9;for(const v of w)m=Math.max(m,Math.abs(v));for(let i=0;i<1024;i++)w[i]/=m;ALGC[k]={key,w};return w;}
+function drawAlg(c,k){const g=c.g,W=c.W,H=c.H,w=algWave(k),ca=cssv('--acc');g.clearRect(0,0,W,H);g.fillStyle=cssv('--disp');g.fillRect(0,0,W,H);
+  g.strokeStyle=cssv('--grid');g.globalAlpha=.6;g.beginPath();g.moveTo(0,H/2);g.lineTo(W,H/2);g.stroke();g.globalAlpha=1;
+  g.beginPath();for(let i=0;i<w.length;i++){const x=6+i/(w.length-1)*(W-12),y=H/2-w[i]*(H/2-14);i?g.lineTo(x,y):g.moveTo(x,y);}g.strokeStyle=ca;g.lineWidth=1.5;g.shadowColor=ca;g.shadowBlur=5;g.stroke();g.shadowBlur=0;
+  g.fillStyle=cssv('--dim');g.font='9px JetBrains Mono,monospace';g.fillText('Algorithm: '+D.ALG_NAMES[S.p[k+'.alg']|0],5,10);}
 function oscPanel(o){const k='abcdef'[o],p=k+'.';
   const disp=cv(420,104);disp.dataset.osc=k;
   const L=(arr)=>h('div',{class:'row',style:'gap:2px'},arr.map(x=>knob(p+x[0],{sm:true,label:x[1]})));
@@ -4033,15 +4083,16 @@ function oscPanel(o){const k='abcdef'[o],p=k+'.';
   const engSel=selStep(p+'eng',64);engSel.classList.add('engsel');
   const tbar=h('div',{class:'row',style:'gap:1px;align-items:center;flex:none'},[tsel,h('button',{class:'btn sm stp',text:'<','data-tip':'Previous wavetable.',onclick:()=>stepTable(o,-1)}),h('button',{class:'btn sm stp',text:'>','data-tip':'Next wavetable.',onclick:()=>stepTable(o,1)})]);
   const C1=(key,w,kk,lab,o2)=>h('div',{class:'sg sgc',style:'width:'+w+'px'},[h('div',{class:'sgh'},[w>=80?selStep(key,w-34,o2):msel(key,w-4,o2)]),h('div',{class:'row',style:'gap:0;justify-content:center'},[kn([kk,lab])])]); // one menu with its own knob right under it
-  const wtRow=h('div',{class:'sgrow'},[SG([tbar],[['pos','Wave Pos'],['sw','Spec'],['sk','Smear']],3),C1(p+'w1',84,'w1a','Warp 1'),C1(p+'w2',84,'w2a','Warp 2')]);
+  const wtHead=h('span',{style:'display:contents'},[tbar]);const wtRow=h('div',{class:'sgrow'},[SG([wtHead],[['pos','Wave Pos'],['sw','Spec'],['sk','Smear']],3),C1(p+'w1',84,'w1a','Warp 1'),C1(p+'w2',84,'w2a','Warp 2')]);
+  const algHead=h('span',{style:'display:contents'}),algRow=h('div',{class:'sgrow',style:'display:none'},[SG([algHead],[['ash','Shape'],['amd','Mod']],3)]);
   const smpRow=h('div',{class:'sgrow',style:'display:none'},[SG(['Sample',h('span',{class:'sp'}),tog(p+'sloop','Loop')],[['sroot','Root'],['gp','G.pos'],['gs','G.size'],['gd','Dens.'],['gj','Jitter']],5)]);
-  const engUpd=()=>{if(!alive(wtRow))return false;const e=S.p[p+'eng'];wtRow.style.display=e===0?'':'none';smpRow.style.display=e===0?'none':'';};bind(p+'eng',engUpd);engUpd();
+  const engUpd=()=>{if(!alive(wtRow))return false;const e=S.p[p+'eng'];wtRow.style.display=e===0?'':'none';smpRow.style.display=e===1||e===2?'':'none';algRow.style.display=e===3?'':'none';const hd=e===3?algHead:wtHead;if(tbar.parentNode!==hd)hd.insertBefore(tbar,hd.firstChild);};bind(p+'eng',engUpd);engUpd();
   const semiStep=d=>h('button',{class:'btn sm stp',text:d<0?'<':'>','data-tip':(d<0?'Down':'Up')+' one octave (12 semitones). Tip: hold Ctrl, Cmd or Alt while dragging or scrolling the Semi knob to do the same.',onclick:()=>{const sp=specOf(p+'semi');setV(p+'semi',clamp(S.p[p+'semi']+12*d,sp.min,sp.max));}});
   const pitchSG=h('div',{class:'sg',style:'width:172px'},[h('div',{class:'sgh'},[h('span',{class:'cap gc',text:'Pitch'})]),h('div',{class:'row',style:'gap:0;align-items:flex-start'},[h('span',{style:'margin-top:10px'},[semiStep(-1)]),knob(p+'semi',{sm:true,label:'Semi',coarse:true}),h('span',{style:'margin-top:10px'},[semiStep(1)]),kn(['fine','Fine']),kn(['pit','Pitch'])])]);
   const pn=panel(null,[
     h('div',{class:'row',style:'align-items:center'},[oscPower(p+'on'),h('h3',{text:'OSC',style:'margin:0;font-size:14px'}),oscSwitch(o%3),engSel,h('span',{class:'sp'}),h('span',{class:'cap',text:'Vintage'}),(()=>{const e=sel(p+'vin');e.style.width='62px';e.classList.add('vinsel');return e;})(),h('span',{class:'cap',text:'To'}),sel(p+'rt')]),
     disp,
-    h('div',{class:'row',style:'gap:0;align-items:flex-start'},[h('div',{class:'col',style:'gap:0'},[wtRow,smpRow]),C1(p+'mm',62,'ma','Mod amt'),C1(p+'ms',66,'fb','Fdbk',{prefix:'by '})]),
+    h('div',{class:'row',style:'gap:0;align-items:flex-start'},[h('div',{class:'col',style:'gap:0'},[wtRow,smpRow,algRow]),C1(p+'mm',62,'ma','Mod amt'),C1(p+'ms',66,'fb','Fdbk',{prefix:'by '})]),
     h('div',{class:'sgrow'},[SG(['Unison',selStep(p+'us',58)],[['uv','Voices'],['ud','Detune'],['ub','Blend'],['usp','Spread']],4,'',42),
       h('div',{class:'sg',style:'width:92px','data-tip':'Wave travel: the wavetable position moves by itself with each note (Loop, Once or Ping-pong), at the Rate or locked to the tempo.'},[h('div',{class:'sgh'},[h('span',{class:'cap gc',text:'Travel'})]),
         h('div',{class:'row',style:'gap:2px;align-items:flex-start'},[kn(['trr','Rate']),h('div',{class:'col',style:'gap:2px;margin-top:0'},[msel(p+'tr',46),msel(p+'trs',46),h('button',{class:'btn sm wenvb',text:'Env','data-tip':'Opens the 6 point wave envelope of this oscillator. Set Travel to Env Once or Env Loop to use it: drag the points up and down to set the wave position at each step.',onclick:e=>waveEnvPop(p,e.currentTarget)})])])]),pitchSG]),
@@ -4059,7 +4110,7 @@ function oscSwitch(slot){const L='abcdef',sw=h('div',{class:'seg oscsw','data-ti
   sw._upd=upd;(oscSwitch.all=oscSwitch.all||[]).push(sw);upd();return sw;}
 function setOscPg(slot,pgi){oscPg[slot]=pgi;if(oscWrap[slot])[...oscWrap[slot].children].forEach((c,i)=>c.style.display=i===pgi?'':'none');(oscSwitch.all||[]).forEach(w=>w._upd&&w._upd());}
 function oscPair(slot){const w=h('div',{class:'col',style:'gap:0'},[oscPanel(slot),oscPanel(slot+3)]);oscWrap[slot]=w;w.children[1].style.display='none';return w;}
-function stepTable(o,d){const k='abcdef'[o],i=RECIPE_LIST.findIndex(r=>r.name===S.tabs[k]);loadTable(o,RECIPE_LIST[(i+d+RECIPE_LIST.length)%RECIPE_LIST.length].name);}
+function stepTable(o,d){const k='abcdef'[o];if(S.p[k+'.eng']===3){const n=listOf(specOf(k+'.alg')).length;setV(k+'.alg',((S.p[k+'.alg']|0)+d+n)%n);return;}const i=RECIPE_LIST.findIndex(r=>r.name===S.tabs[k]);loadTable(o,RECIPE_LIST[(i+d+RECIPE_LIST.length)%RECIPE_LIST.length].name);}
 /* envelope preview using the real envelope code */
 function envPoints(o,w){const a=o.a,hd=o.h||0,d=o.d,sv=o.s,r=o.r,ca=o.ca||0,c=o.c===undefined?-.4:o.c,bs=o.tb?(x=>D.bsnap(x,S.p.bpm)):(x=>x);
   const A=bs(a),Hh=bs(hd),Dd=bs(d),Rr=bs(r);
