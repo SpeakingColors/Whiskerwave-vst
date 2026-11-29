@@ -41,6 +41,16 @@ jobs:
           mkdir -p /tmp/shots
           WW_SNAPSHOT_DIR=/tmp/shots timeout 90 xvfb-run -a -s "-screen 0 1600x1100x24" "build/Whiskerwave_artefacts/Release/Standalone/WhiskerWave" 2>&1 | tail -n 30 || true
           ls -la /tmp/shots || true
+      - name: Piano roll player and Wave Lab formula checks (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          app="build/Whiskerwave_artefacts/Release/Standalone/WhiskerWave"
+          WW_ROLLTEST=1 timeout 60 xvfb-run -a "$app" > /tmp/roll.txt 2>/dev/null || true; cat /tmp/roll.txt
+          grep -q "1 bar loop (expect on60@0 off60@12000 on64@48000 off64@72000 on60@96000): on60@0 off60@12000 on64@48000 off64@72000 on60@96000" /tmp/roll.txt
+          grep -q "from bar 1 (expect on60@0 off60@9600 on64@38400 off64@57600 on60@76800): on60@0 off60@9600 on64@38400 off64@57600 on60@76800" /tmp/roll.txt
+          grep -q "DAW jumps to beat 3 (expect off then on64@0): off60@0 on64@0" /tmp/roll.txt
+          WW_WAVETEST=1 timeout 60 xvfb-run -a "$app" > /tmp/wave.txt 2>/dev/null || true; cat /tmp/wave.txt
+          diff <(grep " | " /tmp/wave.txt) tests/wave_formula_ref.txt
       - name: Publish log to ci-log branch
         if: always()
         run: |

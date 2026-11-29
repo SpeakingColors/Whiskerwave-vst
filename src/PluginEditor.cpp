@@ -1,6 +1,7 @@
 #include "PluginEditor.h"
 #include <juce_dsp/juce_dsp.h>
 #include <set>
+#include <iostream>
 #include <map>
 #include <functional>
 #include <cstring>
@@ -849,6 +850,17 @@ Ed::WhiskerwaveEditor(WhiskerwaveProcessor& p) : juce::AudioProcessorEditor(&p),
     if (proc.editorW > 300 && proc.editorH > 200) setSize(proc.editorW, proc.editorH); else defaultSize(); // the window opens at its default size, or the size you left it at
     proc.patchChanged.addChangeListener(this); startTimerHz(30);
     // Development aid: with WW_SNAPSHOT_DIR set, the standalone app saves a picture of every page there and quits (used by CI to check the window).
+    if (juce::SystemStats::getEnvironmentVariable("WW_WAVETEST", {}).isNotEmpty())
+    {   // Development aid: the Wave Lab formula parser against the values the mockup gives (tools/wave_formula_ref.json)
+        juce::String out;
+        for (auto& pr : kWfPresets) { WfExpr E; E.parse(pr[1]); std::vector<double> all((size_t) kWF * kWN); for (int q = 0; q < kWF; ++q) { double* o = &all[(size_t) q * kWN]; for (int j = 0; j < kWN; ++j) { const double v = E.ev(E.root, (double) j / kWN, (double) q / (kWF - 1)); o[j] = std::isfinite(v) ? v : 0.0; } wlDc(o); wlNorm(o); }
+            double pk = 0, rms = 0; for (int j = 0; j < kWN; ++j) { const double v = all[(size_t) 16 * kWN + (size_t) j]; pk = std::max(pk, std::abs(v)); rms += v * v; }
+            out << pr[0] << " | " << juce::String(pk, 3) << " | " << juce::String(std::sqrt(rms / kWN), 4) << " | " << juce::String(all[100], 6) << " | " << juce::String(all[(size_t) 31 * kWN + 1000], 6) << "\n"; }
+        for (auto* t : { "sin(", "2+*3", "foo(x)", "sin(x,1)", "x)", "pow(2)" }) { WfExpr E; out << t << ": " << (E.parse(t) ? juce::String("PARSED") : E.err + " @" + juce::String(E.errPos)) << "\n"; }
+        for (auto* t : { "2^3^2", "-2^2", "10%3", "-7%3", "min(3,max(1,2))", "clamp(5,0,1)", "tri(0.25)", "saw(0)", "sqr(0.75)", "1/0", "frac(-0.25)", "2*pi", "sign(-3)" }) { WfExpr E; E.parse(t); out << t << " = " << juce::String(E.ev(E.root, 0, 0), 12) << "\n"; }
+        std::cout << out << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); });
+    }
+    if (juce::SystemStats::getEnvironmentVariable("WW_ROLLTEST", {}).isNotEmpty()) { const auto r = proc.rollSelfTest(); std::cout << r << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
     const auto snapDir = juce::SystemStats::getEnvironmentVariable("WW_SNAPSHOT_DIR", {});
     if (snapDir.isNotEmpty())
     {

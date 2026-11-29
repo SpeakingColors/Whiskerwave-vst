@@ -64,6 +64,10 @@ public:
     struct RollNote { int t = 0, d = 6, n = 60, v = 100; };
     void setRoll(const std::vector<RollNote>& notes, int bars); // message thread
     std::atomic<bool> rollOn { false }, rollLoop { true }; std::atomic<int> rollPos { 0 }; // rollPos: the tick being played, for the playhead
+    // own tempo, or Sync: the DAW tempo, and while the DAW plays the roll plays locked to its bars (rollHost tells the editor)
+    std::atomic<float> rollBpm { 140.f }; std::atomic<bool> rollSync { false }, rollHost { false };
+    juce::var rollState; std::atomic<int> rollStateGen { 0 }; // the whole roll (notes, bars, tempo, key, scale...) saved with the session; message thread
+    void setRollState(const juce::var& v, bool fromEditor); // message thread
     // ---- undo history (message thread)
     struct Hist { juce::String label, time, name; juce::var st; juce::int64 key = 0; };
     std::vector<Hist> hist; int histPos = -1;
@@ -119,7 +123,8 @@ private:
     std::atomic<const whisker::Sample*> smpPtr[6] {}; std::vector<std::pair<std::shared_ptr<whisker::Sample>, uint64_t>> smpGrave;
     int busOfParam[whisker::kNumParams]; juce::MidiBuffer blockMidi; juce::AudioFormatManager formats;
     juce::SpinLock rollLock; RollNote rollN[1024]; int nRoll = 0, rollBars = 2; // written by the message thread under the lock, read by the audio thread
-    bool rollWas = false; int rollK = 0, nRollHeld = 0; double rollLeft = 0; struct RollHeld { int n, end; } rollHeld[64];
+    bool rollWas = false, rollHostWas = false; int rollK = 0, nRollHeld = 0, rollHostK = -1000000; double rollLeft = 0; void rollTick(int k, int at, int L); void rollBlock(int num);
+public: juce::String rollSelfTest(); private: struct RollHeld { int n, end; } rollHeld[64];
     bool demoWas = false; int demoStep = 0, demoCur = -1, nDemoHeld = 0; double demoLeft = 0; struct DemoHeld { int n, end; } demoHeld[64];
     bool histBusy = false;
     std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);

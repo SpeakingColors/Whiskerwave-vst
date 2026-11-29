@@ -1,42 +1,111 @@
 // ================================================================= ARP piano roll (same as rollPanel() in the mockup, ui_roll.js)
-// 24 ticks per beat, 4/4, 1 to 8 bars. The processor plays the notes sample-timed at the Tempo of the ARP page.
-struct Ed::RollPanel : public juce::Component, private juce::Timer
+// 24 ticks per beat, 4/4, 1 to 8 bars. Edit like a DAW piano roll: select, box select, move, resize both edges, copy, paste, duplicate, undo, zoom,
+// quantize, legato, transpose, key and scale (lit rows, fold, snap to scale). Own tempo, or Sync: the DAW tempo and the DAW transport.
+// The whole roll is kept in the processor (rollState) so it is saved with the session and survives closing the window.
+struct Ed::RollPanel : public juce::Component, public juce::TooltipClient, private juce::Timer
 {
-    using Note = WhiskerwaveProcessor::RollNote;
-    Ed& ed; WhiskerwaveProcessor& proc; std::vector<Note> notes; int bars = 2, snap = 6, top = 84, sel = -1, key = 0, mode = 0, style = 0, seed = 1; static constexpr int rows = 26;
-    juce::String name, status; juce::var lib; juce::TextEditor seedE; std::unique_ptr<juce::FileChooser> fc; bool wasOn = false;
-    struct Hit { juce::Rectangle<float> r; std::function<void()> fn; }; std::vector<Hit> hits;
-    struct Drag { int k = 0, i = -1; float x0 = 0, y0 = 0; int t0 = 0, d0 = 0, n0 = 0; } dr; // k: 0 none, 1 move, 2 size, 3 velocity
-    static constexpr int KW = 40, RH = 14, VH = 38;
+    struct EN { int t = 0, d = 6, n = 60, v = 100; bool s = false; };
+    struct Snap { int bars = 2; std::vector<EN> n; };
+    struct Clip { int span = 0; std::vector<EN> n; };
+    Ed& ed; WhiskerwaveProcessor& proc; std::vector<EN> notes; int bars = 2, snap = 6, top = 84, rowPx = 11, rows = 20, style = 0, seed = 1, tool = 0, lastLen = 6, cursor = 0, hover = -1, root = 0, stype = 1, seenGen = -1;
+    bool scaleOn = false, fold = false; double vx = 0, vspan = 0; std::vector<Snap> undoS, redoS; Clip clip; std::vector<int> vis;
+    juce::String name, status; juce::var lib; juce::TextEditor seedE, bpmE; std::unique_ptr<juce::FileChooser> fc; bool wasOn = false;
+    struct Hit { juce::Rectangle<float> r; std::function<void()> fn; juce::String label; }; std::vector<Hit> hits;
+    struct Base { int i, t, d, n; };
+    struct Drag { int k = 0, i = -1; float x0 = 0, y0 = 0; int t0 = 0, d0 = 0, n0 = 0; double vx0 = 0; bool moved = false, add = false; std::vector<Base> base; std::vector<int> vbase; juce::Rectangle<float> box; } dr; // k: 1 move 2 size 3 velocity 4 left edge 5 box 6 ruler 7 erase
+    static constexpr int KW = 44, RH = 16, VH = 40;
     static inline const int snapV[6] = { 24, 12, 6, 3, 4, 8 }; static inline const char* snapN[6] = { "1/4", "1/8", "1/16", "1/32", "1/16 triplet", "1/8 triplet" };
+    static inline const char* NN[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+    struct Scale { const char* name; int n; int s[12]; };
+    static inline const Scale SC[18] = { { "Major", 7, { 0, 2, 4, 5, 7, 9, 11 } }, { "Minor", 7, { 0, 2, 3, 5, 7, 8, 10 } }, { "Dorian", 7, { 0, 2, 3, 5, 7, 9, 10 } }, { "Phrygian", 7, { 0, 1, 3, 5, 7, 8, 10 } },
+        { "Lydian", 7, { 0, 2, 4, 6, 7, 9, 11 } }, { "Mixolydian", 7, { 0, 2, 4, 5, 7, 9, 10 } }, { "Locrian", 7, { 0, 1, 3, 5, 6, 8, 10 } }, { "Harmonic Minor", 7, { 0, 2, 3, 5, 7, 8, 11 } },
+        { "Melodic Minor", 7, { 0, 2, 3, 5, 7, 9, 11 } }, { "Phrygian Dominant", 7, { 0, 1, 4, 5, 7, 8, 10 } }, { "Hungarian Minor", 7, { 0, 2, 3, 6, 7, 8, 11 } }, { "Major Pentatonic", 5, { 0, 2, 4, 7, 9 } },
+        { "Minor Pentatonic", 5, { 0, 3, 5, 7, 10 } }, { "Blues", 6, { 0, 3, 5, 6, 7, 10 } }, { "Whole Tone", 6, { 0, 2, 4, 6, 8, 10 } }, { "Hirajoshi", 5, { 0, 2, 3, 7, 8 } }, { "In Sen", 5, { 0, 1, 5, 7, 10 } },
+        { "Chromatic", 12, { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 } } };
 
     explicit RollPanel(Ed& e) : ed(e), proc(e.proc)
     {
-        setBounds(11, 530, 1512, 264); lib = juce::JSON::parse(juce::String::fromUTF8(WhiskerBinary::rolllib_json, (size_t) WhiskerBinary::rolllib_jsonSize));
-        seedE.setFont(font(12)); seedE.setColour(juce::TextEditor::backgroundColourId, cDisp); seedE.setColour(juce::TextEditor::textColourId, cText); seedE.setColour(juce::TextEditor::outlineColourId, cLine); seedE.setColour(juce::TextEditor::focusedOutlineColourId, cAcc);
-        seedE.setInputRestrictions(8, "0123456789"); seedE.setText("1", false); seedE.setIndents(6, 0); seedE.onReturnKey = [this] { generate(juce::jlimit(1, 16777215, seedE.getText().getIntValue())); }; addAndMakeVisible(seedE); seedE.setBounds(1030, 8, 74, 24);
-        notes.clear(); startTimerHz(30);
+        setBounds(11, 439, 1512, 355); lib = juce::JSON::parse(juce::String::fromUTF8(WhiskerBinary::rolllib_json, (size_t) WhiskerBinary::rolllib_jsonSize)); setWantsKeyboardFocus(true);
+        for (auto* t : { &seedE, &bpmE }) { t->setFont(font(12)); t->setColour(juce::TextEditor::backgroundColourId, cDisp); t->setColour(juce::TextEditor::textColourId, cText); t->setColour(juce::TextEditor::outlineColourId, cLine); t->setColour(juce::TextEditor::focusedOutlineColourId, cAcc); t->setIndents(6, 0); addAndMakeVisible(*t); }
+        seedE.setInputRestrictions(8, "0123456789"); seedE.setText("1", false); seedE.onReturnKey = [this] { generate(juce::jlimit(1, 16777215, seedE.getText().getIntValue())); };
+        bpmE.setInputRestrictions(5, "0123456789."); bpmE.setJustification(juce::Justification::centred); bpmE.setTooltip("Tempo of the roll in BPM. Type a number, or scroll on it. Off when Sync is on.");
+        bpmE.onReturnKey = [this] { setBpm(bpmE.getText().getDoubleValue()); grabKeyboardFocus(); }; bpmE.onFocusLost = [this] { setBpm(bpmE.getText().getDoubleValue()); };
+        seedE.setBounds(0, 36, 72, 24); bpmE.setBounds(0, 8, 44, 24); load(); showBpm(); startTimerHz(30);
     }
+    // ---- state, kept in the processor
+    juce::var toVar() const
+    {
+        auto* o = new juce::DynamicObject(); juce::var v(o); juce::Array<juce::var> a; for (auto& n : notes) { a.add(n.t); a.add(n.d); a.add(n.n); a.add(n.v); }
+        o->setProperty("notes", a); o->setProperty("bars", bars); o->setProperty("bpm", (double) proc.rollBpm.load()); o->setProperty("sync", proc.rollSync.load()); o->setProperty("loop", proc.rollLoop.load()); o->setProperty("snap", snap);
+        o->setProperty("root", root); o->setProperty("scale", stype); o->setProperty("scaleOn", scaleOn); o->setProperty("fold", fold); o->setProperty("name", name); o->setProperty("style", style); o->setProperty("seed", seed); o->setProperty("lastLen", lastLen); return v;
+    }
+    void load()
+    {
+        seenGen = proc.rollStateGen.load(); const auto v = proc.rollState; if (! v.isObject()) { fitAll(); return; }
+        notes.clear(); if (auto* a = v["notes"].getArray()) for (int i = 0; i + 3 < a->size(); i += 4) notes.push_back({ (int) a->getReference(i), (int) a->getReference(i + 1), (int) a->getReference(i + 2), (int) a->getReference(i + 3), false });
+        auto gi = [&](const char* k, int d) { return v.hasProperty(k) ? (int) v[k] : d; }; bars = juce::jlimit(1, 8, gi("bars", 2)); snap = gi("snap", 6); root = juce::jlimit(0, 11, gi("root", 0)); stype = juce::jlimit(0, 17, gi("scale", 1));
+        scaleOn = (bool) v["scaleOn"]; fold = (bool) v["fold"]; name = v["name"].toString(); style = juce::jlimit(0, 5, gi("style", 0)); seed = gi("seed", 1); lastLen = juce::jmax(1, gi("lastLen", 6)); seedE.setText(juce::String(seed), false); fitAll();
+    }
+    void showBpm() { if (! bpmE.hasKeyboardFocus(true)) bpmE.setText(juce::String((int) std::lround(bpmNow())), false); }
+    void push() { clean(); proc.setRollState(toVar(), true); showBpm(); repaint(); }
     void say(const juce::String& s) { status = s; repaint(); juce::Component::SafePointer<RollPanel> self(this); juce::Timer::callAfterDelay(3500, [self, s] { if (self != nullptr && self->status == s) { self->status = {}; self->repaint(); } }); }
     int len() const { return bars * 96; }
-    void push() { proc.setRoll(notes, bars); }
-    void fit() { if (notes.empty()) { top = 84; return; } int lo = 127, hi = 0; for (auto& n : notes) { lo = juce::jmin(lo, n.n); hi = juce::jmax(hi, n.n); } top = juce::jlimit(rows, 127, (lo + hi) / 2 + rows / 2); }
-    void setAll(std::vector<Note> n, int b, const juce::String& nm) { stop(); notes = std::move(n); bars = juce::jlimit(1, 8, b); name = nm; sel = -1; fit(); push(); repaint(); }
-    void stop() { proc.rollOn.store(false); }
-    void play() { if (proc.rollOn.load()) { stop(); return; } if (notes.empty()) { say("The roll is empty. Draw notes, pick a pattern, or press Generate"); return; } push(); proc.rollOn.store(true); }
-    void setBpm(double b) { const int j = pidx("bpm"); if (j < 0) return; if (auto* p = dynamic_cast<juce::RangedAudioParameter*>(proc.apvts.getParameter(kParams[j].id))) p->setValueNotifyingHost(p->convertTo0to1((float) juce::jlimit(40.0, 300.0, b))); }
-    void timerCallback() override { if (! isVisible()) return; const bool on = proc.rollOn.load(); if (on || wasOn) repaint(); wasOn = on; }
-    // ---- library, generator
+    double bpmNow() const { return proc.rollSync.load() ? (double) proc.paramValue(pidx("bpm")) : (double) proc.rollBpm.load(); }
+    void setBpm(double b) { if (b > 0) proc.rollBpm.store((float) juce::jlimit(40.0, 300.0, std::round(b))); push(); }
+    void timerCallback() override
+    {
+        if (proc.rollStateGen.load() != seenGen) { load(); repaint(); }
+        if (! isVisible()) return; showBpm(); bpmE.setEnabled(! proc.rollSync.load()); bpmE.setAlpha(proc.rollSync.load() ? .5f : 1.f);
+        const bool on = proc.rollOn.load() || proc.rollHost.load(); if (on || wasOn) repaint(); wasOn = on;
+    }
+    // ---- scale
+    bool inScale(int n) const { const int pc = ((n - root) % 12 + 12) % 12; const auto& s = SC[stype]; for (int i = 0; i < s.n; ++i) if (s.s[i] == pc) return true; return false; }
+    int snapPitch(int n, bool force = false) const { if (! scaleOn && ! force) return n; for (int d = 0; d < 12; ++d) { if (n + d <= 127 && inScale(n + d)) return n + d; if (n - d >= 0 && inScale(n - d)) return n - d; } return n; }
+    int stepPitch(int n, int dir) const { if (! scaleOn) return juce::jlimit(0, 127, n + dir); int m = n; do m += dir; while (m >= 0 && m <= 127 && ! inScale(m)); return (m < 0 || m > 127) ? n : m; }
+    int genMode() const { const juce::String t = SC[stype].name; if (t == "Chromatic") return 2; return ((t.contains("Major") || t.contains("Lydian") || t.contains("Mixolydian") || t.contains("Whole")) && ! t.contains("Minor")) ? 1 : 0; }
+    std::vector<int> rowsAll() const { std::vector<int> a; for (int n = 127; n >= 0; --n) if (! (fold && scaleOn) || inScale(n)) a.push_back(n); return a; }
+    static juce::String nName(int n) { return juce::String(NN[((n % 12) + 12) % 12]) + juce::String(n / 12 - 1); }
+    // ---- undo and edits (on the selected notes, or on all notes when none is selected)
+    void pushUndo() { undoS.push_back({ bars, notes }); if (undoS.size() > 200) undoS.erase(undoS.begin()); redoS.clear(); }
+    void undo() { if (undoS.empty()) { say("Nothing to undo in the roll"); return; } redoS.push_back({ bars, notes }); bars = undoS.back().bars; notes = undoS.back().n; undoS.pop_back(); push(); }
+    void redo() { if (redoS.empty()) { say("Nothing to redo in the roll"); return; } undoS.push_back({ bars, notes }); bars = redoS.back().bars; notes = redoS.back().n; redoS.pop_back(); push(); }
+    void clean() { const int L = len(); notes.erase(std::remove_if(notes.begin(), notes.end(), [L](const EN& n) { return n.t >= L || n.t < 0 || n.n < 0 || n.n > 127; }), notes.end()); for (auto& n : notes) n.d = juce::jlimit(1, L - n.t, n.d); if (vspan <= 0 || vspan > L) vspan = L; vx = juce::jlimit(0.0, L - vspan, vx); }
+    int nSel() const { int c = 0; for (auto& n : notes) c += n.s ? 1 : 0; return c; }
+    template <typename F> void forT(F f) { const bool any = nSel() > 0; for (auto& n : notes) if (! any || n.s) f(n); }
+    template <typename F> void edit(F f) { pushUndo(); f(); push(); }
+    std::pair<int, int> bounds(bool selOnly) const { int lo = 1 << 30, hi = 0; const bool any = nSel() > 0; for (auto& n : notes) if (! selOnly || ! any || n.s) { lo = juce::jmin(lo, n.t); hi = juce::jmax(hi, n.t + n.d); } return { lo, hi }; }
+    bool copy() { if (! nSel()) { say("Select notes first (click, Shift click, or drag a box)"); return false; } const auto b = bounds(true); clip = {}; clip.span = juce::jmax(snap, (b.second - b.first + snap - 1) / snap * snap); for (auto& n : notes) if (n.s) clip.n.push_back({ n.t - b.first, n.d, n.n, n.v, true }); cursor = juce::jmin(len(), b.first + clip.span); return true; }
+    void paste() { if (clip.n.empty()) { say("Copy some notes first"); return; } const int at = cursor; pushUndo(); while (at + clip.span > len() && bars < 8) bars *= 2; const int L = len(); if (at >= L) { say("No room after the end of the roll (8 bars at most): set the paste point in the ruler"); return; }
+        vspan = L; vx = 0; [&] { for (auto& n : notes) n.s = false; for (auto c : clip.n) if (at + c.t < L) { c.t += at; c.s = true; notes.push_back(c); } cursor = juce::jmin(L, at + clip.span); }(); push(); }
+    void del() { if (! nSel()) return; edit([&] { notes.erase(std::remove_if(notes.begin(), notes.end(), [](const EN& n) { return n.s; }), notes.end()); }); }
+    void selAll(bool on) { for (auto& n : notes) n.s = on; repaint(); }
+    void transpose(int d, bool oct) { edit([&] { forT([&](EN& n) { n.n = oct ? juce::jlimit(0, 127, n.n + 12 * d) : stepPitch(n.n, d); }); }); }
+    void nudge(int d) { edit([&] { forT([&](EN& n) { n.t = juce::jlimit(0, len() - n.d, n.t + d); }); }); }
+    void lenBy(int d) { edit([&] { forT([&](EN& n) { n.d = juce::jlimit(1, len() - n.t, n.d + d); }); }); }
+    void velBy(int d) { edit([&] { forT([&](EN& n) { n.v = juce::jlimit(1, 127, n.v + d); }); }); }
+    void quantize() { edit([&] { forT([&](EN& n) { n.t = juce::jlimit(0, len() - 1, (int) std::lround((double) n.t / snap) * snap); }); }); }
+    void legato() { edit([&] { std::vector<EN*> a; forT([&](EN& n) { a.push_back(&n); }); std::sort(a.begin(), a.end(), [](EN* x, EN* y) { return x->t < y->t; }); for (auto* n : a) for (auto* m : a) if (m->t > n->t) { n->d = m->t - n->t; break; } }); }
+    void reverse() { edit([&] { const auto b = bounds(true); forT([&](EN& n) { n.t = b.first + b.second - (n.t + n.d); }); }); }
+    void stretch(double f) { edit([&] { const auto b = bounds(true); forT([&](EN& n) { n.t = b.first + (int) std::lround((n.t - b.first) * f); n.d = juce::jmax(1, (int) std::lround(n.d * f)); }); }); }
+    void humanize() { auto& r = juce::Random::getSystemRandom(); edit([&] { forT([&](EN& n) { n.t = juce::jlimit(0, len() - 1, n.t + r.nextInt(5) - 2); n.v = juce::jlimit(1, 127, n.v + r.nextInt(21) - 10); }); }); }
+    void fitScale() { edit([&] { forT([&](EN& n) { n.n = snapPitch(n.n, true); }); }); }
+    void addChord() { edit([&] { std::vector<EN> add; forT([&](EN& n) { int m = n.n; for (int k = 0; k < 2; ++k) { m = stepPitch(stepPitch(m, 1), 1); if (! scaleOn) m = n.n + (k ? 7 : 3); EN c = n; c.n = juce::jlimit(0, 127, m); add.push_back(c); } }); for (auto& c : add) notes.push_back(c); }); }
+    // ---- loading, playing
+    void fitV() { const auto all = rowsAll(); if (notes.empty()) { top = 84; return; } int lo = 127, hi = 0; for (auto& n : notes) { lo = juce::jmin(lo, n.n); hi = juce::jmax(hi, n.n); } const double c = (lo + hi) / 2.0; int i = 0; while (i < (int) all.size() - 1 && all[(size_t) i] > c) ++i; top = all[(size_t) juce::jlimit(0, juce::jmax(0, (int) all.size() - rows), i - rows / 2)]; }
+    void fitAll() { vx = 0; vspan = len(); fitV(); }
+    void setAll(std::vector<EN> n, int b, const juce::String& nm) { pushUndo(); stop(); notes = std::move(n); bars = juce::jlimit(1, 8, b); name = nm; cursor = 0; clean(); fitAll(); push(); }
+    void stop() { proc.rollOn.store(false); repaint(); }
+    void play() { if (proc.rollOn.load()) { stop(); return; } if (notes.empty()) { say("The roll is empty. Draw notes, pick a pattern, or press Generate"); return; } push(); proc.rollOn.store(true); repaint(); }
     void loadPattern(int g, int i)
     {
-        const auto it = lib["groups"][g]["items"][i]; const auto f = it[3]; std::vector<Note> v; if (auto* a = f.getArray()) for (int k = 0; k + 3 < a->size(); k += 4) v.push_back({ (int) a->getReference(k), (int) a->getReference(k + 1), (int) a->getReference(k + 2), (int) a->getReference(k + 3) });
+        const auto it = lib["groups"][g]["items"][i]; const auto f = it[3]; std::vector<EN> v; if (auto* a = f.getArray()) for (int k = 0; k + 3 < a->size(); k += 4) v.push_back({ (int) a->getReference(k), (int) a->getReference(k + 1), (int) a->getReference(k + 2), (int) a->getReference(k + 3), false });
         setAll(v, (int) it[2], it[0].toString()); setBpm((int) it[1]); say("Loaded " + it[0].toString() + " at " + juce::String((int) it[1]) + " BPM");
     }
     void generate(int s)
     {
-        if (s <= 0) s = 1 + juce::Random::getSystemRandom().nextInt(16777214); seed = s; seedE.setText(juce::String(s), false); const auto g = jpurrr::melodyGenerate(s, key, mode, style);
+        if (s <= 0) s = 1 + juce::Random::getSystemRandom().nextInt(16777214); seed = s; seedE.setText(juce::String(s), false); const auto g = jpurrr::melodyGenerate(s, root, genMode(), style);
         if (! g.ok) { say("No melody this time, try again"); return; }
-        std::vector<Note> v; for (int i = 0; i < g.n; ++i) v.push_back({ (int) std::lround(g.ev[i].beat * 24), juce::jmax(1, (int) std::lround(g.ev[i].len * 24)), (int) g.ev[i].note, (int) g.ev[i].vel });
+        std::vector<EN> v; for (int i = 0; i < g.n; ++i) v.push_back({ (int) std::lround(g.ev[i].beat * 24), juce::jmax(1, (int) std::lround(g.ev[i].len * 24)), (int) g.ev[i].note, (int) g.ev[i].vel, false });
         setAll(v, (int) std::ceil(g.beats / 4.0), g.name); setBpm(g.bpm); say(g.name);
     }
     // ---- MIDI files
@@ -45,7 +114,7 @@ struct Ed::RollPanel : public juce::Component, private juce::Timer
         const juce::String nm = name.isEmpty() ? juce::String("whiskerwave-roll") : name; fc = std::make_unique<juce::FileChooser>("Export MIDI", juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile(juce::File::createLegalFileName(nm) + ".mid"), "*.mid");
         juce::Component::SafePointer<RollPanel> self(this); fc->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting, [self](const juce::FileChooser& f)
         {
-            if (self == nullptr || f.getResult() == juce::File()) return; auto& P = *self; juce::MidiMessageSequence sq; const int bpm = juce::jmax(20, (int) std::lround(P.proc.paramValue(pidx("bpm"))));
+            if (self == nullptr || f.getResult() == juce::File()) return; auto& P = *self; juce::MidiMessageSequence sq; const int bpm = juce::jmax(20, (int) std::lround(P.bpmNow()));
             sq.addEvent(juce::MidiMessage::tempoMetaEvent(60000000 / bpm), 0); sq.addEvent(juce::MidiMessage::timeSignatureMetaEvent(4, 4), 0);
             for (auto& n : P.notes) { const double a = n.t * 20.0, e = juce::jmin((double) P.len() * 20.0, a + juce::jmax(1, n.d) * 20.0); sq.addEvent(juce::MidiMessage::noteOn(1, juce::jlimit(0, 127, n.n), (juce::uint8) juce::jlimit(1, 127, n.v)), a); sq.addEvent(juce::MidiMessage::noteOff(1, juce::jlimit(0, 127, n.n)), juce::jmax(a + 1, e)); }
             sq.updateMatchedPairs(); juce::MidiFile mf; mf.setTicksPerQuarterNote(480); mf.addTrack(sq); auto file = f.getResult().withFileExtension("mid"); file.deleteFile(); juce::FileOutputStream os(file);
@@ -58,7 +127,7 @@ struct Ed::RollPanel : public juce::Component, private juce::Timer
         fc->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [self](const juce::FileChooser& f)
         {
             if (self == nullptr || f.getResult() == juce::File()) return; auto& P = *self; juce::FileInputStream is(f.getResult()); juce::MidiFile mf; if (! is.openedOk() || ! mf.readFrom(is) || mf.getTimeFormat() <= 0) { P.say("That is not a standard MIDI file"); return; }
-            const double ppq = mf.getTimeFormat(); std::vector<Note> v; double bpm = 0; int end = 0;
+            const double ppq = mf.getTimeFormat(); std::vector<EN> v; double bpm = 0; int end = 0;
             for (int t = 0; t < mf.getNumTracks(); ++t)
             {
                 auto sq = *mf.getTrack(t); sq.updateMatchedPairs();
@@ -66,82 +135,215 @@ struct Ed::RollPanel : public juce::Component, private juce::Timer
                 {
                     auto* e = sq.getEventPointer(i); const auto& m = e->message;
                     if (m.isTempoMetaEvent() && bpm <= 0) bpm = 60.0 / m.getTempoSecondsPerQuarterNote();
-                    if (m.isNoteOn() && m.getChannel() != 10 && e->noteOffObject != nullptr) { const int a = (int) std::lround(m.getTimeStamp() * 24.0 / ppq), d = juce::jmax(1, (int) std::lround((e->noteOffObject->message.getTimeStamp() - m.getTimeStamp()) * 24.0 / ppq)); v.push_back({ a, d, m.getNoteNumber(), juce::jmax(1, (int) m.getVelocity()) }); end = juce::jmax(end, a + d); }
+                    if (m.isNoteOn() && m.getChannel() != 10 && e->noteOffObject != nullptr) { const int a = (int) std::lround(m.getTimeStamp() * 24.0 / ppq), d = juce::jmax(1, (int) std::lround((e->noteOffObject->message.getTimeStamp() - m.getTimeStamp()) * 24.0 / ppq)); v.push_back({ a, d, m.getNoteNumber(), juce::jmax(1, (int) m.getVelocity()), false }); end = juce::jmax(end, a + d); }
                 }
             }
             if (v.empty()) { P.say("No notes found in that file (drums on channel 10 are skipped)"); return; }
-            const int nb = juce::jmax(1, (end + 95) / 96), cut = juce::jmin(8, nb); v.erase(std::remove_if(v.begin(), v.end(), [cut](const Note& n) { return n.t >= cut * 96; }), v.end());
+            const int nb = juce::jmax(1, (end + 95) / 96), cut = juce::jmin(8, nb); v.erase(std::remove_if(v.begin(), v.end(), [cut](const EN& n) { return n.t >= cut * 96; }), v.end());
             P.setAll(v, cut, f.getResult().getFileNameWithoutExtension()); if (bpm > 0) P.setBpm(std::round(bpm)); P.say("Loaded " + juce::String((int) v.size()) + " notes" + (nb > 8 ? " (first 8 bars)" : ""));
         });
     }
-    // ---- geometry
-    juce::Rectangle<float> cvR() const { return rc(9, 40, getWidth() - 18.f, getHeight() - 48.f); }
+    // ---- geometry: KW keys, RH ruler, VH velocity lane; time view vx .. vx + vspan ticks
+    juce::Rectangle<float> cvR() const { return rc(9, 66, getWidth() - 18.f, getHeight() - 74.f); }
     juce::Rectangle<float> gridR() const { const auto c = cvR(); return rc(c.getX() + KW, c.getY() + RH, c.getWidth() - KW - 6, c.getHeight() - RH - VH - 4); }
-    juce::Rectangle<float> velR() const { const auto c = cvR(); return rc(c.getX() + KW, c.getBottom() - VH + 4, c.getWidth() - KW - 6, VH - 4); }
-    float tx(int t) const { const auto g = gridR(); return g.getX() + (float) t / (float) len() * g.getWidth(); }
-    float xt(float x) const { const auto g = gridR(); return (x - g.getX()) / g.getWidth() * (float) len(); }
-    float ny(int n) const { const auto g = gridR(); return g.getY() + (top - n) * g.getHeight() / rows; }
-    float rowH() const { return gridR().getHeight() / rows; }
-    int hitNote(juce::Point<float> p) const { for (int i = (int) notes.size() - 1; i >= 0; --i) { const auto& n = notes[(size_t) i]; const float x = tx(n.t), w = juce::jmax(3.f, tx(n.t + n.d) - x), y = ny(n.n); if (p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + rowH()) return i; } return -1; }
+    juce::Rectangle<float> velR() const { const auto c = cvR(); return rc(c.getX() + KW, c.getBottom() - VH, c.getWidth() - KW - 6, VH - 4); }
+    void layoutRows() { const auto all = rowsAll(); rows = juce::jmax(6, (int) (gridR().getHeight() / rowPx)); int i0 = 0; while (i0 < (int) all.size() - 1 && all[(size_t) i0] > top) ++i0; i0 = juce::jlimit(0, juce::jmax(0, (int) all.size() - rows), i0); vis.assign(all.begin() + i0, all.begin() + juce::jmin((int) all.size(), i0 + rows)); top = vis.empty() ? 84 : vis[0]; }
+    float rowH() const { return gridR().getHeight() / (float) juce::jmax(1, (int) vis.size()); }
+    float tx(double t) const { const auto g = gridR(); return g.getX() + (float) ((t - vx) / vspan) * g.getWidth(); }
+    double xt(float x) const { const auto g = gridR(); return vx + (x - g.getX()) / g.getWidth() * vspan; }
+    float ny(int n) const { for (size_t i = 0; i < vis.size(); ++i) if (vis[i] == n) return gridR().getY() + (float) i * rowH(); return -1; }
+    int rowAt(float y) const { if (vis.empty()) return 60; return vis[(size_t) juce::jlimit(0, (int) vis.size() - 1, (int) std::floor((y - gridR().getY()) / rowH()))]; }
+    int hitNote(juce::Point<float> p) const { for (int i = (int) notes.size() - 1; i >= 0; --i) { const auto& n = notes[(size_t) i]; const float y = ny(n.n); if (y < 0) continue; const float x = tx(n.t), w = juce::jmax(3.f, tx(n.t + n.d) - x); if (p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + rowH()) return i; } return -1; }
+    int edgeOf(const EN& n, float x) const { const float a = tx(n.t), b = tx(n.t + n.d); return (b - a > 14 && x < a + 5) ? 4 : x > b - 6 ? 2 : 1; }
+    void zoom(double f, double at = -1) { const double L = len(), c = at >= 0 ? at : vx + vspan / 2, ns = juce::jlimit(24.0, L, vspan * f); vx = juce::jlimit(0.0, L - ns, c - (c - vx) * ns / vspan); vspan = ns; repaint(); }
     // ---- painting
-    float btn(juce::Graphics& g, const juce::String& t, float x, float y, bool on, std::function<void()> fn, bool arrow = false)
+    float btn(juce::Graphics& g, const juce::String& t, float x, float y, bool on, std::function<void()> fn, bool arrow = false, bool enabled = true)
     {
-        const float w = PresetBrowserTw(t) + (arrow ? 30 : 22); const auto r = rc(x, y, w, 24); paintBox(g, r, on ? cSelBg : cBtn, on ? cLilac : cLine); paintText(g, t, arrow ? r.withTrimmedRight(14) : r, on ? cMist : cText, font(11.5f));
-        if (arrow) paintText(g, juce::String(juce::CharPointer_UTF8("\xe2\x96\xbe")), rc(r.getRight() - 16, y, 14, 24), cDim, font(10)); hits.push_back({ r, fn }); return x + w + 6;
+        const float w = tw(t) + (arrow ? 30 : 22); const auto r = rc(x, y, w, 24); paintBox(g, r, on ? cSelBg : cBtn, on ? cLilac : cLine); paintText(g, t, arrow ? r.withTrimmedRight(14) : r, (on ? cMist : cText).withAlpha(enabled ? 1.f : .4f), font(11.5f));
+        if (arrow) paintText(g, juce::String(juce::CharPointer_UTF8("\xe2\x96\xbe")), rc(r.getRight() - 16, y, 14, 24), cDim, font(10)); if (enabled) hits.push_back({ r, fn, t }); return x + w + 6;
     }
-    static float PresetBrowserTw(const juce::String& s) { juce::GlyphArrangement ga; ga.addLineOfText(font(11.5f), s, 0, 0); return ga.getBoundingBox(0, -1, true).getWidth(); }
-    void menu(juce::PopupMenu m, std::function<void(int)> done) { juce::Component::SafePointer<RollPanel> self(this); m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this), [self, done](int r) { if (self != nullptr && r > 0) done(r); }); }
+    float cap(juce::Graphics& g, const juce::String& t, float x, float y) { const float w = tw(t, 10) + t.length() * 1.2f + 6; paintText(g, t, rc(x, y, w, 24), cDim, font(10, 600, false, 1.f), juce::Justification::centredLeft); return x + w + 4; }
+    float seg(juce::Graphics& g, const juce::StringArray& s, int on, float x, float y, std::function<void(int)> fn)
+    {
+        for (int i = 0; i < s.size(); ++i) { const float w = tw(s[i]) + 14; const auto r = rc(x, y, w, 24); paintBox(g, r, i == on ? cSelBg : cBtn, i == on ? cLilac : cLine, 0); paintText(g, s[i], r, i == on ? cMist : cDim, font(11)); hits.push_back({ r, [fn, i] { fn(i); }, s[i] }); x += w; }
+        return x + 6;
+    }
+    static float tw(const juce::String& s, float sz = 11.5f) { juce::GlyphArrangement ga; ga.addLineOfText(font(sz), s, 0, 0); return ga.getBoundingBox(0, -1, true).getWidth(); }
+    void menu(juce::PopupMenu m, std::function<void(int)> done) { juce::Component::SafePointer<RollPanel> self(this); m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this), [self, done](int r) { if (self != nullptr && r > 0) { done(r); self->grabKeyboardFocus(); } }); }
+    void editMenu()
+    {
+        juce::PopupMenu m; int id = 1; std::vector<std::function<void()>> fns; auto add = [&](const juce::String& t, const juce::String& k, std::function<void()> f) { m.addItem(id++, k.isEmpty() ? t : t + "\t" + k); fns.push_back(f); };
+        add("Undo", "Ctrl+Z", [this] { undo(); }); add("Redo", "Ctrl+Shift+Z", [this] { redo(); }); m.addSeparator();
+        add("Cut", "Ctrl+X", [this] { if (copy()) del(); }); add("Copy", "Ctrl+C", [this] { copy(); }); add("Paste", "Ctrl+V", [this] { paste(); }); add("Duplicate", "Ctrl+D", [this] { if (copy()) paste(); }); add("Delete", "Del", [this] { del(); }); add("Select all", "Ctrl+A", [this] { selAll(true); }); m.addSeparator();
+        add("Quantize", "Q", [this] { quantize(); }); add("Legato", "L", [this] { legato(); }); add("Reverse", "", [this] { reverse(); }); add("Stretch x2", "", [this] { stretch(2); }); add("Stretch x0.5", "", [this] { stretch(.5); }); add("Humanize", "H", [this] { humanize(); }); add("Fit to scale", "", [this] { fitScale(); }); add("Add chord (3 notes in the scale)", "", [this] { addChord(); }); m.addSeparator();
+        add("Transpose +1", "Up", [this] { transpose(1, false); }); add("Transpose -1", "Down", [this] { transpose(-1, false); }); add("Octave up", "Shift+Up", [this] { transpose(1, true); }); add("Octave down", "Shift+Down", [this] { transpose(-1, true); }); add("Velocity +10", "Ctrl+Up", [this] { velBy(10); }); add("Velocity -10", "Ctrl+Down", [this] { velBy(-10); });
+        menu(m, [fns](int r) { if (r >= 1 && r <= (int) fns.size()) fns[(size_t) r - 1](); });
+    }
     void paint(juce::Graphics& g) override
     {
-        hits.clear(); paintBox(g, getLocalBounds().toFloat(), cPanel, cLine, 7); const bool playing = proc.rollOn.load();
+        hits.clear(); layoutRows(); paintBox(g, getLocalBounds().toFloat(), cPanel, cLine, 7); const bool playing = proc.rollOn.load() || proc.rollHost.load(); const bool sync = proc.rollSync.load();
+        // row 1: transport, tempo, length, grid, tools, edit; files on the right
         paintText(g, "PIANO ROLL", rc(10, 8, 90, 24), cText, font(13, 700, false, 1.f), juce::Justification::centredLeft); float x = 106;
-        x = btn(g, playing ? "Pause" : "Play", x, 8, true, [this] { play(); }); x = btn(g, "Stop", x, 8, false, [this] { stop(); }); x = btn(g, "Loop", x, 8, proc.rollLoop.load(), [this] { proc.rollLoop.store(! proc.rollLoop.load()); repaint(); });
-        paintText(g, "BARS", rc(x, 8, 34, 24), cDim, font(10, 600, false, 1.f)); x += 36; for (int b : { 1, 2, 4, 8 }) x = btn(g, juce::String(b), x - 2, 8, bars == b, [this, b] { bars = b; notes.erase(std::remove_if(notes.begin(), notes.end(), [b](const Note& n) { return n.t >= b * 96; }), notes.end()); push(); repaint(); }) - 2;
-        paintText(g, "SNAP", rc(x + 4, 8, 34, 24), cDim, font(10, 600, false, 1.f)); x += 40; int si = 0; for (int i = 0; i < 6; ++i) if (snapV[i] == snap) si = i;
-        x = btn(g, snapN[si], x, 8, false, [this] { juce::PopupMenu m; for (int i = 0; i < 6; ++i) m.addItem(i + 1, snapN[i], true, snapV[i] == snap); menu(m, [this](int r) { snap = snapV[r - 1]; repaint(); }); }, true);
-        x = btn(g, "Pattern library...", x, 8, false, [this] { juce::PopupMenu m; const auto gs = lib["groups"]; for (int gi = 0; gi < gs.size(); ++gi) { juce::PopupMenu sub; const auto its = gs[gi]["items"]; for (int i = 0; i < its.size(); ++i) sub.addItem(gi * 1000 + i + 1, its[i][0].toString()); m.addSubMenu(gs[gi]["name"].toString(), sub); } menu(m, [this](int r) { loadPattern((r - 1) / 1000, (r - 1) % 1000); }); }, true);
-        // right group, drawn from the left at a fixed place so the seed field lines up
-        paintText(g, "GENERATE", rc(748, 8, 62, 24), cDim, font(10, 600, false, 1.f), juce::Justification::centredRight); static const char* kn[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
-        float gx = 816; gx = btn(g, kn[key], gx, 8, false, [this] { juce::PopupMenu m; for (int i = 0; i < 12; ++i) m.addItem(i + 1, kn[i], true, i == key); menu(m, [this](int r) { key = r - 1; repaint(); }); }, true);
-        gx = btn(g, juce::StringArray { "Minor", "Major", "Either" }[mode], gx, 8, false, [this] { juce::PopupMenu m; const char* nn[] = { "Minor", "Major", "Either" }; for (int i = 0; i < 3; ++i) m.addItem(i + 1, nn[i], true, i == mode); menu(m, [this](int r) { mode = r - 1; repaint(); }); }, true);
-        gx = btn(g, jpurrr::melodyStyleName(style), gx, 8, false, [this] { juce::PopupMenu m; for (int i = 0; i < 6; ++i) m.addItem(i + 1, jpurrr::melodyStyleName(i), true, i == style); menu(m, [this](int r) { style = r - 1; repaint(); }); }, true);
-        seedE.setTopLeftPosition((int) gx + 2, 8); gx += 80; gx = btn(g, "Generate", gx, 8, true, [this] { generate(0); });
-        float rx = 1512 - 10; auto rb = [&](const juce::String& t, std::function<void()> fn) { const float w = PresetBrowserTw(t) + 22; rx -= w; btn(g, t, rx, 8, false, fn); rx -= 6; };
+        x = btn(g, proc.rollHost.load() ? "DAW" : proc.rollOn.load() ? "Pause" : "Play", x, 8, true, [this] { play(); }); x = btn(g, "Stop", x, 8, false, [this] { stop(); }); x = btn(g, "Loop", x, 8, proc.rollLoop.load(), [this] { proc.rollLoop.store(! proc.rollLoop.load()); push(); });
+        x = cap(g, "BPM", x, 8); bpmE.setTopLeftPosition((int) x, 8); x += 50; x = btn(g, "Sync", x, 8, sync, [this] { proc.rollSync.store(! proc.rollSync.load()); push(); });
+        x = cap(g, "BARS", x, 8); { int bi = 0; const int bv[] = { 1, 2, 4, 8 }; for (int i = 0; i < 4; ++i) if (bv[i] == bars) bi = i; x = seg(g, { "1", "2", "4", "8" }, bi, x, 8, [this](int i) { const int bv2[] = { 1, 2, 4, 8 }; if (bv2[i] == bars) return; pushUndo(); bars = bv2[i]; push(); fitAll(); }); }
+        x = cap(g, "SNAP", x, 8); int si = 0; for (int i = 0; i < 6; ++i) if (snapV[i] == snap) si = i;
+        x = btn(g, snapN[si], x, 8, false, [this] { juce::PopupMenu m; for (int i = 0; i < 6; ++i) m.addItem(i + 1, snapN[i], true, snapV[i] == snap); menu(m, [this](int r) { snap = snapV[r - 1]; push(); }); }, true);
+        x = seg(g, { "Draw", "Select" }, tool, x, 8, [this](int i) { tool = i; repaint(); grabKeyboardFocus(); });
+        x = btn(g, "Undo", x, 8, false, [this] { undo(); }, false, ! undoS.empty()); x = btn(g, "Redo", x, 8, false, [this] { redo(); }, false, ! redoS.empty());
+        x = btn(g, "Edit...", x, 8, false, [this] { editMenu(); }, true); x = btn(g, "Quantize", x, 8, false, [this] { quantize(); });
+        float rx = 1512 - 10; auto rb = [&](const juce::String& t, std::function<void()> fn) { const float w = tw(t) + 22; rx -= w; btn(g, t, rx, 8, false, fn); rx -= 6; };
         rb("Clear", [this] { setAll({}, bars, {}); }); rb("Export MIDI", [this] { exportMidi(); }); rb("Import MIDI", [this] { importMidi(); });
-        if (status.isNotEmpty()) paintText(g, status, rc(gx + 6, 8, rx - gx - 12, 24), cAcc, font(11), juce::Justification::centredRight);
+        // row 2: key and scale, zoom, patterns, status; generator on the right
+        x = cap(g, "KEY", 10, 36); x = btn(g, "Scale", x, 36, scaleOn, [this] { scaleOn = ! scaleOn; push(); });
+        x = btn(g, NN[root], x, 36, false, [this] { juce::PopupMenu m; for (int i = 0; i < 12; ++i) m.addItem(i + 1, NN[i], true, i == root); menu(m, [this](int r) { root = r - 1; push(); }); }, true);
+        x = btn(g, SC[stype].name, x, 36, false, [this] { juce::PopupMenu m; for (int i = 0; i < 18; ++i) m.addItem(i + 1, SC[i].name, true, i == stype); menu(m, [this](int r) { stype = r - 1; push(); }); }, true);
+        x = btn(g, "Fold", x, 36, fold, [this] { fold = ! fold; if (fold) scaleOn = true; fitV(); push(); });
+        x = cap(g, "ZOOM", x, 36); x = btn(g, "-", x, 36, false, [this] { zoom(1.5); }); x = btn(g, "+", x, 36, false, [this] { zoom(1 / 1.5); }); x = btn(g, "Fit", x, 36, false, [this] { fitAll(); repaint(); });
+        x = btn(g, "Pattern library...", x, 36, false, [this] { juce::PopupMenu m; const auto gs = lib["groups"]; for (int gi = 0; gi < gs.size(); ++gi) { juce::PopupMenu sub; const auto its = gs[gi]["items"]; for (int i = 0; i < its.size(); ++i) sub.addItem(gi * 1000 + i + 1, its[i][0].toString()); m.addSubMenu(gs[gi]["name"].toString(), sub); } menu(m, [this](int r) { loadPattern((r - 1) / 1000, (r - 1) % 1000); }); }, true);
+        float gx2 = 1512 - 10; { const float w = tw("Generate") + 22; gx2 -= w; btn(g, "Generate", gx2, 36, true, [this] { generate(0); }); gx2 -= 6 + 72; seedE.setTopLeftPosition((int) gx2, 36); gx2 -= 6;
+            const juce::String sn = jpurrr::melodyStyleName(style); const float w2 = tw(sn) + 30; gx2 -= w2; btn(g, sn, gx2, 36, false, [this] { juce::PopupMenu m; for (int i = 0; i < 6; ++i) m.addItem(i + 1, jpurrr::melodyStyleName(i), true, i == style); menu(m, [this](int r) { style = r - 1; push(); }); }, true);
+            gx2 -= 6; const float w3 = tw("GENERATE", 10) + 8 * 1.2f + 6; gx2 -= w3; paintText(g, "GENERATE", rc(gx2, 36, w3, 24), cDim, font(10, 600, false, 1.f), juce::Justification::centredLeft); }
+        { const int ns = nSel(); const juce::String st = status.isNotEmpty() ? status : (hover >= 0 ? nName(hover) + "   " : juce::String()) + (notes.empty() ? juce::String() : juce::String((int) notes.size()) + " notes" + (ns ? ", " + juce::String(ns) + " selected" : juce::String())) + (name.isNotEmpty() ? "   " + name : juce::String());
+          paintText(g, st, rc(x + 4, 36, gx2 - x - 12, 24), cAcc, font(11), juce::Justification::centredRight); }
         // canvas
-        const auto G = gridR(); const auto C = cvR(); paintBox(g, G, cDisp, cDisp, 0); const float rh = rowH();
-        for (int n = top; n > top - rows; --n) { const float y = ny(n); const int pc = ((n % 12) + 12) % 12; const bool blk = pc == 1 || pc == 3 || pc == 6 || pc == 8 || pc == 10;
-            g.setColour(juce::Colours::white.withAlpha(blk ? .035f : .075f)); g.fillRect(G.getX(), y, G.getWidth(), rh); if (pc == 0) { g.setColour(juce::Colours::white.withAlpha(.14f)); g.fillRect(G.getX(), y + rh - 1, G.getWidth(), 1.f); }
-            g.setColour(blk ? juce::Colour(0xff15161a) : juce::Colour(0xffd9dbe2)); g.fillRect(C.getX(), y, KW - 2.f, rh - .5f); if (pc == 0) paintText(g, "C" + juce::String(n / 12 - 1), rc(C.getX() + 2, y, KW - 6, rh), juce::Colour(0xff15161a), font(9), juce::Justification::centredLeft); }
-        for (int t = 0; t <= len(); t += juce::jmax(3, snap)) { const float xx = std::round(tx(t)) + .5f; g.setColour(juce::Colours::white.withAlpha(t % 96 == 0 ? .35f : t % 24 == 0 ? .16f : .05f)); g.fillRect(xx, G.getY(), 1.f, G.getHeight()); }
-        for (int b = 0; b < bars; ++b) paintText(g, juce::String(b + 1), rc(tx(b * 96) + 4, C.getY(), 30, (float) RH), cDim, font(9.5f), juce::Justification::centredLeft);
-        for (int i = 0; i < (int) notes.size(); ++i) { const auto& n = notes[(size_t) i]; if (n.n > top || n.n <= top - rows) continue; const float xx = tx(n.t), w = juce::jmax(3.f, tx(n.t + n.d) - xx - 1); g.setColour((i == sel ? cGold : cAcc).withAlpha(.35f + .65f * n.v / 127.f)); g.fillRect(xx, ny(n.n) + 1, w, rh - 2); }
-        const auto V = velR(); paintBox(g, V, cDisp, cLine, 0); paintText(g, "VEL", rc(C.getX() + 2, V.getY(), 36, V.getHeight()), cDim, font(9.5f), juce::Justification::centredLeft);
-        for (int i = 0; i < (int) notes.size(); ++i) { const auto& n = notes[(size_t) i]; const float hh = V.getHeight() * n.v / 127.f; g.setColour(i == sel ? cGold : cPurple); g.fillRect(tx(n.t), V.getBottom() - hh, 3.f, hh); }
-        if (playing) { const float xx = tx(proc.rollPos.load()); g.setColour(cPink); g.fillRect(xx, G.getY(), 2.f, G.getHeight() + VH); }
+        const auto G = gridR(); const auto C = cvR(); const auto V = velR(); paintBox(g, G, cDisp, cDisp, 0); const float rh = rowH(); const int L = len();
+        for (size_t i = 0; i < vis.size(); ++i) { const int n = vis[i]; const float y = G.getY() + (float) i * rh; const int pc = ((n % 12) + 12) % 12; const bool blk = pc == 1 || pc == 3 || pc == 6 || pc == 8 || pc == 10, inS = inScale(n), isRoot = pc == root;
+            g.setColour(scaleOn ? (isRoot ? cPurple.withAlpha(.2f) : inS ? juce::Colours::white.withAlpha(.085f) : juce::Colours::black.withAlpha(.25f)) : juce::Colours::white.withAlpha(blk ? .035f : .075f)); g.fillRect(G.getX(), y, G.getWidth(), rh);
+            if (pc == 0 || (fold && scaleOn && isRoot)) { g.setColour(juce::Colours::white.withAlpha(.14f)); g.fillRect(G.getX(), y + rh - 1, G.getWidth(), 1.f); }
+            g.setColour(blk ? juce::Colour(0xff15161a) : juce::Colour(0xffd9dbe2)); g.fillRect(C.getX(), y, KW - 2.f, rh - .5f); if (scaleOn && inS) { g.setColour(isRoot ? cPurple : cAcc); g.fillRect(C.getX() + KW - 6, y, 4.f, rh - .5f); }
+            if (pc == 0 || (rh >= 11 && (fold || (isRoot && scaleOn)))) paintText(g, nName(n), rc(C.getX() + 3, y, KW - 8, rh), blk ? juce::Colour(0xffd9dbe2) : juce::Colour(0xff15161a), font(9), juce::Justification::centredLeft); }
+        { juce::Graphics::ScopedSaveState ss(g); g.reduceClipRegion(rc(G.getX(), C.getY(), G.getWidth(), C.getHeight()).toNearestInt());
+          int st = snap; while (st / vspan * G.getWidth() < 5) st *= 2;
+          for (int t = (int) (vx / st) * st; t <= vx + vspan; t += st) { const float xx = std::round(tx(t)) + .5f; g.setColour(juce::Colours::white.withAlpha(t % 96 == 0 ? .35f : t % 24 == 0 ? .16f : .05f)); g.fillRect(xx, G.getY(), 1.f, G.getHeight()); }
+          g.setColour(juce::Colour(0xff0b0d10)); g.fillRect(G.getX(), C.getY(), G.getWidth(), (float) RH); g.setColour(cDim);
+          for (int b = 0; b < bars; ++b) { const float xx = tx(b * 96); g.fillRect(xx, C.getY() + RH - 5, 1.f, 5.f); paintText(g, juce::String(b + 1), rc(xx + 4, C.getY(), 30, (float) RH), cDim, font(9.5f), juce::Justification::centredLeft); }
+          for (int q = 24; q < L; q += 24) if (q % 96) g.fillRect(tx(q), C.getY() + RH - 3, 1.f, 3.f);
+          if (vspan < L) { g.setColour(cPurple.withAlpha(.55f)); g.fillRect(G.getX() + (float) (vx / L) * G.getWidth(), C.getY() + RH - 2, (float) (vspan / L) * G.getWidth(), 2.f); }
+          { const float cx = tx(cursor); juce::Path p; p.addTriangle(cx - 4, C.getY() + 1, cx + 4, C.getY() + 1, cx, C.getY() + 7); g.setColour(cGold); g.fillPath(p); }
+          for (auto& n : notes) { const float y = ny(n.n); if (y < 0) continue; const float xx = tx(n.t), w = juce::jmax(3.f, tx(n.t + n.d) - xx - 1); if (xx + w < G.getX() || xx > G.getRight()) continue;
+              g.setColour((n.s ? cGold : cAcc).withAlpha(.4f + .6f * n.v / 127.f)); g.fillRect(xx, y + 1, w, rh - 2);
+              if (n.s) { g.setColour(juce::Colours::white); g.drawRect(xx, y + 1, w, rh - 2, 1.f); } else if (scaleOn && ! inScale(n.n)) { g.setColour(cPink); g.drawRect(xx, y + 1, w, rh - 2, 1.f); }
+              if (rh >= 11 && w > 26) paintText(g, nName(n.n), rc(xx + 3, y, w - 4, rh), juce::Colour(0xff06080a), font(9), juce::Justification::centredLeft); }
+          if (dr.k == 5) { g.setColour(cGold.withAlpha(.1f)); g.fillRect(dr.box); g.setColour(cGold); g.drawRect(dr.box, 1.f); }
+          paintBox(g, V, cDisp, cLine, 0);
+          for (auto& n : notes) { const float xx = tx(n.t), hh = V.getHeight() * n.v / 127.f; if (xx < G.getX() || xx > G.getRight()) continue; g.setColour(n.s ? cGold : cPurple); g.fillRect(xx, V.getBottom() - hh, 3.f, hh); g.fillRect(xx, V.getBottom() - hh, 7.f, 2.f); }
+          if (playing) { const float xx = tx(proc.rollPos.load()); if (xx >= G.getX() && xx <= G.getRight()) { g.setColour(cPink); g.fillRect(xx, G.getY(), 2.f, G.getHeight() + VH); } } }
+        paintText(g, "VEL", rc(C.getX() + 3, V.getY(), 36, V.getHeight()), cDim, font(9.5f), juce::Justification::centredLeft);
+        if (hasKeyboardFocus(false)) { g.setColour(cAcc.withAlpha(.5f)); g.drawRect(C.reduced(-1), 1.f); }
     }
-    // ---- editing
+    // ---- mouse
     void aud(int n) { proc.noteFromUi(n, .8f, true); juce::Timer::callAfterDelay(140, [this, n, s = juce::Component::SafePointer<RollPanel>(this)] { if (s != nullptr) proc.noteFromUi(n, 0.f, false); }); }
-    void setVelAt(float x, float y) { const auto V = velR(); int b = -1; float bd = 1e9f; for (int i = 0; i < (int) notes.size(); ++i) { const float d = std::abs(tx(notes[(size_t) i].t) - x); if (d < bd) { bd = d; b = i; } } if (b >= 0 && bd < 12) { sel = b; notes[(size_t) b].v = juce::jlimit(1, 127, (int) std::lround((1.f - (y - V.getY()) / V.getHeight()) * 127.f)); push(); repaint(); } }
+    void velAt(float x, float y)
+    {
+        const auto V = velR(); int b = -1; float bd = 1e9f; for (int i = 0; i < (int) notes.size(); ++i) { const float d = std::abs(tx(notes[(size_t) i].t) - x); if (d < bd) { bd = d; b = i; } } if (b < 0 || bd >= 12) return;
+        const int v = juce::jlimit(1, 127, (int) std::lround((1.f - (y - V.getY()) / V.getHeight()) * 127.f)); auto& n = notes[(size_t) b];
+        if (n.s && nSel() > 1 && dr.vbase.size() == notes.size()) { const int dv = v - dr.vbase[(size_t) b]; for (size_t i = 0; i < notes.size(); ++i) if (notes[i].s) notes[i].v = juce::jlimit(1, 127, dr.vbase[i] + dv); } else n.v = v; push();
+    }
+    void addAt(juce::Point<float> p)
+    {
+        pushUndo(); const int nn = snapPitch(rowAt(p.y)), t = juce::jlimit(0, len() - 1, (int) std::floor(xt(p.x) / snap) * snap); for (auto& m : notes) m.s = false;
+        notes.push_back({ t, juce::jmin(lastLen, len() - t), nn, 100, true }); dr = {}; dr.k = 1; dr.i = (int) notes.size() - 1; dr.x0 = p.x; dr.y0 = p.y; dr.t0 = t; dr.d0 = notes.back().d; dr.n0 = nn; dr.base.push_back({ dr.i, t, notes.back().d, nn }); aud(nn); push();
+    }
     void mouseDown(const juce::MouseEvent& e) override
     {
-        const auto p = e.position; for (int i = (int) hits.size() - 1; i >= 0; --i) if (hits[(size_t) i].r.contains(p)) { auto fn = hits[(size_t) i].fn; if (fn) fn(); return; }
-        const auto G = gridR(), V = velR(); dr = {};
-        if (p.x >= V.getX() && V.expanded(0, 4).contains(p)) { dr.k = 3; setVelAt(p.x, p.y); return; }
+        grabKeyboardFocus(); const auto p = e.position; for (int i = (int) hits.size() - 1; i >= 0; --i) if (hits[(size_t) i].r.contains(p)) { auto fn = hits[(size_t) i].fn; if (fn) fn(); return; }
+        const auto G = gridR(), V = velR(), C = cvR(); dr = {};
+        if (p.x < G.getX() && p.x >= C.getX() && p.y >= G.getY() && p.y < G.getBottom()) { aud(rowAt(p.y)); return; }
+        if (p.y < G.getY() && p.y >= C.getY() && p.x >= G.getX()) { dr.k = 6; dr.x0 = p.x; dr.vx0 = vx; return; }
+        if (p.x >= V.getX() && V.expanded(0, 4).contains(p)) { pushUndo(); dr.k = 3; for (auto& n : notes) dr.vbase.push_back(n.v); velAt(p.x, p.y); return; }
         if (! G.contains(p)) return; const int i = hitNote(p);
-        if (e.mods.isPopupMenu()) { if (i >= 0) { notes.erase(notes.begin() + i); sel = -1; push(); repaint(); } return; }
-        if (i >= 0) { const auto& n = notes[(size_t) i]; sel = i; dr.k = p.x > tx(n.t + n.d) - 6 ? 2 : 1; dr.i = i; dr.x0 = p.x; dr.y0 = p.y; dr.t0 = n.t; dr.d0 = n.d; dr.n0 = n.n; if (dr.k == 1) aud(n.n); repaint(); return; }
-        const int nn = top - (int) std::floor((p.y - G.getY()) / rowH()), t = juce::jlimit(0, len() - 1, (int) std::floor(xt(p.x) / snap) * snap); notes.push_back({ t, snap, nn, 100 }); sel = (int) notes.size() - 1; dr.k = 1; dr.i = sel; dr.x0 = p.x; dr.y0 = p.y; dr.t0 = t; dr.d0 = snap; dr.n0 = nn; aud(nn); push(); repaint();
+        if (e.mods.isPopupMenu()) { dr.k = 7; dr.moved = i >= 0; if (i >= 0) { pushUndo(); if (notes[(size_t) i].s) notes.erase(std::remove_if(notes.begin(), notes.end(), [](const EN& n) { return n.s; }), notes.end()); else notes.erase(notes.begin() + i); push(); } return; }
+        if (i >= 0)
+        {
+            auto& n = notes[(size_t) i]; if (e.mods.isShiftDown()) { n.s = ! n.s; repaint(); return; } if (! n.s) { for (auto& m : notes) m.s = false; n.s = true; }
+            pushUndo(); if (e.mods.isAltDown()) { std::vector<EN> cp; for (auto& m : notes) if (m.s) { EN c = m; c.s = false; cp.push_back(c); } for (auto& c : cp) notes.push_back(c); }
+            const auto& h = notes[(size_t) i]; dr.k = edgeOf(h, p.x); dr.i = i; dr.x0 = p.x; dr.y0 = p.y; dr.t0 = h.t; dr.d0 = h.d; dr.n0 = h.n; for (int q = 0; q < (int) notes.size(); ++q) if (notes[(size_t) q].s) dr.base.push_back({ q, notes[(size_t) q].t, notes[(size_t) q].d, notes[(size_t) q].n });
+            if (dr.k == 1) aud(h.n); repaint(); return;
+        }
+        if (e.mods.isShiftDown() || tool == 1) { if (! e.mods.isShiftDown()) for (auto& m : notes) m.s = false; dr.k = 5; dr.add = e.mods.isShiftDown(); dr.x0 = p.x; dr.y0 = p.y; dr.box = rc(p.x, p.y, 0, 0); repaint(); return; }
+        addAt(p);
     }
     void mouseDrag(const juce::MouseEvent& e) override
     {
-        if (dr.k == 0) return; const auto p = e.position; if (dr.k == 3) { setVelAt(p.x, p.y); return; } if (dr.i < 0 || dr.i >= (int) notes.size()) return; auto& n = notes[(size_t) dr.i]; const float dt = xt(p.x) - xt(dr.x0);
-        auto sn = [this](float t) { return (int) std::lround(t / snap) * snap; };
-        if (dr.k == 2) n.d = juce::jlimit(snap, len() - n.t, sn(dr.d0 + dt)); else { n.t = juce::jlimit(0, len() - n.d, sn(dr.t0 + dt)); const int nn = juce::jlimit(0, 127, dr.n0 - (int) std::lround((p.y - dr.y0) / rowH())); if (nn != n.n) { n.n = nn; aud(nn); } }
-        push(); repaint();
+        if (dr.k == 0) return; const auto p = e.position; const auto G = gridR(); const int L = len();
+        if (dr.k == 6) { if (std::abs(p.x - dr.x0) > 3) dr.moved = true; if (dr.moved) { vx = juce::jlimit(0.0, L - vspan, dr.vx0 - (p.x - dr.x0) / G.getWidth() * vspan); repaint(); } return; }
+        if (dr.k == 3) { velAt(p.x, p.y); return; }
+        if (dr.k == 7) { const int i = hitNote(p); if (i >= 0) { if (! dr.moved) { pushUndo(); dr.moved = true; } notes.erase(notes.begin() + i); push(); } return; }
+        if (dr.k == 5) { dr.box = juce::Rectangle<float>(juce::Point<float>(dr.x0, dr.y0), p); repaint(); return; }
+        if (dr.i < 0 || dr.i >= (int) notes.size()) return; const int q = e.mods.isAltDown() ? 1 : snap; auto sn = [q](double t) { return (int) std::lround(t / q) * q; }; const double dt = xt(p.x) - xt(dr.x0);
+        if (dr.k == 2) { const int nd = juce::jmax(q, sn(dr.d0 + dt)), dd = nd - dr.d0; for (auto& b : dr.base) notes[(size_t) b.i].d = juce::jlimit(1, L - notes[(size_t) b.i].t, b.d + dd); }
+        else if (dr.k == 4) { const int nt = juce::jlimit(0, dr.t0 + dr.d0 - 1, sn(dr.t0 + dt)), d2 = nt - dr.t0; for (auto& b : dr.base) { const int e2 = b.t + b.d; auto& m = notes[(size_t) b.i]; m.t = juce::jlimit(0, e2 - 1, b.t + d2); m.d = e2 - m.t; } }
+        else
+        {
+            int lo = 1 << 30, hi = -(1 << 30), nlo = 127, nhi = 0; for (auto& b : dr.base) { lo = juce::jmin(lo, b.t); hi = juce::jmax(hi, b.t + b.d); nlo = juce::jmin(nlo, b.n); nhi = juce::jmax(nhi, b.n); }
+            const int dtq = juce::jlimit(-lo, L - hi, sn(dr.t0 + dt) - dr.t0); const int tgt = snapPitch(juce::jlimit(0, 127, rowAt(p.y))), dn = juce::jlimit(-nlo, 127 - nhi, tgt - dr.n0);
+            const int was = notes[(size_t) dr.i].n; for (auto& b : dr.base) { auto& m = notes[(size_t) b.i]; m.t = b.t + dtq; m.n = b.n + dn; } if (notes[(size_t) dr.i].n != was) aud(notes[(size_t) dr.i].n);
+        }
+        proc.setRollState(toVar(), true); repaint();
     }
-    void mouseUp(const juce::MouseEvent&) override { dr = {}; }
-    void mouseDoubleClick(const juce::MouseEvent& e) override { const int i = hitNote(e.position); if (i >= 0) { notes.erase(notes.begin() + i); sel = -1; push(); repaint(); } }
-    void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override { if (gridR().contains(e.position)) { top = juce::jlimit(rows - 1, 127, top + (w.deltaY > 0 ? 2 : -2)); repaint(); } }
+    void mouseUp(const juce::MouseEvent&) override
+    {
+        if (dr.k == 6 && ! dr.moved) cursor = juce::jlimit(0, len(), (int) std::lround(xt(dr.x0) / snap) * snap);
+        if (dr.k == 5) { const auto b = dr.box; if (b.getWidth() < 3 && b.getHeight() < 3) { if (! dr.add) cursor = juce::jlimit(0, len(), (int) std::floor(xt(b.getX()) / snap) * snap); }
+            else for (auto& n : notes) { const float y = ny(n.n); if (y < 0) continue; const float a = tx(n.t), c = tx(n.t + n.d); if (c >= b.getX() && a <= b.getRight() && y + rowH() >= b.getY() && y <= b.getBottom()) n.s = true; } }
+        if ((dr.k == 1 || dr.k == 2 || dr.k == 4) && dr.base.size() == 1 && dr.i >= 0 && dr.i < (int) notes.size()) lastLen = notes[(size_t) dr.i].d;
+        dr = {}; push();
+    }
+    void mouseMove(const juce::MouseEvent& e) override
+    {
+        const auto p = e.position; const auto G = gridR(); const int i = G.contains(p) ? hitNote(p) : -1;
+        setMouseCursor(i >= 0 ? (edgeOf(notes[(size_t) i], p.x) == 1 ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::LeftRightResizeCursor) : (p.y < G.getY() && p.y >= cvR().getY() && p.x >= G.getX()) ? juce::MouseCursor::LeftRightResizeCursor : G.contains(p) && tool == 0 ? juce::MouseCursor::CrosshairCursor : juce::MouseCursor::NormalCursor);
+        const int hv = (p.y >= G.getY() && p.y < G.getBottom() && p.x >= cvR().getX()) ? rowAt(p.y) : -1; if (hv != hover) { hover = hv; repaint(); }
+    }
+    void mouseExit(const juce::MouseEvent&) override { if (hover >= 0) { hover = -1; repaint(); } }
+    void mouseDoubleClick(const juce::MouseEvent& e) override { const auto p = e.position; if (! gridR().contains(p)) return; const int i = hitNote(p); if (i >= 0) { pushUndo(); notes.erase(notes.begin() + i); push(); } else if (tool == 1) { addAt(p); dr = {}; } }
+    void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override
+    {
+        if (bpmE.getBounds().toFloat().contains(e.position)) { if (! proc.rollSync.load()) setBpm(proc.rollBpm.load() + (w.deltaY > 0 ? 1 : -1) * (e.mods.isShiftDown() ? 10 : 1)); return; }
+        if (! cvR().contains(e.position)) return; const int L = len();
+        if (e.mods.isCtrlDown() || e.mods.isCommandDown()) { zoom(w.deltaY < 0 ? 1.25 : .8, xt(e.position.x)); return; }
+        if (e.mods.isShiftDown() || std::abs(w.deltaX) > std::abs(w.deltaY)) { const float d = e.mods.isShiftDown() ? w.deltaY : w.deltaX; vx = juce::jlimit(0.0, L - vspan, vx + (d < 0 ? 1 : -1) * vspan / 8); repaint(); return; }
+        if (e.mods.isAltDown()) { rowPx = juce::jlimit(7, 24, rowPx + (w.deltaY > 0 ? 1 : -1)); repaint(); return; }
+        const auto all = rowsAll(); int i = 0; while (i < (int) all.size() - 1 && all[(size_t) i] > top) ++i; top = all[(size_t) juce::jlimit(0, juce::jmax(0, (int) all.size() - rows), i + (w.deltaY > 0 ? -2 : 2))]; repaint();
+    }
+    // ---- keys (while the roll has the focus: click it)
+    bool keyPressed(const juce::KeyPress& k) override
+    {
+        const auto m = k.getModifiers(); const bool c = m.isCommandDown() || m.isCtrlDown(); const int kc = k.getKeyCode(); const auto ch = juce::CharacterFunctions::toLowerCase(k.getTextCharacter());
+        auto is = [&](char x) { return ch == x || kc == x || kc == juce::CharacterFunctions::toUpperCase((juce::juce_wchar) x); };
+        if (c && is('z')) { if (m.isShiftDown()) redo(); else undo(); } else if (c && is('y')) redo(); else if (c && is('a')) selAll(true); else if (c && is('c')) copy(); else if (c && is('x')) { if (copy()) del(); } else if (c && is('v')) paste(); else if (c && is('d')) { if (copy()) paste(); }
+        else if (kc == juce::KeyPress::deleteKey || kc == juce::KeyPress::backspaceKey) del(); else if (kc == juce::KeyPress::escapeKey) selAll(false);
+        else if (kc == juce::KeyPress::upKey || kc == juce::KeyPress::downKey) { const int d = kc == juce::KeyPress::upKey ? 1 : -1; if (c) velBy(d * 10); else transpose(d, m.isShiftDown()); }
+        else if (kc == juce::KeyPress::leftKey || kc == juce::KeyPress::rightKey) { const int d = (kc == juce::KeyPress::rightKey ? 1 : -1) * snap; if (m.isShiftDown()) lenBy(d); else nudge(d); }
+        else if (! c && is('q')) quantize(); else if (! c && is('l')) legato(); else if (! c && is('h')) humanize(); else if (! c && is('b')) { tool = 1 - tool; repaint(); } else if (kc == juce::KeyPress::spaceKey) play();
+        else return false;
+        repaint(); return true;
+    }
+
+    juce::String getTooltip() override
+    {
+        const auto p = getMouseXYRelative().toFloat(); juce::String l; bool any = false; for (int i = (int) hits.size() - 1; i >= 0; --i) if (hits[(size_t) i].r.contains(p)) { l = hits[(size_t) i].label; any = true; break; }
+        if (! any) { if (cvR().contains(p)) return "Draw: click to add a note (length = the last one you set). Drag a note to move it (Alt: no grid; Alt at the start: copy), drag its edges to change start or length. Shift click or Shift drag a box to select. Right click or right drag deletes. Ruler: click to set the paste point, drag to scroll. Wheel: pitch; Ctrl wheel: zoom; Shift wheel: scroll; Alt wheel: row height. Keys: Ctrl+Z, C, X, V, D, A, Delete, arrows (Shift: octave or length), Q, L, H, B, Space."; return {}; }
+        if (l == "Play" || l == "Pause") return "Plays the notes on the sound (Space). With Sync on, the roll also starts and stops with your DAW.";
+        if (l == "DAW") return "The DAW is playing: the roll follows its bars and beats (Sync is on).";
+        if (l == "Stop") return "Stops and goes back to the start."; if (l == "Loop") return "Repeat the roll. Off: it plays once.";
+        if (l == "Sync") return "Sync to the host: the roll uses the DAW tempo, and while the DAW plays, the roll plays with it, locked to its bars and beats. Off: its own tempo and its own Play button.";
+        if (l == "1" || l == "2" || l == "4" || l == "8") return "Length of the roll in bars (4/4). Notes after the end are removed (Undo brings them back).";
+        if (l == "Draw" || l == "Select") return "Draw: click an empty spot to add a note. Select: drag a box to select, double click to add a note. B switches. Shift drag always draws a box.";
+        if (l == "Undo") return "Undo the last change in the roll (Ctrl+Z)."; if (l == "Redo") return "Redo (Ctrl+Shift+Z or Ctrl+Y).";
+        if (l == "Edit...") return "Edit the selected notes (or all notes when none is selected). The shortcut is shown after each name.";
+        if (l == "Quantize") return "Moves the selected notes (or all) onto the Snap grid (Q).";
+        if (l == "Import MIDI") return "Load a .mid file into the roll (drums on channel 10 are skipped, at most 8 bars)."; if (l == "Export MIDI") return "Save the roll as a .mid file for your DAW."; if (l == "Clear") return "Remove all notes (Undo brings them back).";
+        if (l == "Scale") return "Scale mode: rows in the key and scale are lit, the root rows are marked, and new or moved notes land on scale notes. Arrow keys step through the scale.";
+        if (l == "Fold") return "Show only the rows of the scale (turns Scale on)."; if (l == "-" || l == "+") return "Zoom in time (Ctrl + mouse wheel). Shift + wheel or drag the ruler to scroll."; if (l == "Fit") return "Show the whole roll and centre the notes.";
+        if (l == "Pattern library...") return "Load a ready made pattern: generic melody grids and the SupurrSaw patterns (chords, riffs, basslines). The roll tempo follows the pattern.";
+        if (l == "Generate") return "Writes a new 8 bar uplifting trance melody (the JPurrr-8000 generator) in the key and scale on the left. Same seed, key, scale and style give the same notes.";
+        for (auto* n : NN) if (l == n) return "Key (root note) of the scale. The generator writes in this key too.";
+        for (auto& sc : SC) if (l == sc.name) return "Scale. The generator writes major for major scales, minor for the others, either for Chromatic.";
+        for (auto* n : snapN) if (l == n) return "Grid for drawing, moving and quantizing notes. Hold Alt while dragging to move freely.";
+        return "Rhythm family of the generated melody.";
+    }
+    void focusGained(FocusChangeType) override { repaint(); }
+    void focusLost(FocusChangeType) override { repaint(); }
 };

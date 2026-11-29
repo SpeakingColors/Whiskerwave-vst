@@ -4,7 +4,14 @@ Free and open source wavetable synth by Studio 87. This is a **test build**: the
 
 **Download the one zip below.** Inside: installers for Windows (.exe), macOS (.pkg) and Linux (Flatpak extensions and a plain .vst3), the PDF manual with a numbered tour of every page, INSTALL.txt and SHA-256 sums. Everything works offline. It collects nothing.
 
-### In this build (v0.6.0)
+### In this build (v0.7.0)
+- **Piano roll edits like a DAW**: select (click, Shift click, box), move and resize groups (both edges), Alt drag to copy, right drag to erase, cut, copy, paste, duplicate, undo and redo (200 steps), quantize, legato, reverse, stretch, humanize, transpose by scale step or octave, velocity of many notes at once, zoom and scroll, Draw and Select tools, an Edit menu with the shortcuts.
+- **Roll tempo and Sync**: its own BPM, or Sync: the DAW tempo, and while the DAW plays the roll plays with it, locked to its bars (it starts, stops and jumps with the DAW). Checked offline in CI with a simulated DAW.
+- **Key and scale** like Ableton Live: 18 scales, lit scale rows, root marks, Fold to the scale, new and moved notes snap to the scale, Fit to scale, Add chord; the generator writes in the key and scale you pick.
+- The whole roll (notes, tempo, key, scale) is saved with your DAW project.
+- **Wave Lab**: Formula tab (x and w, 11 examples), draw modes Line and Steps 8 to 64, Copy frame, Paste frame, Flat, Even only, Formant down and up, and a new Table map panel with a filter sweep (low pass, high pass, band pass, comb) over the whole table. The page now uses its full height.
+
+### Earlier (v0.6.0)
 - **ARP piano roll** below the step grid: draw, move, resize and delete notes, velocity lane, 1 to 8 bars, snap down to 1/32 and triplets. Play, Stop and Loop run it sample-accurate at the Arp tempo into the synth. Import MIDI and Export MIDI (standard .mid). Pattern library (169 generic patterns) and Generate (key, mode, style, seed) from the JPurrr-8000 melody generator.
 - **Preset browser** (click the preset name): search, type, genre, tags, rating, favourites, sort, history, details editing, Generate, Random, Import, Export. The old Presets page is gone.
 - **FX displays** for 19 more effects that change with the mode: Envelope Filter, Freeze, Freq Shifter, Noise Gate, Granular, Wide, Pitch Shift, Purrr Voice Channel, Ring Mod, Rotary, Stutter, Bass Weight, Talk Box, Transient, Autotune, Unisoniser, Utility, Vocal FX, X-over Delay. Talk Box vowel menus fit.

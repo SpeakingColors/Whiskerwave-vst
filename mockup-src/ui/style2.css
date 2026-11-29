@@ -304,3 +304,7 @@ select.sel:focus,select.sel:focus-visible{outline:none;box-shadow:none}
 
 .rollpn{padding:6px 8px}.rollcv{display:block;position:absolute;left:0;top:0;cursor:crosshair}.rollpn .row.w{flex-wrap:wrap}
 .page[data-page=arp]>.pn{flex-shrink:0}
+.page[data-page=arp] .scell{height:30px}.page[data-page=arp] .scell .t{top:1px}
+.rollpn button.btn:disabled{opacity:.4;cursor:default}
+.rollcv:focus{outline:none}.rollpn select.sel{max-width:170px}
+.page[data-page=wave] select.sel.sm22{min-height:0;height:22px;flex:none;width:auto !important}
