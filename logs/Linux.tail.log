@@ -13,13 +13,6 @@
 /home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/purrvc/VoiceDsp.h:372:33: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
   372 |         if (nxtId >= 0 || tubeK != lastKE || pendB) { setWeights(); lastKE = tubeK; pendB = false; }
       |                           ~~~~~~^~~~~~~~~
-/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp: In member function ‘virtual void WhiskerwaveProcessor::timerCallback()’:
-/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp:55:54: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
-   55 |     const int lat = rawP[(size_t) idx().lim]->load() != 0.f ? engine->mlim->latency() : 0;
-      |                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~
-/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp: In member function ‘void WhiskerwaveProcessor::syncParams(bool)’:
-/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp:78:20: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
-   78 |         else if (v != lastP[(size_t) i]) { engine->setSmooth(i, v); lastP[(size_t) i] = v; }
 /home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/FxVC.h: In member function ‘virtual void whisker::FxPurrVCI::proc(float*, float*, int, const whisker::FxPar&, const whisker::FxNode&, int)’:
 /home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/FxVC.h:15:5: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
    15 |     if ((int)oL.size() < n) return; d->process(L, R, oL.data(), oR.data(), n); if (!match) { std::copy(oL.begin(), oL.begin() + n, L); std::copy(oR.begin(), oR.begin() + n, R); return; }
@@ -53,30 +46,30 @@ In file included from /home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/Plug
 /home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/Params.h:41:37: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
    41 |             if (p.mn == 0.f && p.mx == 1.f) L.add(std::make_unique<juce::AudioParameterBool>(pid, nm, p.def > .5f));
       |                                ~~~~~^~~~~~
-/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp: In member function ‘void WhiskerwaveProcessor::applyPatch(const juce::var&, const juce::String&)’:
-/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp:227:182: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
-  227 |     if (auto* a = st["draw"].getArray()) for (int j = 0; j < juce::jmin(16, a->size()); ++j) if (auto* r = (*a)[j].getArray()) { bool any = false; for (auto& x : *r) if ((double) x != 0) any = true; if (r->size() > 0 && any) { draw[j].clear(); for (int i = 0; i < juce::jmin(2048, r->size()); ++i) draw[j].push_back((float) (double) (*r)[i]); } }
-      |                                                                                                                                                                           ~~~~~~~~~~~^~~~
-/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp: In member function ‘bool WhiskerwaveProcessor::loadSample(int, const juce::File&)’:
-/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp:299:5: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  299 |     if (smp[o]) smpGrave.push_back({ smp[o], blockCounter.load() }); smp[o] = s; smpPath[o] = f.getFullPathName(); smpPtr[o].store(s.get()); return true;
+In file included from /home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginEditor.h:2,
+                 from /home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp:3:
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/Ui.h: In member function ‘juce::uint32 wwui::Theme::themed(juce::uint32) const’:
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/Ui.h:29:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+   29 |         if (cur == 0 || cols.empty()) return argb; const auto& base = cols[0]; const auto& c = cols[(size_t) cur]; const juce::uint32 rgb = argb & 0x00ffffffu;
+      |         ^~
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/Ui.h:29:52: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+   29 |         if (cur == 0 || cols.empty()) return argb; const auto& base = cols[0]; const auto& c = cols[(size_t) cur]; const juce::uint32 rgb = argb & 0x00ffffffu;
+      |                                                    ^~~~~
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/Ui.h: In function ‘juce::Font wwui::font(float, int, bool, float)’:
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/Ui.h:48:26: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
+   48 |     return letterSpacing != 0 ? f.withExtraKerningFactor(letterSpacing / px) : f;
+      |            ~~~~~~~~~~~~~~^~~~
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/Ui.h: In member function ‘double wwui::Bind::toN(double) const’:
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/Ui.h:57:152: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
+   57 |     double toN(double v) const { if (kind == whisker::PK::Exp) return std::log(std::max(v, mn) / mn) / std::log(mx / mn); return (v - mn) / ((mx - mn) != 0 ? (mx - mn) : 1.0); }
+      |                                                                                                                                              ~~~~~~~~~~^~~~
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/Ui.h: In function ‘juce::Colour wwui::meterColour(double)’:
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/Ui.h:104:5: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  104 |     if (db <= st[0]) return juce::Colour(cs[0]); for (int i = 1; i < 6; ++i) if (db <= st[i]) return juce::Colour(cs[i - 1]).interpolatedWith(juce::Colour(cs[i]), (float) ((db - st[i - 1]) / (st[i] - st[i - 1]))); return juce::Colour(cs[5]);
       |     ^~
-/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp:299:70: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  299 |     if (smp[o]) smpGrave.push_back({ smp[o], blockCounter.load() }); smp[o] = s; smpPath[o] = f.getFullPathName(); smpPtr[o].store(s.get()); return true;
-      |                                                                      ^~~
-/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp: In member function ‘void WhiskerwaveProcessor::histCommit(const juce::String&)’:
-/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp:306:5: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  306 |     if (histBusy) return; const auto st = capturePatch(); const auto txt = juce::JSON::toString(st, true); const juce::int64 key = txt.hashCode64();
-      |     ^~
-/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp:306:27: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  306 |     if (histBusy) return; const auto st = capturePatch(); const auto txt = juce::JSON::toString(st, true); const juce::int64 key = txt.hashCode64();
-      |                           ^~~~~
-/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp:325:5: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  325 |     if (hist.size() > 60) hist.erase(hist.begin()); histPos = (int) hist.size() - 1;
-      |     ^~
-/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp:325:53: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  325 |     if (hist.size() > 60) hist.erase(hist.begin()); histPos = (int) hist.size() - 1;
-      |                                                     ^~~~~~~
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/Ui.h:104:50: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  104 |     if (db <= st[0]) return juce::Colour(cs[0]); for (int i = 1; i < 6; ++i) if (db <= st[i]) return juce::Colour(cs[i - 1]).interpolatedWith(juce::Colour(cs[i]), (float) ((db - st[i - 1]) / (st[i] - st[i - 1]))); return juce::Colour(cs[5]);
+      |                                                  ^~~
 In file included from /home/runner/work/Whiskerwave-vst/Whiskerwave-vst/build/_deps/juce-src/modules/juce_audio_processors_headless/juce_audio_processors_headless.h:145,
                  from /home/runner/work/Whiskerwave-vst/Whiskerwave-vst/build/_deps/juce-src/modules/juce_audio_processors/juce_audio_processors.h:64,
                  from /home/runner/work/Whiskerwave-vst/Whiskerwave-vst/build/_deps/juce-src/modules/juce_audio_utils/juce_audio_utils.h:69,
@@ -110,6 +103,44 @@ In file included from /home/runner/work/Whiskerwave-vst/Whiskerwave-vst/build/_d
 /home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/Ui.h:104:50: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
   104 |     if (db <= st[0]) return juce::Colour(cs[0]); for (int i = 1; i < 6; ++i) if (db <= st[i]) return juce::Colour(cs[i - 1]).interpolatedWith(juce::Colour(cs[i]), (float) ((db - st[i - 1]) / (st[i] - st[i - 1]))); return juce::Colour(cs[5]);
       |                                                  ^~~
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp: In constructor ‘WhiskerwaveProcessor::WhiskerwaveProcessor()’:
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp:23:5: warning: this ‘for’ clause does not guard... [-Wmisleading-indentation]
+   23 |     for (auto& m : muted) m = false; for (auto& s : solo) s = false; for (auto& b : busOfParam) b = -1;
+      |     ^~~
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp:23:38: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘for’
+   23 |     for (auto& m : muted) m = false; for (auto& s : solo) s = false; for (auto& b : busOfParam) b = -1;
+      |                                      ^~~
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp: In member function ‘virtual void WhiskerwaveProcessor::timerCallback()’:
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp:55:54: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
+   55 |     const int lat = rawP[(size_t) idx().lim]->load() != 0.f ? engine->mlim->latency() : 0;
+      |                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp: In member function ‘void WhiskerwaveProcessor::syncParams(bool)’:
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp:78:20: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
+   78 |         else if (v != lastP[(size_t) i]) { engine->setSmooth(i, v); lastP[(size_t) i] = v; }
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp: In member function ‘void WhiskerwaveProcessor::applyPatch(const juce::var&, const juce::String&)’:
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp:227:182: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
+  227 |     if (auto* a = st["draw"].getArray()) for (int j = 0; j < juce::jmin(16, a->size()); ++j) if (auto* r = (*a)[j].getArray()) { bool any = false; for (auto& x : *r) if ((double) x != 0) any = true; if (r->size() > 0 && any) { draw[j].clear(); for (int i = 0; i < juce::jmin(2048, r->size()); ++i) draw[j].push_back((float) (double) (*r)[i]); } }
+      |                                                                                                                                                                           ~~~~~~~~~~~^~~~
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp: In member function ‘bool WhiskerwaveProcessor::loadSample(int, const juce::File&)’:
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp:299:5: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  299 |     if (smp[o]) smpGrave.push_back({ smp[o], blockCounter.load() }); smp[o] = s; smpPath[o] = f.getFullPathName(); smpPtr[o].store(s.get()); return true;
+      |     ^~
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp:299:70: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  299 |     if (smp[o]) smpGrave.push_back({ smp[o], blockCounter.load() }); smp[o] = s; smpPath[o] = f.getFullPathName(); smpPtr[o].store(s.get()); return true;
+      |                                                                      ^~~
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp: In member function ‘void WhiskerwaveProcessor::histCommit(const juce::String&)’:
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp:306:5: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  306 |     if (histBusy) return; const auto st = capturePatch(); const auto txt = juce::JSON::toString(st, true); const juce::int64 key = txt.hashCode64();
+      |     ^~
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp:306:27: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  306 |     if (histBusy) return; const auto st = capturePatch(); const auto txt = juce::JSON::toString(st, true); const juce::int64 key = txt.hashCode64();
+      |                           ^~~~~
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp:325:5: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  325 |     if (hist.size() > 60) hist.erase(hist.begin()); histPos = (int) hist.size() - 1;
+      |     ^~
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp:325:53: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  325 |     if (hist.size() > 60) hist.erase(hist.begin()); histPos = (int) hist.size() - 1;
+      |                                                     ^~~~~~~
 /home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginEditor.cpp: In lambda function:
 /home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginEditor.cpp:42:17: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
    42 |                 if (!juce::StringArray({ "cut", "res", "env", "drv", "kt", "sh", "mix", "hpf", "lpf" }).contains(rest)) return; const bool ratio = rest == "cut" || rest == "hpf" || rest == "lpf";
@@ -194,43 +225,50 @@ In file included from /home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/Plug
    91 |             if (b < nb - 1 && b < (int) splits.size()) dispText(g, hzText(splits[(size_t) b]) + "Hz", X + bw - 26, Y0 + H - 6, cDim, 44, juce::Justification::centred); ++b; }
       |                                                                                                                                                                         ^~
 /home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorFx.inc: In member function ‘virtual void WhiskerwaveEditor::FxPage::Strip::mouseMove(const juce::MouseEvent&)’:
-/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorFx.inc:369:139: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
-  369 |         void mouseMove(const juce::MouseEvent& e) override { { const float hx = disp().contains(e.position) ? e.position.x : -1.f; if (hx != hoverX) { hoverX = hx; repaint(); } } const int h = disp().contains(e.position) ? eqHit(e.position) : -1; if (h != hot) { hot = h; repaint(); } }
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorFx.inc:372:139: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
+  372 |         void mouseMove(const juce::MouseEvent& e) override { { const float hx = disp().contains(e.position) ? e.position.x : -1.f; if (hx != hoverX) { hoverX = hx; repaint(); } } const int h = disp().contains(e.position) ? eqHit(e.position) : -1; if (h != hot) { hot = h; repaint(); } }
       |                                                                                                                                        ~~~^~~~~~~~~
 /home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorFx.inc: In member function ‘virtual void WhiskerwaveEditor::FxPage::Strip::mouseDrag(const juce::MouseEvent&)’:
-/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorFx.inc:395:13: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  395 |             if (drag < 0) return; EqGeom G; G.r = disp(); EqBand B[6]; eqBands(n->type, B); const auto& b = B[drag]; setP(b.f, G.xf(e.position.x));
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorFx.inc:403:13: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  403 |             if (drag < 0) return; EqGeom G; G.r = disp(); EqBand B[6]; eqBands(n->type, B); const auto& b = B[drag]; setP(b.f, G.xf(e.position.x));
       |             ^~
-/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorFx.inc:395:35: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  395 |             if (drag < 0) return; EqGeom G; G.r = disp(); EqBand B[6]; eqBands(n->type, B); const auto& b = B[drag]; setP(b.f, G.xf(e.position.x));
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorFx.inc:403:35: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  403 |             if (drag < 0) return; EqGeom G; G.r = disp(); EqBand B[6]; eqBands(n->type, B); const auto& b = B[drag]; setP(b.f, G.xf(e.position.x));
       |                                   ^~~~~~
 /home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorFx.inc: In member function ‘void WhiskerwaveEditor::FxPage::Strip::ottDrag(juce::Point<float>)’:
-/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorFx.inc:406:13: warning: this ‘else’ clause does not guard... [-Wmisleading-indentation]
-  406 |             else setP(ottB == 0 ? q::p_lowg : ottB == 1 ? q::p_midg : q::p_highg, std::round((ottV0 - (p.y - ottP0.y) / 4.0) * 2) / 2); repaint(); }
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorFx.inc:414:13: warning: this ‘else’ clause does not guard... [-Wmisleading-indentation]
+  414 |             else setP(ottB == 0 ? q::p_lowg : ottB == 1 ? q::p_midg : q::p_highg, std::round((ottV0 - (p.y - ottP0.y) / 4.0) * 2) / 2); repaint(); }
       |             ^~~~
-/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorFx.inc:406:137: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘else’
-  406 |             else setP(ottB == 0 ? q::p_lowg : ottB == 1 ? q::p_midg : q::p_highg, std::round((ottV0 - (p.y - ottP0.y) / 4.0) * 2) / 2); repaint(); }
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorFx.inc:414:137: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘else’
+  414 |             else setP(ottB == 0 ? q::p_lowg : ottB == 1 ? q::p_midg : q::p_highg, std::round((ottV0 - (p.y - ottP0.y) / 4.0) * 2) / 2); repaint(); }
       |                                                                                                                                         ^~~~~~~
-/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorFx.inc: In member function ‘virtual void WhiskerwaveEditor::FxPage::paintOverChildren(juce::Graphics&)’:
-/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorFx.inc:455:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  455 |         if (dragId.empty()) return; const auto l = list(); juce::String nm; for (auto& n : l) if (n->id == dragId) nm = kFx[n->type].name; const int nb = dropBus(dragPos);
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorFx.inc: In static member function ‘static juce::Array<int> WhiskerwaveEditor::FxPage::famOf(int)’:
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorFx.inc:443:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  443 |         if (out.isEmpty()) out.add(t); return out;
       |         ^~
-/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorFx.inc:455:37: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  455 |         if (dragId.empty()) return; const auto l = list(); juce::String nm; for (auto& n : l) if (n->id == dragId) nm = kFx[n->type].name; const int nb = dropBus(dragPos);
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorFx.inc:443:40: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  443 |         if (out.isEmpty()) out.add(t); return out;
+      |                                        ^~~~~~
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorFx.inc: In member function ‘virtual void WhiskerwaveEditor::FxPage::paintOverChildren(juce::Graphics&)’:
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorFx.inc:473:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  473 |         if (dragId.empty()) return; const auto l = list(); juce::String nm; for (auto& n : l) if (n->id == dragId) nm = kFx[n->type].name; const int nb = dropBus(dragPos);
+      |         ^~
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorFx.inc:473:37: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  473 |         if (dragId.empty()) return; const auto l = list(); juce::String nm; for (auto& n : l) if (n->id == dragId) nm = kFx[n->type].name; const int nb = dropBus(dragPos);
       |                                     ^~~~~
 /home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorFx.inc: In lambda function:
-/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorFx.inc:519:13: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  519 |             if (self == nullptr || r <= 0) return; const auto& sp = kFx[t]; auto reset = [&] { for (int k = 0; k < sp.np; ++k) node->st->p[k] = sp.ps[k].def; };
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorFx.inc:537:13: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  537 |             if (self == nullptr || r <= 0) return; const auto& sp = kFx[t]; auto reset = [&] { for (int k = 0; k < sp.np; ++k) node->st->p[k] = sp.ps[k].def; };
       |             ^~
-/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorFx.inc:519:52: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  519 |             if (self == nullptr || r <= 0) return; const auto& sp = kFx[t]; auto reset = [&] { for (int k = 0; k < sp.np; ++k) node->st->p[k] = sp.ps[k].def; };
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorFx.inc:537:52: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  537 |             if (self == nullptr || r <= 0) return; const auto& sp = kFx[t]; auto reset = [&] { for (int k = 0; k < sp.np; ++k) node->st->p[k] = sp.ps[k].def; };
       |                                                    ^~~~~
 /home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorFx.inc: In lambda function:
-/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorFx.inc:536:13: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  536 |             if (self == nullptr || r <= 0) return; auto& P = self->ed.proc; for (auto& c : P.chains) c.clear();
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorFx.inc:554:13: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  554 |             if (self == nullptr || r <= 0) return; auto& P = self->ed.proc; for (auto& c : P.chains) c.clear();
       |             ^~
-/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorFx.inc:536:52: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  536 |             if (self == nullptr || r <= 0) return; auto& P = self->ed.proc; for (auto& c : P.chains) c.clear();
+/home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorFx.inc:554:52: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  554 |             if (self == nullptr || r <= 0) return; auto& P = self->ed.proc; for (auto& c : P.chains) c.clear();
       |                                                    ^~~~
 /home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginEditor.cpp: In member function ‘void WhiskerwaveEditor::MatrixPage::pickSrc(int)’:
 /home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginEditor.cpp:632:9: warning: this ‘for’ clause does not guard... [-Wmisleading-indentation]
@@ -360,41 +398,3 @@ In file included from /home/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/Plug
 [ 51%] Building CXX object CMakeFiles/Whiskerwave.dir/_deps/juce-src/modules/juce_gui_basics/juce_gui_basics_4.cpp.o
 [ 52%] Building CXX object CMakeFiles/Whiskerwave.dir/_deps/juce-src/modules/juce_gui_basics/juce_gui_basics_5.cpp.o
 [ 54%] Building CXX object CMakeFiles/Whiskerwave.dir/_deps/juce-src/modules/juce_graphics/juce_graphics.cpp.o
-[ 55%] Building CXX object CMakeFiles/Whiskerwave.dir/_deps/juce-src/modules/juce_graphics/juce_graphics_Harfbuzz.cpp.o
-[ 56%] Building C object CMakeFiles/Whiskerwave.dir/_deps/juce-src/modules/juce_graphics/juce_graphics_Sheenbidi.c.o
-[ 58%] Building CXX object CMakeFiles/Whiskerwave.dir/_deps/juce-src/modules/juce_events/juce_events.cpp.o
-[ 59%] Building CXX object CMakeFiles/Whiskerwave.dir/_deps/juce-src/modules/juce_core/juce_core.cpp.o
-[ 61%] Building CXX object CMakeFiles/Whiskerwave.dir/_deps/juce-src/modules/juce_core/juce_core_CompilationTime.cpp.o
-[ 62%] Building CXX object CMakeFiles/Whiskerwave.dir/_deps/juce-src/modules/juce_data_structures/juce_data_structures.cpp.o
-[ 63%] Building CXX object CMakeFiles/Whiskerwave.dir/_deps/juce-src/modules/juce_audio_processors_headless/juce_audio_processors_headless.cpp.o
-[ 65%] Building CXX object CMakeFiles/Whiskerwave.dir/_deps/juce-src/modules/juce_audio_processors_headless/juce_audio_processors_headless_ara.cpp.o
-[ 66%] Building CXX object CMakeFiles/Whiskerwave.dir/_deps/juce-src/modules/juce_audio_processors_headless/juce_audio_processors_headless_lv2_libs.cpp.o
-[ 68%] Building CXX object CMakeFiles/Whiskerwave.dir/_deps/juce-src/modules/juce_audio_basics/juce_audio_basics.cpp.o
-[ 69%] Building CXX object CMakeFiles/Whiskerwave.dir/_deps/juce-src/modules/juce_audio_utils/juce_audio_utils.cpp.o
-[ 70%] Building CXX object CMakeFiles/Whiskerwave.dir/_deps/juce-src/modules/juce_audio_formats/juce_audio_formats.cpp.o
-[ 72%] Building CXX object CMakeFiles/Whiskerwave.dir/_deps/juce-src/modules/juce_audio_devices/juce_audio_devices.cpp.o
-[ 73%] Building CXX object CMakeFiles/Whiskerwave.dir/_deps/juce-src/modules/juce_dsp/juce_dsp.cpp.o
-[ 75%] Linking CXX static library Whiskerwave_artefacts/Release/libWhiskerWave_SharedCode.a
-[ 75%] Built target Whiskerwave
-[ 76%] Building CXX object CMakeFiles/Whiskerwave_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AAX.cpp.o
-[ 79%] Building CXX object CMakeFiles/Whiskerwave_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AAX.cpp.o
-[ 79%] Building CXX object CMakeFiles/Whiskerwave_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AAX_utils.cpp.o
-[ 80%] Building CXX object CMakeFiles/Whiskerwave_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AAX_utils.cpp.o
-[ 81%] Building CXX object CMakeFiles/Whiskerwave_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_ARA.cpp.o
-[ 83%] Building CXX object CMakeFiles/Whiskerwave_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_ARA.cpp.o
-[ 84%] Building CXX object CMakeFiles/Whiskerwave_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.cpp.o
-[ 86%] Building CXX object CMakeFiles/Whiskerwave_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_Standalone.cpp.o
-[ 88%] Building CXX object CMakeFiles/Whiskerwave_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_Unity.cpp.o
-[ 88%] Building CXX object CMakeFiles/Whiskerwave_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.cpp.o
-[ 90%] Building CXX object CMakeFiles/Whiskerwave_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST2.cpp.o
-[ 91%] Building CXX object CMakeFiles/Whiskerwave_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_Standalone.cpp.o
-[ 93%] Building CXX object CMakeFiles/Whiskerwave_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_Unity.cpp.o
-[ 94%] Building CXX object CMakeFiles/Whiskerwave_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST3.cpp.o
-[ 95%] Building CXX object CMakeFiles/Whiskerwave_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST2.cpp.o
-[ 97%] Building CXX object CMakeFiles/Whiskerwave_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST3.cpp.o
-[ 98%] Linking CXX executable Whiskerwave_artefacts/Release/Standalone/WhiskerWave
-[ 98%] Built target Whiskerwave_Standalone
-[100%] Linking CXX shared module Whiskerwave_artefacts/Release/VST3/WhiskerWave.vst3/Contents/x86_64-linux/WhiskerWave.so
-removing moduleinfo.json
-creating /home/runner/work/Whiskerwave-vst/Whiskerwave-vst/build/Whiskerwave_artefacts/Release/VST3/WhiskerWave.vst3/Contents/Resources/moduleinfo.json
-[100%] Built target Whiskerwave_VST3
