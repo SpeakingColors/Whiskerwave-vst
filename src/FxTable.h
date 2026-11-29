@@ -2,7 +2,7 @@
 #pragma once
 #include "ParamTable.h"
 namespace whisker {
-constexpr int kNumFxTypes = 54; constexpr int kMaxFxParams = 38;
+constexpr int kNumFxTypes = 59; constexpr int kMaxFxParams = 38;
 enum FxType : int {
   FX_eq = 0,
   FX_comp = 1,
@@ -57,7 +57,12 @@ enum FxType : int {
   FX_rotary = 50,
   FX_xdelay = 51,
   FX_vocal = 52,
-  FX_split = 53,
+  FX_eqa = 53,
+  FX_eqd = 54,
+  FX_eqp = 55,
+  FX_dbdist = 56,
+  FX_dcol = 57,
+  FX_split = 58,
 };
 struct FxParamSpec { const char* key; const char* label; float mn, mx, def; PK kind; const char* unit; const char* tip; const char* const* items; int nItems; };
 struct FxSpec { const char* type; const char* name; const char* cat; const char* tip; int np; const FxParamSpec* ps; int mixIdx; bool special; };
@@ -830,6 +835,77 @@ inline const FxParamSpec kFxPs_vocal[] = {
   {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
   {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
 };
+inline const FxParamSpec kFxPs_eqa[] = {
+  {"hp", "High-pass", 20.0f, 500.0f, 20.0f, PK::Exp, " Hz", "Cuts everything below this. 20 Hz is off.", nullptr, 0},
+  {"lf", "Low freq", 30.0f, 400.0f, 100.0f, PK::Exp, " Hz", "Corner of the low shelf.", nullptr, 0},
+  {"lg", "Low gain", -18.0f, 18.0f, 0.0f, PK::Lin, " dB", "Low shelf boost or cut.", nullptr, 0},
+  {"m1f", "Mid 1 freq", 100.0f, 8000.0f, 500.0f, PK::Exp, " Hz", "Centre of the first bell.", nullptr, 0},
+  {"m1g", "Mid 1 gain", -18.0f, 18.0f, 0.0f, PK::Lin, " dB", "Boost or cut of the first bell.", nullptr, 0},
+  {"m1q", "Mid 1 Q", 0.2f, 8.0f, 1.0f, PK::Exp, "", "Width of the first bell. Higher is narrower.", nullptr, 0},
+  {"m2f", "Mid 2 freq", 500.0f, 16000.0f, 3000.0f, PK::Exp, " Hz", "Centre of the second bell.", nullptr, 0},
+  {"m2g", "Mid 2 gain", -18.0f, 18.0f, 0.0f, PK::Lin, " dB", "Boost or cut of the second bell.", nullptr, 0},
+  {"m2q", "Mid 2 Q", 0.2f, 8.0f, 1.0f, PK::Exp, "", "Width of the second bell. Higher is narrower.", nullptr, 0},
+  {"hf", "High freq", 2000.0f, 16000.0f, 8000.0f, PK::Exp, " Hz", "Corner of the high shelf.", nullptr, 0},
+  {"hg", "High gain", -18.0f, 18.0f, 0.0f, PK::Lin, " dB", "High shelf boost or cut.", nullptr, 0},
+  {"lp", "Low-pass", 1000.0f, 20000.0f, 20000.0f, PK::Exp, " Hz", "Cuts everything above this. 20 kHz is off.", nullptr, 0},
+};
+inline const FxParamSpec kFxPs_eqd[] = {
+  {"hp", "High-pass", 20.0f, 500.0f, 20.0f, PK::Exp, " Hz", "Cuts everything below this. 20 Hz is off.", nullptr, 0},
+  {"lf", "Low freq", 30.0f, 400.0f, 100.0f, PK::Exp, " Hz", "Corner of the low shelf.", nullptr, 0},
+  {"lg", "Low gain", -18.0f, 18.0f, 0.0f, PK::Lin, " dB", "Low shelf boost or cut.", nullptr, 0},
+  {"m1f", "Mid 1 freq", 100.0f, 8000.0f, 500.0f, PK::Exp, " Hz", "Centre of the first bell.", nullptr, 0},
+  {"m1g", "Mid 1 gain", -18.0f, 18.0f, 0.0f, PK::Lin, " dB", "Boost or cut of the first bell.", nullptr, 0},
+  {"m1q", "Mid 1 Q", 0.2f, 8.0f, 1.0f, PK::Exp, "", "Width of the first bell. Higher is narrower.", nullptr, 0},
+  {"m2f", "Mid 2 freq", 500.0f, 16000.0f, 3000.0f, PK::Exp, " Hz", "Centre of the second bell.", nullptr, 0},
+  {"m2g", "Mid 2 gain", -18.0f, 18.0f, 0.0f, PK::Lin, " dB", "Boost or cut of the second bell.", nullptr, 0},
+  {"m2q", "Mid 2 Q", 0.2f, 8.0f, 1.0f, PK::Exp, "", "Width of the second bell. Higher is narrower.", nullptr, 0},
+  {"hf", "High freq", 2000.0f, 16000.0f, 8000.0f, PK::Exp, " Hz", "Corner of the high shelf.", nullptr, 0},
+  {"hg", "High gain", -18.0f, 18.0f, 0.0f, PK::Lin, " dB", "High shelf boost or cut.", nullptr, 0},
+  {"lp", "Low-pass", 1000.0f, 20000.0f, 20000.0f, PK::Exp, " Hz", "Cuts everything above this. 20 kHz is off.", nullptr, 0},
+};
+inline const FxParamSpec kFxPs_eqp[] = {
+  {"hp", "High-pass", 20.0f, 500.0f, 20.0f, PK::Exp, " Hz", "Cuts everything below this. 20 Hz is off.", nullptr, 0},
+  {"lf", "Low freq", 30.0f, 400.0f, 100.0f, PK::Exp, " Hz", "Corner of the low shelf.", nullptr, 0},
+  {"lg", "Low gain", -18.0f, 18.0f, 0.0f, PK::Lin, " dB", "Low shelf boost or cut.", nullptr, 0},
+  {"m1f", "Mid 1 freq", 100.0f, 8000.0f, 500.0f, PK::Exp, " Hz", "Centre of the first bell.", nullptr, 0},
+  {"m1g", "Mid 1 gain", -18.0f, 18.0f, 0.0f, PK::Lin, " dB", "Boost or cut of the first bell.", nullptr, 0},
+  {"m1q", "Mid 1 Q", 0.2f, 8.0f, 1.0f, PK::Exp, "", "Width of the first bell. Higher is narrower.", nullptr, 0},
+  {"m2f", "Mid 2 freq", 500.0f, 16000.0f, 3000.0f, PK::Exp, " Hz", "Centre of the second bell.", nullptr, 0},
+  {"m2g", "Mid 2 gain", -18.0f, 18.0f, 0.0f, PK::Lin, " dB", "Boost or cut of the second bell.", nullptr, 0},
+  {"m2q", "Mid 2 Q", 0.2f, 8.0f, 1.0f, PK::Exp, "", "Width of the second bell. Higher is narrower.", nullptr, 0},
+  {"hf", "High freq", 2000.0f, 16000.0f, 8000.0f, PK::Exp, " Hz", "Corner of the high shelf.", nullptr, 0},
+  {"hg", "High gain", -18.0f, 18.0f, 0.0f, PK::Lin, " dB", "High shelf boost or cut.", nullptr, 0},
+  {"lp", "Low-pass", 1000.0f, 20000.0f, 20000.0f, PK::Exp, " Hz", "Cuts everything above this. 20 kHz is off.", nullptr, 0},
+};
+inline const char* const kFxList_dbdist_lt[] = {"Clean", "Soft", "Hard", "Tube", "Fold", "Tape", "Diode", "Rectify", "Sine", "Fuzz", "Asym"};
+inline const char* const kFxList_dbdist_ht[] = {"Clean", "Soft", "Hard", "Tube", "Fold", "Tape", "Diode", "Rectify", "Sine", "Fuzz", "Asym"};
+inline const FxParamSpec kFxPs_dbdist[] = {
+  {"x1", "Split", 40.0f, 4000.0f, 250.0f, PK::Exp, " Hz", "Border between the low and the high band.", nullptr, 0},
+  {"lt", "Low curve", 0.0f, 10.0f, 0.0f, PK::List, "", "Distortion curve of the low band. Clean leaves the band untouched.", kFxList_dbdist_lt, 11},
+  {"ld", "Low drive", 0.0f, 36.0f, 0.0f, PK::Lin, " dB", "How hard the low band is driven. The level is evened out automatically.", nullptr, 0},
+  {"lg", "Low level", -24.0f, 12.0f, 0.0f, PK::Lin, " dB", "Level of the low band after the drive.", nullptr, 0},
+  {"ht", "High curve", 0.0f, 10.0f, 3.0f, PK::List, "", "Distortion curve of the high band. Clean leaves the band untouched.", kFxList_dbdist_ht, 11},
+  {"hd", "High drive", 0.0f, 36.0f, 12.0f, PK::Lin, " dB", "How hard the high band is driven. The level is evened out automatically.", nullptr, 0},
+  {"hg", "High level", -24.0f, 12.0f, 0.0f, PK::Lin, " dB", "Level of the high band after the drive.", nullptr, 0},
+  {"out", "Output", -24.0f, 12.0f, 0.0f, PK::Lin, " dB", "Output level.", nullptr, 0},
+  {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+};
+inline const char* const kFxList_dcol_t[] = {"Soft", "Hard", "Tube", "Fold", "Tape", "Diode", "Rectify", "Sine", "Fuzz", "Asym"};
+inline const FxParamSpec kFxPs_dcol[] = {
+  {"f", "Freq", 80.0f, 12000.0f, 2500.0f, PK::Exp, " Hz", "Centre of the band that gets colour.", nullptr, 0},
+  {"q", "Width", 0.3f, 6.0f, 1.0f, PK::Exp, "", "Width of the band. Higher is narrower.", nullptr, 0},
+  {"thr", "Threshold", -60.0f, 0.0f, -30.0f, PK::Lin, " dB", "The band starts to get colour above this level.", nullptr, 0},
+  {"amt", "Amount", 0.0f, 30.0f, 12.0f, PK::Lin, " dB", "How hard the band is driven when it is 12 dB above the threshold.", nullptr, 0},
+  {"t", "Curve", 0.0f, 9.0f, 2.0f, PK::List, "", "Distortion curve that makes the colour.", kFxList_dcol_t, 10},
+  {"att", "Attack", 0.1f, 50.0f, 3.0f, PK::Exp, " ms", "How fast the colour comes in.", nullptr, 0},
+  {"rel", "Release", 10.0f, 800.0f, 120.0f, PK::Exp, " ms", "How fast it goes away.", nullptr, 0},
+  {"out", "Output", -24.0f, 12.0f, 0.0f, PK::Lin, " dB", "Output level.", nullptr, 0},
+  {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+};
 inline const char* const kFxList_split_mode[] = {"Frequency", "Mid / Side"};
 inline const FxParamSpec kFxPs_split[] = {
   {"x1", "Split 1", 40.0f, 1000.0f, 150.0f, PK::Exp, " Hz", "First crossover. Modulate it to sweep the band edge.", nullptr, 0},
@@ -898,6 +974,11 @@ inline const FxSpec kFx[kNumFxTypes] = {
   {"rotary", "Rotary", "Modulation", "Rotating speaker: a spinning horn for the highs and a slower drum for the lows, with the speed-up and slow-down of the real thing. Organs, keys, leads.", 8, kFxPs_rotary, 5, false},
   {"xdelay", "X-over Delay", "Delay", "Two delays whose repeats cross over: each echo feeds the other side, so the repeats weave left and right in two different times.", 10, kFxPs_xdelay, 7, false},
   {"vocal", "Vocal FX", "Voice", "Makes the synth sing in a character: Chipmunk and Monster shift the pitch and the formants up or down, Opera sings a wide vibrato on a vowel, Choir is three detuned singers, Robot rings like a vocoder robot, Whisper turns it into breath.", 9, kFxPs_vocal, 6, false},
+  {"eqa", "Analog EQ", "EQ", "The EQ with an analog feel: bells widen at small boosts, shelves have the soft bump and dip of passive EQs, gentle 12 dB cuts. Musical broad strokes.", 12, kFxPs_eqa, -1, false},
+  {"eqd", "Digital EQ", "EQ", "The EQ as an exact digital tool: constant Q bells and flat 24 dB Butterworth high-pass and low-pass. Surgical.", 12, kFxPs_eqd, -1, false},
+  {"eqp", "Paragraphic EQ", "EQ", "Four bells you can place anywhere (no shelves): fix or shape four spots freely.", 12, kFxPs_eqp, -1, false},
+  {"dbdist", "Dual Band Drive", "Drive", "Two bands with one split: the classic keep-the-low-end-clean drive. Each band has its own curve, drive and level. Oversampled and anti-aliased.", 11, kFxPs_dbdist, 8, false},
+  {"dcol", "Colour EQ", "Drive", "A dynamic colour EQ: adds harmonics only in one frequency band, and only when that band gets louder than the threshold. Brings out a snare crack or a lead bite without fizz everywhere. Oversampled.", 11, kFxPs_dcol, 8, false},
   {"split", "Band Split", "Tools", "Splits the sound into 2 to 4 frequency bands, or into mid and side. Each part gets its own effect chain and level. Parts can hold more splitters.", 11, kFxPs_split, 8, true},
 };
 namespace fxp {
@@ -954,10 +1035,15 @@ namespace unison { enum { p_voices = 0, p_detune = 1, p_spread = 2, p_win = 3, p
 namespace rotary { enum { p_speed = 0, p_accel = 1, p_drive = 2, p_horn = 3, p_width = 4, p_mix = 5, p_wmid = 6, p_wside = 7 }; }
 namespace xdelay { enum { p_sync = 0, p_time = 1, p_ratio = 2, p_fb = 3, p_cross = 4, p_lc = 5, p_hc = 6, p_mix = 7, p_wmid = 8, p_wside = 9 }; }
 namespace vocal { enum { p_mode = 0, p_amount = 1, p_vowel = 2, p_vib = 3, p_rate = 4, p_bright = 5, p_mix = 6, p_wmid = 7, p_wside = 8 }; }
+namespace eqa { enum { p_hp = 0, p_lf = 1, p_lg = 2, p_m1f = 3, p_m1g = 4, p_m1q = 5, p_m2f = 6, p_m2g = 7, p_m2q = 8, p_hf = 9, p_hg = 10, p_lp = 11 }; }
+namespace eqd { enum { p_hp = 0, p_lf = 1, p_lg = 2, p_m1f = 3, p_m1g = 4, p_m1q = 5, p_m2f = 6, p_m2g = 7, p_m2q = 8, p_hf = 9, p_hg = 10, p_lp = 11 }; }
+namespace eqp { enum { p_hp = 0, p_lf = 1, p_lg = 2, p_m1f = 3, p_m1g = 4, p_m1q = 5, p_m2f = 6, p_m2g = 7, p_m2q = 8, p_hf = 9, p_hg = 10, p_lp = 11 }; }
+namespace dbdist { enum { p_x1 = 0, p_lt = 1, p_ld = 2, p_lg = 3, p_ht = 4, p_hd = 5, p_hg = 6, p_out = 7, p_mix = 8, p_wmid = 9, p_wside = 10 }; }
+namespace dcol { enum { p_f = 0, p_q = 1, p_thr = 2, p_amt = 3, p_t = 4, p_att = 5, p_rel = 6, p_out = 7, p_mix = 8, p_wmid = 9, p_wside = 10 }; }
 namespace split { enum { p_x1 = 0, p_x2 = 1, p_x3 = 2, p_g1 = 3, p_g2 = 4, p_g3 = 5, p_g4 = 6, p_mode = 7, p_mix = 8, p_wmid = 9, p_wside = 10 }; }
 }
 inline const char* const kFxCats[] = {"Drive", "EQ", "Dynamics", "Rhythm", "Filter", "Modulation", "Delay", "Reverb", "Width", "Pitch and texture", "Voice", "Tools"}; constexpr int kNumFxCats = 12;
 // families: the types of each family in menu order (first = what Add effect adds); kFxHidden: types that only load from old saves
-inline const char* const kFxFamTypes[] = {"fatcat dist fat tape purrvc crush folder mbdist exciter", "eq deq", "comp squeeze mbc dmaster thick maxi gate trans", "tgate pump stutter", "filt envf vowel", "chorus unison flanger phaser rotary trem ring fshift", "delay xdelay taps sdelay", "verb purr", "wider image mbw disp haas", "pitch gran freeze", "vocal voc talk tune", "util subx split"};
+inline const char* const kFxFamTypes[] = {"fatcat dist dbdist mbdist dcol fat tape purrvc crush folder exciter", "eq eqa eqd eqp deq", "comp squeeze mbc dmaster thick maxi gate trans", "tgate pump stutter", "filt envf vowel", "chorus unison flanger phaser rotary trem ring fshift", "delay xdelay taps sdelay", "verb purr", "wider image mbw disp haas", "pitch gran freeze", "vocal voc talk tune", "util subx split"};
 inline const char* const kFxHidden = "haas";
 }

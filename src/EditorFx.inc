@@ -34,10 +34,11 @@ inline double bqMagDb(int type, double fc, double gdb, double q, double f)
     return 10 * std::log10((nr * nr + ni * ni) / (dr * dr + di * di));
 }
 // One band of the graphic EQ or the dynamic EQ: which parameters it uses. kind: 0 bell, 1 low shelf, 2 high shelf, 3 high-pass, 4 low-pass.
-struct EqBand { int kind, f, g, q, r, th; const char* name; };
+struct EqBand { int kind, f, g, q, r, th; const char* name; int mode = 0; }; // mode: 0 EQ, 1 Analog, 2 Digital, 3 Paragraphic
+inline bool isEqType(int t) { return t == FX_eq || t == FX_eqa || t == FX_eqd || t == FX_eqp; }
 inline int eqBands(int type, EqBand* out)
 {
-    if (type == FX_eq) { namespace q = fxp::eq; const EqBand b[6] = { {3, q::p_hp, -1, -1, -1, -1, "High-pass"}, {1, q::p_lf, q::p_lg, -1, -1, -1, "Low shelf"}, {0, q::p_m1f, q::p_m1g, q::p_m1q, -1, -1, "Mid 1"}, {0, q::p_m2f, q::p_m2g, q::p_m2q, -1, -1, "Mid 2"}, {2, q::p_hf, q::p_hg, -1, -1, -1, "High shelf"}, {4, q::p_lp, -1, -1, -1, -1, "Low-pass"} }; for (int i = 0; i < 6; ++i) out[i] = b[i]; return 6; }
+    if (isEqType(type)) { namespace q = fxp::eq; const int md = type == FX_eqa ? 1 : type == FX_eqd ? 2 : type == FX_eqp ? 3 : 0; const EqBand b[6] = { {3, q::p_hp, -1, -1, -1, -1, "High-pass"}, {1, q::p_lf, q::p_lg, -1, -1, -1, "Low shelf"}, {0, q::p_m1f, q::p_m1g, q::p_m1q, -1, -1, "Mid 1"}, {0, q::p_m2f, q::p_m2g, q::p_m2q, -1, -1, "Mid 2"}, {2, q::p_hf, q::p_hg, -1, -1, -1, "High shelf"}, {4, q::p_lp, -1, -1, -1, -1, "Low-pass"} }; for (int i = 0; i < 6; ++i) { out[i] = b[i]; out[i].mode = md; } if (md == 3) { out[1].kind = 0; out[1].name = "Low bell"; out[4].kind = 0; out[4].name = "High bell"; } return 6; }
     namespace q = fxp::deq; const EqBand b[3] = { {0, q::p_f1, q::p_g1, q::p_q1, q::p_r1, q::p_t1, "Band 1"}, {0, q::p_f2, q::p_g2, q::p_q2, q::p_r2, q::p_t2, "Band 2"}, {0, q::p_f3, q::p_g3, q::p_q3, q::p_r3, q::p_t3, "Band 3"} }; for (int i = 0; i < 3; ++i) out[i] = b[i]; return 3;
 }
 struct EqGeom
@@ -51,9 +52,10 @@ struct EqGeom
 };
 inline double eqBandDb(const EqBand& b, const FxState& st, double f, double extra)
 {
-    if (b.kind == 3) { const double x = f / st.p[b.f].load(); return 10 * std::log10(std::pow(x, 4) / (1 + std::pow(x, 4))); }
-    if (b.kind == 4) { const double x = f / st.p[b.f].load(); return -10 * std::log10(1 + std::pow(x, 4)); }
-    const double gd = (b.g >= 0 ? st.p[b.g].load() : 0.f) + extra; return std::fabs(gd) < .01 ? 0.0 : bqMagDb(b.kind, st.p[b.f].load(), gd, b.q >= 0 ? st.p[b.q].load() : .7, f);
+    if (b.kind == 3 || b.kind == 4) { const double x = b.kind == 3 ? f / st.p[b.f].load() : st.p[b.f].load() / f; // Analog: one 12 dB section (Q .6), Digital: Butterworth 24 dB
+        if (b.mode == 1) return 10 * std::log10(std::pow(x, 4) / (std::pow(1 - x * x, 2) + std::pow(x / .6, 2))); if (b.mode == 2) return 10 * std::log10(std::pow(x, 8) / (1 + std::pow(x, 8))); return 10 * std::log10(std::pow(x, 4) / (1 + std::pow(x, 4))); }
+    const double gd = (b.g >= 0 ? st.p[b.g].load() : 0.f) + extra; if (std::fabs(gd) < .01) return 0.0; double q = b.q >= 0 ? st.p[b.q].load() : (b.mode == 1 || b.mode == 3 ? 1.0 : .7); if (b.mode == 1 && b.q >= 0) q *= .4 + .6 * std::min(1.0, std::fabs(gd) / 12);
+    return bqMagDb(b.kind, st.p[b.f].load(), gd, q, f);
 }
 inline void dispText(juce::Graphics& g, const juce::String& s, float x, float y, juce::Colour c, float w = 300, juce::Justification j = juce::Justification::centredLeft) { g.setColour(c); g.setFont(font(8.5f, 400, true)); g.drawText(s, juce::Rectangle<float>(x, y - 5, w, 10), j, false); }
 inline bool& freqAxisDrawn() { static bool b = false; return b; } // set while a display draws a frequency grid (message thread only)
@@ -100,7 +102,7 @@ void paintFxDisplay(juce::Graphics& g, juce::Rectangle<float> r, const NodeP& n,
         cap(c); foot(f);
     };
     const int t = n->type;
-    if (t == FX_eq || t == FX_deq)
+    if (isEqType(t) || t == FX_deq)
     {
         EqGeom G; G.r = r; EqBand B[6]; const int nb = eqBands(t, B); const bool dyn = t == FX_deq; freqGrid(g, G);
         for (int db : { -12, -6, 0, 6, 12 }) { const float y = G.toY(db); g.setColour(cGrid); g.fillRect(X0 + 30, y, W - 34, 1.f); dispText(g, (db > 0 ? "+" : "") + juce::String(db), X0 + 2, y, db ? cDim : cGold, 24, juce::Justification::centredRight); }
@@ -145,6 +147,14 @@ void paintFxDisplay(juce::Graphics& g, juce::Rectangle<float> r, const NodeP& n,
         for (int b = 0; b < 3; ++b) { const int ty = PI(TI[b]) - 1; const double dg = dbv(P(DI[b])), lv = dbv(P(GI[b])); const juce::String nme = juce::String(nm[b]) + ": " + sp.ps[TI[b]].items[ty + 1] + (ty < 0 ? juce::String() : "  +" + juce::String(P(DI[b]), 0) + " dB");
             if (ty < 0) L.push_back({ [=](double v) { return v * lv; }, cc[b], nme, b == 1 ? 2.f : 1.5f, false }); else { auto f = norm([=](double v) { return shp(ty, v * dg) - shp(ty, 0); }); const double l2 = std::min(1.2, lv); L.push_back({ [f, l2](double v) { return f(v) * l2; }, cc[b], nme, b == 1 ? 2.f : 1.5f, false }); } }
         curves(L, "one curve per band"); }
+    else if (t == FX_dbdist) { namespace q = fxp::dbdist; static const int TI[2] = { q::p_lt, q::p_ht }, DI[2] = { q::p_ld, q::p_hd }, GI[2] = { q::p_lg, q::p_hg }; static const char* nm[2] = { "Low", "High" }; const juce::Colour cc[2] = { cBlue, cViolet }; std::vector<Cv> L;
+        for (int b = 0; b < 2; ++b) { const int ty = PI(TI[b]) - 1; const double dg = dbv(P(DI[b])), lv = dbv(P(GI[b])); const juce::String nme = juce::String(nm[b]) + ": " + sp.ps[TI[b]].items[ty + 1] + (ty < 0 ? juce::String() : "  +" + juce::String(P(DI[b]), 0) + " dB");
+            if (ty < 0) L.push_back({ [=](double v) { return v * lv; }, cc[b], nme, 1.8f, false }); else { auto f = norm([=](double v) { return shp(ty, v * dg) - shp(ty, 0); }); const double l2 = std::min(1.2, lv); L.push_back({ [f, l2](double v) { return f(v) * l2; }, cc[b], nme, 1.8f, false }); } }
+        curves(L, "one curve per band"); }
+    else if (t == FX_dcol) { namespace q = fxp::dcol; const int ty = PI(q::p_t); const double gg = dbv(P(q::p_amt)); std::vector<Cv> L;
+        L.push_back({ [](double v) { return v; }, cDim, "quiet: clean", 1.f, false });
+        L.push_back({ norm([=](double v) { return shp(ty, v * gg) / gg; }), cAcc, "loud: " + juce::String(sp.ps[q::p_t].items[ty]) + " +" + juce::String(P(q::p_amt), 0) + " dB in the band", 2.f, false });
+        curves(L, "the band curve when quiet and when loud"); }
     else if (t == FX_squeeze) { namespace q = fxp::squeeze; bands({ "LOW", "MID", "HIGH" }, { P(q::p_xlo), P(q::p_xhi) }, false, "bars: squeeze (dB), line: band level", nullptr);
         { const float bw = (W - 50) / 3, top = Y0 + 14, bot = Y0 + H - 16, mid = (top + bot) / 2, sc = (bot - top) / 2 / 18; const int lk[3] = { q::p_lowg, q::p_midg, q::p_highg }; // band levels (drag them) and the split borders
           for (int b = 0; b < 3; ++b) { const float X = X0 + 38 + b * bw, y = juce::jlimit(top, bot, mid - (float) P(lk[b]) * sc); g.setColour(cText); g.fillRect(X + 4, y - 1, bw - 16, 2.f); g.fillEllipse(X + (bw - 8) / 2 - 3.5f, y - 3.5f, 7.f, 7.f); }
@@ -362,7 +372,7 @@ struct Ed::FxPage : public juce::Component
             for (auto& c2 : caps) paintText(g, c2.second, c2.first, cDim, font(9, 400, false, .4f), juce::Justification::centredLeft);
             if (sp.mixIdx >= 0) { g.setColour(cLine); g.fillRect((float) getWidth() - 82, 12.f, 1.f, 126.f); }
         }
-        int eqHit(juce::Point<float> p) const { if (n->type != FX_eq && n->type != FX_deq) return -1; EqGeom G; G.r = disp(); EqBand B[6]; const int nb = eqBands(n->type, B); int best = -1; float bd = 14;
+        int eqHit(juce::Point<float> p) const { if (! isEqType(n->type) && n->type != FX_deq) return -1; EqGeom G; G.r = disp(); EqBand B[6]; const int nb = eqBands(n->type, B); int best = -1; float bd = 14;
             for (int i = 0; i < nb; ++i) { const float X = G.fx(n->st->p[B[i].f].load()), Y = juce::jlimit(G.r.getY() + 5, G.r.getBottom() - 15, G.toY(B[i].g >= 0 ? n->st->p[B[i].g].load() : 0.f)); const float d = p.getDistanceFrom({ X, Y }); if (d < bd) { bd = d; best = i; } } return best; }
         void setP(int i, double v) { if (i < 0) return; const auto& ps = kFx[n->type].ps[i]; n->st->p[i] = (float) juce::jlimit((double) ps.mn, (double) ps.mx, v); }
         void vocDrag(juce::Point<float> p) { namespace q = fxp::voc; static const int GI[8] = { q::p_g1, q::p_g2, q::p_g3, q::p_g4, q::p_g5, q::p_g6, q::p_g7, q::p_g8 }; const auto d = disp(); const float x0 = d.getX() + 30, bw = (d.getWidth() - 36) / 8, top = d.getY() + 16, bot = d.getBottom() - 14;
@@ -391,7 +401,7 @@ struct Ed::FxPage : public juce::Component
             if (!disp().contains(p)) { grab = p.x < kDispX && !inner; grabAt = p; return; } const auto d = disp();
             if (n->type == FX_voc) { drag = 100; vocDrag(p); return; }
             if (n->type == FX_sdelay) { drag = 101; sdRow = p.y < d.getY() + d.getHeight() / 2 + 2 ? 0 : 1; sdDrag(p); return; }
-            if (n->type == FX_eq || n->type == FX_deq) { drag = eqHit(p); hot = drag; repaint(); return; }
+            if (isEqType(n->type) || n->type == FX_deq) { drag = eqHit(p); hot = drag; repaint(); return; }
             if (n->type == FX_squeeze) { ottHit(p); drag = 103; return; }
             if (n->type == FX_tgate) { gateDec = e.mods.isShiftDown() || e.mods.isPopupMenu(); gateMoved = false; gateK = gateStep(p); drag = 102; if (gateDec) gateDrag(p); return; }
             if (n->type == FX_split) { for (int k = 0; k < 2; ++k) if (rc(d.getX() + d.getWidth() - 150 + k * 72.f, d.getY() + 5, 70, 16).contains(p)) { setP(fxp::split::p_mode, k); repaint(); return; }
@@ -456,7 +466,9 @@ struct Ed::FxPage : public juce::Component
         if (out.isEmpty()) out.add(t); return out;
     }
     static int famDefault(int f) { const auto hid = juce::StringArray::fromTokens(kFxHidden, " ", ""); for (auto& tk : juce::StringArray::fromTokens(kFxFamTypes[f], " ", "")) if (!hid.contains(tk)) for (int i = 0; i < kNumFxTypes; ++i) if (tk == kFx[i].type) return i; return -1; }
-    void switchType(const std::string& id, int t) { auto l = list(); for (auto& x : l) if (x->id == id) { if (x->type == t) return; if (auto nn = ed.proc.makeNode(kFx[t].type)) { nn->st->on = x->st->on.load(); x = nn; setList(l); } return; } }
+    void switchType(const std::string& id, int t) { auto l = list(); for (auto& x : l) if (x->id == id) { if (x->type == t) return; if (auto nn = ed.proc.makeNode(kFx[t].type)) { nn->st->on = x->st->on.load(); const FxSpec& A = kFx[x->type]; const FxSpec& B = kFx[t]; // a knob with the same name and range keeps its setting (EQ modes share every knob)
+                for (int j = 0; j < B.np; ++j) for (int i = 0; i < A.np; ++i) if (std::string(A.ps[i].key) == B.ps[j].key && A.ps[i].mn == B.ps[j].mn && A.ps[i].mx == B.ps[j].mx) nn->st->p[j] = x->st->p[i].load();
+                x = nn; setList(l); } return; } }
     void setList(const std::vector<NodeP>& l) { ed.proc.chains[bus] = withList(ed.proc.chains[bus], path, 0, l); ed.proc.commitChains(); rebuild(); }
     juce::Rectangle<float> busRect(int i) const { static const float w[11] = {44, 40, 40, 28, 28, 28, 28, 28, 28, 36, 46}; float x = 110; for (int k = 0; k < i; ++k) x += w[k] + 2; return rc(x, 12, w[i], 22); }
     juce::Rectangle<float> chainPreR() const { return rc(kPageW - 96, 11, 86, 24); }

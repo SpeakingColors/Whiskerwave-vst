@@ -22,12 +22,13 @@ function fxSpectrum(){const now=performance.now();if(fxSpec&&now-fxSpecT<45)retu
 function fxDrawSpec(x,top){const sp=fxSpectrum(),g=x.g;if(!sp)return;g.beginPath();g.moveTo(30,x.H-11);for(let X=30;X<x.W-4;X+=2){const f=x.xf(X),k=clamp(Math.round(f/44100*2048),1,1023),y=clamp((x.H-11)-(sp[k]+78)/78*(x.H-11-top),top,x.H-11);g.lineTo(X,y);}
   g.lineTo(x.W-4,x.H-11);g.closePath();g.fillStyle=cssv('--dim');g.globalAlpha=.18;g.fill();g.globalAlpha=1;}
 /* ---- graphic EQ and dynamic EQ: curve, coloured band shapes, dots you can drag, a readout for the band under the mouse ---- */
-function fxEqGraph(x,dyn){const {g,W,H,P,c,n}=x,R=18,toY=db=>(H-11)/2-db/R*((H-11)/2-6),toDb=y=>-(y-(H-11)/2)/((H-11)/2-6)*R,COL=['--m1','--acc2','--m3','--acc4','--m2','--acc'];
+function fxEqGraph(x,dyn,mode){mode=mode||0;const {g,W,H,P,c,n}=x,R=18,toY=db=>(H-11)/2-db/R*((H-11)/2-6),toDb=y=>-(y-(H-11)/2)/((H-11)/2-6)*R,COL=['--m1','--acc2','--m3','--acc4','--m2','--acc'];
   const bands=dyn?[1,2,3].map(k=>({k,t:'peak',f:'f'+k,gk:'g'+k,q:'q'+k,r:'r'+k,th:'t'+k,name:'Band '+k})):
-    [{t:'hp',f:'hp',name:'High-pass'},{t:'ls',f:'lf',gk:'lg',name:'Low shelf'},{t:'peak',f:'m1f',gk:'m1g',q:'m1q',name:'Mid 1'},{t:'peak',f:'m2f',gk:'m2g',q:'m2q',name:'Mid 2'},{t:'hs',f:'hf',gk:'hg',name:'High shelf'},{t:'lp',f:'lp',name:'Low-pass'}];
+    [{t:'hp',f:'hp',name:'High-pass'},{t:mode===3?'peak':'ls',f:'lf',gk:'lg',name:mode===3?'Low bell':'Low shelf'},{t:'peak',f:'m1f',gk:'m1g',q:'m1q',name:'Mid 1'},{t:'peak',f:'m2f',gk:'m2g',q:'m2q',name:'Mid 2'},{t:mode===3?'peak':'hs',f:'hf',gk:'hg',name:mode===3?'High bell':'High shelf'},{t:'lp',f:'lp',name:'Low-pass'}];
   let hot=-1,drag=null;
-  const bdb=(b,f,extra)=>{if(b.t==='hp'){const r=f/P(b.f);return 10*Math.log10(Math.pow(r,4)/(1+Math.pow(r,4)));}if(b.t==='lp'){const r=f/P(b.f);return -10*Math.log10(1+Math.pow(r,4));}
-    const gd=(b.gk?P(b.gk):0)+(extra||0);return Math.abs(gd)<.01?0:bqMag(b.t,P(b.f),gd,b.q?P(b.q):.7,f);};
+  const bdb=(b,f,extra)=>{if(b.t==='hp'||b.t==='lp'){const r=b.t==='hp'?f/P(b.f):P(b.f)/f; // Analog: one 12 dB section (Q .6), Digital: Butterworth 24 dB, others as before
+      if(mode===1)return 10*Math.log10(Math.pow(r,4)/(Math.pow(1-r*r,2)+Math.pow(r/.6,2)));if(mode===2)return 10*Math.log10(Math.pow(r,8)/(1+Math.pow(r,8)));return 10*Math.log10(Math.pow(r,4)/(1+Math.pow(r,4)));}
+    const gd=(b.gk?P(b.gk):0)+(extra||0);if(Math.abs(gd)<.01)return 0;let q=b.q?P(b.q):(mode===3?1:mode===1?1:.7);if(mode===1&&b.q)q*=.4+.6*Math.min(1,Math.abs(gd)/12);return bqMag(b.t,P(b.f),gd,q,f);};
   const dotY=b=>b.gk?toY(P(b.gk)):toY(0);
   c.draw=()=>{x.clear();x.fgrid();for(const db of [-12,-6,0,6,12]){const y=toY(db);g.strokeStyle=cssv('--grid');g.globalAlpha=db?1:.9;g.beginPath();g.moveTo(30,y);g.lineTo(W-4,y);g.stroke();g.fillStyle=cssv(db?'--dim':'--acc4');g.fillText((db>0?'+':'')+db,4,y+3);}g.globalAlpha=1;
     fxDrawSpec(x,4);const live=dyn?x.vis():null;
@@ -51,7 +52,7 @@ function fxEqGraph(x,dyn){const {g,W,H,P,c,n}=x,R=18,toY=db=>(H-11)/2-db/R*((H-1
   c.addEventListener('dblclick',e=>{const a=at(e);if(a.best>=0){const b=bands[a.best];if(b.gk)x.set(b.gk,0);if(dyn)x.set(b.r,0);}});
   c.addEventListener('wheel',e=>{const a=at(e);if(a.best>=0&&bands[a.best].q){e.preventDefault();const b=bands[a.best];x.set(b.q,P(b.q)*(e.deltaY<0?1.12:1/1.12));}},{passive:false});
   c.dataset.tip=dyn?'Dynamic EQ graph. Each dot is a band: drag it for frequency and fixed gain, hold Shift and drag for the dynamic range (the dashed curve and the arrow), scroll for Q, double click to reset. The white dot shows what the band does right now.':'EQ graph. Each dot is a band: drag it for frequency and gain, scroll for Q, double click to reset the gain. The grey shape is the sound being played.';}
-FXDISP.eq=x=>fxEqGraph(x,false);FXDISP.deq=x=>fxEqGraph(x,true);
+FXDISP.eq=x=>fxEqGraph(x,false);FXDISP.deq=x=>fxEqGraph(x,true);FXDISP.eqa=x=>fxEqGraph(x,false,1);FXDISP.eqd=x=>fxEqGraph(x,false,2);FXDISP.eqp=x=>fxEqGraph(x,false,3);
 /* ---- transfer curves: what goes in (left to right) against what comes out (bottom to top) ---- */
 function fxCurves(x,list,note){const {g,W,H,c}=x;c.draw=()=>{x.clear();const cx=W/2,cy=H/2,sx=W/2-10,sy=H/2-12;g.beginPath();g.moveTo(cx,6);g.lineTo(cx,H-6);g.moveTo(8,cy);g.lineTo(W-8,cy);g.stroke();
     g.strokeStyle=cssv('--grid');g.setLineDash([2,4]);g.beginPath();g.moveTo(cx-sx,cy+sy);g.lineTo(cx+sx,cy-sy);g.stroke();g.setLineDash([]);
@@ -67,6 +68,9 @@ FXDISP.fatcat=x=>fxCurves(x,()=>{const pur=x.P('char')===1,fn=D.fatcatCurve(x.P(
 FXDISP.tape=x=>fxCurves(x,()=>{const d=Math.pow(10,x.P('drive')/20),b=x.P('bias')*.35;return [{fn:fxNormFn(v=>(Math.tanh(v*d+b)-Math.tanh(b))/Math.sqrt(d)),col:'--acc4',name:'tape  +'+x.P('drive').toFixed(0)+' dB  top '+fmtHz(x.P('hf'))+' Hz'}];});
 FXDISP.mbdist=x=>fxCurves(x,()=>['l','m','h'].map((k,i)=>{const t=Math.round(x.P(k+'t'))-1,dg=Math.pow(10,x.P(k+'d')/20),lv=Math.pow(10,x.P(k+'g')/20);
   return {fn:t<0?(v=>v*lv):(f=>v=>f(v)*Math.min(1.2,lv))(fxNormFn(v=>D.shp(t,v*dg)-D.shp(t,0))),col:['--m1','--acc','--m3'][i],name:['Low','Mid','High'][i]+': '+FXDEF.mbdist.ps[k+'t'].list[t+1]+(t<0?'':'  +'+x.P(k+'d').toFixed(0)+' dB'),w:i===1?2:1.5};}),'one curve per band');
+FXDISP.dbdist=x=>fxCurves(x,()=>['l','h'].map((k,i)=>{const t=Math.round(x.P(k+'t'))-1,dg=Math.pow(10,x.P(k+'d')/20),lv=Math.pow(10,x.P(k+'g')/20);
+  return {fn:t<0?(v=>v*lv):(f=>v=>f(v)*Math.min(1.2,lv))(fxNormFn(v=>D.shp(t,v*dg)-D.shp(t,0))),col:['--m1','--m3'][i],name:['Low','High'][i]+': '+FXDEF.dbdist.ps[k+'t'].list[t+1]+(t<0?'':'  +'+x.P(k+'d').toFixed(0)+' dB'),w:1.8};}),'one curve per band');
+FXDISP.dcol=x=>fxCurves(x,()=>{const t=Math.round(x.P('t')),g=Math.pow(10,x.P('amt')/20);return [{fn:v=>v,col:'--dim',name:'quiet: clean',w:1},{fn:fxNormFn(v=>D.shp(t,v*g)/g),col:'--acc',name:'loud: '+FXDEF.dcol.ps.t.list[t]+' +'+x.P('amt').toFixed(0)+' dB in the band',w:2}];},'the band curve when quiet and when loud');
 /* ---- band meters: one column per band, gain change from the middle line, split frequencies under it ---- */
 function fxBands(x,o){const {g,W,H,c}=x;c.draw=()=>{x.clear();const nb=o.names.length,v=x.vis()||[],bw=(W-50)/nb,top=14,bot=H-16,mid=o.down?top:(top+bot)/2,R=o.range||18,sc=(o.down?(bot-top):(bot-top)/2)/R;
     for(const db of (o.down?[0,-6,-12,-18]:[12,6,0,-6,-12])){const y=mid-db*sc;g.strokeStyle=cssv('--grid');g.beginPath();g.moveTo(34,y);g.lineTo(W-6,y);g.stroke();g.fillStyle=cssv(db?'--dim':'--acc4');g.fillText((db>0?'+':'')+db,6,y+3);}
@@ -134,7 +138,8 @@ function fxCtl(n,sp,grp){const key='fx:'+n.id+':'+sp.key;let lab=sp.l;if(grp&&la
   return sp.k==='list'?h('div',{class:'col',style:'gap:2px;width:84px'},[h('span',{class:'cap',text:lab}),(()=>{const s=listSel(key);s.style.width='84px';return s;})()]):knob(key,{sm:true,label:lab});}
 /* Type menu of a module: every type of its family (Drive, EQ, Width...), with < and >. Switching keeps the slot, its place and its on or off state; the new type starts from its defaults. */
 function famTypes(t){const f=(D.FXFAM||[]).find(x=>x[1].includes(t));const l=f?f[1].filter(x=>FXDEF[x]&&(x===t||!(D.FXHIDE||[]).includes(x))):[t];return l;}
-function switchFxType(n,t){if(t===n.type)return;const loc=findList(n.id);if(!loc)return;const nn=D.newNode(t);nn.on=n.on;const i=loc.indexOf(n);if(i<0)return;loc[i]=nn;if(S.sel.node===n.id)S.sel.node=nn.id;chainChanged();renderFx();}
+function switchFxType(n,t){if(t===n.type)return;const loc=findList(n.id);if(!loc)return;const nn=D.newNode(t);{const a=FXDEF[n.type],b=FXDEF[t];if(a&&b)for(const s of b.order){const o=a.ps[s.key];if(o&&o.min===s.min&&o.max===s.max&&n.p[s.key]!==undefined)nn.p[s.key]=n.p[s.key];}} // a knob with the same name and range keeps its setting (EQ modes share every knob)
+  nn.on=n.on;const i=loc.indexOf(n);if(i<0)return;loc[i]=nn;if(S.sel.node===n.id)S.sel.node=nn.id;chainChanged();renderFx();}
 function fxTypeSel(n){const l=famTypes(n.type),s=h('select',{class:'sel fxtype','data-tip':'Type of this module. Every type of the '+FXDEF[n.type].cat+' family is here: switch to get another flavour in the same slot.'},l.map(t=>h('option',{value:t,text:FXDEF[t].name,selected:t===n.type})));
   s.onchange=()=>switchFxType(n,s.value);const st=d=>{const i=l.indexOf(n.type);switchFxType(n,l[(i+d+l.length)%l.length]);};
   return h('div',{class:'row',style:'gap:1px;align-items:center'},[h('button',{class:'btn sm stp',text:'<','data-tip':'Previous type in this family.',onclick:()=>st(-1)}),s,h('button',{class:'btn sm stp',text:'>','data-tip':'Next type in this family.',onclick:()=>st(1)})]);}

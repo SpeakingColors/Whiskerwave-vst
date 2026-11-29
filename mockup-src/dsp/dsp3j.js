@@ -57,3 +57,58 @@ fx('vocal','Vocal FX','Voice','Makes the synth sing in a character: Chipmunk and
  ['vib','Vibrato',0,1,.4,{tip:'Depth of the vibrato (opera gets the widest).'}],['rate','Vib rate',2,8,5.5,{u:' Hz',tip:'Speed of the vibrato.'}],
  ['bright','Brightness',-1,1,0,{tip:'Moves the vowel formants up (brighter, smaller singer) or down (darker, bigger singer).'}]
 ],FxVocal,.7);
+
+/* ================= EQ modes: Analog, Digital, Paragraphic (same knobs as EQ, so switching the mode keeps your settings) =================
+   Analog: bells get wider at small boosts (proportional Q), shelves have the small bump and dip of passive EQs, high-pass and low-pass are a gentle 12 dB.
+   Digital: exact constant Q bells, Butterworth 24 dB high-pass and low-pass (flat right up to the corner).
+   Paragraphic: all four bands are bells you can place anywhere (the low and high bands become bells, Q 1). */
+class FxEqV{constructor(E,mode){this.E=E;this.mode=mode;this.b=[0,1,2,3].map(()=>new BiS());this.h=[new BiS(),new BiS()];this.l=[new BiS(),new BiS()];}
+  proc(L,R,n,P){const sr=this.E.sr,b=this.b,m=this.mode,g=[P('lg'),P('m1g'),P('m2g'),P('hg')];
+    const pq=(q,gd)=>m===1?q*(.4+.6*Math.min(1,Math.abs(gd)/12)):q;
+    if(m===3){b[0].set('peak',P('lf'),1,g[0],sr);b[3].set('peak',P('hf'),1,g[3],sr);}
+    else{const sq=m===1?1:.7071;b[0].set('ls',P('lf'),sq,g[0],sr);b[3].set('hs',P('hf'),sq,g[3],sr);}
+    b[1].set('peak',P('m1f'),pq(P('m1q'),g[1]),g[1],sr);b[2].set('peak',P('m2f'),pq(P('m2q'),g[2]),g[2],sr);
+    const hp=P('hp'),lp=P('lp'),uh=hp>22,ul=lp<19000,QB=m===2?[.5412,1.3066]:[.7071,.7071],two=m!==1;
+    if(uh){this.h[0].set('hp',hp,m===1?.6:QB[0],0,sr);this.h[1].set('hp',hp,QB[1],0,sr);}
+    if(ul){this.l[0].set('lp',lp,m===1?.6:QB[0],0,sr);this.l[1].set('lp',lp,QB[1],0,sr);}
+    for(let i=0;i<n;i++){let l=L[i],r=R[i];
+      if(uh){l=this.h[0].p(0,l);r=this.h[0].p(1,r);if(two){l=this.h[1].p(0,l);r=this.h[1].p(1,r);}}
+      for(let k=0;k<4;k++)if(Math.abs(g[k])>.02){l=b[k].p(0,l);r=b[k].p(1,r);}
+      if(ul){l=this.l[0].p(0,l);r=this.l[0].p(1,r);if(two){l=this.l[1].p(0,l);r=this.l[1].p(1,r);}}
+      L[i]=l;R[i]=r;}}}
+class FxEqA extends FxEqV{constructor(E){super(E,1);}}class FxEqD extends FxEqV{constructor(E){super(E,2);}}class FxEqP extends FxEqV{constructor(E){super(E,3);}}
+{const ps=FXDEF.eq.order.map(s=>[s.key,s.l,s.min,s.max,s.d,{k:s.k,u:s.u,tip:s.tip}]);
+ fx('eqa','Analog EQ','Tone','The EQ with an analog feel: bells widen at small boosts, shelves have the soft bump and dip of passive EQs, gentle 12 dB cuts. Musical broad strokes.',ps,FxEqA,-1);
+ fx('eqd','Digital EQ','Tone','The EQ as an exact digital tool: constant Q bells and flat 24 dB Butterworth high-pass and low-pass. Surgical.',ps,FxEqD,-1);
+ fx('eqp','Paragraphic EQ','Tone','Four bells you can place anywhere (no shelves): fix or shape four spots freely.',ps,FxEqP,-1);}
+
+/* ================= Dual Band Drive: one split, each side its own curve (keep the lows clean, drive the top) ================= */
+class FxDbDist{constructor(E){this.E=E;this.x=new XSplit(2);this.xd=new XSplit(2);this.bb=mbBufs(2);this.bd=mbBufs(2);this.os=[new OS4(),new OS4()];this.od=new OS4();this.f=[250];this.dc=[0,0];
+    this.ad=[0,1].map(()=>[{x:0,F:0},{x:0,F:0}]);this.fn=this.ad.map(a=>[(x,t)=>t<0?x:shpAd(a[0],t,x),(x,t)=>t<0?x:shpAd(a[1],t,x)]);}
+  proc(L,R,n,P){const sr=this.E.sr;this.f=[P('x1')];this.x.set(this.f,sr);this.x.split(L,R,n,this.bb);const K=['l','h'],og=dbv(P('out'));
+    for(let i=0;i<n;i++){L[i]=0;R[i]=0;}
+    for(let b=0;b<2;b++){const t=P(K[b]+'t')-1,dg=t<0?1:dbv(P(K[b]+'d')),lv=dbv(P(K[b]+'g'))*(t<0?1:Math.pow(dg,-.6))*og,o=this.os[b],f=this.fn[b],bl=this.bb[b].l,br=this.bb[b].r;o.prep(sr);
+      for(let i=0;i<n;i++){L[i]+=o.p(0,bl[i]*dg,f[0],t,0)*lv;R[i]+=o.p(1,br[i]*dg,f[1],t,0)*lv;}}
+    for(let i=0;i<n;i++){this.dc[0]+=DCB*(L[i]-this.dc[0]);L[i]-=this.dc[0];this.dc[1]+=DCB*(R[i]-this.dc[1]);R[i]-=this.dc[1];}}
+  alignDry(L,R,n){this.xd.set(this.f,this.E.sr);this.xd.split(L,R,n,this.bd);this.od.prep(this.E.sr);const id=x=>x;
+    for(let i=0;i<n;i++){L[i]=this.od.p(0,this.bd[0].l[i]+this.bd[1].l[i],id,0,0);R[i]=this.od.p(1,this.bd[0].r[i]+this.bd[1].r[i],id,0,0);}}}
+{const TY=['Clean','Soft','Hard','Tube','Fold','Tape','Diode','Rectify','Sine','Fuzz','Asym'],B=[['l','Low',0,0],['h','High',3,12]],ps=[['x1','Split',40,4000,250,{k:'exp',u:' Hz',tip:'Border between the low and the high band.'}]];
+ for(const b of B)ps.push([b[0]+'t',b[1]+' curve',0,0,b[2],{list:TY,tip:'Distortion curve of the '+b[1].toLowerCase()+' band. Clean leaves the band untouched.'}],[b[0]+'d',b[1]+' drive',0,36,b[3],{u:' dB',tip:'How hard the '+b[1].toLowerCase()+' band is driven. The level is evened out automatically.'}],[b[0]+'g',b[1]+' level',-24,12,0,{u:' dB',tip:'Level of the '+b[1].toLowerCase()+' band after the drive.'}]);
+ ps.push(['out','Output',-24,12,0,{u:' dB',tip:'Output level.'}]);
+ fx('dbdist','Dual Band Drive','Distort','Two bands with one split: the classic keep-the-low-end-clean drive. Each band has its own curve, drive and level. Oversampled and anti-aliased.',ps,FxDbDist,1);}
+
+/* ================= Colour EQ (dynamic): harmonics only in one band and only when that band gets loud ================= */
+class FxDcol{constructor(E){this.E=E;this.os=new OS4();this.od=new OS4();this.bp=[new BiS(),new BiS()];this.env=[0,0];this.st=[{t:0,g:1,ga:1,ka:0,kr:0},{t:0,g:1,ga:1,ka:0,kr:0}];
+    this.fn=[0,1].map(ch=>(v)=>{const S=this.st[ch],b=this.bp[ch].p(0,v),a=Math.abs(b);this.env[ch]=a>this.env[ch]?this.env[ch]+(a-this.env[ch])*S.ka:this.env[ch]+(a-this.env[ch])*S.kr;
+      const ed=20*Math.log10(this.env[ch]+1e-9),g=Math.pow(10,S.amt*clamp((ed-S.thr)/12,0,1)/20);return v+(shp(S.t,b*g)/g-b);});}
+  proc(L,R,n,P){const sr=this.E.sr,s4=sr*4,og=dbv(P('out'));for(const S of this.st){S.t=P('t');S.amt=P('amt');S.thr=P('thr');S.ka=1-Math.exp(-1/(s4*P('att')*.001));S.kr=1-Math.exp(-1/(s4*P('rel')*.001));}
+    for(const f of this.bp)f.set('bp',P('f'),P('q'),0,s4);this.os.prep(sr);
+    for(let i=0;i<n;i++){L[i]=this.os.p(0,L[i],this.fn[0],0,0)*og;R[i]=this.os.p(1,R[i],this.fn[1],0,0)*og;}}
+  alignDry(L,R,n){this.od.prep(this.E.sr);const id=x=>x;for(let i=0;i<n;i++){L[i]=this.od.p(0,L[i],id,0,0);R[i]=this.od.p(1,R[i],id,0,0);}}}
+{const TY=['Soft','Hard','Tube','Fold','Tape','Diode','Rectify','Sine','Fuzz','Asym'];
+ fx('dcol','Colour EQ','Distort','A dynamic colour EQ: adds harmonics only in one frequency band, and only when that band gets louder than the threshold. Brings out a snare crack or a lead bite without fizz everywhere. Oversampled.',[
+  ['f','Freq',80,12000,2500,{k:'exp',u:' Hz',tip:'Centre of the band that gets colour.'}],['q','Width',.3,6,1,{k:'exp',tip:'Width of the band. Higher is narrower.'}],
+  ['thr','Threshold',-60,0,-30,{u:' dB',tip:'The band starts to get colour above this level.'}],['amt','Amount',0,30,12,{u:' dB',tip:'How hard the band is driven when it is 12 dB above the threshold.'}],
+  ['t','Curve',0,0,2,{list:TY,tip:'Distortion curve that makes the colour.'}],['att','Attack',.1,50,3,{k:'exp',u:' ms',tip:'How fast the colour comes in.'}],['rel','Release',10,800,120,{k:'exp',u:' ms',tip:'How fast it goes away.'}],
+  ['out','Output',-24,12,0,{u:' dB',tip:'Output level.'}]
+ ],FxDcol,1);}

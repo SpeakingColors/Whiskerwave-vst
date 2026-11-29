@@ -53,4 +53,5 @@ for k in 10 13 16 18 19 21 23; do run verb "type=$k;decay=3"; done
 for a in "" "gain=70;tube=9" "gain=40;voicing=250;colour=90;tube=0;ratio=4;thr=-30" "match=0;gain=50"; do run purrvc "$a"; done
 run unison ""; run unison "voices=8;detune=40"; run rotary ""; run rotary "speed=1;drive=.6"; run xdelay ""; run xdelay "sync=0;time=210;cross=1"; run flanger "pol=1"
 for m in 0 1 2 3 4; do run vocal "mode=$m;vowel=.4"; done
+for a in "lg=6;m1g=-4;m1q=2;hp=80;lp=9000" "lg=-3;m2g=5;m2q=.5;hg=4"; do run eqa "$a"; run eqd "$a"; run eqp "$a"; done; run dbdist "x1=300;ht=3;hd=18"; run dbdist "lt=2;ld=6;ht=9;hd=20;mix=.6"; run dcol "f=2000;q=1.5;thr=-40;amt=18"; run dcol "t=5;f=800;thr=-30;amt=24;mix=.5"
 [ $fail = 0 ] && echo "ALL OK" || echo "SOME DIFFS"
