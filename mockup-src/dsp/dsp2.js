@@ -190,7 +190,7 @@ class Voice{
       {const A=this.an||(this.an={p:new Float64Array(48),c:[0,0],e:0,dr:new Float64Array(6),dt:new Float64Array(6)});for(let j=0;j<48;j++)A.p[j]=Math.random()*2-1;A.c[0]=Math.random()*2-1;A.c[1]=Math.random()*2-1;A.e=Math.random()*2-1;for(let j=0;j<6;j++){A.dt[j]=Math.random()*2-1;A.dr[j]=A.dt[j];}} // analog: fixed per-voice offsets, new on each note
       this.rnd=Math.random()*2-1;this.punch=1;if(E.pv['s.srs']){this.subph=0;this.subph2=.31;this.subph3=.67;}
       for(let o=0;o<6;o++){const k=OSK[o];const rnd=E.pv[k+'.rnd'],ph=E.pv[k+'.ph'];
-        for(let u=0;u<16;u++){this.ph[o][u]=(ph+Math.random()*rnd)%1;this.spos[o][u]=0;}
+        const fr=E.pv[k+'.frn']===1&&E.fph;for(let u=0;u<16;u++){this.ph[o][u]=fr?E.fph[o*16+u]:(ph+Math.random()*rnd)%1;this.spos[o][u]=0;}
         this.diveT[o]=0;this.grains[o].length=0;
         {(this.trp||(this.trp=new Float64Array(6)))[o]=0;const ck=E.pv[k+'.ck']|0;this.ckz[o]=0;if(this.ckh)this.ckh[o]=0;if(ck>0&&E.pv[k+'.on']){if(!E.clicks)E.clicks=makeClicks(E.sr);this.ckp[o]=0;this.ckb[o]=E.clicks[ck];this.ckr[o]=clickKeyed(ck)?Math.pow(2,(this.note-60)/12):1;}else this.ckp[o]=-1;}}
     }else{for(const e of this.env){if(e.st===5)e.on();}}
@@ -215,6 +215,7 @@ class Voice{
   /* block control: modulation accumulation then params, sources */
   control(n){
     const E=this.E,pv=E.pv,bn=E.bn,dt=n/E.sr,acc=this.acc;
+    for(let o=0;o<6;o++)if(pv[OSK[o]+'.frn']===1){const f=E.fph||(E.fph=new Float64Array(96));for(let u=0;u<16;u++)f[o*16+u]=this.ph[o][u];} // Free phase: remember where this oscillator is, the next note carries on from here
     for(const k in acc)delete acc[k];
     const sl=E.slots;
     for(let i=0;i<sl.length;i++){const s=sl[i];if(!s.d||s.d.charCodeAt(0)===102&&s.d.charCodeAt(1)===120&&s.d.charCodeAt(2)===58)continue;if(!PR[s.d])continue;

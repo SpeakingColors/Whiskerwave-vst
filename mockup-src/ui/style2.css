@@ -285,3 +285,4 @@ select.sel:focus,select.sel:focus-visible{outline:none;box-shadow:none}
 #keys{height:115px}
 .famgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:600px}.btn.fam{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:7px 10px;white-space:normal;text-align:left}.btn.fam b{font-size:13px}.btn.fam span{font-size:10px;color:var(--dim)}
 .sel.fxtype{font-weight:700;font-size:12px;width:96px}
+.seg.tiny b{padding:0 3px;font-size:9px}

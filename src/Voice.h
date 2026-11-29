@@ -35,7 +35,7 @@ struct Track { float l[kBlock] = {}, r[kBlock] = {}; };
 inline const double kSyncDiv[13] = {0, 4, 2, 1, .5, .25, .125, 2.0 / 3, 1.0 / 3, 1.0 / 6, 1.5, .75, .375};
 inline const double kESyncB[9] = {0, .25, .5, 1, 2, 4, 8, 16, 32}; // beats per drawn-shape length (esync list)
 struct Shared {
-  double sr = 44100;
+  double sr = 44100; double fph[96] = {}; bool fphSet = false; // Free phase: where each oscillator was, the next note carries on from there
   double pv[kNumParams] = {}, bn[kNumParams] = {};
   Slot slots[64]; int nSlots = 0;
   float custom[20][256] = {}; int customN[20] = {}; float draw[16][512] = {}; int drawN[16] = {};
@@ -128,7 +128,7 @@ public:
       rnd = gRng.bi(); punch = 1; if (E.pv[I.srs]) { subph = 0; subph2 = .31; subph3 = .67; }
       for (int o = 0; o < 6; o++) {
         const OscIdx& x = I.osc[o]; const double rn = E.pv[x.rnd], p0 = E.pv[x.ph];
-        for (int u = 0; u < 16; u++) { ph[o][u] = std::fmod(p0 + gRng.next() * rn, 1.0); spos[o][u] = 0; }
+        const bool fr = x.frn >= 0 && E.pv[x.frn] == 1 && E.fphSet; for (int u = 0; u < 16; u++) { ph[o][u] = fr ? E.fph[o * 16 + u] : std::fmod(p0 + gRng.next() * rn, 1.0); spos[o][u] = 0; }
         diveT[o] = 0; ngr[o] = 0;
         { trp[o] = 0; const int ck = (int)E.pv[x.ck]; ckz[o] = 0; ckh[o] = 0; if (ck > 0 && ck < kClickCount && E.clicks && E.pv[x.on] != 0 && E.clicks->d[ck].size() > 2) { ckp[o] = 0; ckb[o] = &E.clicks->d[ck]; ckr[o] = clickKeyed(ck) ? std::pow(2.0, (n - 60) / 12.0) : 1; } else ckp[o] = -1; }
       }
@@ -200,6 +200,7 @@ private:
 
 inline bool Voice::control(int n) {
   const Idx& I = idx(); const double sr = E.sr, dt = n / sr;
+  for (int o = 0; o < 6; o++) if (I.osc[o].frn >= 0 && E.pv[I.osc[o].frn] == 1) { for (int u = 0; u < 16; u++) E.fph[o * 16 + u] = ph[o][u]; E.fphSet = true; }
   // modulation accumulation (sources are the values of the previous block, like the JS engine)
   for (int i = 0; i < nAcc; i++) { accSet[accList[i]] = false; acc[accList[i]] = 0; } nAcc = 0;
   for (int i = 0; i < E.nSlots; i++) {
