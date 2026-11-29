@@ -5,6 +5,7 @@ Free and open source wavetable synth by Studio 87. This is a **test build**: the
 **Download the one zip below.** Inside: installers for Windows (.exe), macOS (.pkg) and Linux (Flatpak extensions and a plain .vst3), the PDF manual with a numbered tour of every page, INSTALL.txt and SHA-256 sums. Everything works offline. It collects nothing.
 
 ### In this build (v0.5.0)
+- **Speech oscillator** (text to speech): pick Algorithms: Speech in the wavetable browser, click Say and type words. Every key says them at its pitch. Plays Whole text, Word per key or Syllable per key (play lyrics one note at a time); the vowel holds while the key is held. Shape is speed, Mod the voice size. Our own formant synth and English rules; robot-like by design, brackets like [HH AX L OW] for exact sounds.
 - Algorithms bank in the wavetable browser: FM 2-op, 4-op and 6-op, String (plucked), Modal (struck bells and bars), Vowel (a voice through three formants) and Additive (24 harmonics). Each has two knobs, Shape and Mod.
 - Wave envelope per oscillator: Travel Env Once or Env Loop follows your own 6 point envelope (Env button).
 - Formant warp: moves the formants of the wave while the pitch stays.
