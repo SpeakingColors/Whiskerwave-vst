@@ -886,6 +886,7 @@ Ed::WhiskerwaveEditor(WhiskerwaveProcessor& p) : juce::AudioProcessorEditor(&p),
             self->showShapeEditor("e2"); shot("shape_editor"); self->stage->over->close(); self->showGuide(); shot("guide"); self->stage->over->close();
             { auto& fxp = *self->stage->fx; self->proc.chains[10].clear(); for (auto ty : { "deq", "mbc", "purr", "mbw", "wider", "voc", "dmaster", "mbdist", "squeeze", "fatcat", "chorus", "phaser" }) if (auto nd = self->proc.makeNode(ty)) self->proc.chains[10].push_back(nd); self->proc.commitChains(); self->setPage(3); fxp.bus = 6; fxp.rebuild(); shot("fx_rack"); fxp.vp.setViewPosition(0, 560); shot("fx_rack2"); fxp.vp.setViewPosition(0, 1150); shot("fx_rack3"); }
             self->stage->wave->click({ {}, {}, {}, Ed::WavePage::bSine, false }); self->stage->wave->frame = 31; self->stage->wave->click({ {}, {}, {}, Ed::WavePage::bFill, false }); self->setPage(6); shot("wave_user"); self->setPage(4); shot("mixer2");
+            self->proc.setSay(0, "I love you baby, tonight we dance"); setP("a_alg", 7); setP("a_eng", 3); self->setPage(0); self->rebindAll(); self->stage->syncVars(); self->repaint(); shot("sound_speech"); setP("a_eng", 0); self->stage->syncVars(); // Speech oscillator
             Theme::get().apply("c"); self->setPage(0); self->repaint(); shot("theme_synthwave"); Theme::get().apply("b");
             if (auto* app = juce::JUCEApplicationBase::getInstance()) app->systemRequestedQuit();
         });
@@ -895,7 +896,7 @@ Ed::~WhiskerwaveEditor() { stopTimer(); for (int c = 0; c < 128; ++c) if (qDown[
 void Ed::paint(juce::Graphics& g) { g.fillAll(cBg); const float s = getHeight() / kH; catui::drawWoodCheeks(g, getLocalBounds(), (int) std::ceil(kCheek * s)); }
 void Ed::resized() { if (stage == nullptr) return; proc.editorW = getWidth(); proc.editorH = getHeight(); const float s = getHeight() / kH; stage->setTransform(juce::AffineTransform::scale(s).translated(kCheek * s, 0)); }
 void Ed::timerCallback() { if (!isShowing()) return; if (auto* pr = getPeer()) if (pr->isMinimised()) return; // nothing is drawn while the window is hidden
-    { int vs = envMode() + envSel * 8; for (int g2 = 1; g2 <= 3; ++g2) vs = vs * 4 + (int) proc.paramValue(pidx(std::string(1, "abcdef"[oscOf(g2)]) + ".eng")); if (vs != varSig) { varSig = vs; stage->syncVars(); } }
+    { int vs = envMode() + envSel * 8; for (int g2 = 1; g2 <= 3; ++g2) { const std::string k(1, "abcdef"[oscOf(g2)]); vs = vs * 8 + (int) proc.paramValue(pidx(k + ".eng")) * 2 + ((int) proc.paramValue(pidx(k + ".alg")) == 7 ? 1 : 0); } // engine and Speech change the oscillator panel if (vs != varSig) { varSig = vs; stage->syncVars(); } }
     if ((++histTick % 30) == 0 && !juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()) proc.histCommit(); // one undo step per finished change
     for (auto* w : stage->widgets) if (w->isVisible()) w->tick(); if (page == 3) stage->fx->tick(); if (page == 6) stage->wave->tick(); static int n = 0; if ((++n % 3) == 0) stage->repaint(0, 0, (int) kW, 60); if ((n % 6) == 0 && (page == 4 || page == 1 || page == 2)) stage->repaint(); }
 void Ed::changeListenerCallback(juce::ChangeBroadcaster*) { rebindAll(); stage->syncVars(); if (page == 3) stage->fx->rebuild(); stage->repaint(); }
