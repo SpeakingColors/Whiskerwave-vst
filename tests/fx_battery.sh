@@ -50,4 +50,5 @@ run mbw ""; run mbw "wl=1;wm=1.6;wh=2;st=.8"; run mbw "st=1;md=1;sd=1;x1=300;x2=
 run voc "bw=.4;lo=200;hi=6000"; run voc "bw=3;g1=-24;g4=12;g8=6;bands=3"; run voc "carrier=3;bw=.5;g2=-12;g6=9"
 for k in 4 5 6; do run delay "mode=$k;fb=.6;timel=230;syncl=0"; done
 for k in 10 13 16 18 19 21 23; do run verb "type=$k;decay=3"; done
+for a in "" "gain=70;tube=9" "gain=40;voicing=250;colour=90;tube=0;ratio=4;thr=-30" "match=0;gain=50"; do run purrvc "$a"; done
 [ $fail = 0 ] && echo "ALL OK" || echo "SOME DIFFS"

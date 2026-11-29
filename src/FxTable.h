@@ -2,7 +2,7 @@
 #pragma once
 #include "ParamTable.h"
 namespace whisker {
-constexpr int kNumFxTypes = 49; constexpr int kMaxFxParams = 38;
+constexpr int kNumFxTypes = 50; constexpr int kMaxFxParams = 38;
 enum FxType : int {
   FX_eq = 0,
   FX_comp = 1,
@@ -52,7 +52,8 @@ enum FxType : int {
   FX_purr = 45,
   FX_sdelay = 46,
   FX_thick = 47,
-  FX_split = 48,
+  FX_purrvc = 48,
+  FX_split = 49,
 };
 struct FxParamSpec { const char* key; const char* label; float mn, mx, def; PK kind; const char* unit; const char* tip; const char* const* items; int nItems; };
 struct FxSpec { const char* type; const char* name; const char* cat; const char* tip; int np; const FxParamSpec* ps; int mixIdx; bool special; };
@@ -756,6 +757,28 @@ inline const FxParamSpec kFxPs_thick[] = {
   {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
   {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
 };
+inline const char* const kFxList_purrvc_tube[] = {"Kit Cat 12AU7", "Tabby Tom 12AU7 aged", "Tuxedo 12AT7", "Old Tux 12AT7 aged", "Gold Cat 12AX7", "Meowlard 12AX7", "Bengal 12AX7", "Black Cat 12AX7", "Snowy 12AX7", "Alley Cat 12AX7 aged"};
+inline const char* const kFxList_purrvc_volt[] = {"Normal", "High"};
+inline const char* const kFxList_purrvc_match[] = {"Off", "On"};
+inline const FxParamSpec kFxPs_purrvc[] = {
+  {"tube", "Tube", 0.0f, 9.0f, 4.0f, PK::List, "", "Which tube: 12AU7 is clean and soft, 12AT7 in between, 12AX7 has the most gain and grit. Aged ones are darker and looser.", kFxList_purrvc_tube, 10},
+  {"gain", "Gain", 0.0f, 100.0f, 20.0f, PK::Lin, "", "Drive into the tube (0 to +60 dB, the output is turned down to match). More is warmer, then saturated, then distorted.", nullptr, 0},
+  {"colour", "Colour", 0.0f, 100.0f, 50.0f, PK::Lin, " %", "Extra tube colour, from angelic to nasty.", nullptr, 0},
+  {"voicing", "Voicing", 0.0f, 300.0f, 100.0f, PK::Lin, " %", "Strength of the tube voicing: above 100 % adds presence, bite, body, air and width.", nullptr, 0},
+  {"variation", "Variation", 0.0f, 100.0f, 30.0f, PK::Lin, " %", "How different the tubes are from each other: higher makes every tube more itself.", nullptr, 0},
+  {"volt", "Voltage", 0.0f, 1.0f, 0.0f, PK::List, "", "High voltage: cleaner and more headroom.", kFxList_purrvc_volt, 2},
+  {"low", "Low", -15.0f, 15.0f, 0.0f, PK::Lin, " dB", "Low shelf at 150 Hz.", nullptr, 0},
+  {"lmid", "Low mid", -15.0f, 15.0f, 0.0f, PK::Lin, " dB", "Bell at 400 Hz.", nullptr, 0},
+  {"hmid", "High mid", -15.0f, 15.0f, 0.0f, PK::Lin, " dB", "Bell at 3.5 kHz.", nullptr, 0},
+  {"high", "High", -15.0f, 15.0f, 0.0f, PK::Lin, " dB", "High shelf at 15 kHz.", nullptr, 0},
+  {"thr", "Comp threshold", -60.0f, 0.0f, -20.0f, PK::Lin, " dB", "Level where the compressor starts.", nullptr, 0},
+  {"ratio", "Comp ratio", 1.0f, 20.0f, 1.0f, PK::Exp, "", "1 is off. 2 to 4 glues, higher squashes.", nullptr, 0},
+  {"match", "Level match", 0.0f, 1.0f, 1.0f, PK::List, "", "On: the output keeps the loudness of the input, so Gain, Colour and Voicing change the tone, not the level (Output still sets the final level). Off: the output is only turned down by the gain.", kFxList_purrvc_match, 2},
+  {"out", "Output", -24.0f, 12.0f, 0.0f, PK::Lin, " dB", "Output level.", nullptr, 0},
+  {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+};
 inline const char* const kFxList_split_mode[] = {"Frequency", "Mid / Side"};
 inline const FxParamSpec kFxPs_split[] = {
   {"x1", "Split 1", 40.0f, 1000.0f, 150.0f, PK::Exp, " Hz", "First crossover. Modulate it to sweep the band edge.", nullptr, 0},
@@ -819,6 +842,7 @@ inline const FxSpec kFx[kNumFxTypes] = {
   {"purr", "Purrrverb", "Space", "The reverb engine of our Purrrverb plugin: nine room types, two shimmer voices that feed a pitched copy of the tail back in, and the Lexicat hall engine that can run next to any type.", 23, kFxPs_purr, 20, false},
   {"sdelay", "Step Delay", "Space", "A delay whose echoes run through two effect slots. Each slot has eight steps that move its effect in time with the song: filtered, panned, gated, crushed or ring modulated echoes that change from repeat to repeat.", 36, kFxPs_sdelay, 33, false},
   {"thick", "Thickener", "Dynamics", "Makes a sound fuller and more solid while it stays itself: an opto style leveller with a slow, smooth release, plus weight, density, body and silk. Turn it off for the open, transparent sound.", 11, kFxPs_thick, 8, false},
+  {"purrvc", "Purrr Voice Channel", "Tone", "The tube channel of our Purrr Voice Channel plugin: ten tubes, Gain drives the tube harder, Colour and Voicing shape it, a four band EQ and a compressor. The output follows the gain down so cranking it adds tube, not level.", 17, kFxPs_purrvc, 14, false},
   {"split", "Band Split", "Routing", "Splits the sound into 2 to 4 frequency bands, or into mid and side. Each part gets its own effect chain and level. Parts can hold more splitters.", 11, kFxPs_split, 8, true},
 };
 namespace fxp {
@@ -870,6 +894,7 @@ namespace mbw { enum { p_x1 = 0, p_x2 = 1, p_wl = 2, p_wm = 3, p_wh = 4, p_st = 
 namespace purr { enum { p_type = 0, p_decay = 1, p_size = 2, p_pre = 3, p_damp = 4, p_mod = 5, p_color = 6, p_special = 7, p_shim = 8, p_spit = 9, p_shim2 = 10, p_spit2 = 11, p_lex = 12, p_lmode = 13, p_bass = 14, p_shape = 15, p_diff = 16, p_spin = 17, p_lc = 18, p_hc = 19, p_mix = 20, p_wmid = 21, p_wside = 22 }; }
 namespace sdelay { enum { p_time = 0, p_fb = 1, p_pp = 2, p_lc = 3, p_hc = 4, p_at = 5, p_aamt = 6, p_asp = 7, p_amd = 8, p_agl = 9, p_apre = 10, p_a1 = 11, p_a2 = 12, p_a3 = 13, p_a4 = 14, p_a5 = 15, p_a6 = 16, p_a7 = 17, p_a8 = 18, p_bt = 19, p_bamt = 20, p_bsp = 21, p_bmd = 22, p_bgl = 23, p_bpre = 24, p_b1 = 25, p_b2 = 26, p_b3 = 27, p_b4 = 28, p_b5 = 29, p_b6 = 30, p_b7 = 31, p_b8 = 32, p_mix = 33, p_wmid = 34, p_wside = 35 }; }
 namespace thick { enum { p_amount = 0, p_rel = 1, p_char = 2, p_weight = 3, p_density = 4, p_body = 5, p_silk = 6, p_out = 7, p_mix = 8, p_wmid = 9, p_wside = 10 }; }
+namespace purrvc { enum { p_tube = 0, p_gain = 1, p_colour = 2, p_voicing = 3, p_variation = 4, p_volt = 5, p_low = 6, p_lmid = 7, p_hmid = 8, p_high = 9, p_thr = 10, p_ratio = 11, p_match = 12, p_out = 13, p_mix = 14, p_wmid = 15, p_wside = 16 }; }
 namespace split { enum { p_x1 = 0, p_x2 = 1, p_x3 = 2, p_g1 = 3, p_g2 = 4, p_g3 = 5, p_g4 = 6, p_mode = 7, p_mix = 8, p_wmid = 9, p_wside = 10 }; }
 }
 inline const char* const kFxCats[] = {"Dynamics", "Tone", "Filter", "Voice", "Distort", "Modulation", "Time", "Space", "Tools", "Routing"}; constexpr int kNumFxCats = 10;
