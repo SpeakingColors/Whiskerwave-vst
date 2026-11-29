@@ -48,6 +48,8 @@ const LISTS={
  ftype:['Off','LP 12','LP 24 Ladder','LP 18 Acid','HP 12','HP 24','BP','Notch','Peak','Comb +','Comb -','Formant','Phaser'],
  frt:['Serial','Parallel'],
  lshape:['Sine','Triangle','Saw Up','Saw Down','Square','S&H','Smooth Rnd','Custom','Rnd Steps 4','Rnd Steps 8','Rnd Slew','Rnd Walk','Rnd Noise','Rnd Gate','Rnd Ramp','Chaos Lorenz','Chaos Rossler','Chaos Logistic'],
+ travel:['Off','Loop','Once','Ping-pong'],
+ flm:['Together','Opposite','Half'],
  lmode:['Retrigger','Free (global)','Envelope (once)'],
  sync:['Hz','1/1','1/2','1/4','1/8','1/16','1/32','1/4T','1/8T','1/16T','1/4.','1/8.','1/16.'],
  vmode:['Poly','Mono','Legato'],stki:['Unison','Octave up','Fifth','Octave and fifth','Octave down','Octaves up (1, 2, 3)','Fifths and octaves','Octave down and up','Power (fifth, sub)','Fourths and octaves','Wide octaves'],
@@ -106,6 +108,9 @@ for(const o of ['a','b','c','d','e','f']){
   def(o+'.anl','Analog',0,1,0,{tip:'Analog life for this oscillator. Each voice and unison voice gets a tiny fixed pitch offset plus a slow drift, like a real analog poly; filter cutoff and envelope times of the voice get a small spread too (the highest Analog of the playing oscillators sets that part). Chords and unison breathe and sound wider and warmer. At 100%: about 5 cents fixed, 3 cents drift, 3% cutoff, 5% envelope times. 0% is exact and digital.'});
   def(o+'.mm','Mod type',0,3,0,{k:'list',list:'mmode',tip:'How another sound source modulates this oscillator. FM bends its pitch at audio rate (bells, growls, metal). AM changes its level (tremolo to buzz). Ring mod multiplies the two (clangy, robotic). Pick who does it in the menu on the right, and how much with Mod amt.'});
   def(o+'.ms','Mod from',0,7,o==='a'?1:0,{k:'list',list:'msrc',tip:'Which source does the modulating: any of the six oscillators, the sub or the noise. The source does not need to be heard: turn its Level down and it still modulates.'});
+  def(o+'.tr','Travel',0,3,0,{k:'list',list:'travel',tip:'Wave travel: the wavetable position moves by itself with each note. Loop wraps around the table, Once runs from Wave Pos to the end and stays there, Ping-pong goes to the end and back. Off: the position only moves with the knob and modulation.'});
+  def(o+'.trr','Travel rate',.01,20,.5,{k:'exp',u:' Hz',tip:'Speed of the wave travel (when Travel sync is Hz): 0.5 Hz crosses the table in 2 seconds.'});
+  def(o+'.trs','Travel sync',0,12,0,{k:'list',list:'sync',tip:'Locks the wave travel to the tempo: one trip per note value. Hz uses the Travel rate knob.'});
   def(o+'.ck','Attack sound',0,39,0,{k:'list',list:'clicks',tip:'A short built-in sound played at the start of every note of this oscillator: clicks, plucks, hammers and thumps that give the note a clear front. It follows the level, envelope, filter route and effects of this oscillator. Plucks and chimes follow the key.'});
   def(o+'.ckl','Attack level',0,1.5,.7,{tip:'Level of the attack sound.'});
   def(o+'.ckt','Attack high cut',300,16000,5000,{k:'exp',u:' Hz',tip:'Low-pass of the attack sound: lower is rounder and less clicky.'});
@@ -185,6 +190,7 @@ for(let i=1;i<=4;i++){
   def('l'+i+'.dly','Delay',0,3000,0,{u:' ms',tip:'Wait this long after the note starts before the LFO begins (then Fade in brings it up). 0 starts at once.'});
   def('l'+i+'.sm','Smooth',0,1,0,{tip:'Smooths the LFO output.'});
 }
+def('flm','Link mode',0,2,0,{k:'list',list:'flm',tip:'How ALL moves the other filters when you turn a knob: Together moves them the same way (cutoffs by the same ratio), Opposite moves them the other way (one opens while the others close), Half moves them half as far. Only the editor uses it; the sound engine just plays the knob values.'});
 for(let i=1;i<=8;i++)def('m'+i,'Macro '+i,0,1,0,{vo:true,tip:'Macro '+i+': a fast control. Drag its circle onto any knobs, then turn this one knob to move them all.'});
 // arp
 def('arp.on','Arp',0,1,0,{k:'int',tip:'Turn the arpeggiator on or off.'});

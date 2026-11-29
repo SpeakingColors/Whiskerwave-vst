@@ -443,6 +443,8 @@ const LISTS={
  ftype:['Off','LP 12','LP 24 Ladder','LP 18 Acid','HP 12','HP 24','BP','Notch','Peak','Comb +','Comb -','Formant','Phaser'],
  frt:['Serial','Parallel'],
  lshape:['Sine','Triangle','Saw Up','Saw Down','Square','S&H','Smooth Rnd','Custom','Rnd Steps 4','Rnd Steps 8','Rnd Slew','Rnd Walk','Rnd Noise','Rnd Gate','Rnd Ramp','Chaos Lorenz','Chaos Rossler','Chaos Logistic'],
+ travel:['Off','Loop','Once','Ping-pong'],
+ flm:['Together','Opposite','Half'],
  lmode:['Retrigger','Free (global)','Envelope (once)'],
  sync:['Hz','1/1','1/2','1/4','1/8','1/16','1/32','1/4T','1/8T','1/16T','1/4.','1/8.','1/16.'],
  vmode:['Poly','Mono','Legato'],stki:['Unison','Octave up','Fifth','Octave and fifth','Octave down','Octaves up (1, 2, 3)','Fifths and octaves','Octave down and up','Power (fifth, sub)','Fourths and octaves','Wide octaves'],
@@ -501,6 +503,9 @@ for(const o of ['a','b','c','d','e','f']){
   def(o+'.anl','Analog',0,1,0,{tip:'Analog life for this oscillator. Each voice and unison voice gets a tiny fixed pitch offset plus a slow drift, like a real analog poly; filter cutoff and envelope times of the voice get a small spread too (the highest Analog of the playing oscillators sets that part). Chords and unison breathe and sound wider and warmer. At 100%: about 5 cents fixed, 3 cents drift, 3% cutoff, 5% envelope times. 0% is exact and digital.'});
   def(o+'.mm','Mod type',0,3,0,{k:'list',list:'mmode',tip:'How another sound source modulates this oscillator. FM bends its pitch at audio rate (bells, growls, metal). AM changes its level (tremolo to buzz). Ring mod multiplies the two (clangy, robotic). Pick who does it in the menu on the right, and how much with Mod amt.'});
   def(o+'.ms','Mod from',0,7,o==='a'?1:0,{k:'list',list:'msrc',tip:'Which source does the modulating: any of the six oscillators, the sub or the noise. The source does not need to be heard: turn its Level down and it still modulates.'});
+  def(o+'.tr','Travel',0,3,0,{k:'list',list:'travel',tip:'Wave travel: the wavetable position moves by itself with each note. Loop wraps around the table, Once runs from Wave Pos to the end and stays there, Ping-pong goes to the end and back. Off: the position only moves with the knob and modulation.'});
+  def(o+'.trr','Travel rate',.01,20,.5,{k:'exp',u:' Hz',tip:'Speed of the wave travel (when Travel sync is Hz): 0.5 Hz crosses the table in 2 seconds.'});
+  def(o+'.trs','Travel sync',0,12,0,{k:'list',list:'sync',tip:'Locks the wave travel to the tempo: one trip per note value. Hz uses the Travel rate knob.'});
   def(o+'.ck','Attack sound',0,39,0,{k:'list',list:'clicks',tip:'A short built-in sound played at the start of every note of this oscillator: clicks, plucks, hammers and thumps that give the note a clear front. It follows the level, envelope, filter route and effects of this oscillator. Plucks and chimes follow the key.'});
   def(o+'.ckl','Attack level',0,1.5,.7,{tip:'Level of the attack sound.'});
   def(o+'.ckt','Attack high cut',300,16000,5000,{k:'exp',u:' Hz',tip:'Low-pass of the attack sound: lower is rounder and less clicky.'});
@@ -580,6 +585,7 @@ for(let i=1;i<=4;i++){
   def('l'+i+'.dly','Delay',0,3000,0,{u:' ms',tip:'Wait this long after the note starts before the LFO begins (then Fade in brings it up). 0 starts at once.'});
   def('l'+i+'.sm','Smooth',0,1,0,{tip:'Smooths the LFO output.'});
 }
+def('flm','Link mode',0,2,0,{k:'list',list:'flm',tip:'How ALL moves the other filters when you turn a knob: Together moves them the same way (cutoffs by the same ratio), Opposite moves them the other way (one opens while the others close), Half moves them half as far. Only the editor uses it; the sound engine just plays the knob values.'});
 for(let i=1;i<=8;i++)def('m'+i,'Macro '+i,0,1,0,{vo:true,tip:'Macro '+i+': a fast control. Drag its circle onto any knobs, then turn this one knob to move them all.'});
 // arp
 def('arp.on','Arp',0,1,0,{k:'int',tip:'Turn the arpeggiator on or off.'});
@@ -1047,6 +1053,7 @@ for(const x of ['a','b','c','sub','nz','d','e','f']){
 }
 for(let i=1;i<=16;i++)def('e'+i+'.ca','Atk curve',-1,1,0,{vo:true,tip:'Attack curve: positive is fast at the start, negative is slow at the start.'});
 for(let i=1;i<=16;i++){
+  def('e'+i+'.elp','Loop',0,2,0,{k:'list',list:'elp',tip:'Off: a normal envelope. AD loop: while the key is held the attack and decay repeat (from the sustain level), for pulsing sounds. ADSR loop: attack, decay and release repeat while the key is held. When you let go, the release plays as usual.'});
   def('e'+i+'.em','Character',0,1,0,{k:'list',list:'eem',tip:'Digital: exact segments shaped by the curve knobs (Serum style). Analog: capacitor style, the attack bends like an RC charge and decay and release fall exponentially, like hardware envelopes; the curve knobs are not used.'});
   def('e'+i+'.tb','Time',0,1,0,{k:'list',list:'etb',tip:'ms: attack, hold, decay and release are free times. BPM: each time snaps to the nearest 1/64 note at the song tempo, so the envelope locks to the beat.'});
   def('e'+i+'.mode','Type',0,3,0,{k:'list',list:'emode',tip:'What this modulator slot is: ADSR envelope, a drawn shape, an LFO, or a random source. All of them run per voice and start with each note.'});
@@ -1066,7 +1073,7 @@ for(let i=1;i<=16;i++){
   def('e'+i+'.le','Loop end',0,1,1,{tip:'End marker (snaps to a point).'});
   def('e'+i+'.slew','Smooth',0.05,100,2,{k:'exp',u:' ms',tip:'Rounds off hard jumps in the drawn shape so they do not click. 0.5 to 2 ms keeps edges sharp but clean; more makes the shape softer.'});
 }
-LISTS.emode=['ADSR','Draw','LFO','Random'];LISTS.etb=['ms','BPM'];LISTS.ltrig=['Retrig','Env'];LISTS.eem=['Digital','Analog'];LISTS.rshape=['S&H','Smooth','Steps 4','Steps 8','Slew','Walk','Noise','Gate','Ramp'];G.RSHAPE=[5,6,8,9,10,11,12,13,14];LISTS.esync=['Off','1/16','1/8','1/4','1/2','1 bar','2 bars','4 bars','8 bars'];LISTS.eloop=['Once (envelope)','Loop','Hold at marker','Loop markers'];G.ESYNCB=[0,.25,.5,1,2,4,8,16,32];LISTS.envsel=[];for(let i=1;i<=16;i++)LISTS.envsel.push('Env '+i);LISTS.fenvsel=['None'].concat(LISTS.envsel);
+LISTS.emode=['ADSR','Draw','LFO','Random'];LISTS.etb=['ms','BPM'];LISTS.ltrig=['Retrig','Env'];LISTS.eem=['Digital','Analog'];LISTS.elp=['Off','AD loop','ADSR loop'];LISTS.rshape=['S&H','Smooth','Steps 4','Steps 8','Slew','Walk','Noise','Gate','Ramp'];G.RSHAPE=[5,6,8,9,10,11,12,13,14];LISTS.esync=['Off','1/16','1/8','1/4','1/2','1 bar','2 bars','4 bars','8 bars'];LISTS.eloop=['Once (envelope)','Loop','Hold at marker','Loop markers'];G.ESYNCB=[0,.25,.5,1,2,4,8,16,32];LISTS.envsel=[];for(let i=1;i<=16;i++)LISTS.envsel.push('Env '+i);LISTS.fenvsel=['None'].concat(LISTS.envsel);
 for(const k in PR){if(/^(e(1[0-6]|[1-9])|l[1-4])\.(a|h|d|s|r|c|ca|rate|ph|fade|sm|len|lr|lph|lsm|lfd)$/.test(k))PR[k].vo=true;}
 for(const k of ['glide'])PR[k].vo=false;
 const SRCS=['e1','e2','e3','e4','e5','e6','e7','e8','e9','e10','e11','e12','e13','e14','e15','e16','l1','l2','l3','l4','m1','m2','m3','m4','m5','m6','m7','m8','vel','key','wheel','bend','at','rnd'];
@@ -1100,7 +1107,8 @@ class Env{
     switch(this.st){
       case 1:this.x+=dt*1000/a;if(this.x>=1){this.x=0;this.v=1;this.st=h>0?2:3;}else this.v=this.a0+(1-this.a0)*g_(this.x,ca*5);break;
       case 2:this.x+=dt*1000/h;this.v=1;if(this.x>=1){this.x=0;this.st=3;}break;
-      case 3:this.x+=dt*1000/d;if(this.x>=1){this.x=1;this.st=4;this.v=s;}else this.v=s+(1-s)*(1-g_(this.x,-c*5));break;
+      case 3:this.x+=dt*1000/d;if(this.x>=1){this.x=1;this.st=4;this.v=s;if(this.lp===1){this.st=1;this.x=0;this.a0=s;}else if(this.lp===2){this.st=6;this.x=0;this.v0=s;}}else this.v=s+(1-s)*(1-g_(this.x,-c*5));break;
+      case 6:this.x+=dt*1000/r;if(this.x>=1){this.v=0;this.st=1;this.x=0;this.a0=0;}else this.v=this.v0*(1-g_(this.x,-c*5));break; // ADSR loop: the release runs, then the attack starts again (while the key is held)
       case 4:this.v=s;break;
       case 5:this.x+=dt*1000/r;if(this.x>=1){this.v=0;this.st=0;}else this.v=this.v0*(1-g_(this.x,-c*5));break;
       default:this.v=0;}
@@ -1110,7 +1118,8 @@ class Env{
     switch(this.st){
       case 1:this.x+=dt*1000/a;if(this.x>=1){this.x=0;this.v=1;this.st=h>0?2:3;}else this.v=this.a0+(1-this.a0)*(1-Math.exp(-KA*this.x))*ra;break;
       case 2:this.x+=dt*1000/h;this.v=1;if(this.x>=1){this.x=0;this.st=3;}break;
-      case 3:this.x+=dt*1000/d;if(this.x>=1){this.x=1;this.st=4;this.v=s;}else this.v=s+(1-s)*(Math.exp(-KD*this.x)-ed)*rd;break;
+      case 3:this.x+=dt*1000/d;if(this.x>=1){this.x=1;this.st=4;this.v=s;if(this.lp===1){this.st=1;this.x=0;this.a0=s;}else if(this.lp===2){this.st=6;this.x=0;this.v0=s;}}else this.v=s+(1-s)*(Math.exp(-KD*this.x)-ed)*rd;break;
+      case 6:this.x+=dt*1000/r;if(this.x>=1){this.v=0;this.st=1;this.x=0;this.a0=0;}else this.v=this.v0*(Math.exp(-KD*this.x)-ed)*rd;break;
       case 4:this.v=s;break;
       case 5:this.x+=dt*1000/r;if(this.x>=1){this.v=0;this.st=0;}else this.v=this.v0*(Math.exp(-KD*this.x)-ed)*rd;break;
       default:this.v=0;}
@@ -1216,7 +1225,7 @@ class Voice{
       for(let o=0;o<6;o++){const k=OSK[o];const rnd=E.pv[k+'.rnd'],ph=E.pv[k+'.ph'];
         for(let u=0;u<16;u++){this.ph[o][u]=(ph+Math.random()*rnd)%1;this.spos[o][u]=0;}
         this.diveT[o]=0;this.grains[o].length=0;
-        {const ck=E.pv[k+'.ck']|0;this.ckz[o]=0;if(this.ckh)this.ckh[o]=0;if(ck>0&&E.pv[k+'.on']){if(!E.clicks)E.clicks=makeClicks(E.sr);this.ckp[o]=0;this.ckb[o]=E.clicks[ck];this.ckr[o]=clickKeyed(ck)?Math.pow(2,(this.note-60)/12):1;}else this.ckp[o]=-1;}}
+        {(this.trp||(this.trp=new Float64Array(6)))[o]=0;const ck=E.pv[k+'.ck']|0;this.ckz[o]=0;if(this.ckh)this.ckh[o]=0;if(ck>0&&E.pv[k+'.on']){if(!E.clicks)E.clicks=makeClicks(E.sr);this.ckp[o]=0;this.ckb[o]=E.clicks[ck];this.ckr[o]=clickKeyed(ck)?Math.pow(2,(this.note-60)/12):1;}else this.ckp[o]=-1;}}
     }else{for(const e of this.env){if(e.st===5)e.on();}}
     this.fade=0;this.pfresh=true;this.kf=1;this.kfd=0;}
   sg(q,x){const a=this.s1,b=this.s2,k=this.ks;a[q]+=(x-a[q])*k;b[q]+=(a[q]-b[q])*k;return b[q];} // two one-pole stages at about 0.35 ms: the envelopes run at block rate, so this rounds the corners of very short attacks (click)
@@ -1256,7 +1265,7 @@ class Voice{
     for(let i=0;i<16;i++){const e=this.env[i],k='e'+(i+1)+'.',md=pv[k+'mode']|0;
       if(md>=2&&i>0){const sy=pv[k+'lsy']|0;const rate=sy>0?pv.bpm/60/SYNCDIV[sy]:R(k+'lr');const sh=md===2?pv[k+'lsh']|0:G.RSHAPE[pv[k+'rsh']|0];
         this.elfo[i].os=pv[k+'lmd']===1;this.elfo[i].dl=R(k+'ldl');this.sv['e'+(i+1)]=(this.elfo[i].tick(dt,rate,sh,R(k+'lsm'),R(k+'lfd'),E.custom[3+i+1]||E.custom[0])+1)*.5;continue;} // LFO or random in a modulator slot: 0..1, restarts with the note
-      this.sv['e'+(i+1)]=(md===1&&E.draw[i]&&E.draw[i].length>1)?e.drawTick(dt,pv[k+'sync']?60000/Math.max(20,pv.bpm||120)*G.ESYNCB[pv[k+'sync']|0]:R(k+'len'),pv[k+'loop']|0,R(k+'ls'),R(k+'le'),E.draw[i],R(k+'r'),R(k+'slew')):(e.an=pv[k+'em']|0,pv[k+'tb']?e.tick(dt,bsnap(R(k+'a')*aef,pv.bpm),bsnap(R(k+'h'),pv.bpm),bsnap(R(k+'d')*aef,pv.bpm),R(k+'s'),bsnap(R(k+'r')*aef,pv.bpm),R(k+'ca'),R(k+'c')):e.tick(dt,R(k+'a')*aef,R(k+'h'),R(k+'d')*aef,R(k+'s'),R(k+'r')*aef,R(k+'ca'),R(k+'c')));}
+      this.sv['e'+(i+1)]=(md===1&&E.draw[i]&&E.draw[i].length>1)?e.drawTick(dt,pv[k+'sync']?60000/Math.max(20,pv.bpm||120)*G.ESYNCB[pv[k+'sync']|0]:R(k+'len'),pv[k+'loop']|0,R(k+'ls'),R(k+'le'),E.draw[i],R(k+'r'),R(k+'slew')):(e.an=pv[k+'em']|0,e.lp=pv[k+'elp']|0,pv[k+'tb']?e.tick(dt,bsnap(R(k+'a')*aef,pv.bpm),bsnap(R(k+'h'),pv.bpm),bsnap(R(k+'d')*aef,pv.bpm),R(k+'s'),bsnap(R(k+'r')*aef,pv.bpm),R(k+'ca'),R(k+'c')):e.tick(dt,R(k+'a')*aef,R(k+'h'),R(k+'d')*aef,R(k+'s'),R(k+'r')*aef,R(k+'ca'),R(k+'c')));}
     // per-source envelopes
     const SK=['a','b','c','sub','nz','d','e','f'];
     for(let i=0;i<8;i++){const x=SK[i],e=this.sen[i];this.senP[i]=this.senV[i];
@@ -1311,7 +1320,8 @@ class Voice{
       for(let u=0;u<nU;u++){g[u]*=gg[u]*nrm;gr[u]*=gg[u]*nrm;}
       const pc=this.pcache||(this.pcache=[{},{},{},{},{},{}]);const c=pc[o];
       c.posP=c.pos;c.w1aP=c.w1a;c.w2aP=c.w2a;c.maP=c.ma;c.fbP=c.fb;c.lvlP=c.lvl;
-      c.pos=R(k+'.pos');c.w1=pv[k+'.w1'];c.w1a=R(k+'.w1a');c.w2=pv[k+'.w2'];c.w2a=R(k+'.w2a');c.lvl=R(k+'.lvl');
+      c.pos=R(k+'.pos');{const tr=pv[k+'.tr']|0;if(tr>0){const tp=this.trp||(this.trp=new Float64Array(6)),ts=pv[k+'.trs']|0,rate=ts>0?pv.bpm/60/SYNCDIV[ts]:R(k+'.trr');tp[o]+=rate*dt; // wave travel: the position moves by itself
+        const q=tp[o],u=tr===1?q-Math.floor(q):tr===2?Math.min(1,q):(q%2<1?q%2:2-q%2);c.pos=tr===1?(c.pos+u)%1:c.pos+u*(1-c.pos);}}c.w1=pv[k+'.w1'];c.w1a=R(k+'.w1a');c.w2=pv[k+'.w2'];c.w2a=R(k+'.w2a');c.lvl=R(k+'.lvl');
       c.ckl=pv[k+'.ckl'];c.ckk=1-Math.exp(-TAU*pv[k+'.ckt']/E.sr);c.ckhk=1-Math.exp(-TAU*(pv[k+'.ckh']||20)/E.sr);c.mm=pv[k+'.mm'];c.ms=pv[k+'.ms'];c.ma=R(k+'.ma');c.fb=R(k+'.fb');c.eng=eng;c.os=eng===0&&((c.w1>0&&c.w1a>0)||(c.w2>0&&c.w2a>0)||(c.mm>0&&c.ma>0)||c.fb>0);c.fmax=this.inc[o][0]*E.sr;
       if(c.posP===undefined||this.pfresh){c.posP=c.pos;c.w1aP=c.w1a;c.w2aP=c.w2a;c.maP=c.ma;c.fbP=c.fb;c.lvlP=c.lvl;}
       let fm=0;for(let u=0;u<nU;u++)fm=Math.max(fm,this.inc[o][u]*E.sr);c.fmax=fm;
@@ -3495,7 +3505,7 @@ function refreshAll(){updHandles();for(const k in S.binds)refresh(k);for(const k
 let chainsDirty=false;function markChains(){chainsDirty=true;}
 function setV(key,v,quiet){const f=parseKey(key),sp=specOf(key);if(!sp)return;v=clamp(v,sp.min,sp.max);if(sp.k==='int'||sp.k==='list')v=Math.round(v);
   {const m=S.flink&&!quiet&&/^f([123])\.(cut|res|env|drv|kt|sh|mix|hpf|lpf)$/.exec(key);if(m&&!setV.linking){const old=getV(key);setV.linking=true; // ALL: the same knob on the other filters follows (frequencies by ratio, the rest by the same step)
-    try{for(const o of ['1','2','3'])if(o!==m[1]){const ok='f'+o+'.'+m[2],osp=specOf(ok);if(!osp)continue;const cur=getV(ok);setV(ok,/cut|hpf|lpf/.test(m[2])?cur*(v/Math.max(old,1e-6)):cur+(v-old));}}finally{setV.linking=false;}}}
+    try{for(const o of ['1','2','3'])if(o!==m[1]){const ok='f'+o+'.'+m[2],osp=specOf(ok);if(!osp)continue;const cur=getV(ok);const lm=S.p.flm|0,ex=lm===1?-1:lm===2?.5:1;setV(ok,clamp(/cut|hpf|lpf/.test(m[2])?cur*Math.pow(v/Math.max(old,1e-6),ex):cur+(v-old)*ex,osp.min,osp.max));}}finally{setV.linking=false;}}}
   if(f){const n=S.idx[f.id];if(!n)return;n.p[f.pk]=v;markChains();}else{S.p[key]=v;send({t:'set',k:key,v});}
   if(!quiet)refresh(key);for(const k of S.knobs)if(k.dataset.p===key&&k.isConnected)k.draw();histMark('Changed '+(sp.l||key));}
 function sendSlots(){histMark('Modulation changed');send({t:'slots',s:S.slots.map(x=>({s:x.s,d:x.d,a:x.a,u:x.u,b:x.b?1:0}))});}
@@ -3939,12 +3949,14 @@ function oscPanel(o){const k='abcdef'[o],p=k+'.';
   const smpRow=h('div',{class:'sgrow',style:'display:none'},[SG(['Sample',h('span',{class:'sp'}),tog(p+'sloop','Loop')],[['sroot','Root'],['gp','G.pos'],['gs','G.size'],['gd','Dens.'],['gj','Jitter']],5)]);
   const engUpd=()=>{if(!alive(wtRow))return false;const e=S.p[p+'eng'];wtRow.style.display=e===0?'':'none';smpRow.style.display=e===0?'none':'';};bind(p+'eng',engUpd);engUpd();
   const semiStep=d=>h('button',{class:'btn sm stp',text:d<0?'<':'>','data-tip':(d<0?'Down':'Up')+' one octave (12 semitones). Tip: hold Ctrl, Cmd or Alt while dragging or scrolling the Semi knob to do the same.',onclick:()=>{const sp=specOf(p+'semi');setV(p+'semi',clamp(S.p[p+'semi']+12*d,sp.min,sp.max));}});
-  const pitchSG=h('div',{class:'sg',style:'width:184px'},[h('div',{class:'sgh'},[h('span',{class:'cap gc',text:'Pitch'})]),h('div',{class:'row',style:'gap:0;align-items:flex-start'},[h('span',{style:'margin-top:10px'},[semiStep(-1)]),knob(p+'semi',{sm:true,label:'Semi',coarse:true}),h('span',{style:'margin-top:10px'},[semiStep(1)]),kn(['fine','Fine']),kn(['pit','Pitch'])])]);
+  const pitchSG=h('div',{class:'sg',style:'width:172px'},[h('div',{class:'sgh'},[h('span',{class:'cap gc',text:'Pitch'})]),h('div',{class:'row',style:'gap:0;align-items:flex-start'},[h('span',{style:'margin-top:10px'},[semiStep(-1)]),knob(p+'semi',{sm:true,label:'Semi',coarse:true}),h('span',{style:'margin-top:10px'},[semiStep(1)]),kn(['fine','Fine']),kn(['pit','Pitch'])])]);
   const pn=panel(null,[
     h('div',{class:'row',style:'align-items:center'},[oscPower(p+'on'),h('h3',{text:'OSC',style:'margin:0;font-size:14px'}),oscSwitch(o%3),engSel,h('span',{class:'sp'}),h('span',{class:'cap',text:'To'}),sel(p+'rt')]),
     disp,
     h('div',{class:'row',style:'gap:0;align-items:flex-start'},[h('div',{class:'col',style:'gap:0'},[wtRow,smpRow]),C1(p+'mm',62,'ma','Mod amt'),C1(p+'ms',66,'fb','Fdbk',{prefix:'by '})]),
-    h('div',{class:'sgrow'},[SG(['Unison',selStep(p+'us',64)],[['uv','Voices'],['ud','Detune'],['ub','Blend'],['usp','Spread']],4),pitchSG]),
+    h('div',{class:'sgrow'},[SG(['Unison',selStep(p+'us',58)],[['uv','Voices'],['ud','Detune'],['ub','Blend'],['usp','Spread']],4,'',42),
+      h('div',{class:'sg',style:'width:92px','data-tip':'Wave travel: the wavetable position moves by itself with each note (Loop, Once or Ping-pong), at the Rate or locked to the tempo.'},[h('div',{class:'sgh'},[h('span',{class:'cap gc',text:'Travel'})]),
+        h('div',{class:'row',style:'gap:2px;align-items:flex-start'},[kn(['trr','Rate']),h('div',{class:'col',style:'gap:3px;margin-top:2px'},[msel(p+'tr',46),msel(p+'trs',46)])])]),pitchSG]),
     h('div',{class:'sgrow tight'},[SG(['Start'],[['ph','Phase'],['rnd','Rand']],2,'',42),SG(['Dive'],[['dv','Dive'],['dt','Time']],2,'',42),SG(['Analog'],[['anl','Analog']],1,'',42),SG(['Atk',selStep(p+'ck',64)],[['ckl','Level'],['ckh','Low cut'],['ckt','High cut']],3,'',42),h('span',{class:'sp'}),SG(['Out',msel(p+'env',52)],[['lvl','Level'],['pan','Pan']],2,'',42)])],'width:444px');
   const mmUpd=()=>{if(!alive(pn))return false;const m=S.p[p+'mm'],ka=pn.querySelector('[data-p="'+p+'ma"]'),ss=pn.querySelector('select[data-p="'+p+'ms"]')||pn.querySelectorAll('.sgc select')[3];if(ka){const l=ka.querySelector('.l');if(l)l.textContent=['Mod amt','FM amt','AM amt','Ring amt'][m]||'Mod amt';ka.style.opacity=m?1:.4;}if(ss)ss.style.opacity=m?1:.4;};bind(p+'mm',mmUpd);setTimeout(mmUpd,0);
   const ckUpd=()=>{if(!alive(pn))return false;const on=S.p[p+'ck']>0;for(const k of ['ckl','ckh','ckt']){const e=pn.querySelector('[data-p="'+p+k+'"]');if(e)e.style.opacity=on?1:.4;}};bind(p+'ck',ckUpd);setTimeout(ckUpd,0);
@@ -4038,7 +4050,7 @@ function filterStrip(){const wrap=h('div',{class:'col',style:'gap:4px'});
     body.append(h('div',{class:'row',style:'gap:1px;align-items:flex-start;justify-content:space-between'},[['cut','Cutoff'],['res','Reso'],['env','Env'],['drv','Drive'],['kt','Key'],['sh','Shape'],['mix','Mix']].map(x=>knob(k+x[0],{sm:true,label:x[1]}))),
       h('div',{class:'row fcuts',style:'gap:4px;align-items:center;justify-content:space-between'},[h('div',{class:'col',style:'gap:2px'},[es,(()=>{const d=sel(k+'dm');d.style.width='84px';return d;})()]),cutK('hpf'),slope('hps'),cutK('lpf'),slope('lps')]));};
   build();
-  wrap.append(h('div',{class:'row',style:'align-items:center;gap:5px'},[tabs,link,typeBox,h('span',{class:'sp'}),seg('frt',{short:['Serial','Parallel']})]),c,body);
+  wrap.append(h('div',{class:'row',style:'align-items:center;gap:5px'},[tabs,link,(()=>{const e=sel('flm');e.style.width='74px';e.classList.add('flmsel');return e;})(),typeBox,h('span',{class:'sp'}),seg('frt',{short:['Serial','Parallel']})]),c,body);
   animators.push({draw:()=>{if(S.page==='sound'&&c.offsetParent)c.draw();}});
   return panel('FILTER',[wrap],'width:470px');}
 function filterRespFull(fi,W){const k='f'+fi+'.';if(!S.p[k+'type']&&!S.p[k+'hps']&&!S.p[k+'lps'])return null;
@@ -4108,7 +4120,7 @@ function filterPage(){const pg=h('div',{class:'page','data-page':'filter'});
 function envBody(i,bank){const pre='e'+i+'.',c=cv(274,bank?84:64);let draw=true;const CH=bank?44:48;
   const dcv=draw?envEditor(i-1,274,bank?46:80,false):cv(274,46);dcv.style.display='none';if(!dcv.draw)dcv.draw=()=>{};
   const getMode=()=>draw?S.p[pre+'mode']:0;
-  const row1=h('div',{class:'row envk',style:'gap:0'},[pre+'a',pre+'h',pre+'d',pre+'s',pre+'r',pre+'ca',pre+'c'].map((k,j)=>knob(k,{sm:true,label:['Att','Hold','Dec','Sus','Rel','A.crv','Curve'][j]}))),rowS=h('div',{class:'row',style:'gap:6px;align-items:center;margin:2px 0 0 4px'},[h('span',{class:'cap',text:'Time'}),(()=>{const t=seg(pre+'tb',{short:['ms','BPM']});t.classList.add('tight');t.dataset.tip='ms: free times. BPM: attack, hold, decay and release snap to 1/64 notes at the song tempo and the display shows note values.';return t;})(),h('span',{class:'cap',text:'Character',style:'margin-left:6px'}),(()=>{const t=seg(pre+'em',{short:['Digital','Analog']});t.classList.add('tight');t.dataset.tip='Digital: exact segments shaped by the curve knobs (Serum style). Analog: capacitor style curves like hardware envelopes; the curve knobs are not used.';return t;})()]),row2=draw?h('div',{class:'row envk',style:'align-items:center;gap:0'},[knob(pre+'len',{sm:true,label:'Length'}),knob(pre+'r',{sm:true,label:'Release'}),knob(pre+'slew',{sm:true,label:'Smooth'}),h('div',{class:'col',style:'gap:3px;margin-left:2px'},[(()=>{const e=sel(pre+'sync');e.style.width='62px';return e;})(),(()=>{const e=sel(pre+'loop');e.style.width='62px';return e;})()]),h('div',{class:'col',style:'gap:3px;margin-left:3px'},[h('button',{class:'btn sm',text:'Shapes','data-tip':'Open the shape browser: previews by category, plus your own saved shapes.',onclick:()=>shapeBrowser('e'+(i-1))}),h('button',{class:'btn sm acc editbig',text:'✎ Edit','data-tip':'Open the large editor: beat grid, loop markers, curves and all tools.',onclick:()=>envBigDialog(i-1)})])]):h('div');
+  const row1=h('div',{class:'row envk',style:'gap:0'},[pre+'a',pre+'h',pre+'d',pre+'s',pre+'r',pre+'ca',pre+'c'].map((k,j)=>knob(k,{sm:true,label:['Att','Hold','Dec','Sus','Rel','A.crv','Curve'][j]}))),rowS=h('div',{class:'row',style:'gap:4px;align-items:center;margin:2px 0 0 2px'},[h('span',{class:'cap',text:'Time'}),(()=>{const t=seg(pre+'tb',{short:['ms','BPM']});t.classList.add('tight');t.dataset.tip='ms: free times. BPM: attack, hold, decay and release snap to 1/64 notes at the song tempo and the display shows note values.';return t;})(),h('span',{class:'cap',text:'Loop',style:'margin-left:6px'}),(()=>{const t=seg(pre+'elp',{short:['Off','AD','ADSR']});t.classList.add('tight');t.dataset.tip='Loop the envelope while the key is held: AD repeats attack and decay, ADSR repeats attack, decay and release. Off is a normal envelope.';return t;})(),h('span',{class:'cap',text:'Char',style:'margin-left:6px'}),(()=>{const t=seg(pre+'em',{short:['Dig','Ana']});t.classList.add('tight');t.dataset.tip='Digital: exact segments shaped by the curve knobs (Serum style). Analog: capacitor style curves like hardware envelopes; the curve knobs are not used.';return t;})()]),row2=draw?h('div',{class:'row envk',style:'align-items:center;gap:0'},[knob(pre+'len',{sm:true,label:'Length'}),knob(pre+'r',{sm:true,label:'Release'}),knob(pre+'slew',{sm:true,label:'Smooth'}),h('div',{class:'col',style:'gap:3px;margin-left:2px'},[(()=>{const e=sel(pre+'sync');e.style.width='62px';return e;})(),(()=>{const e=sel(pre+'loop');e.style.width='62px';return e;})()]),h('div',{class:'col',style:'gap:3px;margin-left:3px'},[h('button',{class:'btn sm',text:'Shapes','data-tip':'Open the shape browser: previews by category, plus your own saved shapes.',onclick:()=>shapeBrowser('e'+(i-1))}),h('button',{class:'btn sm acc editbig',text:'✎ Edit','data-tip':'Open the large editor: beat grid, loop markers, curves and all tools.',onclick:()=>envBigDialog(i-1)})])]):h('div');
   const lc=cv(274,bank?46:48);lc.dataset.tip='Preview of the LFO or random shape over two cycles. Each note restarts it.';
   const ss=(key,w)=>{const e=sel(key);e.style.width=(w||66)+'px';return e;};
   const row3=h('div',{class:'col',style:'gap:2px'},[h('div',{class:'row envk',style:'align-items:center;gap:0'},[knob(pre+'lr',{sm:true,label:'Rate'}),knob(pre+'lph',{sm:true,label:'Phase'}),knob(pre+'ldl',{sm:true,label:'Delay'}),knob(pre+'lfd',{sm:true,label:'Rise'}),knob(pre+'lsm',{sm:true,label:'Smooth'})]),h('div',{class:'row',style:'gap:6px;align-items:center;margin-left:4px'},[ss(pre+'lsh',96),ss(pre+'lsy',70),(()=>{const t=seg(pre+'lmd',{short:['Retrig','Env']});t.classList.add('tight');return t;})()])]);

@@ -40,7 +40,7 @@ struct Ed::Widget : public juce::Component, public juce::SettableTooltipClient
             b.set = [e, key, orig, get](double v) {
                 const double old = get(); orig(v); if (!e->fLink || key.length() < 4 || key[0] != 'f') return; const juce::String rest = key.substring(2);
                 if (!juce::StringArray({ "cut", "res", "env", "drv", "kt", "sh", "mix", "hpf", "lpf" }).contains(rest)) return; const bool ratio = rest == "cut" || rest == "hpf" || rest == "lpf";
-                for (int fi = 1; fi <= 3; ++fi) { const juce::String ok = "f" + juce::String(fi) + "." + rest; if (ok == key) continue; auto ob = bindParam(e->proc, ok); if (!ob.valid()) continue; const double cur = ob.get(); ob.set(juce::jlimit(ob.mn, ob.mx, ratio ? cur * (v / std::max(old, 1.0e-6)) : cur + (v - old))); }
+                for (int fi = 1; fi <= 3; ++fi) { const juce::String ok = "f" + juce::String(fi) + "." + rest; if (ok == key) continue; auto ob = bindParam(e->proc, ok); if (!ob.valid()) continue; const double cur = ob.get(); const int fmi = pidx("flm"), lm = fmi >= 0 ? (int) e->proc.paramValue(fmi) : 0; const double ex = lm == 1 ? -1.0 : lm == 2 ? .5 : 1.0; ob.set(juce::jlimit(ob.mn, ob.mx, ratio ? cur * std::pow(v / std::max(old, 1.0e-6), ex) : cur + (v - old) * ex)); } // link mode: Together, Opposite or Half
             };
         }
         juce::String t = juce::String::fromUTF8(c->tip); if (t.isEmpty()) t = b.tip; setTooltip(t); last = -1.0e30; repaint();

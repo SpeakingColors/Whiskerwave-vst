@@ -36,7 +36,7 @@ function refreshAll(){updHandles();for(const k in S.binds)refresh(k);for(const k
 let chainsDirty=false;function markChains(){chainsDirty=true;}
 function setV(key,v,quiet){const f=parseKey(key),sp=specOf(key);if(!sp)return;v=clamp(v,sp.min,sp.max);if(sp.k==='int'||sp.k==='list')v=Math.round(v);
   {const m=S.flink&&!quiet&&/^f([123])\.(cut|res|env|drv|kt|sh|mix|hpf|lpf)$/.exec(key);if(m&&!setV.linking){const old=getV(key);setV.linking=true; // ALL: the same knob on the other filters follows (frequencies by ratio, the rest by the same step)
-    try{for(const o of ['1','2','3'])if(o!==m[1]){const ok='f'+o+'.'+m[2],osp=specOf(ok);if(!osp)continue;const cur=getV(ok);setV(ok,/cut|hpf|lpf/.test(m[2])?cur*(v/Math.max(old,1e-6)):cur+(v-old));}}finally{setV.linking=false;}}}
+    try{for(const o of ['1','2','3'])if(o!==m[1]){const ok='f'+o+'.'+m[2],osp=specOf(ok);if(!osp)continue;const cur=getV(ok);const lm=S.p.flm|0,ex=lm===1?-1:lm===2?.5:1;setV(ok,clamp(/cut|hpf|lpf/.test(m[2])?cur*Math.pow(v/Math.max(old,1e-6),ex):cur+(v-old)*ex,osp.min,osp.max));}}finally{setV.linking=false;}}}
   if(f){const n=S.idx[f.id];if(!n)return;n.p[f.pk]=v;markChains();}else{S.p[key]=v;send({t:'set',k:key,v});}
   if(!quiet)refresh(key);for(const k of S.knobs)if(k.dataset.p===key&&k.isConnected)k.draw();histMark('Changed '+(sp.l||key));}
 function sendSlots(){histMark('Modulation changed');send({t:'slots',s:S.slots.map(x=>({s:x.s,d:x.d,a:x.a,u:x.u,b:x.b?1:0}))});}

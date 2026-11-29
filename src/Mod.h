@@ -12,7 +12,7 @@ inline Rng gRng;
 inline double curveG(double x, double k) { return std::fabs(k) < 1e-3 ? x : (1 - std::exp(-k * x)) / (1 - std::exp(-k)); }
 
 struct Env {
-  int st = 0; double v = 0, x = 0, v0 = 0, t = 0, a0 = 0, y = 0, u = 1; int rf = 0, an = 0; // an: analog character
+  int st = 0; double v = 0, x = 0, v0 = 0, t = 0, a0 = 0, y = 0, u = 1; int rf = 0, an = 0, lp = 0; // an: analog character; lp: 0 off, 1 AD loop, 2 ADSR loop
   void on() { a0 = st == 0 ? 0 : v; st = 1; x = 0; t = 0; }
   void off() { if (st != 0 && st != 5) { st = 5; x = 0; v0 = v; } }
   double tickA(double dt, double a, double h, double d, double s, double r) { // analog character: RC charge attack, exponential decay and release; same as tickA() in the mockup
@@ -20,7 +20,8 @@ struct Env {
     switch (st) {
       case 1: x += dt * 1000 / a; if (x >= 1) { x = 0; v = 1; st = h > 0 ? 2 : 3; } else v = a0 + (1 - a0) * (1 - std::exp(-KA * x)) * ra; break;
       case 2: x += dt * 1000 / h; v = 1; if (x >= 1) { x = 0; st = 3; } break;
-      case 3: x += dt * 1000 / d; if (x >= 1) { x = 1; st = 4; v = s; } else v = s + (1 - s) * (std::exp(-KD * x) - ed) * rd; break;
+      case 3: x += dt * 1000 / d; if (x >= 1) { x = 1; st = 4; v = s; if (lp == 1) { st = 1; x = 0; a0 = s; } else if (lp == 2) { st = 6; x = 0; v0 = s; } } else v = s + (1 - s) * (std::exp(-KD * x) - ed) * rd; break;
+      case 6: x += dt * 1000 / r; if (x >= 1) { v = 0; st = 1; x = 0; a0 = 0; } else v = v0 * (std::exp(-KD * x) - ed) * rd; break;
       case 4: v = s; break;
       case 5: x += dt * 1000 / r; if (x >= 1) { v = 0; st = 0; } else v = v0 * (std::exp(-KD * x) - ed) * rd; break;
       default: v = 0;
@@ -32,7 +33,8 @@ struct Env {
     switch (st) {
       case 1: x += dt * 1000 / a; if (x >= 1) { x = 0; v = 1; st = h > 0 ? 2 : 3; } else v = a0 + (1 - a0) * curveG(x, ca * 5); break;
       case 2: x += dt * 1000 / h; v = 1; if (x >= 1) { x = 0; st = 3; } break;
-      case 3: x += dt * 1000 / d; if (x >= 1) { x = 1; st = 4; v = s; } else v = s + (1 - s) * (1 - curveG(x, -c * 5)); break;
+      case 3: x += dt * 1000 / d; if (x >= 1) { x = 1; st = 4; v = s; if (lp == 1) { st = 1; x = 0; a0 = s; } else if (lp == 2) { st = 6; x = 0; v0 = s; } } else v = s + (1 - s) * (1 - curveG(x, -c * 5)); break;
+      case 6: x += dt * 1000 / r; if (x >= 1) { v = 0; st = 1; x = 0; a0 = 0; } else v = v0 * (1 - curveG(x, -c * 5)); break; // ADSR loop: release, then attack again while the key is held
       case 4: v = s; break;
       case 5: x += dt * 1000 / r; if (x >= 1) { v = 0; st = 0; } else v = v0 * (1 - curveG(x, -c * 5)); break;
       default: v = 0;
