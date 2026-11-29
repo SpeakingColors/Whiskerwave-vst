@@ -1,8 +1,8 @@
 // Exports what the FX page of the mockup knows about each effect to data/fxui.json: module presets, control groups and whole chain presets.
-// Usage: node tools/export_fxui.js /path/to/ww-dsp.js /path/to/ui7.js /path/to/ui7b.js
+// Usage: node tools/export_fxui.js /path/to/ww-dsp.js /path/to/ui7.js /path/to/ui7b.js /path/to/ui7c.js
 const fs = require('fs');
 const G = {}; new Function('G', fs.readFileSync(process.argv[2], 'utf8') + ';WWMAKE(G);')(G);
-const r = new Function('FXDEF', fs.readFileSync(process.argv[3], 'utf8') + '\n' + fs.readFileSync(process.argv[4], 'utf8') + ';return {FXMOD,FXCHAINS,FXG};')(G.FXDEF);
+const r = new Function('FXDEF', process.argv.slice(3).map(f => fs.readFileSync(f, 'utf8')).join('\n') + ';return {FXMOD,FXCHAINS,FXG};')(G.FXDEF);
 const mod = {}; for (const t in r.FXMOD) if (G.FXDEF[t]) mod[t] = r.FXMOD[t].map(e => ({ name: e[0], p: e[1], tip: e[2] || '' }));
 const groups = {}; for (const t in r.FXG) groups[t] = r.FXG[t].map(g => ({ label: g[0], keys: g[1].split(' ') }));
 const node = s => { const o = { type: s[0], p: s[1] || {} }; if (s[2]) { o.n = s[2].n; o.bands = s[2].b.map(b => b.map(node)); } return o; };

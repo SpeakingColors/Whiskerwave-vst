@@ -114,9 +114,10 @@ fx('envf','Envelope Filter','Filter','Auto-wah: the filter opens with the loudne
 /* ================= Vocoder (no microphone: the track itself is the voice) ================= */
 const VOCN=[8,12,16,24],VOCG=[1,.55,1.6,.65,.3,1,1,1,1];
 class FxVoc{constructor(E){this.E=E;this.an=[];this.s1=[];this.s2=[];for(let i=0;i<24;i++){this.an.push(new BiS());this.s1.push(new BiS());this.s2.push(new BiS());}
-    this.env=new Float64Array(24);this.ok=new Uint8Array(24);this.ph=new Float64Array(8);this.key='';this.pit=60;this.hp=new BiS();this.he=0;}
+    this.env=new Float64Array(24);this.ok=new Uint8Array(24);this.ph=new Float64Array(8);this.key='';this.pit=60;this.hp=new BiS();this.he=0;this.zg=new Float64Array(24);this.vb=[0,0,0,0,0,0,0,0];}
   proc(L,R,n,P){const E=this.E,sr=E.sr,nb=VOCN[P('bands')],car=P('carrier'),shift=Math.pow(2,P('shift')/12),at=1-Math.exp(-1/(sr*P('att')*.001)),rl=1-Math.exp(-1/(sr*P('rel')*.001)),tune=P('tune'),wide=P('spread'),unv=P('unvoiced'),og=dbv(P('gain'))*10.5*Math.pow(nb/8,.7)*VOCG[car],hold=P('hold')>=.5;
-    const lo=90,hi=Math.min(11000,sr*.4),ratio=Math.pow(hi/lo,1/(nb-1)),q=1.15/(Math.sqrt(ratio)-1/Math.sqrt(ratio)),key=nb+'|'+shift.toFixed(4)+'|'+sr;
+    const lo=P('lo'),hi=Math.min(P('hi'),sr*.4),ratio=Math.pow(hi/lo,1/(nb-1)),q=1.15/(Math.sqrt(ratio)-1/Math.sqrt(ratio))/P('bw'),key=nb+'|'+shift.toFixed(4)+'|'+sr+'|'+lo.toFixed(1)+'|'+hi.toFixed(0)+'|'+q.toFixed(3);
+    for(let b=0;b<nb;b++){const z=b*7/(nb-1),z0=Math.min(6,Math.floor(z)),zf=z-z0;this.zg[b]=dbv(P('g'+(z0+1))*(1-zf)+P('g'+(z0+2))*zf);}const zg=this.zg;
     if(key!==this.key){this.key=key;for(let b=0;b<nb;b++){const f=lo*Math.pow(ratio,b),fs=f*shift;this.an[b].set('bp',f,q,0,sr);this.ok[b]=fs>30&&fs<sr*.45?1:0;if(this.ok[b]){this.s1[b].set('bp',fs,q,0,sr);this.s2[b].set('bp',fs,q,0,sr);}}
       this.hp.set('hp',5000,.7071,0,sr);}
     const tgt=(E.curPitch===undefined?60:E.curPitch)+tune;this.pit+=(tgt-this.pit)*.35;const f0=mtof(this.pit),det=wide*.006,ph=this.ph,env=this.env;
@@ -132,15 +133,19 @@ class FxVoc{constructor(E){this.E=E;this.an=[];this.s1=[];this.s2=[];for(let i=0
       else if(tk){cl=tk.l[i];cr=tk.r[i];}
       let oL=0,oR=0,hs=0;
       for(let b=0;b<nb;b++){if(!hold){const y=Math.abs(this.an[b].p(0,md));let e=env[b];e+=(y-e)*(y>e?at:rl);env[b]=e;}
-        const e=env[b];if(b>=top)hs+=e;if(this.ok[b]){oL+=this.s2[b].p(0,this.s1[b].p(0,cl))*e;oR+=this.s2[b].p(1,this.s1[b].p(1,cr))*e;}}
+        const e=env[b]*zg[b];if(b>=top)hs+=e;if(this.ok[b]){oL+=this.s2[b].p(0,this.s1[b].p(0,cl))*e;oR+=this.s2[b].p(1,this.s1[b].p(1,cr))*e;}}
       if(unv>0){const z=this.hp.p(0,Math.random()*2-1)*hs*unv*.12;oL+=z;oR+=z;}
-      L[i]=oL*og;R[i]=oR*og;}}}
-fx('voc','Vocoder','Voice','Robot voice without a microphone. The sound on this track shapes a carrier: a built-in oscillator that follows your notes, the track itself, or another track of the synth.',[
+      L[i]=oL*og;R[i]=oR*og;}
+    for(let z=0;z<8;z++){const b=Math.round(z*(nb-1)/7);this.vb[z]=Math.min(1,Math.sqrt(env[b]*zg[b])*2.2);}}}
+fx('voc','Vocoder','Voice','The sound of the synth goes through a bank of bands and comes out as a robot voice. Set the number of bands, how wide they are, their range and the level of eight zones.',[
  ['carrier','Carrier',0,0,0,{list:['Saw','Pulse','Noise','Chord','Self','Track 1','Track 2','Track 3','Track 4'],tip:'What gets shaped. Saw, Pulse and Chord follow the notes you play. Noise whispers. Self reshapes the track with its own tone (use Formant shift). Track 1 to 4 use the sound of another track of this synth.'}],
  ['bands','Bands',0,0,2,{list:['8','12','16','24'],tip:'Number of bands. Few is rough and robotic, many is clearer.'}],['shift','Formant shift',-12,12,0,{u:' st',tip:'Moves the shape up or down against the carrier. Small to giant.'}],
  ['att','Attack',.5,100,4,{k:'exp',u:' ms',tip:'How fast the bands follow the sound.'}],['rel','Release',5,1000,60,{k:'exp',u:' ms',tip:'How fast the bands fall. Long values smear into a pad.'}],
  ['tune','Carrier tune',-24,24,0,{k:'int',u:' st',tip:'Pitch of the built-in carrier against the played note.'}],['spread','Stereo',0,1,.5,{tip:'Detunes the carrier left and right for width.'}],
- ['unvoiced','Breath',0,1,0,{tip:'Adds noise where the sound has bright, hissy parts, so it stays clear.'}],['hold','Hold',0,1,0,{k:'int',tip:'1 holds the current shape, like a frozen vowel. Route a macro or LFO here.'}],['gain','Gain',-24,24,0,{u:' dB',tip:'Output level.'}]
+ ['unvoiced','Breath',0,1,0,{tip:'Adds noise where the sound has bright, hissy parts, so it stays clear.'}],['hold','Hold',0,1,0,{k:'int',tip:'1 holds the current shape, like a frozen vowel. Route a macro or LFO here.'}],['gain','Gain',-24,24,0,{u:' dB',tip:'Output level.'}],
+ ['bw','Band width',.3,4,1,{k:'exp',tip:'Width of every band. Below 1 the bands get narrow and ring: more robotic and whistly. Above 1 they overlap: smoother and fuller.'}],
+ ['lo','Lowest band',60,1000,90,{k:'exp',u:' Hz',tip:'Where the lowest band sits.'}],['hi','Highest band',2000,16000,11000,{k:'exp',u:' Hz',tip:'Where the highest band sits. Lower it for a dark, old robot.'}],
+ ['g1','Zone 1',-24,12,0,{u:' dB',tip:'Level of the bands in zone 1 of 8, from low to high. Drag the bars in the display too.'}], ['g2','Zone 2',-24,12,0,{u:' dB',tip:'Level of the bands in zone 2 of 8, from low to high. Drag the bars in the display too.'}], ['g3','Zone 3',-24,12,0,{u:' dB',tip:'Level of the bands in zone 3 of 8, from low to high. Drag the bars in the display too.'}], ['g4','Zone 4',-24,12,0,{u:' dB',tip:'Level of the bands in zone 4 of 8, from low to high. Drag the bars in the display too.'}], ['g5','Zone 5',-24,12,0,{u:' dB',tip:'Level of the bands in zone 5 of 8, from low to high. Drag the bars in the display too.'}], ['g6','Zone 6',-24,12,0,{u:' dB',tip:'Level of the bands in zone 6 of 8, from low to high. Drag the bars in the display too.'}], ['g7','Zone 7',-24,12,0,{u:' dB',tip:'Level of the bands in zone 7 of 8, from low to high. Drag the bars in the display too.'}], ['g8','Zone 8',-24,12,0,{u:' dB',tip:'Level of the bands in zone 8 of 8, from low to high. Drag the bars in the display too.'}]
 ],FxVoc,1);
 
 /* ================= Talk box (vowel steps, no microphone) ================= */

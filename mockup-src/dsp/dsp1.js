@@ -56,7 +56,7 @@ const LISTS={
  arpm:['Up','Down','Up/Down','Random','As Played','Chord'],
  arpr:['1/4','1/8','1/16','1/32','1/8T','1/16T'],
  dest:['Master','Aux 1','Aux 2'],
- tdest:['Master','FX 1','FX 2','Track B','Track C','Sub/Noise'],xdest:['FX Out','Into FX 2'],
+ tdest:['Master','FX 1','FX 2','Track B','Track C','Sub/Noise'],xdest:['FX Out','Into FX 2','Main'],x2dest:['FX Out','Main'],
 };
 G.LISTS=LISTS;
 const SYNCDIV=[0,4,2,1,.5,.25,.125,4/3,2/3,1/3,6,3,1.5]; // beats per cycle for sync list (index 1 = 4 beats)
@@ -192,11 +192,12 @@ for(const b of ['t0','t1','t2','t3','x1','x2','fx','mst']){
   def('bus.'+b+'.vol',nm+' vol',-60,6,0,{u:' dB',tip:'Level of '+nm+'.'});
   def('bus.'+b+'.pan',nm+' pan',-1,1,0,{tip:'Pan of '+nm+'.'});
   if(b[0]==='t'){
-    def('bus.'+b+'.s1','Send 1',0,1,0,{tip:'Send to FX 1.'});
-    def('bus.'+b+'.s2','Send 2',0,1,0,{tip:'Send to FX 2.'});
+    def('bus.'+b+'.s1','To FX 1',0,1,0,{tip:'How much of this track is also sent to the FX 1 bus (for example a shared reverb).'});
+    def('bus.'+b+'.s2','To FX 2',0,1,0,{tip:'How much of this track is also sent to the FX 2 bus (for example a shared delay).'});
     def('bus.'+b+'.dest','Output',0,5,0,{k:'list',list:'tdest',tip:'Where this track goes: master, an FX bus, or into a later track.'});
   }
-  if(b==='x1')def('bus.x1.dest','Output',0,1,0,{k:'list',list:'xdest',tip:'Where FX 1 goes: FX Out (then master) or into FX 2, so FX 2 can process FX 1.'});
+  if(b==='x1')def('bus.x1.dest','Output',0,2,0,{k:'list',list:'xdest',tip:'Where FX 1 goes: FX Out (the shared return fader, then Main), into FX 2 so FX 2 can process FX 1, or straight to Main, past the FX Out fader.'});
+  if(b==='x2')def('bus.x2.dest','Output',0,1,0,{k:'list',list:'x2dest',tip:'Where FX 2 goes: FX Out (the shared return fader, then Main), or straight to Main, past the FX Out fader.'});
 }
 G.SYNCDIV=SYNCDIV;
 

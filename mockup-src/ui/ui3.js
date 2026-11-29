@@ -97,7 +97,7 @@ const FXPRESETS={
 function mkNode(spec){const n=D.newNode(spec[0],spec[1]);if(spec[2]&&n.type==='split'){n.n=spec[2].n;spec[2].b.forEach((b,j)=>{n.bands[j]=b.map(mkNode);});}return n;}
 function applyFxPreset(name){const p=FXPRESETS[name];S.chains=D.defaultChains();if(name==='Clear all'){S.chains.x1=[];S.chains.x2=[];}
   for(const b in p){S.chains[b]=p[b].map(mkNode);}S.sel.node=null;S.slots=S.slots.filter(s=>!s.d.startsWith('fx:'));sendSlots();chainChanged();rebuildMatrix&&rebuildMatrix();toast('FX preset: '+name);}
-const FXHINT={mst:'Main: the whole sound. Effects here hear everything after all tracks and both FX buses.',x1:'FX 1: only the sound you send here with Send 1 on the Mixer. Good for a reverb you share.',x2:'FX 2: only the sound you send here with Send 2 on the Mixer. Good for a delay you share.',t0:'OSC A + D: only these two oscillators.',t1:'OSC B + E: only these two oscillators.',t2:'OSC C + F: only these two oscillators.',t3:'Sub and Noise only.'};
+const FXHINT={mst:'Main: the whole sound. Effects here hear everything after all tracks and both FX buses.',x1:'FX 1: only the sound you send here with the To FX 1 knobs on the Mixer. Good for a reverb you share.',x2:'FX 2: only the sound you send here with the To FX 2 knobs on the Mixer. Good for a delay you share.',t0:'OSC A + D: only these two oscillators.',t1:'OSC B + E: only these two oscillators.',t2:'OSC C + F: only these two oscillators.',t3:'Sub and Noise only.'};
 const BUSTABS=[['mst','Main'],['x1','FX 1'],['x2','FX 2'],['t0','A + D'],['t1','B + E'],['t2','C + F'],['t3','Sub + Noise']];
 function topOf(list,id){for(const n of list){if(n.id===id)return n;if(n.bands){const w=l=>l.some(m=>m.id===id||(m.bands&&m.bands.some(w)));if(n.bands.some(w))return n;}}return null;}
 function fxListRow(n,list,i){const d=FXDEF[n.type];const row=h('div',{class:'fxrow'+(S.sel.node===n.id||(topOf([n],S.sel.node))?' sel':'')+(n.on?'':' off'),'data-tip':d.tip,onclick:e=>{if(e.target.closest('button,i'))return;S.sel.node=n.id;renderFx();}});
@@ -151,7 +151,7 @@ function soloBtn(b){return h('button',{class:'btn sm solo'+(S.solo[b]?' on':''),
 function mixerPage(){const pg=h('div',{class:'page','data-page':'mixer'});
   for(const [b,nm] of STRIPS){const strip=h('div',{class:'strip'+(b==='mst'?' mst':''),'data-bus':b});const mc=cv(36,300,'meter');meterEls[b]=mc;
     strip.append(h('h3',{text:nm}));
-    if(b[0]==='t'){strip.append(h('div',{class:'row'},[knob('bus.'+b+'.s1',{sm:true,label:'Send 1'}),knob('bus.'+b+'.s2',{sm:true,label:'Send 2'})]));}else strip.append(h('div',{style:'height:62px'}));
+    if(b[0]==='t'){strip.append(h('div',{class:'row'},[knob('bus.'+b+'.s1',{sm:true,label:'To FX 1'}),knob('bus.'+b+'.s2',{sm:true,label:'To FX 2'})]));}else strip.append(h('div',{style:'height:62px'}));
     strip.append(knob('bus.'+b+'.pan',{sm:true,label:'Pan'}));
     strip.append(h('div',{class:'row',style:'gap:6px;flex:1'},[faderEl('bus.'+b+'.vol'),mc]));
     strip.append(h('div',{class:'mono vol',id:'vol_'+b,text:'0.0 dB'}));
@@ -159,7 +159,7 @@ function mixerPage(){const pg=h('div',{class:'page','data-page':'mixer'});
       l.forEach((t,i)=>{if(i>=3&&(i-3)<=idx-0&&false)return;dest.appendChild(h('option',{value:i,text:t}));});dest.value=getV('bus.'+b+'.dest');dest.onchange=()=>setV('bus.'+b+'.dest',+dest.value);bind('bus.'+b+'.dest',()=>{if(!alive(dest))return false;dest.value=getV('bus.'+b+'.dest');});strip.append(h('span',{class:'cap',text:'Output'}),dest);
       strip.append(h('div',{class:'row',style:'gap:4px'},[muteBtn(b,'Silence this track.'),soloBtn(b)]));}
     else if(b==='x1'||b==='x2'||b==='fx'){let top=null;
-      if(b==='x1'){const dest=h('select',{class:'sel','data-tip':specOf('bus.x1.dest').tip});listOf(specOf('bus.x1.dest')).forEach((t,i)=>dest.appendChild(h('option',{value:i,text:t})));dest.value=getV('bus.x1.dest');dest.onchange=()=>setV('bus.x1.dest',+dest.value);bind('bus.x1.dest',()=>{if(!alive(dest))return false;dest.value=getV('bus.x1.dest');});top=[h('span',{class:'cap',text:'Output'}),dest];}
+      if(b==='x1'||b==='x2'){const dk='bus.'+b+'.dest';const dest=h('select',{class:'sel','data-tip':specOf(dk).tip});listOf(specOf(dk)).forEach((t,i)=>dest.appendChild(h('option',{value:i,text:t})));dest.value=getV(dk);dest.onchange=()=>setV(dk,+dest.value);bind(dk,()=>{if(!alive(dest))return false;dest.value=getV(dk);});top=[h('span',{class:'cap',text:'Output'}),dest];}
       else strip.append(h('span',{class:'cap',text:b==='fx'?'Output':'Output'}),h('div',{class:'mono',style:'font-size:11px;height:24px;line-height:24px',text:b==='fx'?'Master':'FX Out'}));
       if(top)strip.append(...top);
       strip.append(h('div',{class:'row'},[muteBtn(b,b==='fx'?'Silence every effect return at once.':'Silence this FX bus.')]));}

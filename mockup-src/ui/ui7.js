@@ -108,7 +108,7 @@ const FXCHAINS={
   'Riser wash':{d:'High-pass, static phaser, wide hall.',t0:[['filt',{type:7,cut:400,res:.2}],FXM('phaser','Static notch'),FXM('image','Wide 135% mono bass')],x1:[['verb',{type:2,decay:5,mix:1}]],p:SEND('t0',.45,0)},
   'Telephone breakdown':{d:'Small speaker EQ and 12-bit grit.',t0:[FXM('eq','Telephone'),['crush',{bits:12,rate:1,mix:.3}]]},
   'Glitch roll':{d:'1/16 stutter and short delay.',t0:[FXM('stutter','1/16 roll'),['delay',{syncl:5,syncr:5,fb:.3,mix:.2}]]},
-  'Distorted room roar':{d:'Send 2 runs a short room into diode drive, band-limited: an aggressive roar under the dry sound.',x2:[['verb',{type:0,decay:.9,mix:1}],['dist',{type:5,drive:18,mix:1}],['eq',{hp:600,lp:4000}]],p:SEND('t0',0,.2)},
+  'Distorted room roar':{d:'FX 2 runs a short room into diode drive, band-limited: an aggressive roar under the dry sound.',x2:[['verb',{type:0,decay:.9,mix:1}],['dist',{type:5,drive:18,mix:1}],['eq',{hp:600,lp:4000}]],p:SEND('t0',0,.2)},
   'Lo-fi crush':{d:'Bit crush, telephone filter, disperser.',t0:[['crush',{bits:9,rate:3,mix:.5}],['filt',{type:15,cut:3500}],['disp',{amount:20,freq:600}]]},
   'Clear all':{d:'Removes every effect, including the default reverb and delay.',clear:1}}};
 function fxUserGet(k){try{return JSON.parse(localStorage.getItem(k)||'{}');}catch(e){return {};}}

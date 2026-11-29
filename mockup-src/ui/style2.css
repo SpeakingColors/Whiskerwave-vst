@@ -229,3 +229,6 @@ select.sel:focus,select.sel:focus-visible{outline:none;box-shadow:none}
 .fxtip{text-transform:none;white-space:normal;line-height:11px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .sgrow.tight .knob.sm{width:42px}.sgrow.tight .knob.sm .l{max-width:42px}
 .fxg .knob.sm{width:42px}.fxg .knob.sm .l{max-width:42px}.fxname{width:124px}
+.fxghost{position:fixed;z-index:9999;pointer-events:none;background:var(--selbg);border:1px solid var(--acc);color:var(--seltx);font:11px Barlow Condensed,sans-serif;padding:3px 8px;border-radius:4px;white-space:nowrap}
+.dropbefore{box-shadow:0 -3px 0 var(--acc)!important}.dropafter{box-shadow:0 3px 0 var(--acc)!important}.dropbus{outline:2px solid var(--acc)}
+.fxname,.fxrow{cursor:grab}

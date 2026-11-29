@@ -2,7 +2,7 @@
 #pragma once
 #include "ParamTable.h"
 namespace whisker {
-constexpr int kNumFxTypes = 44; constexpr int kMaxFxParams = 25;
+constexpr int kNumFxTypes = 46; constexpr int kMaxFxParams = 25;
 enum FxType : int {
   FX_eq = 0,
   FX_comp = 1,
@@ -47,7 +47,9 @@ enum FxType : int {
   FX_dmaster = 40,
   FX_mbc = 41,
   FX_mbdist = 42,
-  FX_split = 43,
+  FX_wider = 43,
+  FX_mbw = 44,
+  FX_split = 45,
 };
 struct FxParamSpec { const char* key; const char* label; float mn, mx, def; PK kind; const char* unit; const char* tip; const char* const* items; int nItems; };
 struct FxSpec { const char* type; const char* name; const char* cat; const char* tip; int np; const FxParamSpec* ps; int mixIdx; bool special; };
@@ -430,6 +432,17 @@ inline const FxParamSpec kFxPs_voc[] = {
   {"unvoiced", "Breath", 0.0f, 1.0f, 0.0f, PK::Lin, "", "Adds noise where the sound has bright, hissy parts, so it stays clear.", nullptr, 0},
   {"hold", "Hold", 0.0f, 1.0f, 0.0f, PK::Int, "", "1 holds the current shape, like a frozen vowel. Route a macro or LFO here.", nullptr, 0},
   {"gain", "Gain", -24.0f, 24.0f, 0.0f, PK::Lin, " dB", "Output level.", nullptr, 0},
+  {"bw", "Band width", 0.3f, 4.0f, 1.0f, PK::Exp, "", "Width of every band. Below 1 the bands get narrow and ring: more robotic and whistly. Above 1 they overlap: smoother and fuller.", nullptr, 0},
+  {"lo", "Lowest band", 60.0f, 1000.0f, 90.0f, PK::Exp, " Hz", "Where the lowest band sits.", nullptr, 0},
+  {"hi", "Highest band", 2000.0f, 16000.0f, 11000.0f, PK::Exp, " Hz", "Where the highest band sits. Lower it for a dark, old robot.", nullptr, 0},
+  {"g1", "Zone 1", -24.0f, 12.0f, 0.0f, PK::Lin, " dB", "Level of the bands in zone 1 of 8, from low to high. Drag the bars in the display too.", nullptr, 0},
+  {"g2", "Zone 2", -24.0f, 12.0f, 0.0f, PK::Lin, " dB", "Level of the bands in zone 2 of 8, from low to high. Drag the bars in the display too.", nullptr, 0},
+  {"g3", "Zone 3", -24.0f, 12.0f, 0.0f, PK::Lin, " dB", "Level of the bands in zone 3 of 8, from low to high. Drag the bars in the display too.", nullptr, 0},
+  {"g4", "Zone 4", -24.0f, 12.0f, 0.0f, PK::Lin, " dB", "Level of the bands in zone 4 of 8, from low to high. Drag the bars in the display too.", nullptr, 0},
+  {"g5", "Zone 5", -24.0f, 12.0f, 0.0f, PK::Lin, " dB", "Level of the bands in zone 5 of 8, from low to high. Drag the bars in the display too.", nullptr, 0},
+  {"g6", "Zone 6", -24.0f, 12.0f, 0.0f, PK::Lin, " dB", "Level of the bands in zone 6 of 8, from low to high. Drag the bars in the display too.", nullptr, 0},
+  {"g7", "Zone 7", -24.0f, 12.0f, 0.0f, PK::Lin, " dB", "Level of the bands in zone 7 of 8, from low to high. Drag the bars in the display too.", nullptr, 0},
+  {"g8", "Zone 8", -24.0f, 12.0f, 0.0f, PK::Lin, " dB", "Level of the bands in zone 8 of 8, from low to high. Drag the bars in the display too.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
 };
 inline const char* const kFxList_talk_mode[] = {"LFO", "Steps", "Envelope", "Manual"};
@@ -543,6 +556,27 @@ inline const FxParamSpec kFxPs_mbdist[] = {
   {"out", "Output", -24.0f, 12.0f, 0.0f, PK::Lin, " dB", "Output level.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
 };
+inline const char* const kFxList_wider_mode[] = {"Simple", "Mono safe", "Haas", "Doubler", "Stereoize", "Disperse"};
+inline const FxParamSpec kFxPs_wider[] = {
+  {"mode", "Mode", 0.0f, 5.0f, 1.0f, PK::List, "", "Simple only scales the stereo part that is already there. Mono safe adds new sides that cancel completely in mono. Haas delays one side (wide, but check mono). Doubler adds two moving copies. Stereoize smears the centre into the sides, mono safe. Disperse smears left and right differently.", kFxList_wider_mode, 6},
+  {"width", "Width", 0.0f, 2.0f, 1.0f, PK::Lin, "", "Level of the sides after the mode did its work. 0 is mono, 1 is as is, 2 is extra wide.", nullptr, 0},
+  {"amt", "Amount", 0.0f, 1.0f, 0.5f, PK::Lin, "", "How much new width the mode adds. It does nothing in Simple mode.", nullptr, 0},
+  {"size", "Size", 1.0f, 40.0f, 12.0f, PK::Exp, " ms", "Delay used by Mono safe, Haas and Doubler. Short is tight and phasey, long is wide and loose.", nullptr, 0},
+  {"bass", "Bass mono", 20.0f, 500.0f, 120.0f, PK::Exp, " Hz", "Keeps everything below this in the centre so the low end stays solid. 20 Hz is off.", nullptr, 0},
+  {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
+};
+inline const FxParamSpec kFxPs_mbw[] = {
+  {"x1", "Low split", 40.0f, 1000.0f, 150.0f, PK::Exp, " Hz", "Border between the low and mid band. Below it the Low width applies: 0 makes the bass mono.", nullptr, 0},
+  {"x2", "High split", 500.0f, 12000.0f, 2500.0f, PK::Exp, " Hz", "Border between the mid and high band.", nullptr, 0},
+  {"wl", "Low width", 0.0f, 2.0f, 0.0f, PK::Lin, "", "Stereo width of the low band. 0 is mono (the safe choice for bass), 1 is as is.", nullptr, 0},
+  {"wm", "Mid width", 0.0f, 2.0f, 1.0f, PK::Lin, "", "Stereo width of the mid band. 1 is as is.", nullptr, 0},
+  {"wh", "High width", 0.0f, 2.0f, 1.3f, PK::Lin, "", "Stereo width of the high band. Above 1 opens the top.", nullptr, 0},
+  {"st", "Stereoize", 0.0f, 1.0f, 0.0f, PK::Lin, "", "Makes new sides from the centre of the mid and high bands, for sounds that are mono to begin with. It cancels in mono, so nothing is lost there.", nullptr, 0},
+  {"md", "Mid drive", 0.0f, 1.0f, 0.0f, PK::Lin, "", "Soft saturation on the centre: denser and more forward. Oversampled.", nullptr, 0},
+  {"sd", "Side drive", 0.0f, 1.0f, 0.0f, PK::Lin, "", "Soft saturation on the sides: the width gets thicker and louder. Oversampled.", nullptr, 0},
+  {"out", "Output", -24.0f, 12.0f, 0.0f, PK::Lin, " dB", "Output level.", nullptr, 0},
+  {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
+};
 inline const FxParamSpec kFxPs_split[] = {
   {"x1", "Split 1", 40.0f, 1000.0f, 150.0f, PK::Exp, " Hz", "First crossover. Modulate it to sweep the band edge.", nullptr, 0},
   {"x2", "Split 2", 200.0f, 8000.0f, 1800.0f, PK::Exp, " Hz", "Second crossover.", nullptr, 0},
@@ -590,13 +624,15 @@ inline const FxSpec kFx[kNumFxTypes] = {
   {"gran", "Granular", "Time", "Cuts the sound into small grains and scatters them in time, pitch and space. Clouds, shimmer, glitches and frozen-like textures.", 9, kFxPs_gran, 8, false},
   {"freeze", "Freeze", "Time", "Holds the last moment of the sound as an endless loop without clicks. Switch it on by hand, or move On with an LFO, a macro or the mod wheel.", 7, kFxPs_freeze, 6, false},
   {"envf", "Envelope Filter", "Filter", "Auto-wah: the filter opens with the loudness of the sound itself. Funky quacks, plucky sweeps and talking basses.", 8, kFxPs_envf, 7, false},
-  {"voc", "Vocoder", "Voice", "Robot voice without a microphone. The sound on this track shapes a carrier: a built-in oscillator that follows your notes, the track itself, or another track of the synth.", 11, kFxPs_voc, 10, false},
+  {"voc", "Vocoder", "Voice", "The sound of the synth goes through a bank of bands and comes out as a robot voice. Set the number of bands, how wide they are, their range and the level of eight zones.", 22, kFxPs_voc, 21, false},
   {"talk", "Talk Box", "Voice", "Makes the synth say vowels, with no microphone: up to eight vowel slots moved by an LFO, by steps in time, by the loudness of the sound or by hand.", 20, kFxPs_talk, 19, false},
   {"tune", "Autotune", "Voice", "Pulls what you play onto a key and scale. It knows the notes from the synth itself, so there is no detection and no delay. With glide or pitch bend it gives the stepped, hard-tuned sound. Best on single lines.", 8, kFxPs_tune, 7, false},
   {"fatcat", "Fat Cat", "Distort", "The Studio 87 Fat Cat saturator: thick, smooth saturation that keeps the dynamics at any level, with Transistor, Grit and Fuzz stages on top.", 9, kFxPs_fatcat, 8, false},
   {"dmaster", "Dance Master", "Dynamics", "The SupurrSaw Dance Master: three band glue compression into a soft clipper, blended with the dry sound. Loud, dense and pumping without losing the punch.", 8, kFxPs_dmaster, 7, false},
   {"mbc", "MultiPaw Comp", "Dynamics", "Four band compressor with band limiters and an output limiter, in the style of the classic dance mastering multiband. Mix at 50% gives parallel compression.", 23, kFxPs_mbc, 22, false},
   {"mbdist", "Multiband Drive", "Distort", "Three bands, each with its own distortion curve, drive and level: keep the sub clean, crunch the mids and add air on top. Oversampled and anti-aliased.", 13, kFxPs_mbdist, 12, false},
+  {"wider", "Widener", "Space", "Six ways to widen a sound: plain width, a mono safe widener, Haas delay, a doubler, stereoize and disperse. The display shows how well it folds to mono.", 6, kFxPs_wider, 5, false},
+  {"mbw", "Multiband Widener", "Space", "Stereo width per band: keep the lows mono, leave the mids, open the highs. Stereoize makes width where there is none, and stays mono safe. Mid and side drive add density.", 10, kFxPs_mbw, 9, false},
   {"split", "Band Split", "Routing", "Splits the sound into 2 to 4 bands. Each band gets its own effect chain. Bands can hold more band splitters.", 8, kFxPs_split, 7, true},
 };
 namespace fxp {
@@ -636,13 +672,15 @@ namespace tape { enum { p_drive = 0, p_bias = 1, p_bump = 2, p_hf = 3, p_wow = 4
 namespace gran { enum { p_size = 0, p_density = 1, p_spray = 2, p_pitch = 3, p_prand = 4, p_rev = 5, p_spread = 6, p_fb = 7, p_mix = 8 }; }
 namespace freeze { enum { p_on = 0, p_size = 1, p_pitch = 2, p_fade = 3, p_thru = 4, p_level = 5, p_mix = 6 }; }
 namespace envf { enum { p_type = 0, p_freq = 1, p_range = 2, p_res = 3, p_sens = 4, p_att = 5, p_rel = 6, p_mix = 7 }; }
-namespace voc { enum { p_carrier = 0, p_bands = 1, p_shift = 2, p_att = 3, p_rel = 4, p_tune = 5, p_spread = 6, p_unvoiced = 7, p_hold = 8, p_gain = 9, p_mix = 10 }; }
+namespace voc { enum { p_carrier = 0, p_bands = 1, p_shift = 2, p_att = 3, p_rel = 4, p_tune = 5, p_spread = 6, p_unvoiced = 7, p_hold = 8, p_gain = 9, p_bw = 10, p_lo = 11, p_hi = 12, p_g1 = 13, p_g2 = 14, p_g3 = 15, p_g4 = 16, p_g5 = 17, p_g6 = 18, p_g7 = 19, p_g8 = 20, p_mix = 21 }; }
 namespace talk { enum { p_mode = 0, p_rate = 1, p_sync = 2, p_steps = 3, p_s1 = 4, p_s2 = 5, p_s3 = 6, p_s4 = 7, p_s5 = 8, p_s6 = 9, p_s7 = 10, p_s8 = 11, p_glide = 12, p_shift = 13, p_res = 14, p_drive = 15, p_sens = 16, p_pos = 17, p_gain = 18, p_mix = 19 }; }
 namespace tune { enum { p_key = 0, p_scale = 1, p_speed = 2, p_amount = 3, p_shift = 4, p_fine = 5, p_win = 6, p_mix = 7 }; }
 namespace fatcat { enum { p_drive = 0, p_xs = 1, p_grit = 2, p_fuzz = 3, p_color = 4, p_turbo = 5, p_char = 6, p_out = 7, p_mix = 8 }; }
 namespace dmaster { enum { p_drive = 0, p_clip = 1, p_low = 2, p_mid = 3, p_high = 4, p_xlo = 5, p_xhi = 6, p_mix = 7 }; }
 namespace mbc { enum { p_x1 = 0, p_x2 = 1, p_x3 = 2, p_t1 = 3, p_r1 = 4, p_g1 = 5, p_t2 = 6, p_r2 = 7, p_g2 = 8, p_t3 = 9, p_r3 = 10, p_g3 = 11, p_t4 = 12, p_r4 = 13, p_g4 = 14, p_att = 15, p_rel = 16, p_knee = 17, p_blim = 18, p_out = 19, p_lim = 20, p_ceil = 21, p_mix = 22 }; }
 namespace mbdist { enum { p_x1 = 0, p_x2 = 1, p_lt = 2, p_ld = 3, p_lg = 4, p_mt = 5, p_md = 6, p_mg = 7, p_ht = 8, p_hd = 9, p_hg = 10, p_out = 11, p_mix = 12 }; }
+namespace wider { enum { p_mode = 0, p_width = 1, p_amt = 2, p_size = 3, p_bass = 4, p_mix = 5 }; }
+namespace mbw { enum { p_x1 = 0, p_x2 = 1, p_wl = 2, p_wm = 3, p_wh = 4, p_st = 5, p_md = 6, p_sd = 7, p_out = 8, p_mix = 9 }; }
 namespace split { enum { p_x1 = 0, p_x2 = 1, p_x3 = 2, p_g1 = 3, p_g2 = 4, p_g3 = 5, p_g4 = 6, p_mix = 7 }; }
 }
 inline const char* const kFxCats[] = {"Dynamics", "Tone", "Filter", "Voice", "Distort", "Modulation", "Time", "Space", "Tools", "Routing"}; constexpr int kNumFxCats = 10;

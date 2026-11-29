@@ -332,6 +332,9 @@ select.sel:focus,select.sel:focus-visible{outline:none;box-shadow:none}
 .fxtip{text-transform:none;white-space:normal;line-height:11px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .sgrow.tight .knob.sm{width:42px}.sgrow.tight .knob.sm .l{max-width:42px}
 .fxg .knob.sm{width:42px}.fxg .knob.sm .l{max-width:42px}.fxname{width:124px}
+.fxghost{position:fixed;z-index:9999;pointer-events:none;background:var(--selbg);border:1px solid var(--acc);color:var(--seltx);font:11px Barlow Condensed,sans-serif;padding:3px 8px;border-radius:4px;white-space:nowrap}
+.dropbefore{box-shadow:0 -3px 0 var(--acc)!important}.dropafter{box-shadow:0 3px 0 var(--acc)!important}.dropbus{outline:2px solid var(--acc)}
+.fxname,.fxrow{cursor:grab}
 
 </style></head><body>
 <div id="viewport"><div id="stage"><div class="cheek l"></div><div id="app"></div><div class="cheek r"></div><div class="dlg" id="dlg"></div></div></div>
@@ -395,7 +398,7 @@ const LISTS={
  arpm:['Up','Down','Up/Down','Random','As Played','Chord'],
  arpr:['1/4','1/8','1/16','1/32','1/8T','1/16T'],
  dest:['Master','Aux 1','Aux 2'],
- tdest:['Master','FX 1','FX 2','Track B','Track C','Sub/Noise'],xdest:['FX Out','Into FX 2'],
+ tdest:['Master','FX 1','FX 2','Track B','Track C','Sub/Noise'],xdest:['FX Out','Into FX 2','Main'],x2dest:['FX Out','Main'],
 };
 G.LISTS=LISTS;
 const SYNCDIV=[0,4,2,1,.5,.25,.125,4/3,2/3,1/3,6,3,1.5]; // beats per cycle for sync list (index 1 = 4 beats)
@@ -531,11 +534,12 @@ for(const b of ['t0','t1','t2','t3','x1','x2','fx','mst']){
   def('bus.'+b+'.vol',nm+' vol',-60,6,0,{u:' dB',tip:'Level of '+nm+'.'});
   def('bus.'+b+'.pan',nm+' pan',-1,1,0,{tip:'Pan of '+nm+'.'});
   if(b[0]==='t'){
-    def('bus.'+b+'.s1','Send 1',0,1,0,{tip:'Send to FX 1.'});
-    def('bus.'+b+'.s2','Send 2',0,1,0,{tip:'Send to FX 2.'});
+    def('bus.'+b+'.s1','To FX 1',0,1,0,{tip:'How much of this track is also sent to the FX 1 bus (for example a shared reverb).'});
+    def('bus.'+b+'.s2','To FX 2',0,1,0,{tip:'How much of this track is also sent to the FX 2 bus (for example a shared delay).'});
     def('bus.'+b+'.dest','Output',0,5,0,{k:'list',list:'tdest',tip:'Where this track goes: master, an FX bus, or into a later track.'});
   }
-  if(b==='x1')def('bus.x1.dest','Output',0,1,0,{k:'list',list:'xdest',tip:'Where FX 1 goes: FX Out (then master) or into FX 2, so FX 2 can process FX 1.'});
+  if(b==='x1')def('bus.x1.dest','Output',0,2,0,{k:'list',list:'xdest',tip:'Where FX 1 goes: FX Out (the shared return fader, then Main), into FX 2 so FX 2 can process FX 1, or straight to Main, past the FX Out fader.'});
+  if(b==='x2')def('bus.x2.dest','Output',0,1,0,{k:'list',list:'x2dest',tip:'Where FX 2 goes: FX Out (the shared return fader, then Main), or straight to Main, past the FX Out fader.'});
 }
 G.SYNCDIV=SYNCDIV;
 
@@ -2145,9 +2149,10 @@ fx('envf','Envelope Filter','Filter','Auto-wah: the filter opens with the loudne
 /* ================= Vocoder (no microphone: the track itself is the voice) ================= */
 const VOCN=[8,12,16,24],VOCG=[1,.55,1.6,.65,.3,1,1,1,1];
 class FxVoc{constructor(E){this.E=E;this.an=[];this.s1=[];this.s2=[];for(let i=0;i<24;i++){this.an.push(new BiS());this.s1.push(new BiS());this.s2.push(new BiS());}
-    this.env=new Float64Array(24);this.ok=new Uint8Array(24);this.ph=new Float64Array(8);this.key='';this.pit=60;this.hp=new BiS();this.he=0;}
+    this.env=new Float64Array(24);this.ok=new Uint8Array(24);this.ph=new Float64Array(8);this.key='';this.pit=60;this.hp=new BiS();this.he=0;this.zg=new Float64Array(24);this.vb=[0,0,0,0,0,0,0,0];}
   proc(L,R,n,P){const E=this.E,sr=E.sr,nb=VOCN[P('bands')],car=P('carrier'),shift=Math.pow(2,P('shift')/12),at=1-Math.exp(-1/(sr*P('att')*.001)),rl=1-Math.exp(-1/(sr*P('rel')*.001)),tune=P('tune'),wide=P('spread'),unv=P('unvoiced'),og=dbv(P('gain'))*10.5*Math.pow(nb/8,.7)*VOCG[car],hold=P('hold')>=.5;
-    const lo=90,hi=Math.min(11000,sr*.4),ratio=Math.pow(hi/lo,1/(nb-1)),q=1.15/(Math.sqrt(ratio)-1/Math.sqrt(ratio)),key=nb+'|'+shift.toFixed(4)+'|'+sr;
+    const lo=P('lo'),hi=Math.min(P('hi'),sr*.4),ratio=Math.pow(hi/lo,1/(nb-1)),q=1.15/(Math.sqrt(ratio)-1/Math.sqrt(ratio))/P('bw'),key=nb+'|'+shift.toFixed(4)+'|'+sr+'|'+lo.toFixed(1)+'|'+hi.toFixed(0)+'|'+q.toFixed(3);
+    for(let b=0;b<nb;b++){const z=b*7/(nb-1),z0=Math.min(6,Math.floor(z)),zf=z-z0;this.zg[b]=dbv(P('g'+(z0+1))*(1-zf)+P('g'+(z0+2))*zf);}const zg=this.zg;
     if(key!==this.key){this.key=key;for(let b=0;b<nb;b++){const f=lo*Math.pow(ratio,b),fs=f*shift;this.an[b].set('bp',f,q,0,sr);this.ok[b]=fs>30&&fs<sr*.45?1:0;if(this.ok[b]){this.s1[b].set('bp',fs,q,0,sr);this.s2[b].set('bp',fs,q,0,sr);}}
       this.hp.set('hp',5000,.7071,0,sr);}
     const tgt=(E.curPitch===undefined?60:E.curPitch)+tune;this.pit+=(tgt-this.pit)*.35;const f0=mtof(this.pit),det=wide*.006,ph=this.ph,env=this.env;
@@ -2163,15 +2168,19 @@ class FxVoc{constructor(E){this.E=E;this.an=[];this.s1=[];this.s2=[];for(let i=0
       else if(tk){cl=tk.l[i];cr=tk.r[i];}
       let oL=0,oR=0,hs=0;
       for(let b=0;b<nb;b++){if(!hold){const y=Math.abs(this.an[b].p(0,md));let e=env[b];e+=(y-e)*(y>e?at:rl);env[b]=e;}
-        const e=env[b];if(b>=top)hs+=e;if(this.ok[b]){oL+=this.s2[b].p(0,this.s1[b].p(0,cl))*e;oR+=this.s2[b].p(1,this.s1[b].p(1,cr))*e;}}
+        const e=env[b]*zg[b];if(b>=top)hs+=e;if(this.ok[b]){oL+=this.s2[b].p(0,this.s1[b].p(0,cl))*e;oR+=this.s2[b].p(1,this.s1[b].p(1,cr))*e;}}
       if(unv>0){const z=this.hp.p(0,Math.random()*2-1)*hs*unv*.12;oL+=z;oR+=z;}
-      L[i]=oL*og;R[i]=oR*og;}}}
-fx('voc','Vocoder','Voice','Robot voice without a microphone. The sound on this track shapes a carrier: a built-in oscillator that follows your notes, the track itself, or another track of the synth.',[
+      L[i]=oL*og;R[i]=oR*og;}
+    for(let z=0;z<8;z++){const b=Math.round(z*(nb-1)/7);this.vb[z]=Math.min(1,Math.sqrt(env[b]*zg[b])*2.2);}}}
+fx('voc','Vocoder','Voice','The sound of the synth goes through a bank of bands and comes out as a robot voice. Set the number of bands, how wide they are, their range and the level of eight zones.',[
  ['carrier','Carrier',0,0,0,{list:['Saw','Pulse','Noise','Chord','Self','Track 1','Track 2','Track 3','Track 4'],tip:'What gets shaped. Saw, Pulse and Chord follow the notes you play. Noise whispers. Self reshapes the track with its own tone (use Formant shift). Track 1 to 4 use the sound of another track of this synth.'}],
  ['bands','Bands',0,0,2,{list:['8','12','16','24'],tip:'Number of bands. Few is rough and robotic, many is clearer.'}],['shift','Formant shift',-12,12,0,{u:' st',tip:'Moves the shape up or down against the carrier. Small to giant.'}],
  ['att','Attack',.5,100,4,{k:'exp',u:' ms',tip:'How fast the bands follow the sound.'}],['rel','Release',5,1000,60,{k:'exp',u:' ms',tip:'How fast the bands fall. Long values smear into a pad.'}],
  ['tune','Carrier tune',-24,24,0,{k:'int',u:' st',tip:'Pitch of the built-in carrier against the played note.'}],['spread','Stereo',0,1,.5,{tip:'Detunes the carrier left and right for width.'}],
- ['unvoiced','Breath',0,1,0,{tip:'Adds noise where the sound has bright, hissy parts, so it stays clear.'}],['hold','Hold',0,1,0,{k:'int',tip:'1 holds the current shape, like a frozen vowel. Route a macro or LFO here.'}],['gain','Gain',-24,24,0,{u:' dB',tip:'Output level.'}]
+ ['unvoiced','Breath',0,1,0,{tip:'Adds noise where the sound has bright, hissy parts, so it stays clear.'}],['hold','Hold',0,1,0,{k:'int',tip:'1 holds the current shape, like a frozen vowel. Route a macro or LFO here.'}],['gain','Gain',-24,24,0,{u:' dB',tip:'Output level.'}],
+ ['bw','Band width',.3,4,1,{k:'exp',tip:'Width of every band. Below 1 the bands get narrow and ring: more robotic and whistly. Above 1 they overlap: smoother and fuller.'}],
+ ['lo','Lowest band',60,1000,90,{k:'exp',u:' Hz',tip:'Where the lowest band sits.'}],['hi','Highest band',2000,16000,11000,{k:'exp',u:' Hz',tip:'Where the highest band sits. Lower it for a dark, old robot.'}],
+ ['g1','Zone 1',-24,12,0,{u:' dB',tip:'Level of the bands in zone 1 of 8, from low to high. Drag the bars in the display too.'}], ['g2','Zone 2',-24,12,0,{u:' dB',tip:'Level of the bands in zone 2 of 8, from low to high. Drag the bars in the display too.'}], ['g3','Zone 3',-24,12,0,{u:' dB',tip:'Level of the bands in zone 3 of 8, from low to high. Drag the bars in the display too.'}], ['g4','Zone 4',-24,12,0,{u:' dB',tip:'Level of the bands in zone 4 of 8, from low to high. Drag the bars in the display too.'}], ['g5','Zone 5',-24,12,0,{u:' dB',tip:'Level of the bands in zone 5 of 8, from low to high. Drag the bars in the display too.'}], ['g6','Zone 6',-24,12,0,{u:' dB',tip:'Level of the bands in zone 6 of 8, from low to high. Drag the bars in the display too.'}], ['g7','Zone 7',-24,12,0,{u:' dB',tip:'Level of the bands in zone 7 of 8, from low to high. Drag the bars in the display too.'}], ['g8','Zone 8',-24,12,0,{u:' dB',tip:'Level of the bands in zone 8 of 8, from low to high. Drag the bars in the display too.'}]
 ],FxVoc,1);
 
 /* ================= Talk box (vowel steps, no microphone) ================= */
@@ -2325,6 +2334,54 @@ class FxMbDist{constructor(E){this.E=E;this.x=new XSplit(3);this.xd=new XSplit(3
  ps.push(['out','Output',-24,12,0,{u:' dB',tip:'Output level.'}]);
  fx('mbdist','Multiband Drive','Distort','Three bands, each with its own distortion curve, drive and level: keep the sub clean, crunch the mids and add air on top. Oversampled and anti-aliased.',ps,FxMbDist,1);}
 
+/* ================= Widener: six ways to make a sound wider ================= */
+class FxWider{constructor(E){this.E=E;const sr=E.sr,k=Math.max(1,sr/44100);this.dm=new Delay(Math.floor(sr*.07));this.dr=new Delay(Math.floor(sr*.07));
+    this.ap=[0,1,2,3,4,5].map(()=>new AP1(Math.floor(1024*k)));this.al=[0,1,2,3].map(()=>new AP1(Math.floor(512*k)));this.ar=[0,1,2,3].map(()=>new AP1(Math.floor(512*k)));
+    this.hp=new BiS();this.sh=new BiS();this.ph=0;this.vb=[1];this.cm=0;this.cx=0;}
+  proc(L,R,n,P){const sr=this.E.sr,mode=P('mode'),w=P('width'),a=P('amt'),t=Math.max(2,P('size')*.001*sr),bm=P('bass'),k=sr/44100;
+    if(bm>25)this.hp.set('hp',bm,.7071,0,sr);this.sh.set('hp',180,.7071,0,sr);
+    const AD=[113,167,229,307,401,521],DL=[23,37,53,71],DR=[29,43,61,83],inc=.35/sr,g5=.6*a;
+    for(let i=0;i<n;i++){let l=L[i],r=R[i],m=(l+r)*.5,s=(l-r)*.5;
+      if(mode===1){this.dm.write(m);s+=a*this.sh.p(0,this.dm.read(t));}
+      else if(mode===2){this.dr.write(r);const y=this.dr.read(t);r+=(y-r)*a;m=(l+r)*.5;s=(l-r)*.5;}
+      else if(mode===3){this.ph+=inc;if(this.ph>=1)this.ph-=1;const lf=Math.sin(TAU*this.ph);this.dm.write(m);const d1=this.dm.read(t*(1+.18*lf)),d2=this.dm.read(t*1.31*(1-.18*lf));m+=a*.35*(d1+d2);s+=a*.6*(d1-d2);}
+      else if(mode===4){let y=m;for(let q=0;q<6;q++)y=this.ap[q].p(y,Math.floor(AD[q]*k),.55);s+=a*this.sh.p(0,y);}
+      else if(mode===5&&a>0){for(let q=0;q<4;q++){l=this.al[q].p(l,Math.floor(DL[q]*k),g5);r=this.ar[q].p(r,Math.floor(DR[q]*k),-g5);}m=(l+r)*.5;s=(l-r)*.5;}
+      if(bm>25)s=this.hp.p(1,s);s*=w;l=m+s;r=m-s;this.cm+=(l*l+r*r-this.cm)*.0005;this.cx+=(l*r-this.cx)*.0005;L[i]=l;R[i]=r;}
+    this.vb[0]=this.cm>1e-9?Math.max(-1,Math.min(1,2*this.cx/this.cm)):1;}}
+fx('wider','Widener','Space','Six ways to widen a sound: plain width, a mono safe widener, Haas delay, a doubler, stereoize and disperse. The display shows how well it folds to mono.',[
+ ['mode','Mode',0,0,1,{list:['Simple','Mono safe','Haas','Doubler','Stereoize','Disperse'],tip:'Simple only scales the stereo part that is already there. Mono safe adds new sides that cancel completely in mono. Haas delays one side (wide, but check mono). Doubler adds two moving copies. Stereoize smears the centre into the sides, mono safe. Disperse smears left and right differently.'}],
+ ['width','Width',0,2,1,{tip:'Level of the sides after the mode did its work. 0 is mono, 1 is as is, 2 is extra wide.'}],
+ ['amt','Amount',0,1,.5,{tip:'How much new width the mode adds. It does nothing in Simple mode.'}],
+ ['size','Size',1,40,12,{k:'exp',u:' ms',tip:'Delay used by Mono safe, Haas and Doubler. Short is tight and phasey, long is wide and loose.'}],
+ ['bass','Bass mono',20,500,120,{k:'exp',u:' Hz',tip:'Keeps everything below this in the centre so the low end stays solid. 20 Hz is off.'}]
+],FxWider,1);
+
+/* ================= Multiband Widener: width per band, stereoize and mid/side drive ================= */
+class FxMbw{constructor(E){this.E=E;const k=Math.max(1,E.sr/44100);this.x=new XSplit(3);this.xd=new XSplit(3);this.bb=mbBufs(3);this.bd=mbBufs(3);this.f=[150,2500];
+    this.ap=[0,1].map(()=>[0,1,2,3,4,5].map(()=>new AP1(Math.floor(1024*k))));this.os=new OS4();this.od=new OS4();this.vb=[0,0,0];this.em=[0,0,0];this.es=[0,0,0];}
+  proc(L,R,n,P){const sr=this.E.sr,k=sr/44100;this.f=[P('x1'),P('x2')];this.x.set(this.f,sr);this.x.split(L,R,n,this.bb);
+    const W=[P('wl'),P('wm'),P('wh')],st=P('st'),sd=P('sd'),md=P('md'),og=dbv(P('out')),AD=[[113,167,229,307,401,521],[97,149,211,283,379,499]],sg=1+sd*5,mg=1+md*5,sc=Math.pow(sg,-.6),mc=Math.pow(mg,-.6);
+    const fm=(x,d)=>d>0?Math.tanh(x*mg)*mc:x,fs=(x,d)=>d>0?Math.tanh(x*sg)*sc:x;this.os.prep(sr);
+    for(let i=0;i<n;i++){let M=0,S=0;
+      for(let b=0;b<3;b++){const l=this.bb[b].l[i],r=this.bb[b].r[i],m=(l+r)*.5;let s=(l-r)*.5;
+        if(b>0&&st>0){let y=m;const A=this.ap[b-1],D=AD[b-1];for(let q=0;q<6;q++)y=A[q].p(y,Math.floor(D[q]*k),.55);s+=st*(b===1?.6:1)*y;}
+        s*=W[b];this.em[b]+=(m*m-this.em[b])*.0005;this.es[b]+=(s*s-this.es[b])*.0005;M+=m;S+=s;}
+      M=this.os.p(0,M,fm,md,0);S=this.os.p(1,S,fs,sd,0);L[i]=(M+S)*og;R[i]=(M-S)*og;}
+    for(let b=0;b<3;b++)this.vb[b]=this.em[b]>1e-10?Math.min(2,Math.sqrt(this.es[b]/this.em[b])):0;}
+  alignDry(L,R,n){this.xd.set(this.f,this.E.sr);this.xd.split(L,R,n,this.bd);this.od.prep(this.E.sr);const id=x=>x;
+    for(let i=0;i<n;i++){L[i]=this.od.p(0,this.bd[0].l[i]+this.bd[1].l[i]+this.bd[2].l[i],id,0,0);R[i]=this.od.p(1,this.bd[0].r[i]+this.bd[1].r[i]+this.bd[2].r[i],id,0,0);}}}
+fx('mbw','Multiband Widener','Space','Stereo width per band: keep the lows mono, leave the mids, open the highs. Stereoize makes width where there is none, and stays mono safe. Mid and side drive add density.',[
+ ['x1','Low split',40,1000,150,{k:'exp',u:' Hz',tip:'Border between the low and mid band. Below it the Low width applies: 0 makes the bass mono.'}],
+ ['x2','High split',500,12000,2500,{k:'exp',u:' Hz',tip:'Border between the mid and high band.'}],
+ ['wl','Low width',0,2,0,{tip:'Stereo width of the low band. 0 is mono (the safe choice for bass), 1 is as is.'}],
+ ['wm','Mid width',0,2,1,{tip:'Stereo width of the mid band. 1 is as is.'}],
+ ['wh','High width',0,2,1.3,{tip:'Stereo width of the high band. Above 1 opens the top.'}],
+ ['st','Stereoize',0,1,0,{tip:'Makes new sides from the centre of the mid and high bands, for sounds that are mono to begin with. It cancels in mono, so nothing is lost there.'}],
+ ['md','Mid drive',0,1,0,{tip:'Soft saturation on the centre: denser and more forward. Oversampled.'}],
+ ['sd','Side drive',0,1,0,{tip:'Soft saturation on the sides: the width gets thicker and louder. Oversampled.'}],
+ ['out','Output',-24,12,0,{u:' dB',tip:'Output level.'}]
+],FxMbw,1);
 /* part 3d: band splitter node, chains, mixer, engine, worklet source */
 
 /* ================= Band splitter node ================= */
@@ -2500,7 +2557,8 @@ class Engine{
       this.runChain(this.chains[nm],a.l,a.r,m,0);
       const v=pv[P+'vol'],pn=pv[P+'pan'],tv=v<=-59.9?0:dbv(v),tl=tv*Math.cos((pn*.5+.5)*PI/2)*1.414,tr=tv*Math.sin((pn*.5+.5)*PI/2)*1.414;
       const [pl,pr]=this.swap(nm,tl,tr);
-      for(let i=0;i<m;i++){const w=(i+1)/m,l=a.l[i]*(pl+(tl-pl)*w),r=a.r[i]*(pr+(tr-pr)*w);a.l[i]=l;a.r[i]=r;if(x===0&&pv['bus.x1.dest']===1){this.aux[1].l[i]+=l;this.aux[1].r[i]+=r;}else{this.fxo.l[i]+=l;this.fxo.r[i]+=r;}}
+      const xd=x===0?pv['bus.x1.dest']:(pv['bus.x2.dest']===1?2:0);
+      for(let i=0;i<m;i++){const w=(i+1)/m,l=a.l[i]*(pl+(tl-pl)*w),r=a.r[i]*(pr+(tr-pr)*w);a.l[i]=l;a.r[i]=r;if(xd===1){this.aux[1].l[i]+=l;this.aux[1].r[i]+=r;}else if(xd===2){mt.l[i]+=l;mt.r[i]+=r;}else{this.fxo.l[i]+=l;this.fxo.r[i]+=r;}}
       peak(nm,a.l,a.r);}
     {const fo=this.fxo,v=pv['bus.fx.vol'],pn=pv['bus.fx.pan'],tv=v<=-59.9?0:dbv(v),tl=tv*Math.cos((pn*.5+.5)*PI/2)*1.414,tr=tv*Math.sin((pn*.5+.5)*PI/2)*1.414;const [pl,pr]=this.swap('fx',tl,tr);
       for(let i=0;i<m;i++){const w=(i+1)/m,l=fo.l[i]*(pl+(tl-pl)*w),r=fo.r[i]*(pr+(tr-pr)*w);fo.l[i]=l;fo.r[i]=r;mt.l[i]+=l;mt.r[i]+=r;}
@@ -3310,7 +3368,7 @@ const FXPRESETS={
 function mkNode(spec){const n=D.newNode(spec[0],spec[1]);if(spec[2]&&n.type==='split'){n.n=spec[2].n;spec[2].b.forEach((b,j)=>{n.bands[j]=b.map(mkNode);});}return n;}
 function applyFxPreset(name){const p=FXPRESETS[name];S.chains=D.defaultChains();if(name==='Clear all'){S.chains.x1=[];S.chains.x2=[];}
   for(const b in p){S.chains[b]=p[b].map(mkNode);}S.sel.node=null;S.slots=S.slots.filter(s=>!s.d.startsWith('fx:'));sendSlots();chainChanged();rebuildMatrix&&rebuildMatrix();toast('FX preset: '+name);}
-const FXHINT={mst:'Main: the whole sound. Effects here hear everything after all tracks and both FX buses.',x1:'FX 1: only the sound you send here with Send 1 on the Mixer. Good for a reverb you share.',x2:'FX 2: only the sound you send here with Send 2 on the Mixer. Good for a delay you share.',t0:'OSC A + D: only these two oscillators.',t1:'OSC B + E: only these two oscillators.',t2:'OSC C + F: only these two oscillators.',t3:'Sub and Noise only.'};
+const FXHINT={mst:'Main: the whole sound. Effects here hear everything after all tracks and both FX buses.',x1:'FX 1: only the sound you send here with the To FX 1 knobs on the Mixer. Good for a reverb you share.',x2:'FX 2: only the sound you send here with the To FX 2 knobs on the Mixer. Good for a delay you share.',t0:'OSC A + D: only these two oscillators.',t1:'OSC B + E: only these two oscillators.',t2:'OSC C + F: only these two oscillators.',t3:'Sub and Noise only.'};
 const BUSTABS=[['mst','Main'],['x1','FX 1'],['x2','FX 2'],['t0','A + D'],['t1','B + E'],['t2','C + F'],['t3','Sub + Noise']];
 function topOf(list,id){for(const n of list){if(n.id===id)return n;if(n.bands){const w=l=>l.some(m=>m.id===id||(m.bands&&m.bands.some(w)));if(n.bands.some(w))return n;}}return null;}
 function fxListRow(n,list,i){const d=FXDEF[n.type];const row=h('div',{class:'fxrow'+(S.sel.node===n.id||(topOf([n],S.sel.node))?' sel':'')+(n.on?'':' off'),'data-tip':d.tip,onclick:e=>{if(e.target.closest('button,i'))return;S.sel.node=n.id;renderFx();}});
@@ -3364,7 +3422,7 @@ function soloBtn(b){return h('button',{class:'btn sm solo'+(S.solo[b]?' on':''),
 function mixerPage(){const pg=h('div',{class:'page','data-page':'mixer'});
   for(const [b,nm] of STRIPS){const strip=h('div',{class:'strip'+(b==='mst'?' mst':''),'data-bus':b});const mc=cv(36,300,'meter');meterEls[b]=mc;
     strip.append(h('h3',{text:nm}));
-    if(b[0]==='t'){strip.append(h('div',{class:'row'},[knob('bus.'+b+'.s1',{sm:true,label:'Send 1'}),knob('bus.'+b+'.s2',{sm:true,label:'Send 2'})]));}else strip.append(h('div',{style:'height:62px'}));
+    if(b[0]==='t'){strip.append(h('div',{class:'row'},[knob('bus.'+b+'.s1',{sm:true,label:'To FX 1'}),knob('bus.'+b+'.s2',{sm:true,label:'To FX 2'})]));}else strip.append(h('div',{style:'height:62px'}));
     strip.append(knob('bus.'+b+'.pan',{sm:true,label:'Pan'}));
     strip.append(h('div',{class:'row',style:'gap:6px;flex:1'},[faderEl('bus.'+b+'.vol'),mc]));
     strip.append(h('div',{class:'mono vol',id:'vol_'+b,text:'0.0 dB'}));
@@ -3372,7 +3430,7 @@ function mixerPage(){const pg=h('div',{class:'page','data-page':'mixer'});
       l.forEach((t,i)=>{if(i>=3&&(i-3)<=idx-0&&false)return;dest.appendChild(h('option',{value:i,text:t}));});dest.value=getV('bus.'+b+'.dest');dest.onchange=()=>setV('bus.'+b+'.dest',+dest.value);bind('bus.'+b+'.dest',()=>{if(!alive(dest))return false;dest.value=getV('bus.'+b+'.dest');});strip.append(h('span',{class:'cap',text:'Output'}),dest);
       strip.append(h('div',{class:'row',style:'gap:4px'},[muteBtn(b,'Silence this track.'),soloBtn(b)]));}
     else if(b==='x1'||b==='x2'||b==='fx'){let top=null;
-      if(b==='x1'){const dest=h('select',{class:'sel','data-tip':specOf('bus.x1.dest').tip});listOf(specOf('bus.x1.dest')).forEach((t,i)=>dest.appendChild(h('option',{value:i,text:t})));dest.value=getV('bus.x1.dest');dest.onchange=()=>setV('bus.x1.dest',+dest.value);bind('bus.x1.dest',()=>{if(!alive(dest))return false;dest.value=getV('bus.x1.dest');});top=[h('span',{class:'cap',text:'Output'}),dest];}
+      if(b==='x1'||b==='x2'){const dk='bus.'+b+'.dest';const dest=h('select',{class:'sel','data-tip':specOf(dk).tip});listOf(specOf(dk)).forEach((t,i)=>dest.appendChild(h('option',{value:i,text:t})));dest.value=getV(dk);dest.onchange=()=>setV(dk,+dest.value);bind(dk,()=>{if(!alive(dest))return false;dest.value=getV(dk);});top=[h('span',{class:'cap',text:'Output'}),dest];}
       else strip.append(h('span',{class:'cap',text:b==='fx'?'Output':'Output'}),h('div',{class:'mono',style:'font-size:11px;height:24px;line-height:24px',text:b==='fx'?'Master':'FX Out'}));
       if(top)strip.append(...top);
       strip.append(h('div',{class:'row'},[muteBtn(b,b==='fx'?'Silence every effect return at once.':'Silence this FX bus.')]));}
@@ -3514,7 +3572,7 @@ const FXCHAINS={
   'Riser wash':{d:'High-pass, static phaser, wide hall.',t0:[['filt',{type:7,cut:400,res:.2}],FXM('phaser','Static notch'),FXM('image','Wide 135% mono bass')],x1:[['verb',{type:2,decay:5,mix:1}]],p:SEND('t0',.45,0)},
   'Telephone breakdown':{d:'Small speaker EQ and 12-bit grit.',t0:[FXM('eq','Telephone'),['crush',{bits:12,rate:1,mix:.3}]]},
   'Glitch roll':{d:'1/16 stutter and short delay.',t0:[FXM('stutter','1/16 roll'),['delay',{syncl:5,syncr:5,fb:.3,mix:.2}]]},
-  'Distorted room roar':{d:'Send 2 runs a short room into diode drive, band-limited: an aggressive roar under the dry sound.',x2:[['verb',{type:0,decay:.9,mix:1}],['dist',{type:5,drive:18,mix:1}],['eq',{hp:600,lp:4000}]],p:SEND('t0',0,.2)},
+  'Distorted room roar':{d:'FX 2 runs a short room into diode drive, band-limited: an aggressive roar under the dry sound.',x2:[['verb',{type:0,decay:.9,mix:1}],['dist',{type:5,drive:18,mix:1}],['eq',{hp:600,lp:4000}]],p:SEND('t0',0,.2)},
   'Lo-fi crush':{d:'Bit crush, telephone filter, disperser.',t0:[['crush',{bits:9,rate:3,mix:.5}],['filt',{type:15,cut:3500}],['disp',{amount:20,freq:600}]]},
   'Clear all':{d:'Removes every effect, including the default reverb and delay.',clear:1}}};
 function fxUserGet(k){try{return JSON.parse(localStorage.getItem(k)||'{}');}catch(e){return {};}}
@@ -3701,6 +3759,50 @@ const FXG={
  split:[['Splits','x1 x2 x3'],['Band levels','g1 g2 g3 g4']]
 };
 
+/* ===== more effect presets (starting points written from the recipe notes, level-checked only, not heard) and groups for the new effects ===== */
+(function(){const add=(t,l)=>{FXMOD[t]=FXMOD[t]||[];for(const e of l)if(!FXMOD[t].some(x=>x[0]===e[0]))FXMOD[t].push(e);};
+add('wider',[['Mono safe 50%',{mode:1,amt:.5,size:12,bass:120},'New width that disappears completely in mono.'],['Mono safe wide',{mode:1,amt:.9,size:18,width:1.2,bass:150},'A lot of mono safe width for leads and pads.'],
+ ['Stereoize pad',{mode:4,amt:.7,bass:140},'Turns a centred pad into a wide one, mono safe.'],['Doubler lead',{mode:3,amt:.55,size:16,bass:180},'Two moving copies left and right: a doubled lead.'],['Haas 12 ms',{mode:2,amt:1,size:12,bass:160},'Classic Haas width. Check it in mono.'],
+ ['Disperse soft',{mode:5,amt:.5,bass:120},'Soft smear, different left and right.'],['Just wider 130%',{mode:0,width:1.3,bass:120},'Only lifts the sides that are already there.'],['Narrow for bass',{mode:0,width:.4,bass:200},'Pulls a wide bass towards the centre.']]);
+add('mbw',[['Mono bass, open top',{wl:0,wm:1,wh:1.3},'The safe default: mono lows, wider highs.'],['Lead wide top',{x1:200,x2:3000,wl:0,wm:1.1,wh:1.6,st:.2},'Leads that open up above 3 kHz.'],['Pad full wide',{x1:120,wl:.3,wm:1.5,wh:1.8,st:.4},'Big pad that stays solid below 120 Hz.'],
+ ['Supersaw spread',{x1:180,x2:2200,wl:0,wm:1.3,wh:1.7,sd:.15},'Extra spread on a supersaw, a little side drive for density.'],['Mono below 200',{x1:200,wl:0,wm:1,wh:1},'Only makes the bass mono.'],['Stereoize mono source',{x1:160,wl:0,wm:1,wh:1,st:.8},'Width for a sound that has none, mono safe.'],
+ ['Thick sides',{wl:0,wm:1.2,wh:1.4,sd:.5,md:.15,out:-1.5},'Driven sides: louder, denser width.'],['Tight centre',{wl:0,wm:.7,wh:1.1,md:.3},'Narrower mids with a driven centre: forward and punchy.']]);
+add('voc',[['Narrow robot',{carrier:0,bands:1,bw:.45,att:2,rel:40},'Narrow ringing bands: hard, classic robot.'],['Dark old robot',{carrier:1,bands:0,bw:.7,hi:4500,rel:90},'Eight bands, pulse carrier, no top: 70s machine.'],['Telephone bot',{carrier:0,bands:1,lo:300,hi:3500,bw:.8},'Only the telephone range.'],
+ ['Hollow mids',{carrier:0,bands:2,g3:-18,g4:-18,g5:-12},'The middle zones pulled out: hollow and nasal.'],['Sizzle top',{carrier:0,bands:3,g7:6,g8:9,unvoiced:.4},'Bright zones pushed, breath added.'],['Alien shift up',{carrier:0,bands:2,shift:7,bw:.6,spread:.8},'Shape moved up a fifth: small and strange.'],
+ ['Monster shift down',{carrier:0,bands:2,shift:-9,tune:-12,bw:1.6,gain:2},'Shape moved down, carrier an octave lower: huge.'],['Whistling comb',{carrier:0,bands:3,bw:.3,rel:120},'24 very narrow bands that whistle.'],['Noise ghost',{carrier:2,bands:3,bw:1.4,rel:200,g1:-12},'Noise carrier with long release: a ghost of the sound.'],['Choir machine',{carrier:3,bands:3,bw:1.3,rel:160,spread:1},'Chord carrier, wide bands: synthetic choir.']]);
+add('tune',[['Robot one note',{key:0,scale:12,speed:0,amount:1},'Every note snaps to C in any octave: flat robot speech.'],['Cyborg fifths',{key:0,scale:11,speed:0,amount:1},'Snaps to root and fifth only.'],['Alien up a fifth',{scale:0,speed:0,shift:7,mix:.5},'A hard tuned copy a fifth above.'],
+ ['Monster octave down',{scale:0,speed:0,shift:-12,win:80},'One octave down with a long window: big and rough.'],['Demon detune',{scale:0,speed:0,shift:-7,fine:-35,win:70,mix:.6},'A low, sour copy under the sound.'],['Tiny creature',{scale:0,speed:0,shift:12,win:30},'One octave up with a short window.'],
+ ['Drunk whole tone',{key:0,scale:10,speed:120,amount:1},'Slides slowly onto a whole tone scale.'],['Soft correct',{scale:1,speed:90,amount:.6},'Gentle pull towards the major scale.']]);
+add('talk',[['Robot steps',{mode:1,sync:5,steps:4,s1:0,s2:2,s3:3,s4:1,glide:0,res:.85,drive:10},'Four hard vowel steps in sixteenths.'],['Alien babble',{mode:1,sync:6,steps:8,s1:2,s2:4,s3:1,s4:3,s5:0,s6:2,s7:4,s8:1,glide:.15,shift:.6,res:.9},'Eight fast steps, formants shifted up.'],
+ ['Monster growl',{mode:0,rate:.6,steps:2,s1:3,s2:4,shift:-.8,res:.8,drive:20},'Slow O to U with formants far down and heavy drive.'],['Giant',{mode:3,pos:.3,shift:-1,res:.7,drive:14},'Fixed vowel, lowest formants: a giant throat.'],['Tiny creature',{mode:0,rate:6,steps:2,s1:2,s2:1,shift:1,res:.8},'Fast I to E with formants all the way up.'],
+ ['Envelope talk',{mode:2,sens:24,res:.75,drive:8},'The vowel follows how hard you play.'],['Slow choir ah-oh',{mode:0,rate:.25,steps:2,s1:0,s2:3,glide:1,res:.5},'Slow, soft vowel morph.']]);
+add('split',[['Sub / rest at 120',{x1:120},'Two bands: split the sub from everything else.'],['Three way 150 / 2.5k',{x1:150,x2:2500},'Low, mid and high.'],['Four way 120 / 800 / 5k',{x1:120,x2:800,x3:5000},'Sub, low mid, high mid and air.'],['Vocal range 300 / 3k',{x1:300,x2:3000},'Isolates the middle where the voice of a lead sits.'],['Air band 8k',{x1:150,x2:8000},'A top band for air only.']]);
+Object.assign(FXG,{wider:[['Mode','mode'],['Width','width amt size'],['Low end','bass']],mbw:[['Splits','x1 x2'],['Width','wl wm wh'],['Make width','st'],['Drive','md sd'],['Out','out']],
+ voc:[['Carrier','carrier tune'],['Bands','bands bw shift'],['Range','lo hi'],['Time','att rel hold'],['Out','unvoiced spread gain'],['Zones low to high','g1 g2 g3 g4 g5 g6 g7 g8']]});
+const S3=(p,b)=>['split',p,{n:b.length,b}];
+FXCHAINS['Band Split']={
+ 'Mono sub, driven mids, wide air':{d:'Three bands on the main output: the sub stays clean and mono, the mids get soft drive, the top gets gloss and mono safe width.',mst:[S3({x1:150,x2:2500},[[FXM('image','Mono')],[['fat',{}]],[FXM('exciter','Radio gloss'),['wider',{mode:1,amt:.5}]]])]},
+ 'Reverb on the highs only':{d:'Two bands: a plate on everything above 800 Hz, the low end stays dry and tight.',mst:[S3({x1:800},[[],[['verb',{type:1,decay:2.2,mix:.35}]]])]},
+ 'Phaser in the mids':{d:'Only the middle band goes through the phaser: movement without a wobbling bass.',mst:[S3({x1:200,x2:3000},[[],[['phaser',{}]],[]])]},
+ 'Delay throws on top':{d:'Ping-pong echoes above 1.5 kHz only.',mst:[S3({x1:1500},[[],[['delay',{mode:1,mix:.3}]]])]},
+ 'Chorus top, tight low':{d:'Chorus above 300 Hz, compressor below.',mst:[S3({x1:300},[[['comp',{}]],[FXM('chorus','Wide classic')]])]},
+ 'Four band tone stack':{d:'Four bands, each with its own level trim and an effect: weight, body drive, presence, air.',mst:[S3({x1:120,x2:800,x3:5000,g1:1,g4:1.5},[[['subx',{}]],[['fat',{}]],[],[FXM('exciter','Radio gloss')]])]}};
+FXCHAINS['Mix ready']={
+ 'Lead: sits in the mix':{d:'Low cut, tamed highs, mono lows with an open top, a little hall and delay on the sends.',t0:[['eq',{hp:140,m1f:280,m1g:-2,m1q:1.2}],FXM('mbc','Lead tame highs'),['mbw',{x1:200,x2:3000,wl:0,wm:1.1,wh:1.5}]],x1:[['verb',{type:2,decay:3.2,pre:35,lc:350,mix:1}]],x2:[['delay',{mode:1,syncl:11,syncr:11,fb:.35,lc:450,hc:4500,mix:1}]],p:SEND('t0',.2,.15)},
+ 'Bass: solid and mono':{d:'Sub rumble cut, mono below 150 Hz, gentle compression, a touch of drive for small speakers.',t0:[['eq',{hp:30}],['mbw',{x1:150,wl:0,wm:.6,wh:1}],['comp',{}],['fat',{mix:.3}]]},
+ 'Pad: wide and out of the way':{d:'Low cut at 180 Hz, mids dipped for the lead, stereoize and a long hall.',t0:[['eq',{hp:180,m1f:1800,m1g:-2.5,m1q:.9}],['mbw',{x1:180,wl:0,wm:1.4,wh:1.8,st:.4}]],x1:[['verb',{type:2,decay:5,pre:25,lc:300,mix:1}]],p:SEND('t0',.3,0)},
+ 'Pluck: tight with space':{d:'Low cut, light squeeze, mono safe width, dotted echoes and a plate on the sends.',t0:[['eq',{hp:160}],FXM('squeeze','Lead glue 25%'),['wider',{mode:1,amt:.4,bass:180}]],x1:[['verb',{type:1,decay:1.8,pre:20,lc:400,mix:1}]],x2:[['delay',{mode:1,syncl:11,syncr:11,fb:.3,lc:500,hc:5000,mix:1}]],p:SEND('t0',.18,.2)},
+ 'Master: clean and loud':{d:'On the main output: gentle multiband control, Dance Master glue, then the Maximizer.',mst:[['mbc',{mix:.5}],['dmaster',{}],['maxi',{}]]},
+ 'Master: wide and safe':{d:'On the main output: mono lows, open top, then the Maximizer.',mst:[['mbw',{}],['maxi',{}]]}};
+FXCHAINS['Robot, alien, monster']={
+ 'Robot':{d:'One note autotune into a narrow vocoder, then a light crusher: flat machine speech.',t0:[FXM('tune','Robot one note'),FXM('voc','Narrow robot'),['crush',{bits:10,rate:3,mix:.35}]]},
+ 'Alien':{d:'Fast vowel babble with shifted formants, a frequency shifter and mono safe width.',t0:[FXM('talk','Alien babble'),['fshift',{shift:140,fb:.3,spread:.2,mix:.5}],['wider',{mode:1,amt:.6}]]},
+ 'Monster':{d:'An octave down, a growling low vowel and heavy drive.',t0:[FXM('tune','Monster octave down'),FXM('talk','Monster growl'),['fat',{}]]},
+ 'Cyborg choir':{d:'Fifths only autotune into the chord vocoder with a hall on the send.',t0:[FXM('tune','Cyborg fifths'),FXM('voc','Choir machine')],x1:[['verb',{type:3,decay:5,mix:1}]],p:SEND('t0',.3,0)},
+ 'Tiny creature':{d:'An octave up with fast high vowels.',t0:[FXM('tune','Tiny creature'),FXM('talk','Tiny creature')]},
+ 'Demon':{d:'A sour low copy, ring modulation and a dark vocoder.',t0:[FXM('tune','Demon detune'),['ring',{freq:55,wave:0,mix:.35}],FXM('voc','Monster shift down')]}};
+})();
+
 /* ---------- FX rack v2 (v1.9.16): every effect of the chain is a rack strip, stacked and scrollable; controls sit in named groups; each effect has its own display ---------- */
 const FXDISP={};
 const fxMapT=[2,4,0,8,6,3,1,9];
@@ -3862,6 +3964,42 @@ function fxPage(){const pg=h('div',{class:'page','data-page':'fx'});
     if(S.V){for(const id in nodeEls){const gr=S.V.nodes&&S.V.nodes[id]||0;nodeEls[id].style.width=clamp(Math.abs(gr)/18,0,1)*100+'%';}
       if(S.V.bands)for(const id in S.V.bands){const b=S.V.bands[id];for(let j=0;j<b.length;j++){const e=document.getElementById('bm_'+id+'_'+j);if(e)e.style.width=clamp((toDb(b[j])+60)/60,0,1)*100+'%';}}}}});
   return pg;}
+
+/* ===== FX rack, part 3: displays for the wideners and the vocoder, drag and drop of rack units ===== */
+FXDISP.mbw=x=>{const {g,W,H,c}=x;c.dataset.tip='Stereo width over frequency. 0 is mono, 1 is as is, 2 is extra wide. The dots show what comes out of each band right now.';
+  c.draw=()=>{x.clear();x.fgrid();const wy=w=>H-14-clamp(w,0,2)/2*(H-28);['mono','as is','2x'].forEach((t,k)=>{g.strokeStyle=cssv('--grid');g.beginPath();g.moveTo(30,wy(k));g.lineTo(W-4,wy(k));g.stroke();g.fillStyle=cssv(k===1?'--acc4':'--dim');g.fillText(t,2,wy(k)+3);});
+    const x1=x.P('x1'),x2=Math.max(x1*1.05,x.P('x2')),w=[x.P('wl'),x.P('wm'),x.P('wh')];g.beginPath();for(let X=30;X<W-4;X+=2){const f=x.xf(X),a=1/(1+Math.pow(f/x1,6)),b=1/(1+Math.pow(x2/f,6)),v=w[0]*a+w[2]*b+w[1]*Math.max(0,1-a-b);X===30?g.moveTo(X,wy(v)):g.lineTo(X,wy(v));}
+    g.strokeStyle=cssv('--acc');g.globalAlpha=.25;g.lineWidth=6;g.stroke();g.globalAlpha=1;g.lineWidth=2;g.stroke();g.lineWidth=1;
+    const v=x.vis()||[0,0,0],fc=[Math.sqrt(30*x1),Math.sqrt(x1*x2),Math.sqrt(x2*16000)];for(let b=0;b<3;b++){const X=x.fx(fc[b]),Y=wy(v[b]||0);g.fillStyle=cssv('--text');g.beginPath();g.arc(X,Y,3.5,0,7);g.fill();g.strokeStyle=cssv(['--m1','--acc','--m3'][b]);g.beginPath();g.arc(X,Y,5,0,7);g.stroke();}
+    x.cap('stereo width over frequency, dots: what comes out');};};
+FXDISP.wider=x=>{const {g,W,H,c}=x;c.dataset.tip='A picture of the stereo field, and below it how well the result folds to mono: +1 is perfectly safe, 0 loses some level, below 0 cancels.';
+  c.draw=()=>{x.clear();const md=Math.round(x.P('mode')),a=x.P('amt'),w=x.P('width'),v=x.vis(),corr=v?v[0]:1,cx=W/2,cy=H/2-6,rad=Math.min(W,H)*.3,open=clamp((md===0?.5:.5+a*.5)*w/2+.04,.04,1);
+    g.strokeStyle=cssv('--grid');g.beginPath();g.arc(cx,cy,rad,0,7);g.moveTo(cx,cy-rad);g.lineTo(cx,cy+rad);g.stroke();
+    for(let k=0;k<7;k++){const an=(k/6-.5)*open*Math.PI;g.strokeStyle=cssv(k===3?'--text':k<3?'--m1':'--acc2');g.globalAlpha=k===3?.9:.7;g.lineWidth=k===3?2:1.4;g.beginPath();g.moveTo(cx,cy+rad*.9);g.lineTo(cx+Math.sin(an)*rad*1.5,cy+rad*.9-Math.cos(an)*rad*1.7);g.stroke();}g.globalAlpha=1;g.lineWidth=1;
+    g.fillStyle=cssv('--m1');g.fillText('L',cx-rad-12,cy+3);g.fillStyle=cssv('--acc2');g.fillText('R',cx+rad+6,cy+3);
+    const mx=34,mw=W-68,my=H-22,gr=g.createLinearGradient(mx,0,mx+mw,0);gr.addColorStop(0,cssv('--acc2'));gr.addColorStop(.5,cssv('--acc4'));gr.addColorStop(1,cssv('--acc'));g.fillStyle=cssv('--panel');g.fillRect(mx,my,mw,7);g.fillStyle=gr;g.fillRect(mx,my+2,mw,3);
+    g.fillStyle=cssv('--text');g.fillRect(mx+(corr+1)/2*mw-1.5,my-3,3,13);g.fillStyle=cssv('--dim');g.fillText('-1',mx-16,my+7);g.fillText('+1',mx+mw+3,my+7);
+    x.cap(FXDEF.wider.ps.mode.list[md]+(md===1||md===4?'  (cancels in mono: safe)':md===2||md===3||md===5?'  (check it in mono)':''));
+    const t=corr>.3?'mono: fine':corr>-.1?'mono: some loss':'mono: cancels';g.fillStyle=cssv(corr>.3?'--acc':corr>-.1?'--acc4':'--acc2');g.fillText(t,W/2-g.measureText(t).width/2,H-3);};};
+FXDISP.voc=x=>{const {g,W,H,c}=x;c.dataset.tip='The eight zones of the vocoder bands, low to high. Drag a bar to set the level of that zone, double click to reset them all. The glow shows the sound in each zone.';
+  const x0=30,bw=(W-36)/8,top=16,bot=H-14,gy=db=>bot-(clamp(db,-24,12)+24)/36*(bot-top);
+  c.draw=()=>{x.clear();for(const db of [12,0,-12,-24]){g.strokeStyle=cssv('--grid');g.beginPath();g.moveTo(x0,gy(db));g.lineTo(W-6,gy(db));g.stroke();g.fillStyle=cssv(db?'--dim':'--acc4');g.fillText((db>0?'+':'')+db,4,gy(db)+3);}
+    const v=x.vis()||[],lo=x.P('lo'),hi=x.P('hi');for(let z=0;z<8;z++){const X=x0+z*bw,db=x.P('g'+(z+1)),y=gy(db),y0=gy(0),lv=v[z]||0;g.fillStyle=cssv('--panel');g.fillRect(X+2,top,bw-4,bot-top);g.fillStyle=cssv('--acc');g.globalAlpha=.3;g.fillRect(X+2,bot-lv*(bot-top),bw-4,lv*(bot-top));g.globalAlpha=1;
+      g.fillStyle=cssv(z%2?'--m2':'--m1');g.fillRect(X+2,Math.min(y,y0),bw-4,Math.max(2,Math.abs(y-y0)));g.fillStyle=cssv('--text');g.fillRect(X+2,y-1,bw-4,2);g.fillStyle=cssv('--dim');const t=fmtHz(lo*Math.pow(hi/lo,z/7));g.fillText(t,X+bw/2-g.measureText(t).width/2,H-3);}
+    x.cap(FXDEF.voc.ps.bands.list[Math.round(x.P('bands'))]+' bands in 8 zones: drag a bar');};
+  const at=e=>{const r=c.getBoundingClientRect(),px=(e.clientX-r.left)*W/r.width,py=(e.clientY-r.top)*H/r.height,z=clamp(Math.floor((px-x0)/bw),0,7);let db=(bot-py)/(bot-top)*36-24;if(Math.abs(db)<1)db=0;x.set('g'+(z+1),clamp(db,-24,12));};
+  c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);c._d=1;at(e);});c.addEventListener('pointermove',e=>{if(c._d)at(e);});c.addEventListener('pointerup',()=>{c._d=0;});c.addEventListener('dblclick',()=>{for(let z=1;z<=8;z++)x.set('g'+z,0);});};
+/* ---- drag a rack unit (by its name area, or its row in the list) to reorder it, or onto a tab to move it to that chain ---- */
+(function(){let st=null;const clear=()=>$$('.dropbefore,.dropafter,.dropbus').forEach(e=>e.classList.remove('dropbefore','dropafter','dropbus'));
+  const target=e=>{const el=document.elementFromPoint(e.clientX,e.clientY);if(!el)return null;const tab=typeof fxTabsEl!=='undefined'&&fxTabsEl&&el.closest('.seg b');if(tab&&fxTabsEl.contains(tab))return {bus:BUSTABS[[...fxTabsEl.children].indexOf(tab)][0],el:tab};
+    const row=el.closest('.fxstrip,.fxrow');if(row&&row.dataset.node&&row.dataset.node!==st.id){const r=row.getBoundingClientRect();return {id:row.dataset.node,after:e.clientY>r.top+r.height/2,el:row};}return null;};
+  document.addEventListener('pointerdown',e=>{const hd=e.target.closest&&e.target.closest('.fxname,.fxrow');if(!hd||e.target.closest('button,i,select,canvas,.knob,input'))return;const host=hd.closest('[data-node]');if(!host)return;st={id:host.dataset.node,x:e.clientX,y:e.clientY,on:false,ghost:null};},true);
+  document.addEventListener('pointermove',e=>{if(!st)return;if(!st.on){if(Math.hypot(e.clientX-st.x,e.clientY-st.y)<6)return;st.on=true;const l=findList(st.id),n=l&&l.find(q=>q.id===st.id);st.ghost=h('div',{class:'fxghost',text:(n?FXDEF[n.type].name:'Effect')+'  > drop to place, or on a tab to move it'});document.body.appendChild(st.ghost);}
+    st.ghost.style.left=(e.clientX+12)+'px';st.ghost.style.top=(e.clientY-10)+'px';clear();const t=target(e);if(t)t.el.classList.add(t.bus?'dropbus':t.after?'dropafter':'dropbefore');});
+  document.addEventListener('pointerup',e=>{if(!st)return;const s=st;if(!s.on){st=null;return;}const t=target(e);st=null;s.ghost.remove();clear();if(!t)return;const l=findList(s.id);if(!l)return;const i=l.findIndex(q=>q.id===s.id);
+    if(t.bus){if(l!==S.chains[S.sel.bus]||t.bus===S.sel.bus)return;const n=l.splice(i,1)[0];S.chains[t.bus].push(n);S.sel.bus=t.bus;S.sel.node=n.id;chainChanged();renderFx();toast(FXDEF[n.type].name+' moved to '+BUSTABS.find(b=>b[0]===t.bus)[1]);return;}
+    if(findList(t.id)!==l)return;const n=l.splice(i,1)[0];let j=l.findIndex(q=>q.id===t.id);if(t.after)j++;l.splice(j,0,n);S.sel.node=n.id;chainChanged();});
+})();
 
 /* ---------- shared popup browser (search, chips, favorites, history) used by the preset and FX browsers ---------- */
 function browserPopup(c){

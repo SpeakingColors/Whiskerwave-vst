@@ -120,14 +120,17 @@ struct FxEnvFI : FxInst {
 
 inline double pblepF(double t, double dt) { if (t < dt) { t /= dt; return t + t - t * t - 1; } if (t > 1 - dt) { t = (t - 1) / dt; return t * t + t + t + 1; } return 0; }
 struct FxVocI : FxInst {
-  BiS an[24], s1[24], s2[24], hp; double env[24] = {}, ph[8] = {}, pit = 60; bool ok[24] = {}; int knb = 0; double kshift = -1, ksr = 0; Rng rng;
+  BiS an[24], s1[24], s2[24], hp; double env[24] = {}, ph[8] = {}, pit = 60, zg[24] = {}; bool ok[24] = {}; int knb = 0; double kshift = -1, ksr = 0, klo = 0, khi = 0, kq = 0; Rng rng;
+  FxVocI() { nvb = 8; }
   void proc(float* L, float* R, int n, const FxPar& P, const FxNode&, int) override {
     namespace q = fxp::voc; static const int VOCN[4] = {8, 12, 16, 24}; static const double VOCG[9] = {1, .55, 1.6, .65, .3, 1, 1, 1, 1};
     const double sr = E->sr; const int nb = VOCN[std::clamp(P.ix(q::p_bands), 0, 3)], car = std::clamp(P.ix(q::p_carrier), 0, 8);
     const double shift = std::pow(2.0, P(q::p_shift) / 12), at = 1 - std::exp(-1 / (sr * P(q::p_att) * .001)), rl = 1 - std::exp(-1 / (sr * P(q::p_rel) * .001)), tune = P(q::p_tune), wide = P(q::p_spread), unv = P(q::p_unvoiced);
     const double og = dbv(P(q::p_gain)) * 10.5 * std::pow(nb / 8.0, .7) * VOCG[car]; const bool hold = P(q::p_hold) >= .5;
-    const double lo = 90, hi = std::min(11000.0, sr * .4), ratio = std::pow(hi / lo, 1.0 / (nb - 1)), qq = 1.15 / (std::sqrt(ratio) - 1 / std::sqrt(ratio));
-    if (nb != knb || std::fabs(shift - kshift) > 1e-4 || sr != ksr) { knb = nb; kshift = shift; ksr = sr;
+    const double lo = P(q::p_lo), hi = std::min(P(q::p_hi), sr * .4), ratio = std::pow(hi / lo, 1.0 / (nb - 1)), qq = 1.15 / (std::sqrt(ratio) - 1 / std::sqrt(ratio)) / P(q::p_bw);
+    static const int GI[8] = {q::p_g1, q::p_g2, q::p_g3, q::p_g4, q::p_g5, q::p_g6, q::p_g7, q::p_g8};
+    for (int b = 0; b < nb; b++) { const double z = b * 7.0 / (nb - 1); const int z0 = std::min(6, (int)std::floor(z)); const double zf = z - z0; zg[b] = dbv(P(GI[z0]) * (1 - zf) + P(GI[z0 + 1]) * zf); }
+    if (nb != knb || std::fabs(shift - kshift) > 1e-4 || sr != ksr || std::fabs(lo - klo) > .05 || std::fabs(hi - khi) > .5 || std::fabs(qq - kq) > .0005) { knb = nb; kshift = shift; ksr = sr; klo = lo; khi = hi; kq = qq;
       for (int b = 0; b < nb; b++) { const double f = lo * std::pow(ratio, b), fs = f * shift; an[b].set(BT::bp, f, qq, 0, sr); ok[b] = fs > 30 && fs < sr * .45; if (ok[b]) { s1[b].set(BT::bp, fs, qq, 0, sr); s2[b].set(BT::bp, fs, qq, 0, sr); } }
       hp.set(BT::hp, 5000, .7071, 0, sr); }
     const double tgt = (E->eng ? E->eng->curPitch : 60.0) + tune; pit += (tgt - pit) * .35; const double f0 = mtof(pit), det = wide * .006;
@@ -145,10 +148,11 @@ struct FxVocI : FxInst {
       else if (tk) { cl = tk->l[i]; cr = tk->r[i]; }
       double oL = 0, oR = 0, hs = 0;
       for (int b = 0; b < nb; b++) { if (!hold) { const double y = std::fabs(an[b].p(0, md)); double ee = env[b]; ee += (y - ee) * (y > ee ? at : rl); env[b] = ee; }
-        const double ee = env[b]; if (b >= top) hs += ee; if (ok[b]) { oL += s2[b].p(0, s1[b].p(0, cl)) * ee; oR += s2[b].p(1, s1[b].p(1, cr)) * ee; } }
+        const double ee = env[b] * zg[b]; if (b >= top) hs += ee; if (ok[b]) { oL += s2[b].p(0, s1[b].p(0, cl)) * ee; oR += s2[b].p(1, s1[b].p(1, cr)) * ee; } }
       if (unv > 0) { const double z = hp.p(0, rng.bi()) * hs * unv * .12; oL += z; oR += z; }
       L[i] = (float)(oL * og); R[i] = (float)(oR * og);
     }
+    for (int z = 0; z < 8; z++) { const int b = (int)std::lround(z * (nb - 1) / 7.0); vb[z] = (float)std::min(1.0, std::sqrt(env[b] * zg[b]) * 2.2); }
   }
   void reset() override { for (int b = 0; b < 24; b++) { an[b].reset(); s1[b].reset(); s2[b].reset(); env[b] = 0; } hp.reset(); }
 };

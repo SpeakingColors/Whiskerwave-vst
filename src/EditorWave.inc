@@ -117,7 +117,7 @@ struct Ed::WavePage : public juce::Component, public juce::TooltipClient
     void loadWav(const juce::File& f)
     {
         juce::AudioFormatManager fm; fm.registerBasicFormats(); std::unique_ptr<juce::AudioFormatReader> rd(fm.createReaderFor(f)); if (rd == nullptr || rd->lengthInSamples < 8) { note = "Could not read that audio file."; repaint(); return; }
-        const int n = (int) juce::jmin<juce::int64>(rd->lengthInSamples, (juce::int64) frameSize * 256); juce::AudioBuffer<float> b((int) juce::jmax<unsigned>(1, rd->numChannels), n); rd->read(&b, 0, n, 0, true, true);
+        const int n = (int) std::min<juce::int64>(rd->lengthInSamples, (juce::int64) frameSize * 256); juce::AudioBuffer<float> b((int) juce::jmax<unsigned>(1, rd->numChannels), n); rd->read(&b, 0, n, 0, true, true);
         std::vector<double> d((size_t) n); for (int i = 0; i < n; ++i) { double v = 0; for (int c = 0; c < b.getNumChannels(); ++c) v += b.getSample(c, i); d[(size_t) i] = v / b.getNumChannels(); }
         const int fl = frameSize, nf = juce::jlimit(1, 256, n / fl); WlFrames out;
         for (int q = 0; q < nf; ++q) { std::vector<double> o((size_t) kWN); for (int i = 0; i < kWN; ++i) { const double p = (double) i / kWN * fl; const int a = (int) std::floor(p), b2 = (a + 1) % fl; const double fq = p - a; auto at = [&](int k) { const size_t z = (size_t) q * (size_t) fl + (size_t) k; return z < d.size() ? d[z] : 0.0; }; o[(size_t) i] = at(a) * (1 - fq) + at(b2) * fq; } wlNorm(o.data()); wlDc(o.data()); out.push_back(o); }

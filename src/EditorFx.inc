@@ -210,6 +210,37 @@ void paintFxDisplay(juce::Graphics& g, juce::Rectangle<float> r, const NodeP& n,
             juce::Path p; for (float X = X0 + 30; X < X0 + W - 4; X += 1) { const double f = G.xf(X); double mag = 1e-4; for (int k = 0; k < 3; ++k) { const double fc = (F[v0][k] + (F[v0 + 1][k] - F[v0][k]) * fr) * sh, x = f / fc - fc / f; mag += 1 / (1 + qq * qq * x * x) * (k ? .6 : 1); } const float Y = juce::jlimit(Y0 + 2, Y0 + H - 12, toY(10 * std::log10(mag) + 6)); if (X > X0 + 30) p.lineTo(X, Y); else p.startNewSubPath(X, Y); }
             g.setColour(cAcc); g.strokePath(p, juce::PathStrokeType(2.f)); static const char* vn = "AEIOU"; cap(juce::String("formants between ") + juce::String::charToString((juce::juce_wchar) vn[v0]) + " and " + juce::String::charToString((juce::juce_wchar) vn[v0 + 1])); }
     }
+    else if (t == FX_mbw)
+    {
+        namespace q = fxp::mbw; EqGeom G; G.r = r; freqGrid(g, G); auto wy = [&](double w) { return Y0 + H - 14 - (float) (juce::jlimit(0.0, 2.0, w) / 2) * (H - 28); };
+        for (int k = 0; k <= 2; ++k) { g.setColour(cGrid); g.fillRect(X0 + 30, wy(k), W - 34, 1.f); dispText(g, k == 0 ? "mono" : k == 1 ? "as is" : "2x", X0 + 2, wy(k), k == 1 ? cGold : cDim, 26, juce::Justification::centredRight); }
+        const double x1 = P(q::p_x1), x2 = std::max(x1 * 1.05, P(q::p_x2)), w3[3] = { P(q::p_wl), P(q::p_wm), P(q::p_wh) }; juce::Path p; bool first = true;
+        for (float X = X0 + 30; X < X0 + W - 4; X += 2) { const double f = G.xf(X), a = 1 / (1 + std::pow(f / x1, 6)), b = 1 / (1 + std::pow(x2 / f, 6)), wv = w3[0] * a + w3[2] * b + w3[1] * std::max(0.0, 1 - a - b); if (first) { p.startNewSubPath(X, wy(wv)); first = false; } else p.lineTo(X, wy(wv)); }
+        g.setColour(cAcc.withAlpha(.25f)); g.strokePath(p, juce::PathStrokeType(6.f)); g.setColour(cAcc); g.strokePath(p, juce::PathStrokeType(2.f));
+        const double fc[3] = { std::sqrt(30 * x1), std::sqrt(x1 * x2), std::sqrt(x2 * 16000) }; for (int b = 0; b < 3; ++b) { const float X = G.fx(fc[b]), Y = wy(st.vis[b].load()); g.setColour(cText); g.fillEllipse(X - 3.5f, Y - 3.5f, 7, 7); g.setColour(bandCol(b == 1 ? 5 : b == 2 ? 2 : 0)); g.drawEllipse(X - 5, Y - 5, 10, 10, 1.5f); }
+        dispText(g, "stereo width over frequency, dots: what comes out", X0 + 34, Y0 + 9, cGold, W - 40);
+    }
+    else if (t == FX_wider)
+    {
+        namespace q = fxp::wider; const int md = juce::jlimit(0, 5, PI(q::p_mode)); const double a = P(q::p_amt), w = P(q::p_width), corr = st.vis[0].load(); const float cx = X0 + W / 2, cy = Y0 + H / 2 - 6, rad = std::min(W, H) * .30f;
+        // a simple picture of the stereo field: the wider the setting, the wider the fan
+        const double open = juce::jlimit(.04, 1.0, (md == 0 ? .5 : .5 + a * .5) * w / 2 + .04); g.setColour(cGrid); g.drawEllipse(cx - rad, cy - rad, rad * 2, rad * 2, 1.f); g.fillRect(cx, cy - rad, 1.f, rad * 2);
+        for (int k = 0; k < 7; ++k) { const float an = (float) ((k / 6.0 - .5) * open * juce::MathConstants<double>::pi); g.setColour((k == 3 ? cText : k < 3 ? cBlue : cPink).withAlpha(k == 3 ? .9f : .7f)); g.drawLine(cx, cy + rad * .9f, cx + std::sin(an) * rad * 1.5f, cy + rad * .9f - std::cos(an) * rad * 1.7f, k == 3 ? 2.f : 1.4f); }
+        dispText(g, "L", cx - rad - 12, cy, cBlue, 10); dispText(g, "R", cx + rad + 6, cy, cPink, 10);
+        const float mx0 = X0 + 34, mw = W - 68, my = Y0 + H - 22; g.setColour(cPanel); g.fillRect(mx0, my, mw, 7.f); juce::ColourGradient gr(cPink, mx0, 0, cAcc, mx0 + mw, 0, false); gr.addColour(.5, cGold); g.setGradientFill(gr); g.fillRect(mx0, my + 2, mw, 3.f);
+        const float px = mx0 + (float) ((corr + 1) / 2) * mw; g.setColour(cText); g.fillRect(px - 1.5f, my - 3, 3.f, 13.f); dispText(g, "-1", mx0 - 18, my + 3, cDim, 16, juce::Justification::centredRight); dispText(g, "+1", mx0 + mw + 3, my + 3, cDim, 16);
+        dispText(g, juce::String(sp.ps[q::p_mode].items[md]) + (md == 1 || md == 4 ? "  (cancels in mono: safe)" : md == 2 || md == 3 || md == 5 ? "  (check it in mono)" : ""), X0 + 8, Y0 + 9, cGold, W - 14);
+        dispText(g, corr > .3 ? "mono: fine" : corr > -.1 ? "mono: some loss" : "mono: cancels", X0 + 8, Y0 + H - 6, corr > .3 ? cAcc : corr > -.1 ? cGold : cPink, W - 14, juce::Justification::centred);
+    }
+    else if (t == FX_voc)
+    {
+        namespace q = fxp::voc; static const int GI[8] = { q::p_g1, q::p_g2, q::p_g3, q::p_g4, q::p_g5, q::p_g6, q::p_g7, q::p_g8 }; const float x0 = X0 + 30, bw = (W - 36) / 8, top = Y0 + 16, bot = Y0 + H - 14; auto gy = [&](double db) { return bot - (float) ((juce::jlimit(-24.0, 12.0, db) + 24) / 36) * (bot - top); };
+        for (int db : { 12, 0, -12, -24 }) { g.setColour(cGrid); g.fillRect(x0, gy(db), W - 36, 1.f); dispText(g, (db > 0 ? "+" : "") + juce::String(db), X0 + 2, gy(db), db ? cDim : cGold, 24, juce::Justification::centredRight); }
+        const double lo = P(q::p_lo), hi = P(q::p_hi);
+        for (int z = 0; z < 8; ++z) { const float X = x0 + z * bw; const double gdb = P(GI[z]); const float y = gy(gdb), y0 = gy(0); g.setColour(cPanel); g.fillRect(X + 2, top, bw - 4, bot - top); const float lv = st.vis[z].load(); g.setColour(cAcc.withAlpha(.30f)); g.fillRect(X + 2, bot - lv * (bot - top), bw - 4, lv * (bot - top));
+            g.setColour(bandCol(z % 2 ? 4 : 0)); g.fillRect(X + 2, std::min(y, y0), bw - 4, std::max(2.f, std::fabs(y - y0))); g.setColour(cText); g.fillRect(X + 2, y - 1, bw - 4, 2.f); dispText(g, hzText(lo * std::pow(hi / lo, z / 7.0)), X, Y0 + H - 6, cDim, bw, juce::Justification::centred); }
+        static const int VN[4] = { 8, 12, 16, 24 }; dispText(g, juce::String(VN[juce::jlimit(0, 3, PI(q::p_bands))]) + " bands in 8 zones: drag a bar to set its level, the glow is the sound", X0 + 34, Y0 + 9, cGold, W - 40);
+    }
     else if (t == FX_pump) { namespace q = fxp::pump; const double d = P(q::p_depth), rl = P(q::p_release); motion({ { [=](double u) { const double p = std::fmod(u * 2, 1.0); return juce::jlimit(0.0, 1.0, 1 - d * std::pow(juce::jlimit(0.0, 1.0, 1 - p / std::max(rl, .05)), 1.5)); }, cGold, 1.f, true } }, std::fmod(now * bpm / 60 / kSyncDiv[PI(q::p_div) + 1], 1.0), "level over two beats of the pump", ""); }
     else if (t == FX_tgate) { const float sw = (W - 8) / 16; for (int k = 0; k < 16; ++k) { const bool on = st.pat[k].load() != 0; g.setColour(on ? cAcc : cLine.withAlpha(.6f)); g.fillRect(X0 + 4 + k * sw + 2, on ? Y0 + 16 : Y0 + H - 28, sw - 4, on ? H - 34 : 12.f); if ((k % 4) == 0) dispText(g, juce::String(k / 4 + 1), X0 + 4 + k * sw + 2, Y0 + H - 6, cDim, 20); } cap("click the steps: tall is open, short is closed"); }
     else if (t == FX_split)
@@ -260,7 +291,7 @@ struct Ed::FxPage : public juce::Component
         void paint(juce::Graphics& g) override
         {
             const auto& sp = kFx[n->type]; const bool on = n->st->on.load(), sel = pg.sel == n->id; const auto b = getLocalBounds().toFloat();
-            paintBox(g, b, juce::Colour(0xff1b1c21), sel ? cAcc : cLine, 7); if (sel) { g.setColour(cAcc); g.fillRoundedRectangle(b.getX() + 1, b.getY() + 6, 3, b.getHeight() - 12, 1.5f); }
+            paintBox(g, b, juce::Colour(0xff1b1c21), sel ? cAcc : cLine, 7); { int ci = 0; for (int k = 0; k < kNumFxCats; ++k) if (juce::String(kFxCats[k]) == sp.cat) ci = k; g.setColour(bandCol(ci).withAlpha(on ? .95f : .4f)); g.fillRoundedRectangle(b.getX() + 8, b.getY() + 1, b.getWidth() - 16, 3, 1.5f); } if (sel) { g.setColour(cAcc); g.fillRoundedRectangle(b.getX() + 1, b.getY() + 6, 3, b.getHeight() - 12, 1.5f); }
             const float al = on ? 1.f : .5f; g.setColour(on ? cAcc : cLine); g.fillEllipse(ledR()); paintText(g, sp.name, rc(27, 8, kNameW - 20, 20), cText.withMultipliedAlpha(al), font(15, 700), juce::Justification::centredLeft);
             paintText(g, juce::String(sp.cat).toUpperCase() + (inner ? "  (IN A BAND)" : ""), rc(10, 30, kNameW, 12), cDim, font(9, 400, false, .8f), juce::Justification::centredLeft);
             paintBox(g, onR(), on ? cSelBg : cBtn, on ? cLilac : cLine); paintText(g, on ? "On" : "Off", onR(), on ? cMist : cDim, font(11)); paintBox(g, preR(), cBtn, cLine); paintText(g, "Presets", preR(), cText, font(11));
@@ -273,6 +304,9 @@ struct Ed::FxPage : public juce::Component
         int eqHit(juce::Point<float> p) const { if (n->type != FX_eq && n->type != FX_deq) return -1; EqGeom G; G.r = disp(); EqBand B[6]; const int nb = eqBands(n->type, B); int best = -1; float bd = 14;
             for (int i = 0; i < nb; ++i) { const float X = G.fx(n->st->p[B[i].f].load()), Y = juce::jlimit(G.r.getY() + 5, G.r.getBottom() - 15, G.toY(B[i].g >= 0 ? n->st->p[B[i].g].load() : 0.f)); const float d = p.getDistanceFrom({ X, Y }); if (d < bd) { bd = d; best = i; } } return best; }
         void setP(int i, double v) { if (i < 0) return; const auto& ps = kFx[n->type].ps[i]; n->st->p[i] = (float) juce::jlimit((double) ps.mn, (double) ps.mx, v); }
+        void vocDrag(juce::Point<float> p) { namespace q = fxp::voc; static const int GI[8] = { q::p_g1, q::p_g2, q::p_g3, q::p_g4, q::p_g5, q::p_g6, q::p_g7, q::p_g8 }; const auto d = disp(); const float x0 = d.getX() + 30, bw = (d.getWidth() - 36) / 8, top = d.getY() + 16, bot = d.getBottom() - 14;
+            const int z = juce::jlimit(0, 7, (int) ((p.x - x0) / bw)); double db = (double) (bot - p.y) / (bot - top) * 36 - 24; if (std::fabs(db) < 1) db = 0; setP(GI[z], db); repaint(); }
+        bool grab = false; juce::Point<float> grabAt;
         void mouseMove(const juce::MouseEvent& e) override { const int h = disp().contains(e.position) ? eqHit(e.position) : -1; if (h != hot) { hot = h; repaint(); } }
         void mouseExit(const juce::MouseEvent&) override { if (drag < 0 && hot >= 0) { hot = -1; repaint(); } }
         void mouseDown(const juce::MouseEvent& e) override
@@ -281,7 +315,8 @@ struct Ed::FxPage : public juce::Component
             if (ledR().expanded(3).contains(p) || onR().contains(p)) { n->st->on = !n->st->on.load(); repaint(); pg.repaint(); return; }
             if (preR().contains(p)) { pg.modPresetMenu(n, this, localAreaToGlobal(preR().toNearestInt())); return; }
             for (int k = 0; k < 3; ++k) if (miniR(k).contains(p)) { const auto id = n->id; const bool in = inner; juce::Component::SafePointer<FxPage> sp2(&pg); juce::MessageManager::callAsync([sp2, id, k, in] { if (sp2 != nullptr) sp2->moveNode(id, k, in); }); return; }
-            if (!disp().contains(p)) return; const auto d = disp();
+            if (!disp().contains(p)) { grab = p.x < kDispX && !inner; grabAt = p; return; } const auto d = disp();
+            if (n->type == FX_voc) { drag = 100; vocDrag(p); return; }
             if (n->type == FX_eq || n->type == FX_deq) { drag = eqHit(p); hot = drag; repaint(); return; }
             if (n->type == FX_tgate) { const int k = juce::jlimit(0, 15, (int) ((p.x - d.getX() - 4) / ((d.getWidth() - 8) / 16))); n->st->pat[k] = n->st->pat[k].load() ? 0 : 1; repaint(); return; }
             if (n->type == FX_split) { for (int k = 0; k < 3; ++k) if (rc(d.getX() + 48 + k * 26.f, d.getY() + 5, 24, 16).contains(p)) { n->st->nb = k + 2; repaint(); return; }
@@ -290,11 +325,13 @@ struct Ed::FxPage : public juce::Component
         }
         void mouseDrag(const juce::MouseEvent& e) override
         {
+            if (grab) { if (pg.dragId.empty() && e.position.getDistanceFrom(grabAt) < 6) return; pg.dragMove(n->id, e.getEventRelativeTo(&pg).position); return; }
+            if (drag == 100) { vocDrag(e.position); return; }
             if (drag < 0) return; EqGeom G; G.r = disp(); EqBand B[6]; eqBands(n->type, B); const auto& b = B[drag]; setP(b.f, G.xf(e.position.x));
             if (b.g >= 0) { const double db = G.toDb(e.position.y); if (b.r >= 0 && e.mods.isShiftDown()) setP(b.r, db - n->st->p[b.g].load()); else setP(b.g, db); } repaint();
         }
-        void mouseUp(const juce::MouseEvent&) override { drag = -1; }
-        void mouseDoubleClick(const juce::MouseEvent& e) override { const int h = eqHit(e.position); if (h < 0) return; EqBand B[6]; eqBands(n->type, B); setP(B[h].g, 0); if (B[h].r >= 0) setP(B[h].r, 0); repaint(); }
+        void mouseUp(const juce::MouseEvent& e) override { drag = -1; if (grab) { grab = false; if (!pg.dragId.empty()) { juce::Component::SafePointer<FxPage> sp2(&pg); const auto pos = e.getEventRelativeTo(&pg).position; juce::MessageManager::callAsync([sp2, pos] { if (sp2 != nullptr) sp2->dragEnd(pos); }); } } }
+        void mouseDoubleClick(const juce::MouseEvent& e) override { if (n->type == FX_voc && disp().contains(e.position)) { namespace q = fxp::voc; for (int gi : { q::p_g1, q::p_g2, q::p_g3, q::p_g4, q::p_g5, q::p_g6, q::p_g7, q::p_g8 }) setP(gi, 0); repaint(); return; } const int h = eqHit(e.position); if (h < 0) return; EqBand B[6]; eqBands(n->type, B); setP(B[h].g, 0); if (B[h].r >= 0) setP(B[h].r, 0); repaint(); }
         void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override
         { const int h = disp().contains(e.position) ? eqHit(e.position) : -1; if (h >= 0) { EqBand B[6]; eqBands(n->type, B); if (B[h].q >= 0) { setP(B[h].q, n->st->p[B[h].q].load() * (w.deltaY > 0 ? 1.12 : 1 / 1.12)); repaint(); } return; } juce::Component::mouseWheelMove(e, w); }
         void tick() { for (auto* w : ctl) w->tick(); repaint(disp().getSmallestIntegerContainer()); }
@@ -318,6 +355,32 @@ struct Ed::FxPage : public juce::Component
     juce::Rectangle<float> rowRect(int i) const { return rc(10, 100 + i * 32.f, 212, 27); }
     juce::Rectangle<float> addRect() const { return rc(10, 100 + (float) list().size() * 32.f + 2, 212, 22); }
     void moveNode(const std::string& id, int k, bool) { auto l = list(); for (int i = 0; i < (int) l.size(); ++i) if (l[(size_t) i]->id == id) { if (k == 0 && i > 0) std::swap(l[(size_t) i], l[(size_t) i - 1]); else if (k == 1 && i + 1 < (int) l.size()) std::swap(l[(size_t) i], l[(size_t) i + 1]); else if (k == 2) { l.erase(l.begin() + i); if (sel == id) sel.clear(); } else return; setList(l); return; } }
+    // ---- drag and drop: move an effect inside its chain, or drop it on a tab at the top to move it to another chain
+    std::string dragId; juce::Point<float> dragPos; juce::Point<float> rowDown; std::string rowId;
+    int dropIndex(juce::Point<float> p) const
+    {
+        const auto l = list(); if (p.x < 236) return juce::jlimit(0, (int) l.size(), (int) std::lround((p.y - 100) / 32.f));
+        const float y = p.y - (float) vp.getY() + (float) vp.getViewPositionY(); int i = 0; for (auto* s : strips) { if (y < s->getY() + s->getHeight() / 2) return i; ++i; } return i;
+    }
+    int dropBus(juce::Point<float> p) const { if (!path.empty()) return -1; for (int i = 0; i < 7; ++i) if (busRect(i).expanded(2, 6).contains(p)) return busOf(i); return -1; }
+    void dragMove(const std::string& id, juce::Point<float> p) { dragId = id; dragPos = p; repaint(); }
+    void dragEnd(juce::Point<float> p)
+    {
+        const std::string id = dragId; dragId.clear(); if (id.empty()) { repaint(); return; } auto l = list(); int from = -1; for (int i = 0; i < (int) l.size(); ++i) if (l[(size_t) i]->id == id) from = i; if (from < 0) { repaint(); return; }
+        const int nb = dropBus(p);
+        if (nb >= 0) { if (nb != bus) { auto node = l[(size_t) from]; l.erase(l.begin() + from); ed.proc.chains[bus] = l; ed.proc.chains[nb].push_back(node); ed.proc.commitChains(); bus = nb; sel = id; vp.setViewPosition(0, 0); rebuild(); scrollTo(id); } else repaint(); return; }
+        if (p.y < 60) { repaint(); return; } int to = dropIndex(p); if (to > from) --to; to = juce::jlimit(0, (int) l.size() - 1, to); if (to == from) { repaint(); return; }
+        auto node = l[(size_t) from]; l.erase(l.begin() + from); l.insert(l.begin() + to, node); sel = id; setList(l);
+    }
+    void paintOverChildren(juce::Graphics& g) override
+    {
+        if (dragId.empty()) return; const auto l = list(); juce::String nm; for (auto& n : l) if (n->id == dragId) nm = kFx[n->type].name; const int nb = dropBus(dragPos);
+        if (path.empty()) for (int i = 0; i < 7; ++i) { g.setColour(busOf(i) == nb ? cAcc : cAcc.withAlpha(.35f)); g.drawRoundedRectangle(busRect(i).expanded(1), 5, busOf(i) == nb ? 2.f : 1.f); }
+        if (nb < 0 && dragPos.y > 60) { const int di = dropIndex(dragPos); g.setColour(cAcc); g.fillRect(10.f, 100 + di * 32.f - 3, 212.f, 2.f); float ry = (float) vp.getY() - (float) vp.getViewPositionY(); if (di < strips.size()) ry += strips[di]->getY() - 4; else if (strips.size() > 0) ry += strips.getLast()->getBottom() + 3; if (ry > vp.getY() - 2 && ry < vp.getBottom()) g.fillRect((float) vp.getX(), ry, (float) vp.getWidth() - 12, 3.f); }
+        const auto lab = rc(dragPos.x + 12, dragPos.y - 10, 170, 20); paintBox(g, lab, cSelBg, cAcc, 4); paintText(g, nm + (nb >= 0 ? "  > move to this chain" : "  > drop to place"), lab, cMist, font(11));
+    }
+    void mouseDrag(const juce::MouseEvent& e) override { if (rowId.empty()) return; if (dragId.empty() && e.position.getDistanceFrom(rowDown) < 6) return; dragMove(rowId, e.position); }
+    void mouseUp(const juce::MouseEvent& e) override { rowId.clear(); if (!dragId.empty()) dragEnd(e.position); }
     void rebuild()
     {
         const int keepY = vp.getViewPositionY(); strips.clear(); rack.removeAllChildren(); const auto l = list(); bool has = false; for (auto& n : l) if (n->id == sel) has = true; if (!has) sel = l.empty() ? std::string() : l.front()->id;
@@ -332,7 +395,7 @@ struct Ed::FxPage : public juce::Component
         for (int i = 0; i < 7; ++i) { const bool on = busOf(i) == bus; paintBox(g, busRect(i), on ? cSelBg : cBtn, on ? cLilac : cLine); paintText(g, bn[i], busRect(i), on ? cMist : cDim, font(11, 600)); }
         paintBox(g, chainPreR(), cSelBg, cLilac); paintText(g, "FX presets", chainPreR(), cMist, font(12));
         paintBox(g, rc(0, 50, 232, kPageH - 54), cPanel, cLine, 7); paintText(g, "EFFECTS", rc(10, 58, 200, 16), cMist, font(13, 700, false, 1.f), juce::Justification::centredLeft);
-        const juce::String where = path.empty() ? juce::String("The sound goes through them from top to bottom. Click one to jump to it in the rack.") : juce::String("Inside band ") + juce::String(path.back().second + 1) + " of a Band Split. Click here to go back.";
+        const juce::String where = path.empty() ? juce::String("Top to bottom. Drag one to reorder it, or drop it on a tab above to move it to that chain.") : juce::String("Inside band ") + juce::String(path.back().second + 1) + " of a Band Split. Click here to go back.";
         g.setColour(path.empty() ? cDim : cAcc); g.setFont(font(10)); g.drawFittedText(where, 10, 74, 212, 24, juce::Justification::centredLeft, 2);
         const auto l = list(); int i = 0;
         for (auto& n : l) { const auto r = rowRect(i); const bool s = n->id == sel, on = n->st->on.load(); paintBox(g, r, s ? cSelBg : cBtn, s ? cAcc : cLine); g.setColour(on ? cAcc : cLine); g.fillEllipse(r.getX() + 8, r.getCentreY() - 4, 8, 8);
@@ -389,7 +452,7 @@ struct Ed::FxPage : public juce::Component
         auto l = list();
         for (int i = 0; i < (int) l.size(); ++i) { const auto r = rowRect(i); if (!r.contains(p)) continue; const float bx = p.x - (r.getRight() - 60);
             if (bx >= 0) { moveNode(l[(size_t) i]->id, juce::jlimit(0, 2, (int) (bx / 19)), false); return; }
-            if (p.x < r.getX() + 20) { l[(size_t) i]->st->on = !l[(size_t) i]->st->on.load(); repaint(); for (auto* s : strips) s->repaint(); return; } sel = l[(size_t) i]->id; scrollTo(sel); repaint(); for (auto* s : strips) s->repaint(); return; }
+            if (p.x < r.getX() + 20) { l[(size_t) i]->st->on = !l[(size_t) i]->st->on.load(); repaint(); for (auto* s : strips) s->repaint(); return; } rowId = l[(size_t) i]->id; rowDown = p; sel = l[(size_t) i]->id; scrollTo(sel); repaint(); for (auto* s : strips) s->repaint(); return; }
         if (addRect().contains(p)) { addMenu(); return; }
     }
     void tick() { const auto view = vp.getViewArea(); for (auto* s : strips) if (s->getBounds().intersects(view)) s->tick(); static int k = 0; if ((++k % 4) == 0) repaint(0, 96, 232, (int) kPageH - 96); }

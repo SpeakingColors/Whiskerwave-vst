@@ -173,7 +173,8 @@ class Engine{
       this.runChain(this.chains[nm],a.l,a.r,m,0);
       const v=pv[P+'vol'],pn=pv[P+'pan'],tv=v<=-59.9?0:dbv(v),tl=tv*Math.cos((pn*.5+.5)*PI/2)*1.414,tr=tv*Math.sin((pn*.5+.5)*PI/2)*1.414;
       const [pl,pr]=this.swap(nm,tl,tr);
-      for(let i=0;i<m;i++){const w=(i+1)/m,l=a.l[i]*(pl+(tl-pl)*w),r=a.r[i]*(pr+(tr-pr)*w);a.l[i]=l;a.r[i]=r;if(x===0&&pv['bus.x1.dest']===1){this.aux[1].l[i]+=l;this.aux[1].r[i]+=r;}else{this.fxo.l[i]+=l;this.fxo.r[i]+=r;}}
+      const xd=x===0?pv['bus.x1.dest']:(pv['bus.x2.dest']===1?2:0);
+      for(let i=0;i<m;i++){const w=(i+1)/m,l=a.l[i]*(pl+(tl-pl)*w),r=a.r[i]*(pr+(tr-pr)*w);a.l[i]=l;a.r[i]=r;if(xd===1){this.aux[1].l[i]+=l;this.aux[1].r[i]+=r;}else if(xd===2){mt.l[i]+=l;mt.r[i]+=r;}else{this.fxo.l[i]+=l;this.fxo.r[i]+=r;}}
       peak(nm,a.l,a.r);}
     {const fo=this.fxo,v=pv['bus.fx.vol'],pn=pv['bus.fx.pan'],tv=v<=-59.9?0:dbv(v),tl=tv*Math.cos((pn*.5+.5)*PI/2)*1.414,tr=tv*Math.sin((pn*.5+.5)*PI/2)*1.414;const [pl,pr]=this.swap('fx',tl,tr);
       for(let i=0;i<m;i++){const w=(i+1)/m,l=fo.l[i]*(pl+(tl-pl)*w),r=fo.r[i]*(pr+(tr-pr)*w);fo.l[i]=l;fo.r[i]=r;mt.l[i]+=l;mt.r[i]+=r;}

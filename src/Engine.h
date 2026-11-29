@@ -159,9 +159,9 @@ public:
     }
     for (int x = 0; x < 2; x++) {
       Track& a = aux[x]; runChain(4 + x, a.l, a.r, m); double tl, tr, pl, pr; gains(ix.busVol[4 + x], ix.busPan[4 + x], tl, tr); swapG(4 + x, tl, tr, pl, pr);
-      static const int x1dest = pidx("bus.x1.dest");
+      static const int x1dest = pidx("bus.x1.dest"), x2dest = pidx("bus.x2.dest"); const int xd = x == 0 ? (int)pv(x1dest) : ((int)pv(x2dest) == 1 ? 2 : 0);
       for (int i = 0; i < m; i++) { const double w = (i + 1.0) / m, l = a.l[i] * (pl + (tl - pl) * w), r = a.r[i] * (pr + (tr - pr) * w); a.l[i] = (float)l; a.r[i] = (float)r;
-        if (x == 0 && pv(x1dest) == 1) { aux[1].l[i] += (float)l; aux[1].r[i] += (float)r; } else { fxo.l[i] += (float)l; fxo.r[i] += (float)r; } }
+        if (xd == 1) { aux[1].l[i] += (float)l; aux[1].r[i] += (float)r; } else if (xd == 2) { mst.l[i] += (float)l; mst.r[i] += (float)r; } else { fxo.l[i] += (float)l; fxo.r[i] += (float)r; } }
       peak(4 + x, a.l, a.r, m);
     }
     { double tl, tr, pl, pr; gains(ix.busVol[6], ix.busPan[6], tl, tr); swapG(6, tl, tr, pl, pr);
