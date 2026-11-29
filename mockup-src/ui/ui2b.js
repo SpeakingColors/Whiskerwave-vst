@@ -1,6 +1,8 @@
 /* ===== MATRIX page (was Mod + Matrix): every route editable right in the page, no pop-ups. The global LFO strip and the source
    panel are gone; the modulators on the Sound page do LFO, ADSR, drawn and random shapes. Global LFO routes in old presets still work. ===== */
-const MSRC=()=>D.SRCS.filter(id=>!/^l\d$/.test(id)||S.slots.some(s=>s.s===id));
+const MSRC=()=>D.SRCS.filter(id=>(!/^l\d$/.test(id)||S.slots.some(s=>s.s===id))&&srcShown(id));
+/* a Path Y source (y1..y16) is listed only when its modulator is in Path mode or a route already uses it */
+function srcShown(id){if(id[0]!=='y')return true;return (S.p['e'+id.slice(1)+'.mode']|0)===5||S.slots.some(s=>s.s===id);}
 const MSRCGRP=()=>{const g=[['Modulators',[]],['Macros',[]],['Playing',[]],['Old global LFOs',[]]];for(const id of MSRC()){const k=/^e\d/.test(id)?0:/^m\d/.test(id)?1:/^l\d/.test(id)?3:2;g[k][1].push(id);}return g.filter(x=>x[1].length);};
 function srcSelect(cur,onch){const s=h('select',{class:'sel msrcsel'});for(const [gn,ids] of MSRCGRP()){const og=h('optgroup',{label:gn});for(const id of ids)og.appendChild(h('option',{value:id,text:SRCNAME[id]}));s.appendChild(og);}
   s.value=cur;s.style.borderLeft='4px solid '+srcColor(cur);s.onchange=()=>{s.style.borderLeft='4px solid '+srcColor(s.value);onch(s.value);};return s;}
@@ -15,7 +17,7 @@ function routeDetails(sl,chg){const box=h('div',{class:'mdet'});
   let pic=curvePic(sl.c|0);cs.onchange=()=>{sl.c=+cs.value;const np=curvePic(sl.c);pic.replaceWith(np);pic=np;chg();};
   const smv=h('span',{class:'mono mval',text:(sl.sm|0)+' ms'});const sm=h('input',{type:'range',class:'rg',min:0,max:1000,step:5,value:sl.sm|0,style:'width:90px','data-tip':'Smoothing: the modulation glides to each new value over this time. 0 is instant. Good against steppy random or fast envelopes.'});
   sm.oninput=()=>{sl.sm=+sm.value;smv.textContent=sl.sm+' ms';chg();};sm.ondblclick=()=>{sl.sm=0;sm.value=0;smv.textContent='0 ms';chg();};
-  const vs=h('select',{class:'sel','data-tip':'Via: a second source that scales this route. With the Mod Wheel here, the wheel sets how much the main source moves the target (wheel down: nothing, wheel up: the full amount). None: the amount is fixed.'},[h('option',{value:'',text:'Via: none'})].concat(D.SRCS.filter(x=>x!==sl.s).map(x=>h('option',{value:x,text:'Via '+(SRCNAME[x]||x)}))));vs.value=sl.v||'';vs.style.width='118px';
+  const vs=h('select',{class:'sel','data-tip':'Via: a second source that scales this route. With the Mod Wheel here, the wheel sets how much the main source moves the target (wheel down: nothing, wheel up: the full amount). None: the amount is fixed.'},[h('option',{value:'',text:'Via: none'})].concat(D.SRCS.filter(x=>x!==sl.s&&(srcShown(x)||x===sl.v)).map(x=>h('option',{value:x,text:'Via '+(SRCNAME[x]||x)}))));vs.value=sl.v||'';vs.style.width='118px';
   vs.onchange=()=>{sl.v=vs.value||undefined;if(!sl.v)delete sl.v;chg();};
   box.append(h('span',{class:'cap',text:'Curve'}),cs,pic,h('span',{class:'cap',text:'Smooth'}),sm,smv,vs);
   const m=/^e(\d+)$/.exec(sl.s);

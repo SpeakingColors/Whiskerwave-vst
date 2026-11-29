@@ -5,7 +5,7 @@
 
 using namespace whisker;
 namespace {
-const char* const kSrcIds[kNumSrc] = {"e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8", "e9", "e10", "e11", "e12", "e13", "e14", "e15", "e16", "l1", "l2", "l3", "l4", "m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8", "vel", "key", "wheel", "bend", "at", "rnd", "out"};
+const char* const kSrcIds[kNumSrc] = {"e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8", "e9", "e10", "e11", "e12", "e13", "e14", "e15", "e16", "l1", "l2", "l3", "l4", "m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8", "vel", "key", "wheel", "bend", "at", "rnd", "out", "y1", "y2", "y3", "y4", "y5", "y6", "y7", "y8", "y9", "y10", "y11", "y12", "y13", "y14", "y15", "y16"};
 int srcIndex(const juce::String& s) { for (int i = 0; i < kNumSrc; ++i) if (s == kSrcIds[i]) return i; return -1; }
 int tableIndex(const juce::String& n) { for (int i = 0; i < kNumTables; ++i) if (n == kTableNames[i]) return i; return 0; }
 }

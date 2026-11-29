@@ -53,6 +53,8 @@ run "warp+fm" "a.w1=2;a.w1a=.6;a.w2=10;a.w2a=.5;a.mm=1;a.ms=1;a.ma=.3;b.on=1;b.l
 run "formant warp" "a.w1=19;a.w1a=.6;a.w2=2;a.w2a=.3"
 run "wave env loop" "a.tr=5;a.trr=3;a.we1=.5;a.we4=0;a.we6=1"
 run "alg 6" "a.eng=3;a.alg=6;a.ash=.6;a.amd=.5"
+run "path star" "e3.mode=5;e3.pth=5;e3.lr=2;slot=y3>a.pos:1;slot=e3>a.pan:.7"
+run "path manual" "e4.mode=5;e4.pth=7;e4.px=.2;e4.py=.9;slot=y4>f1.cut:.6;slot=e4>a.pos:1"
 run "alg 5" "a.eng=3;a.alg=5;a.ash=.6;a.amd=.5"
 run "alg 4" "a.eng=3;a.alg=4;a.ash=.6;a.amd=.5"
 run "alg 3" "a.eng=3;a.alg=3;a.ash=.6;a.amd=.5"

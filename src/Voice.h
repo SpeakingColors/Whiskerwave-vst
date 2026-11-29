@@ -20,7 +20,7 @@ inline double toNorm(int k, double v) {
   const double d = (double)p.mx - p.mn; return (v - p.mn) / (d == 0 ? 1 : d);
 }
 // sources: e1..e16, l1..l4, m1..m8, vel, key, wheel, bend, at, rnd
-enum Src { S_E1 = 0, S_L1 = 16, S_M1 = 20, S_VEL = 28, S_KEY, S_WHEEL, S_BEND, S_AT, S_RND, S_OUT, kNumSrc }; // S_OUT: Audio Out, the synth's own output level
+enum Src { S_E1 = 0, S_L1 = 16, S_M1 = 20, S_VEL = 28, S_KEY, S_WHEEL, S_BEND, S_AT, S_RND, S_OUT, S_Y1, kNumSrc = S_Y1 + 16 }; // S_Y1..: the Y output of modulators in Path mode // S_OUT: Audio Out, the synth's own output level
 // mixer: kNTk channels t0..t7 (A, B, C, Sub, D, E, F, Noise); FX chains 0..7 = channels, 8 = FX 1, 9 = FX 2, 10 = master
 constexpr int kNTk = 8, kNChain = 11;
 struct Slot { int src = 0, dst = -1; double amt = 0; int uni = 0, curve = 0; double sm = 0; int via = -1; }; // via: a second source that scales the amount (-1 none) // uni: 0 both ways, 1 up only, 2 down only
@@ -103,6 +103,24 @@ inline double wenv(const double* pv, const OscIdx& x, double q, bool loop)
 {
     double xx; if (loop) xx = (q - std::floor(q)) * 6; else { xx = std::min(1.0, q) * 5; if (xx >= 5) return pv[x.we[5]]; }
     const int i = (int) xx; const double f = xx - i; const double a = pv[x.we[i]], b = pv[x.we[(i + 1) % 6]]; return a + (b - a) * f;
+}
+// Path modulator: where the point is (x, y in 0..1) at phase q (pathXY in the mockup)
+inline void pathXY(int sh, double q, double px, double py, double& x, double& y)
+{
+    const double f = q - std::floor(q); x = .5; y = .5;
+    switch (sh)
+    {
+        case 0: x = .5 + .5 * std::cos(kTau * f); y = .5 + .5 * std::sin(kTau * f); break;
+        case 1: x = .5 + .5 * std::sin(kTau * f); y = .5 + .5 * std::sin(2 * kTau * f); break;
+        case 2: x = .5 + .5 * std::sin(3 * kTau * f); y = .5 + .5 * std::sin(2 * kTau * f + kPi / 4); break;
+        case 3: case 4: { static const double SQ[4][2] = { { 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 1 } }, TR[3][2] = { { .5, 1 }, { 1, 0 }, { 0, 0 } }; const int n = sh == 3 ? 4 : 3; const double (*C)[2] = sh == 3 ? SQ : TR; const double t = f * n; const int i = (int) std::floor(t); const double u = t - i;
+            const double* a = C[i % n]; const double* b = C[(i + 1) % n]; x = a[0] + (b[0] - a[0]) * u; y = a[1] + (b[1] - a[1]) * u; break; }
+        case 5: { const double t = f * 10; const int i = (int) std::floor(t); const double u = t - i; auto V = [](int j, double& vx, double& vy) { const double an = -kPi / 2 + (j % 10) * kPi / 5, r = (j % 2) ? .38 : 1; vx = .5 + .5 * r * std::cos(an); vy = .5 - .5 * r * std::sin(an); };
+            double ax, ay, bx, by; V(i, ax, ay); V(i + 1, bx, by); x = ax + (bx - ax) * u; y = ay + (by - ay) * u; break; }
+        case 6: { const double v = q / 4 - std::floor(q / 4), r = .5 * (1 - std::abs(2 * v - 1)); x = .5 + r * std::cos(kTau * f); y = .5 + r * std::sin(kTau * f); break; }
+        case 7: x = px; y = py; break;
+        default: break;
+    }
 }
 class Voice {
 public:
@@ -241,7 +259,10 @@ inline bool Voice::control(int n) {
   for (int i = 0; i < 16; i++) {
     Env& e = env[i]; const EnvIdx& x = I.env[i]; const int md = (int)pv[x.mode];
     if (md == 4 && i > 0) { const int sy = (int)pv[x.lsy]; const double rate = sy > 0 ? pv[I.bpm] / 60 / kSyncDiv[sy] : R(x.lr); kph[i] += rate * dt; // Komplex
-      sv[S_E1 + i] = komplexV(kph[i], (int)pv[x.ka], (int)pv[x.kb], (int)pv[x.ksa], (int)pv[x.ksb], (int)pv[x.kc], R(x.kbl), R(x.ken)); continue; }
+      sv[S_Y1 + i] = 0; sv[S_E1 + i] = komplexV(kph[i], (int)pv[x.ka], (int)pv[x.kb], (int)pv[x.ksa], (int)pv[x.ksb], (int)pv[x.kc], R(x.kbl), R(x.ken)); continue; }
+    if (md == 5 && i > 0) { const int sy = (int)pv[x.lsy]; const double rate = sy > 0 ? pv[I.bpm] / 60 / kSyncDiv[sy] : R(x.lr); kph[i] += rate * dt; // Path: a point travels on a shape, X here and Y as the second output
+      double px, py; pathXY((int)pv[x.pth], kph[i], R(x.px), R(x.py), px, py); sv[S_E1 + i] = px; sv[S_Y1 + i] = py; continue; }
+    sv[S_Y1 + i] = 0;
     if (md >= 2 && i > 0) {
       const int sy = (int)pv[x.lsy]; const double rate = sy > 0 ? pv[I.bpm] / 60 / kSyncDiv[sy] : R(x.lr);
       static const int RS[9] = {5, 6, 8, 9, 10, 11, 12, 13, 14};

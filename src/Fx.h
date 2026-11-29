@@ -107,7 +107,7 @@ private:
 
 inline double FxHost::srcValue(int s) const {
   const Idx& ix = idx();
-  if (s >= S_E1 && s < S_E1 + 16) { double mx = 0; for (auto& v : eng.vs()) if (v->active && v->sv[s] > mx) mx = v->sv[s]; return mx; }
+  if ((s >= S_E1 && s < S_E1 + 16) || (s >= S_Y1 && s < S_Y1 + 16)) { double mx = 0; for (auto& v : eng.vs()) if (v->active && v->sv[s] > mx) mx = v->sv[s]; return mx; }
   if (s >= S_L1 && s < S_L1 + 4) return eng.S.gl[s - S_L1];
   if (s >= S_M1 && s < S_M1 + 8) return eng.pv(ix.m[s - S_M1]);
   switch (s) { case S_VEL: return eng.lastVel; case S_KEY: return eng.lastKey; case S_WHEEL: return eng.S.wheel; case S_BEND: return eng.S.bend; case S_AT: return eng.S.at; case S_RND: return eng.lastRnd; case S_OUT: return eng.S.outLev; }

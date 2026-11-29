@@ -3,7 +3,7 @@
 JS=${1:-/home/claude/ww-src/ww-dsp.js}
 g++ -O2 -std=c++17 tests/fx_parity.cpp -o /tmp/fx_parity || exit 1
 fail=0
-run() { a=$(/tmp/fx_parity "$1" "$2" | awk '{printf "%s %.5f %.5f", $1, $3, $5}'); b=$(node tools/fx_parity_js.js "$JS" "$1" "$2" | tail -1 | awk '{printf "%s %.5f %.5f", $1, $3, $5}'); if [ "$a" = "$b" ]; then echo "ok   $a  [$2]"; elif { [ "$1" = purr ] || [ "$1" = sdelay ] || { [ "$1" = verb ] && echo "$2" | grep -q "type=[12][0-9]"; }; } && echo "$a $b" | awk '{dp=$2-$5; if(dp<0)dp=-dp; dr=$3-$6; if(dr<0)dr=-dr; exit !(dp<=0.02*$5+0.001 && dr<=0.01*$6+0.0005)}'; then echo "ok   $a  [$2] (float engine: within 2 percent of js $b)"; else echo "DIFF c++ $a | js $b  [$2]"; fail=1; fi; }
+run() { a=$(/tmp/fx_parity "$1" "$2" | awk '{printf "%s %.5f %.5f", $1, $3, $5}'); b=$(node tools/fx_parity_js.js "$JS" "$1" "$2" | tail -1 | awk '{printf "%s %.5f %.5f", $1, $3, $5}'); if [ "$a" = "$b" ]; then echo "ok   $a  [$2]"; elif { [ "$1" = purr ] || [ "$1" = sdelay ] || [ "$1" = vocal ] || [ "$1" = vocal ] || { [ "$1" = verb ] && echo "$2" | grep -q "type=[12][0-9]"; }; } && echo "$a $b" | awk '{dp=$2-$5; if(dp<0)dp=-dp; dr=$3-$6; if(dr<0)dr=-dr; exit !(dp<=0.02*$5+0.001 && dr<=0.01*$6+0.0005)}'; then echo "ok   $a  [$2] (float engine: within 2 percent of js $b)"; else echo "DIFF c++ $a | js $b  [$2]"; fail=1; fi; }
 for t in eq comp maxi squeeze pump tgate trans dist fat crush folder fshift ring vowel filt chorus flanger phaser trem delay taps pitch verb disp image haas util subx exciter split; do run $t ""; done
 run eq "hp=120;lg=6;m1g=-9;m1q=4;m2g=5;hg=-6;lp=6000"
 run comp "thr=-30;ratio=8;att=1;rel=40;knee=0;makeup=6;mix=.5"

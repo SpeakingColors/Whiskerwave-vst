@@ -218,7 +218,7 @@ function knobMenu(key,x,y,el){const old=$('#kmenu');if(old)old.remove();const sp
   if(sl.length){const allOff=sl.every(r=>r.b);
     m.appendChild(item(allOff?'Turn all modulation back on':'Bypass all modulation',()=>{for(const r of sl)r.b=allOff?0:1;sendSlots();refreshAll();rebuildMatrix&&rebuildMatrix();},'Keeps the routes but stops them moving this control.'));
     m.appendChild(item('Remove all modulation',()=>{S.slots=S.slots.filter(r=>r.d!==key);sendSlots();refreshAll();rebuildMatrix&&rebuildMatrix();}));}
-  if(modulatable(key)){const rs=h('select',{class:'sel',style:'width:100%','data-tip':'Pick a source to route to this control. You can also drag a source circle onto the knob.'},[h('option',{value:'',text:'Route a source here...'})].concat(D.SRCS.filter(id=>!sl.some(r=>r.s===id)).map(id=>h('option',{value:id,text:SRCNAME[id]}))));
+  if(modulatable(key)){const rs=h('select',{class:'sel',style:'width:100%','data-tip':'Pick a source to route to this control. You can also drag a source circle onto the knob.'},[h('option',{value:'',text:'Route a source here...'})].concat(D.SRCS.filter(id=>!sl.some(r=>r.s===id)&&(typeof srcShown!=='function'||srcShown(id))).map(id=>h('option',{value:id,text:SRCNAME[id]}))));
     rs.onchange=()=>{if(!rs.value)return;close();addSlot(rs.value,key);};m.appendChild(h('div',{class:'kmi',style:'padding:4px 8px'},[rs]));}
   m.appendChild(item('Reset to default ('+fmt(sp,sp.d)+')',()=>setV(key,sp.d)));
   document.body.appendChild(m);const w=m.offsetWidth,hh=m.offsetHeight;m.style.left=Math.max(4,Math.min(innerWidth-w-4,x))+'px';m.style.top=Math.max(4,Math.min(innerHeight-hh-4,y))+'px';

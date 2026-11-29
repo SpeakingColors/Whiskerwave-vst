@@ -31,7 +31,10 @@ for(let i=1;i<=16;i++){
   def('e'+i+'.kc','Curve',0,4,0,{k:'list',list:'kcurve',tip:'How the curves move from step to step: Step holds, Linear ramps, Smooth eases, Saw restarts every step, Curve bends.'});
   def('e'+i+'.kbl','Blend',0,1,.5,{tip:'Komplex: 0 is curve A only, 1 is curve B only, in between both mixed.'});
   def('e'+i+'.ken','Entropy',0,1,0,{tip:'Komplex: each new cycle changes the step values a little (more is wilder). 0 repeats exactly.'});
-  def('e'+i+'.mode','Type',0,4,0,{k:'list',list:'emode',tip:'What this modulator slot is: ADSR envelope, a drawn shape, an LFO, or a random source. All of them run per voice and start with each note.'});
+  def('e'+i+'.pth','Path',0,7,0,{k:'list',list:'pth',tip:'Path: the shape the point travels on. X is this modulator, Y is its second output (Mod n Y). Manual XY: no travel, you place the point with the pad or the X and Y knobs (a joystick for two targets).'});
+  def('e'+i+'.px','X',0,1,.5,{vo:true,tip:'Path Manual XY: the X position (this modulator output). Modulate it to move the point.'});
+  def('e'+i+'.py','Y',0,1,.5,{vo:true,tip:'Path Manual XY: the Y position (the Mod n Y output).'});
+  def('e'+i+'.mode','Type',0,5,0,{k:'list',list:'emode',tip:'What this modulator slot is: ADSR envelope, a drawn shape, an LFO, a random source, Komplex step curves, or a Path with two outputs (X and Y). All of them run per voice and start with each note.'});
   def('e'+i+'.lr','Rate',0.02,40,2,{k:'exp',u:' Hz',tip:'Speed of the LFO or random source in Hz (when Sync is Hz).'});
   def('e'+i+'.lsy','Sync',0,12,0,{k:'list',list:'sync',tip:'Tempo sync for the LFO or random source. Hz uses the Rate knob.'});
   def('e'+i+'.lsh','Shape',0,17,0,{k:'list',list:'lshape',tip:'LFO shape. The Chaos shapes never repeat: Lorenz swirls, Rossler spirals, Logistic jumps in steps.'});
@@ -48,11 +51,11 @@ for(let i=1;i<=16;i++){
   def('e'+i+'.le','Loop end',0,1,1,{tip:'End marker (snaps to a point).'});
   def('e'+i+'.slew','Smooth',0.05,100,2,{k:'exp',u:' ms',tip:'Rounds off hard jumps in the drawn shape so they do not click. 0.5 to 2 ms keeps edges sharp but clean; more makes the shape softer.'});
 }
-LISTS.emode=['ADSR','Draw','LFO','Random','Komplex'];LISTS.kcurve=['Step','Linear','Smooth','Saw','Curve'];LISTS.etb=['ms','BPM'];LISTS.ltrig=['Retrig','Env'];LISTS.eem=['Digital','Analog','PPG'];LISTS.elp=['Off','AD loop','ADSR loop'];LISTS.rshape=['S&H','Smooth','Steps 4','Steps 8','Slew','Walk','Noise','Gate','Ramp'];G.RSHAPE=[5,6,8,9,10,11,12,13,14];LISTS.esync=['Off','1/16','1/8','1/4','1/2','1 bar','2 bars','4 bars','8 bars'];LISTS.eloop=['Once (envelope)','Loop','Hold at marker','Loop markers'];G.ESYNCB=[0,.25,.5,1,2,4,8,16,32];LISTS.envsel=[];for(let i=1;i<=16;i++)LISTS.envsel.push('Env '+i);LISTS.fenvsel=['None'].concat(LISTS.envsel);
+LISTS.emode=['ADSR','Draw','LFO','Random','Komplex','Path'];LISTS.pth=['Circle','Figure 8','Lissajous','Square','Triangle','Star','Spiral','Manual XY'];LISTS.kcurve=['Step','Linear','Smooth','Saw','Curve'];LISTS.etb=['ms','BPM'];LISTS.ltrig=['Retrig','Env'];LISTS.eem=['Digital','Analog','PPG'];LISTS.elp=['Off','AD loop','ADSR loop'];LISTS.rshape=['S&H','Smooth','Steps 4','Steps 8','Slew','Walk','Noise','Gate','Ramp'];G.RSHAPE=[5,6,8,9,10,11,12,13,14];LISTS.esync=['Off','1/16','1/8','1/4','1/2','1 bar','2 bars','4 bars','8 bars'];LISTS.eloop=['Once (envelope)','Loop','Hold at marker','Loop markers'];G.ESYNCB=[0,.25,.5,1,2,4,8,16,32];LISTS.envsel=[];for(let i=1;i<=16;i++)LISTS.envsel.push('Env '+i);LISTS.fenvsel=['None'].concat(LISTS.envsel);
 for(const k in PR){if(/^(e(1[0-6]|[1-9])|l[1-4])\.(a|h|d|s|r|c|ca|rate|ph|fade|sm|len|lr|lph|lsm|lfd)$/.test(k))PR[k].vo=true;}
 for(const k of ['glide'])PR[k].vo=false;
-const SRCS=['e1','e2','e3','e4','e5','e6','e7','e8','e9','e10','e11','e12','e13','e14','e15','e16','l1','l2','l3','l4','m1','m2','m3','m4','m5','m6','m7','m8','vel','key','wheel','bend','at','rnd','out'];
-const SRCNAME={e9:'Env 9',e10:'Env 10',e11:'Env 11',e12:'Env 12',e13:'Env 13',e14:'Env 14',e15:'Env 15',e16:'Env 16',e1:'Env 1',e2:'Env 2',e3:'Env 3',e4:'Env 4',e5:'Env 5',e6:'Env 6',e7:'Env 7',e8:'Env 8',l1:'LFO 1',l2:'LFO 2',l3:'LFO 3',l4:'LFO 4',m1:'Macro 1',m2:'Macro 2',m3:'Macro 3',m4:'Macro 4',m5:'Macro 5',m6:'Macro 6',m7:'Macro 7',m8:'Macro 8',vel:'Velocity',key:'Key',wheel:'Mod Wheel',bend:'Pitch Bend',at:'Aftertouch',rnd:'Random',out:'Audio Out'};
+const SRCS=['e1','e2','e3','e4','e5','e6','e7','e8','e9','e10','e11','e12','e13','e14','e15','e16','l1','l2','l3','l4','m1','m2','m3','m4','m5','m6','m7','m8','vel','key','wheel','bend','at','rnd','out','y1','y2','y3','y4','y5','y6','y7','y8','y9','y10','y11','y12','y13','y14','y15','y16'];
+const SRCNAME={e9:'Env 9',e10:'Env 10',e11:'Env 11',e12:'Env 12',e13:'Env 13',e14:'Env 14',e15:'Env 15',e16:'Env 16',e1:'Env 1',e2:'Env 2',e3:'Env 3',e4:'Env 4',e5:'Env 5',e6:'Env 6',e7:'Env 7',e8:'Env 8',l1:'LFO 1',l2:'LFO 2',l3:'LFO 3',l4:'LFO 4',m1:'Macro 1',m2:'Macro 2',m3:'Macro 3',m4:'Macro 4',m5:'Macro 5',m6:'Macro 6',m7:'Macro 7',m8:'Macro 8',vel:'Velocity',key:'Key',wheel:'Mod Wheel',bend:'Pitch Bend',at:'Aftertouch',rnd:'Random',out:'Audio Out'};for(let i=1;i<=16;i++)SRCNAME['y'+i]='Mod '+i+' Y';
 const SRCGLOBAL={l1:1,l2:1,l3:1,l4:1,m1:1,m2:1,m3:1,m4:1,m5:1,m6:1,m7:1,m8:1,vel:1,key:1,wheel:1,bend:1,at:1,out:1};
 G.SRCS=SRCS;G.SRCNAME=SRCNAME;G.SRCGLOBAL=SRCGLOBAL;
 
@@ -262,7 +265,10 @@ class Voice{
     // envelopes
     for(let i=0;i<16;i++){const e=this.env[i],k='e'+(i+1)+'.',md=pv[k+'mode']|0;
       if(md===4&&i>0){const sy=pv[k+'lsy']|0,rate=sy>0?pv.bpm/60/SYNCDIV[sy]:R(k+'lr'),kp=this.kph||(this.kph=new Float64Array(16));kp[i]+=rate*dt;
-        this.sv['e'+(i+1)]=komplex(kp[i],pv[k+'ka']|0,pv[k+'kb']|0,pv[k+'ksa']|0,pv[k+'ksb']|0,pv[k+'kc']|0,R(k+'kbl'),R(k+'ken'));continue;} // Komplex: two step curves blended, with entropy
+        this.sv['y'+(i+1)]=0;this.sv['e'+(i+1)]=komplex(kp[i],pv[k+'ka']|0,pv[k+'kb']|0,pv[k+'ksa']|0,pv[k+'ksb']|0,pv[k+'kc']|0,R(k+'kbl'),R(k+'ken'));continue;} // Komplex: two step curves blended, with entropy
+      if(md===5&&i>0){const sy=pv[k+'lsy']|0,rate=sy>0?pv.bpm/60/SYNCDIV[sy]:R(k+'lr'),kp=this.kph||(this.kph=new Float64Array(16));kp[i]+=rate*dt;
+        const xy=pathXY(pv[k+'pth']|0,kp[i],R(k+'px'),R(k+'py'));this.sv['e'+(i+1)]=xy[0];this.sv['y'+(i+1)]=xy[1];continue;} // Path: a point travels on a shape, X here and Y as the second output
+      this.sv['y'+(i+1)]=0;
       if(md>=2&&i>0){const sy=pv[k+'lsy']|0;const rate=sy>0?pv.bpm/60/SYNCDIV[sy]:R(k+'lr');const sh=md===2?pv[k+'lsh']|0:G.RSHAPE[pv[k+'rsh']|0];
         this.elfo[i].os=pv[k+'lmd']===1;this.elfo[i].dl=R(k+'ldl');this.sv['e'+(i+1)]=(this.elfo[i].tick(dt,rate,sh,R(k+'lsm'),R(k+'lfd'),E.custom[3+i+1]||E.custom[0])+1)*.5;continue;} // LFO or random in a modulator slot: 0..1, restarts with the note
       this.sv['e'+(i+1)]=(md===1&&E.draw[i]&&E.draw[i].length>1)?e.drawTick(dt,pv[k+'sync']?60000/Math.max(20,pv.bpm||120)*G.ESYNCB[pv[k+'sync']|0]:R(k+'len'),pv[k+'loop']|0,R(k+'ls'),R(k+'le'),E.draw[i],R(k+'r'),R(k+'slew')):(e.an=pv[k+'em']|0,e.lp=pv[k+'elp']|0,e.dly=R(k+'dly'),pv[k+'tb']?e.tick(dt,bsnap(R(k+'a')*aef,pv.bpm),bsnap(R(k+'h'),pv.bpm),bsnap(R(k+'d')*aef,pv.bpm),R(k+'s'),bsnap(R(k+'r')*aef,pv.bpm),R(k+'ca'),R(k+'c')):e.tick(dt,R(k+'a')*aef,R(k+'h'),R(k+'d')*aef,R(k+'s'),R(k+'r')*aef,R(k+'ca'),R(k+'c')));}
@@ -511,6 +517,18 @@ function wwin(id,a,p0){return id===19?(1-a)+a*(.5-.5*Math.cos(TAU*p0))*1.6:1;}
 function wIsPh(id){return (id>=1&&id<=8)||id===17||id===18||id===19;}
 /* wave envelope (Travel Env Once / Env Loop): six points spread over one trip q (0..1); the loop adds a 6th segment from point 6 back to point 1 */
 function wenv(pv,k,q,loop){let x;if(loop){x=(q-Math.floor(q))*6;}else{x=Math.min(1,q)*5;if(x>=5)return pv[k+'.we6'];}const i=Math.floor(x),f=x-i;const a=pv[k+'.we'+(i+1)],b=pv[k+'.we'+((i+1)%6+1)];return a+(b-a)*f;}
+/* Path modulator: where the point is (x, y in 0..1) at phase q */
+const PXY=[0,0];
+function pathXY(sh,q,px,py){const f=q-Math.floor(q);let x=.5,y=.5;
+  switch(sh){case 0:x=.5+.5*Math.cos(TAU*f);y=.5+.5*Math.sin(TAU*f);break;
+    case 1:x=.5+.5*Math.sin(TAU*f);y=.5+.5*Math.sin(2*TAU*f);break;
+    case 2:x=.5+.5*Math.sin(3*TAU*f);y=.5+.5*Math.sin(2*TAU*f+PI/4);break;
+    case 3:case 4:{const C=sh===3?[[0,0],[1,0],[1,1],[0,1]]:[[.5,1],[1,0],[0,0]],n=C.length,t=f*n,i=Math.floor(t),u=t-i,a=C[i],b=C[(i+1)%n];x=a[0]+(b[0]-a[0])*u;y=a[1]+(b[1]-a[1])*u;break;}
+    case 5:{const t=f*10,i=Math.floor(t),u=t-i,V=j=>{const an=-PI/2+(j%10)*PI/5,r=j%2?.38:1;return [.5+.5*r*Math.cos(an),.5-.5*r*Math.sin(an)];},a=V(i),b=V(i+1);x=a[0]+(b[0]-a[0])*u;y=a[1]+(b[1]-a[1])*u;break;}
+    case 6:{const v=q/4-Math.floor(q/4),r=.5*(1-Math.abs(2*v-1));x=.5+r*Math.cos(TAU*f);y=.5+r*Math.sin(TAU*f);break;}
+    case 7:x=px;y=py;break;}
+  PXY[0]=x;PXY[1]=y;return PXY;}
+G.pathXY=pathXY;
 function wIsAmp(id){return id>=9&&id<=16;}
 function wamp(id,a,s,p){
   switch(id){

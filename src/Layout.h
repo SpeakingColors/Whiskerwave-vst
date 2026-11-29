@@ -3,7 +3,7 @@
 #include <cstdint>
 namespace wwl {
 constexpr float kW = 1448.2f, kH = 1013.3f;
-// var: 0 = always shown; 0x100 | bits = oscillator panel (1 wavetable mode, 2 sample or granular mode, 4 algorithm mode); 0x1000 | bits = modulator panel (1 ADSR, 2 Draw, 4 LFO, 8 Random, 16 Komplex)
+// var: 0 = always shown; 0x100 | bits = oscillator panel (1 wavetable mode, 2 sample or granular mode, 4 algorithm mode); 0x1000 | bits = modulator panel (1 ADSR, 2 Draw, 4 LFO, 8 Random, 16 Komplex, 32 Path)
 struct Box { int page; float x, y, w, h; uint32_t bg, bc; float bw, rad, op; int grp, var; };
 struct Text { int page; float x, y, w, h; const char* s; float fs; int fw; uint32_t col; int mono, up; float ls, op; int grp, dyn, var; };
 struct Ctl { int page; char type; const char* key; float x, y, w, h, cx, cy, cw, ch; const char* label; const char* tip; int grp, a, b; float lfs, vfs; int var; };
@@ -49,8 +49,10 @@ inline const Box kBoxes[] = {
   {0, 1124.2f, 766.9f, 15.8f, 15.8f, 0x00000000, 0xffffd100, 2.0f, 7.9f, 1.00f, 4, 4097},
   {0, 1119.9f, 705.6f, 59.1f, 22.2f, 0xff241238, 0xffcd92fe, 1.0f, 11.0f, 1.00f, 4, 4106},
   {0, 1124.2f, 708.8f, 15.8f, 15.8f, 0x00000000, 0xffffd100, 2.0f, 7.9f, 1.00f, 4, 4106},
-  {0, 1119.9f, 731.0f, 59.1f, 22.2f, 0xff241238, 0xffcd92fe, 1.0f, 11.0f, 1.00f, 4, 4116},
-  {0, 1124.2f, 734.1f, 15.8f, 15.8f, 0x00000000, 0xffffd100, 2.0f, 7.9f, 1.00f, 4, 4116},
+  {0, 1119.9f, 731.0f, 59.1f, 22.2f, 0xff241238, 0xffcd92fe, 1.0f, 11.0f, 1.00f, 4, 4148},
+  {0, 1124.2f, 734.1f, 15.8f, 15.8f, 0x00000000, 0xffffd100, 2.0f, 7.9f, 1.00f, 4, 4148},
+  {0, 1290.9f, 653.9f, 46.1f, 22.2f, 0xff241238, 0xffcd92fe, 1.0f, 11.0f, 1.00f, 4, 4128},
+  {0, 1295.2f, 657.1f, 15.8f, 15.8f, 0x00000000, 0xffffd100, 2.0f, 7.9f, 1.00f, 4, 4128},
   {2, 10.6f, 101.3f, 1427.1f, 692.4f, 0xff15161a, 0xff2b2d34, 1.0f, 7.0f, 1.00f, 0, 0},
   {4, 10.6f, 101.3f, 101.3f, 692.4f, 0xff14201b, 0xff2c5a44, 1.0f, 7.0f, 1.00f, 0, 0},
   {4, 25.3f, 271.3f, 23.2f, 1.1f, 0x00000000, 0xff1b2523, 1.0f, 0.0f, 1.00f, 0, 0},
@@ -225,7 +227,9 @@ inline const Text kTexts[] = {
   {0, 501.4f, 256.5f, 33.9f, 12.7f, "Sample", 10.0f, 600, 0xff02ebba, 0, 1, 0.8f, 1.00f, 2, 0, 258},
   {0, 978.5f, 256.5f, 33.9f, 12.7f, "Sample", 10.0f, 600, 0xff02ebba, 0, 1, 0.8f, 1.00f, 3, 0, 258},
   {0, 1145.3f, 709.9f, 19.0f, 13.7f, "AMP", 11.0f, 700, 0xffe1cbf4, 0, 0, 0.5f, 1.00f, 4, 0, 4106},
-  {0, 1145.3f, 735.2f, 19.0f, 13.7f, "AMP", 11.0f, 700, 0xffe1cbf4, 0, 0, 0.5f, 1.00f, 4, 0, 4116},
+  {0, 1145.3f, 735.2f, 19.0f, 13.7f, "AMP", 11.0f, 700, 0xffe1cbf4, 0, 0, 0.5f, 1.00f, 4, 0, 4148},
+  {0, 1316.3f, 658.1f, 6.0f, 13.7f, "Y", 11.0f, 700, 0xffe1cbf4, 0, 0, 0.5f, 1.00f, 4, 0, 4128},
+  {0, 1301.5f, 678.2f, 25.1f, 12.7f, "Y out", 10.0f, 400, 0xffa9adb8, 0, 1, 0.8f, 1.00f, 4, 0, 4128},
   {2, 20.1f, 110.3f, 44.8f, 16.9f, "MATRIX", 13.0f, 700, 0xffe1cbf4, 0, 0, 1.4f, 1.00f, 0, 0, 0},
   {2, 1260.7f, 111.9f, 43.1f, 13.7f, "0 / 64", 10.0f, 700, 0xffa9adb8, 1, 1, 0.8f, 1.00f, 0, 4, 0},
   {2, 20.1f, 134.1f, 321.1f, 12.7f, "No routes yet. Press Add route, or drag a modulator circle onto any knob.", 10.0f, 400, 0xffa9adb8, 0, 0, 0.8f, 1.00f, 0, 0, 0},
@@ -755,7 +759,7 @@ inline const Ctl kCtls[] = {
   {0, 'k', "c.ma", 1130.0f, 274.4f, 46.4f, 64.4f, 1136.3f, 274.4f, 33.8f, 33.8f, "Mod amt", "Amount of FM, AM or ring modulation. Drag a modulator onto it.", 3, 338, 528, 9.0f, 9.0f, 260},
   {0, 's', "c.ms", 1190.7f, 252.8f, 63.3f, 20.1f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Which source does the modulating: any of the six oscillators, the sub or the noise. The source does not need to be heard: turn its Level down and it still modulates.", 3, 0, 0, 9.0f, 9.0f, 260},
   {0, 'k', "c.fb", 1197.5f, 274.4f, 46.4f, 64.4f, 1203.9f, 274.4f, 33.8f, 33.8f, "Fdbk", "Feeds the oscillator output back into its own phase. Adds screech and growl. Drag a modulator onto it.", 3, 338, 528, 9.0f, 9.0f, 260},
-  {0, 'c', "", 1119.9f, 594.3f, 289.2f, 48.6f, 0.0f, 0.0f, 0.0f, 0.0f, "", "", 4, 5, 0, 9.0f, 9.0f, 4126},
+  {0, 'c', "", 1119.9f, 594.3f, 289.2f, 48.6f, 0.0f, 0.0f, 0.0f, 0.0f, "", "", 4, 5, 0, 9.0f, 9.0f, 4158},
   {0, 'k', "e1.len", 1119.9f, 644.9f, 41.2f, 54.9f, 1123.6f, 644.9f, 33.8f, 33.8f, "Length", "Length of the drawn shape when Sync is off. Drag a modulator onto it.", 4, 338, 433, 9.0f, 9.0f, 4098},
   {0, 'k', "e1.r", 1161.1f, 644.9f, 41.2f, 54.9f, 1164.8f, 644.9f, 33.8f, 33.8f, "Release", "Release time. Drag a modulator onto it.", 4, 338, 433, 9.0f, 9.0f, 4098},
   {0, 'k', "e1.slew", 1202.3f, 644.9f, 41.2f, 54.9f, 1206.0f, 644.9f, 33.8f, 33.8f, "Smooth", "Rounds off hard jumps in the drawn shape so they do not click. 0.5 to 2 ms keeps edges sharp but clean; more makes the shape softer. Drag a modulator onto it.", 4, 338, 433, 9.0f, 9.0f, 4098},
@@ -764,16 +768,16 @@ inline const Ctl kCtls[] = {
   {0, 'a', "", 1314.2f, 652.3f, 43.3f, 17.9f, 0.0f, 0.0f, 0.0f, 0.0f, "Shapes", "Open the shape browser: previews by category, plus your own saved shapes.", 4, 30, 0, 9.0f, 9.0f, 4098},
   {0, 'h', "e1", 1119.9f, 705.6f, 59.1f, 22.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Drag this onto any knob to modulate it.", 0, 0, 0, 9.0f, 9.0f, 4106},
   {0, 'D', "", 1250.8f, 705.1f, 109.8f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Send this modulator to a control: pick the destination here, or drag the circle onto a knob.", 4, 0, 0, 9.0f, 9.0f, 4106},
-  {0, 'k', "e1.lr", 1119.9f, 644.9f, 41.2f, 54.9f, 1123.6f, 644.9f, 33.8f, 33.8f, "Rate", "Speed of the LFO or random source in Hz (when Sync is Hz). Drag a modulator onto it.", 4, 338, 433, 9.0f, 9.0f, 4108},
-  {0, 'k', "e1.lph", 1161.1f, 644.9f, 41.2f, 54.9f, 1164.8f, 644.9f, 33.8f, 33.8f, "Phase", "Start phase of the LFO at each note. Drag a modulator onto it.", 4, 338, 433, 9.0f, 9.0f, 4100},
+  {0, 'k', "e1.lr", 1119.9f, 644.9f, 41.2f, 54.9f, 1123.6f, 644.9f, 33.8f, 33.8f, "Rate", "Speed of the LFO or random source in Hz (when Sync is Hz). Drag a modulator onto it.", 4, 338, 433, 9.0f, 9.0f, 4140},
+  {0, 'k', "e1.lph", 1161.1f, 644.9f, 41.2f, 54.9f, 1164.8f, 644.9f, 33.8f, 33.8f, "Phase", "Start phase of the LFO at each note. Drag a modulator onto it.", 4, 338, 433, 9.0f, 9.0f, 4132},
   {0, 'k', "e1.ldl", 1202.3f, 644.9f, 41.2f, 54.9f, 1206.0f, 644.9f, 33.8f, 33.8f, "Delay", "Wait this long after the note starts before the LFO begins (then Fade in brings it up). Drag a modulator onto it.", 4, 338, 433, 9.0f, 9.0f, 4100},
   {0, 'k', "e1.lfd", 1243.4f, 644.9f, 41.2f, 54.9f, 1247.1f, 644.9f, 33.8f, 33.8f, "Rise", "Time for the LFO or random source to fade in after the note starts. Drag a modulator onto it.", 4, 338, 433, 9.0f, 9.0f, 4100},
   {0, 'k', "e1.lsm", 1284.6f, 644.9f, 41.2f, 54.9f, 1288.3f, 644.9f, 33.8f, 33.8f, "Smooth", "Smooths the LFO or random output. Drag a modulator onto it.", 4, 338, 433, 9.0f, 9.0f, 4100},
   {0, 's', "e1.lsh", 1124.2f, 701.9f, 101.3f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "LFO shape. The Chaos shapes never repeat: Lorenz swirls, Rossler spirals, Logistic jumps in steps.", 4, 0, 0, 9.0f, 9.0f, 4100},
-  {0, 's', "e1.lsy", 1231.8f, 701.9f, 73.9f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Tempo sync for the LFO or random source. Hz uses the Rate knob.", 4, 0, 0, 9.0f, 9.0f, 4100},
+  {0, 's', "e1.lsy", 1231.8f, 701.9f, 73.9f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Tempo sync for the LFO or random source. Hz uses the Rate knob.", 4, 0, 0, 9.0f, 9.0f, 4132},
   {0, 'g', "e1.lmd", 1312.1f, 702.5f, 70.0f, 22.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Retrig: the LFO restarts and repeats with each note. Env: it runs one cycle per note and then holds, like an envelope with the LFO shape.", 4, 44, 46, 9.0f, 9.0f, 4100},
-  {0, 'h', "e1", 1119.9f, 731.0f, 59.1f, 22.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Drag this onto any knob to modulate it.", 0, 0, 0, 9.0f, 9.0f, 4116},
-  {0, 'D', "", 1250.8f, 730.4f, 109.8f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Send this modulator to a control: pick the destination here, or drag the circle onto a knob.", 4, 0, 0, 9.0f, 9.0f, 4116},
+  {0, 'h', "e1", 1119.9f, 731.0f, 59.1f, 22.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Drag this onto any knob to modulate it.", 0, 0, 0, 9.0f, 9.0f, 4148},
+  {0, 'D', "", 1250.8f, 730.4f, 109.8f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Send this modulator to a control: pick the destination here, or drag the circle onto a knob.", 4, 0, 0, 9.0f, 9.0f, 4148},
   {0, 'k', "e1.lsm", 1161.1f, 644.9f, 41.2f, 54.9f, 1164.8f, 644.9f, 33.8f, 33.8f, "Smooth", "Smooths the LFO or random output. Drag a modulator onto it.", 4, 338, 433, 9.0f, 9.0f, 4104},
   {0, 'k', "e1.lfd", 1202.3f, 644.9f, 41.2f, 54.9f, 1206.0f, 644.9f, 33.8f, 33.8f, "Fade in", "Time for the LFO or random source to fade in after the note starts. Drag a modulator onto it.", 4, 338, 433, 9.0f, 9.0f, 4104},
   {0, 's', "e1.rsh", 1247.7f, 647.6f, 88.7f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Random type: S&H holds steps, Smooth glides, Steps 4 and 8 repeat a pattern, Slew and Walk drift, Noise is fast, Gate jumps on and off, Ramp picks random slopes.", 4, 0, 0, 9.0f, 9.0f, 4104},
@@ -787,6 +791,10 @@ inline const Ctl kCtls[] = {
   {0, 'k', "e1.ken", 1335.3f, 644.9f, 35.9f, 54.9f, 1336.3f, 644.9f, 33.8f, 33.8f, "Entropy", "Komplex: each new cycle changes the step values a little (more is wilder). 0 repeats exactly. Drag a modulator onto it.", 4, 338, 433, 8.5f, 8.5f, 4112},
   {0, 's', "e1.kc", 1124.2f, 701.9f, 84.4f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "How the curves move from step to step: Step holds, Linear ramps, Smooth eases, Saw restarts every step, Curve bends.", 4, 0, 0, 9.0f, 9.0f, 4112},
   {0, 's', "e1.lsy", 1214.9f, 701.9f, 73.9f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Tempo sync for the LFO or random source. Hz uses the Rate knob.", 4, 0, 0, 9.0f, 9.0f, 4112},
+  {0, 'k', "e1.px", 1202.3f, 644.9f, 41.2f, 54.9f, 1206.0f, 644.9f, 33.8f, 33.8f, "X", "Path Manual XY: the X position (this modulator output). Modulate it to move the point. Drag a modulator onto it.", 4, 338, 433, 9.0f, 9.0f, 4128},
+  {0, 'k', "e1.py", 1243.4f, 644.9f, 41.2f, 54.9f, 1247.1f, 644.9f, 33.8f, 33.8f, "Y", "Path Manual XY: the Y position (the Mod n Y output). Drag a modulator onto it.", 4, 338, 433, 9.0f, 9.0f, 4128},
+  {0, 'h', "y1", 1290.9f, 653.9f, 46.1f, 22.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Drag this onto any knob to modulate it.", 0, 0, 0, 9.0f, 9.0f, 4128},
+  {0, 's', "e1.pth", 1124.2f, 701.9f, 101.3f, 23.2f, 0.0f, 0.0f, 0.0f, 0.0f, "", "Path: the shape the point travels on. X is this modulator, Y is its second output (Mod n Y). Manual XY: no travel, you place the point with the pad or the X and Y knobs (a joystick for two targets).", 4, 0, 0, 9.0f, 9.0f, 4128},
   {2, 'a', "", 1379.3f, 109.8f, 48.9f, 17.9f, 0.0f, 0.0f, 0.0f, 0.0f, "Clear all", "Remove every modulation route.", 0, 19, 0, 9.0f, 9.0f, 0},
   {4, 'k', "bus.t0.s1", 14.8f, 126.7f, 46.4f, 64.4f, 21.1f, 126.7f, 33.8f, 33.8f, "To FX 1", "How much of this track is also sent to the FX 1 bus (for example a shared reverb). Drag a modulator onto it.", 0, 337, 527, 9.0f, 9.0f, 0},
   {4, 'k', "bus.t0.s2", 61.2f, 126.7f, 46.4f, 64.4f, 67.6f, 126.7f, 33.8f, 33.8f, "To FX 2", "How much of this track is also sent to the FX 2 bus (for example a shared delay). Drag a modulator onto it.", 0, 337, 527, 9.0f, 9.0f, 0},
@@ -1073,5 +1081,5 @@ inline const Key kKeys[] = {
   {1218.9f, 893.0f, 32.9f, 109.8f, 0, 95},
   {1251.7f, 893.0f, 32.9f, 109.8f, 0, 96}
 };
-constexpr int kNumBoxes = 152, kNumTexts = 252, kNumCtls = 539, kNumCells = 50, kNumKeys = 61;
+constexpr int kNumBoxes = 154, kNumTexts = 254, kNumCtls = 543, kNumCells = 50, kNumKeys = 61;
 }

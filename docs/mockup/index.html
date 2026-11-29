@@ -1120,7 +1120,10 @@ for(let i=1;i<=16;i++){
   def('e'+i+'.kc','Curve',0,4,0,{k:'list',list:'kcurve',tip:'How the curves move from step to step: Step holds, Linear ramps, Smooth eases, Saw restarts every step, Curve bends.'});
   def('e'+i+'.kbl','Blend',0,1,.5,{tip:'Komplex: 0 is curve A only, 1 is curve B only, in between both mixed.'});
   def('e'+i+'.ken','Entropy',0,1,0,{tip:'Komplex: each new cycle changes the step values a little (more is wilder). 0 repeats exactly.'});
-  def('e'+i+'.mode','Type',0,4,0,{k:'list',list:'emode',tip:'What this modulator slot is: ADSR envelope, a drawn shape, an LFO, or a random source. All of them run per voice and start with each note.'});
+  def('e'+i+'.pth','Path',0,7,0,{k:'list',list:'pth',tip:'Path: the shape the point travels on. X is this modulator, Y is its second output (Mod n Y). Manual XY: no travel, you place the point with the pad or the X and Y knobs (a joystick for two targets).'});
+  def('e'+i+'.px','X',0,1,.5,{vo:true,tip:'Path Manual XY: the X position (this modulator output). Modulate it to move the point.'});
+  def('e'+i+'.py','Y',0,1,.5,{vo:true,tip:'Path Manual XY: the Y position (the Mod n Y output).'});
+  def('e'+i+'.mode','Type',0,5,0,{k:'list',list:'emode',tip:'What this modulator slot is: ADSR envelope, a drawn shape, an LFO, a random source, Komplex step curves, or a Path with two outputs (X and Y). All of them run per voice and start with each note.'});
   def('e'+i+'.lr','Rate',0.02,40,2,{k:'exp',u:' Hz',tip:'Speed of the LFO or random source in Hz (when Sync is Hz).'});
   def('e'+i+'.lsy','Sync',0,12,0,{k:'list',list:'sync',tip:'Tempo sync for the LFO or random source. Hz uses the Rate knob.'});
   def('e'+i+'.lsh','Shape',0,17,0,{k:'list',list:'lshape',tip:'LFO shape. The Chaos shapes never repeat: Lorenz swirls, Rossler spirals, Logistic jumps in steps.'});
@@ -1137,11 +1140,11 @@ for(let i=1;i<=16;i++){
   def('e'+i+'.le','Loop end',0,1,1,{tip:'End marker (snaps to a point).'});
   def('e'+i+'.slew','Smooth',0.05,100,2,{k:'exp',u:' ms',tip:'Rounds off hard jumps in the drawn shape so they do not click. 0.5 to 2 ms keeps edges sharp but clean; more makes the shape softer.'});
 }
-LISTS.emode=['ADSR','Draw','LFO','Random','Komplex'];LISTS.kcurve=['Step','Linear','Smooth','Saw','Curve'];LISTS.etb=['ms','BPM'];LISTS.ltrig=['Retrig','Env'];LISTS.eem=['Digital','Analog','PPG'];LISTS.elp=['Off','AD loop','ADSR loop'];LISTS.rshape=['S&H','Smooth','Steps 4','Steps 8','Slew','Walk','Noise','Gate','Ramp'];G.RSHAPE=[5,6,8,9,10,11,12,13,14];LISTS.esync=['Off','1/16','1/8','1/4','1/2','1 bar','2 bars','4 bars','8 bars'];LISTS.eloop=['Once (envelope)','Loop','Hold at marker','Loop markers'];G.ESYNCB=[0,.25,.5,1,2,4,8,16,32];LISTS.envsel=[];for(let i=1;i<=16;i++)LISTS.envsel.push('Env '+i);LISTS.fenvsel=['None'].concat(LISTS.envsel);
+LISTS.emode=['ADSR','Draw','LFO','Random','Komplex','Path'];LISTS.pth=['Circle','Figure 8','Lissajous','Square','Triangle','Star','Spiral','Manual XY'];LISTS.kcurve=['Step','Linear','Smooth','Saw','Curve'];LISTS.etb=['ms','BPM'];LISTS.ltrig=['Retrig','Env'];LISTS.eem=['Digital','Analog','PPG'];LISTS.elp=['Off','AD loop','ADSR loop'];LISTS.rshape=['S&H','Smooth','Steps 4','Steps 8','Slew','Walk','Noise','Gate','Ramp'];G.RSHAPE=[5,6,8,9,10,11,12,13,14];LISTS.esync=['Off','1/16','1/8','1/4','1/2','1 bar','2 bars','4 bars','8 bars'];LISTS.eloop=['Once (envelope)','Loop','Hold at marker','Loop markers'];G.ESYNCB=[0,.25,.5,1,2,4,8,16,32];LISTS.envsel=[];for(let i=1;i<=16;i++)LISTS.envsel.push('Env '+i);LISTS.fenvsel=['None'].concat(LISTS.envsel);
 for(const k in PR){if(/^(e(1[0-6]|[1-9])|l[1-4])\.(a|h|d|s|r|c|ca|rate|ph|fade|sm|len|lr|lph|lsm|lfd)$/.test(k))PR[k].vo=true;}
 for(const k of ['glide'])PR[k].vo=false;
-const SRCS=['e1','e2','e3','e4','e5','e6','e7','e8','e9','e10','e11','e12','e13','e14','e15','e16','l1','l2','l3','l4','m1','m2','m3','m4','m5','m6','m7','m8','vel','key','wheel','bend','at','rnd','out'];
-const SRCNAME={e9:'Env 9',e10:'Env 10',e11:'Env 11',e12:'Env 12',e13:'Env 13',e14:'Env 14',e15:'Env 15',e16:'Env 16',e1:'Env 1',e2:'Env 2',e3:'Env 3',e4:'Env 4',e5:'Env 5',e6:'Env 6',e7:'Env 7',e8:'Env 8',l1:'LFO 1',l2:'LFO 2',l3:'LFO 3',l4:'LFO 4',m1:'Macro 1',m2:'Macro 2',m3:'Macro 3',m4:'Macro 4',m5:'Macro 5',m6:'Macro 6',m7:'Macro 7',m8:'Macro 8',vel:'Velocity',key:'Key',wheel:'Mod Wheel',bend:'Pitch Bend',at:'Aftertouch',rnd:'Random',out:'Audio Out'};
+const SRCS=['e1','e2','e3','e4','e5','e6','e7','e8','e9','e10','e11','e12','e13','e14','e15','e16','l1','l2','l3','l4','m1','m2','m3','m4','m5','m6','m7','m8','vel','key','wheel','bend','at','rnd','out','y1','y2','y3','y4','y5','y6','y7','y8','y9','y10','y11','y12','y13','y14','y15','y16'];
+const SRCNAME={e9:'Env 9',e10:'Env 10',e11:'Env 11',e12:'Env 12',e13:'Env 13',e14:'Env 14',e15:'Env 15',e16:'Env 16',e1:'Env 1',e2:'Env 2',e3:'Env 3',e4:'Env 4',e5:'Env 5',e6:'Env 6',e7:'Env 7',e8:'Env 8',l1:'LFO 1',l2:'LFO 2',l3:'LFO 3',l4:'LFO 4',m1:'Macro 1',m2:'Macro 2',m3:'Macro 3',m4:'Macro 4',m5:'Macro 5',m6:'Macro 6',m7:'Macro 7',m8:'Macro 8',vel:'Velocity',key:'Key',wheel:'Mod Wheel',bend:'Pitch Bend',at:'Aftertouch',rnd:'Random',out:'Audio Out'};for(let i=1;i<=16;i++)SRCNAME['y'+i]='Mod '+i+' Y';
 const SRCGLOBAL={l1:1,l2:1,l3:1,l4:1,m1:1,m2:1,m3:1,m4:1,m5:1,m6:1,m7:1,m8:1,vel:1,key:1,wheel:1,bend:1,at:1,out:1};
 G.SRCS=SRCS;G.SRCNAME=SRCNAME;G.SRCGLOBAL=SRCGLOBAL;
 
@@ -1351,7 +1354,10 @@ class Voice{
     // envelopes
     for(let i=0;i<16;i++){const e=this.env[i],k='e'+(i+1)+'.',md=pv[k+'mode']|0;
       if(md===4&&i>0){const sy=pv[k+'lsy']|0,rate=sy>0?pv.bpm/60/SYNCDIV[sy]:R(k+'lr'),kp=this.kph||(this.kph=new Float64Array(16));kp[i]+=rate*dt;
-        this.sv['e'+(i+1)]=komplex(kp[i],pv[k+'ka']|0,pv[k+'kb']|0,pv[k+'ksa']|0,pv[k+'ksb']|0,pv[k+'kc']|0,R(k+'kbl'),R(k+'ken'));continue;} // Komplex: two step curves blended, with entropy
+        this.sv['y'+(i+1)]=0;this.sv['e'+(i+1)]=komplex(kp[i],pv[k+'ka']|0,pv[k+'kb']|0,pv[k+'ksa']|0,pv[k+'ksb']|0,pv[k+'kc']|0,R(k+'kbl'),R(k+'ken'));continue;} // Komplex: two step curves blended, with entropy
+      if(md===5&&i>0){const sy=pv[k+'lsy']|0,rate=sy>0?pv.bpm/60/SYNCDIV[sy]:R(k+'lr'),kp=this.kph||(this.kph=new Float64Array(16));kp[i]+=rate*dt;
+        const xy=pathXY(pv[k+'pth']|0,kp[i],R(k+'px'),R(k+'py'));this.sv['e'+(i+1)]=xy[0];this.sv['y'+(i+1)]=xy[1];continue;} // Path: a point travels on a shape, X here and Y as the second output
+      this.sv['y'+(i+1)]=0;
       if(md>=2&&i>0){const sy=pv[k+'lsy']|0;const rate=sy>0?pv.bpm/60/SYNCDIV[sy]:R(k+'lr');const sh=md===2?pv[k+'lsh']|0:G.RSHAPE[pv[k+'rsh']|0];
         this.elfo[i].os=pv[k+'lmd']===1;this.elfo[i].dl=R(k+'ldl');this.sv['e'+(i+1)]=(this.elfo[i].tick(dt,rate,sh,R(k+'lsm'),R(k+'lfd'),E.custom[3+i+1]||E.custom[0])+1)*.5;continue;} // LFO or random in a modulator slot: 0..1, restarts with the note
       this.sv['e'+(i+1)]=(md===1&&E.draw[i]&&E.draw[i].length>1)?e.drawTick(dt,pv[k+'sync']?60000/Math.max(20,pv.bpm||120)*G.ESYNCB[pv[k+'sync']|0]:R(k+'len'),pv[k+'loop']|0,R(k+'ls'),R(k+'le'),E.draw[i],R(k+'r'),R(k+'slew')):(e.an=pv[k+'em']|0,e.lp=pv[k+'elp']|0,e.dly=R(k+'dly'),pv[k+'tb']?e.tick(dt,bsnap(R(k+'a')*aef,pv.bpm),bsnap(R(k+'h'),pv.bpm),bsnap(R(k+'d')*aef,pv.bpm),R(k+'s'),bsnap(R(k+'r')*aef,pv.bpm),R(k+'ca'),R(k+'c')):e.tick(dt,R(k+'a')*aef,R(k+'h'),R(k+'d')*aef,R(k+'s'),R(k+'r')*aef,R(k+'ca'),R(k+'c')));}
@@ -1600,6 +1606,18 @@ function wwin(id,a,p0){return id===19?(1-a)+a*(.5-.5*Math.cos(TAU*p0))*1.6:1;}
 function wIsPh(id){return (id>=1&&id<=8)||id===17||id===18||id===19;}
 /* wave envelope (Travel Env Once / Env Loop): six points spread over one trip q (0..1); the loop adds a 6th segment from point 6 back to point 1 */
 function wenv(pv,k,q,loop){let x;if(loop){x=(q-Math.floor(q))*6;}else{x=Math.min(1,q)*5;if(x>=5)return pv[k+'.we6'];}const i=Math.floor(x),f=x-i;const a=pv[k+'.we'+(i+1)],b=pv[k+'.we'+((i+1)%6+1)];return a+(b-a)*f;}
+/* Path modulator: where the point is (x, y in 0..1) at phase q */
+const PXY=[0,0];
+function pathXY(sh,q,px,py){const f=q-Math.floor(q);let x=.5,y=.5;
+  switch(sh){case 0:x=.5+.5*Math.cos(TAU*f);y=.5+.5*Math.sin(TAU*f);break;
+    case 1:x=.5+.5*Math.sin(TAU*f);y=.5+.5*Math.sin(2*TAU*f);break;
+    case 2:x=.5+.5*Math.sin(3*TAU*f);y=.5+.5*Math.sin(2*TAU*f+PI/4);break;
+    case 3:case 4:{const C=sh===3?[[0,0],[1,0],[1,1],[0,1]]:[[.5,1],[1,0],[0,0]],n=C.length,t=f*n,i=Math.floor(t),u=t-i,a=C[i],b=C[(i+1)%n];x=a[0]+(b[0]-a[0])*u;y=a[1]+(b[1]-a[1])*u;break;}
+    case 5:{const t=f*10,i=Math.floor(t),u=t-i,V=j=>{const an=-PI/2+(j%10)*PI/5,r=j%2?.38:1;return [.5+.5*r*Math.cos(an),.5-.5*r*Math.sin(an)];},a=V(i),b=V(i+1);x=a[0]+(b[0]-a[0])*u;y=a[1]+(b[1]-a[1])*u;break;}
+    case 6:{const v=q/4-Math.floor(q/4),r=.5*(1-Math.abs(2*v-1));x=.5+r*Math.cos(TAU*f);y=.5+r*Math.sin(TAU*f);break;}
+    case 7:x=px;y=py;break;}
+  PXY[0]=x;PXY[1]=y;return PXY;}
+G.pathXY=pathXY;
 function wIsAmp(id){return id>=9&&id<=16;}
 function wamp(id,a,s,p){
   switch(id){
@@ -3444,7 +3462,8 @@ class Engine{
       switch(id){case 'l1':case 'l2':case 'l3':case 'l4':v=this.gl[+id[1]-1];break;
         case 'm1':case 'm2':case 'm3':case 'm4':case 'm5':case 'm6':case 'm7':case 'm8':v=this.pv[id];break;case 'wheel':v=this.wheel;break;case 'bend':v=this.bend;break;case 'at':v=this.at;break;
         case 'vel':v=this.lastVel;break;case 'key':v=this.lastKey;break;case 'rnd':v=this.lastRnd;break;case 'out':v=this.outLev||0;break;
-        case 'e1':case 'e2':case 'e3':case 'e4':case 'e5':case 'e6':case 'e7':case 'e8':case 'e9':case 'e10':case 'e11':case 'e12':case 'e13':case 'e14':case 'e15':case 'e16':{let mx=0;for(const vo of this.voices)if(vo.active&&vo.sv[id]>mx)mx=vo.sv[id];v=mx;break;}}
+        case 'e1':case 'e2':case 'e3':case 'e4':case 'e5':case 'e6':case 'e7':case 'e8':case 'e9':case 'e10':case 'e11':case 'e12':case 'e13':case 'e14':case 'e15':case 'e16':{let mx=0;for(const vo of this.voices)if(vo.active&&vo.sv[id]>mx)mx=vo.sv[id];v=mx;break;}
+        default:if(id[0]==='y'){let mx=0;for(const vo of this.voices)if(vo.active&&vo.sv[id]>mx)mx=vo.sv[id];v=mx;}}
       return v;}
   gv(k){const a=this.gm&&this.gm[k];return a===undefined?this.pv[k]:fromN(k,this.bn[k]+a);} // a mixer or master value with its modulation
   /* ---- notes, voices, arp ---- */
@@ -3816,7 +3835,7 @@ function knobMenu(key,x,y,el){const old=$('#kmenu');if(old)old.remove();const sp
   if(sl.length){const allOff=sl.every(r=>r.b);
     m.appendChild(item(allOff?'Turn all modulation back on':'Bypass all modulation',()=>{for(const r of sl)r.b=allOff?0:1;sendSlots();refreshAll();rebuildMatrix&&rebuildMatrix();},'Keeps the routes but stops them moving this control.'));
     m.appendChild(item('Remove all modulation',()=>{S.slots=S.slots.filter(r=>r.d!==key);sendSlots();refreshAll();rebuildMatrix&&rebuildMatrix();}));}
-  if(modulatable(key)){const rs=h('select',{class:'sel',style:'width:100%','data-tip':'Pick a source to route to this control. You can also drag a source circle onto the knob.'},[h('option',{value:'',text:'Route a source here...'})].concat(D.SRCS.filter(id=>!sl.some(r=>r.s===id)).map(id=>h('option',{value:id,text:SRCNAME[id]}))));
+  if(modulatable(key)){const rs=h('select',{class:'sel',style:'width:100%','data-tip':'Pick a source to route to this control. You can also drag a source circle onto the knob.'},[h('option',{value:'',text:'Route a source here...'})].concat(D.SRCS.filter(id=>!sl.some(r=>r.s===id)&&(typeof srcShown!=='function'||srcShown(id))).map(id=>h('option',{value:id,text:SRCNAME[id]}))));
     rs.onchange=()=>{if(!rs.value)return;close();addSlot(rs.value,key);};m.appendChild(h('div',{class:'kmi',style:'padding:4px 8px'},[rs]));}
   m.appendChild(item('Reset to default ('+fmt(sp,sp.d)+')',()=>setV(key,sp.d)));
   document.body.appendChild(m);const w=m.offsetWidth,hh=m.offsetHeight;m.style.left=Math.max(4,Math.min(innerWidth-w-4,x))+'px';m.style.top=Math.max(4,Math.min(innerHeight-hh-4,y))+'px';
@@ -4265,8 +4284,12 @@ function envBody(i,bank){const pre='e'+i+'.',c=cv(274,bank?84:64);let draw=true;
   const row3=h('div',{class:'col',style:'gap:2px'},[h('div',{class:'row envk',style:'align-items:center;gap:0'},[knob(pre+'lr',{sm:true,label:'Rate'}),knob(pre+'lph',{sm:true,label:'Phase'}),knob(pre+'ldl',{sm:true,label:'Delay'}),knob(pre+'lfd',{sm:true,label:'Rise'}),knob(pre+'lsm',{sm:true,label:'Smooth'})]),h('div',{class:'row',style:'gap:6px;align-items:center;margin-left:4px'},[ss(pre+'lsh',96),ss(pre+'lsy',70),(()=>{const t=seg(pre+'lmd',{short:['Retrig','Env']});t.classList.add('tight');return t;})()])]);
   const row5=h('div',{class:'col',style:'gap:2px'},[h('div',{class:'row envk env8',style:'align-items:center;gap:0'},[['lr','Rate'],['ka','Steps A'],['kb','Steps B'],['ksa','Patt A'],['ksb','Patt B'],['kbl','Blend'],['ken','Entropy']].map(x=>knob(pre+x[0],{sm:true,label:x[1]}))),
     h('div',{class:'row',style:'gap:6px;align-items:center;margin-left:4px'},[ss(pre+'kc',80),ss(pre+'lsy',70),h('button',{class:'btn sm','data-tip':'New random patterns for both curves.',text:'Dice',onclick:()=>{setV(pre+'ksa',Math.floor(Math.random()*100));setV(pre+'ksb',Math.floor(Math.random()*100));}})])]);
+  const row6=h('div',{class:'col',style:'gap:2px'},[h('div',{class:'row envk',style:'align-items:center;gap:0'},[knob(pre+'lr',{sm:true,label:'Rate'}),knob(pre+'lph',{sm:true,label:'Phase'}),knob(pre+'px',{sm:true,label:'X'}),knob(pre+'py',{sm:true,label:'Y'}),h('div',{class:'col',style:'gap:2px;align-items:center;margin-left:6px','data-tip':'Y output of this Path: drag it onto any knob (X is the main circle of this modulator).'},[src('y'+i,'Y'),h('span',{class:'cap',text:'Y out'})])]),
+    h('div',{class:'row',style:'gap:6px;align-items:center;margin-left:4px'},[ss(pre+'pth',96),ss(pre+'lsy',70)])]);
   const row4=h('div',{class:'row envk',style:'align-items:center;gap:0'},[knob(pre+'lr',{sm:true,label:'Rate'}),knob(pre+'lsm',{sm:true,label:'Smooth'}),knob(pre+'lfd',{sm:true,label:'Fade in'}),h('div',{class:'col',style:'gap:3px;margin-left:4px'},[ss(pre+'rsh',84),ss(pre+'lsy',84)])]);
   lc.draw=()=>{const g=lc.g,W=lc.W,H=lc.H,md=S.p[pre+'mode'];g.clearRect(0,0,W,H);g.fillStyle=cssv('--disp');g.fillRect(0,0,W,H);g.strokeStyle=cssv('--grid');g.beginPath();g.moveTo(0,H/2);g.lineTo(W,H/2);g.stroke();g.beginPath();
+    if(md===5){const sh=S.p[pre+'pth']|0,n=sh===6?4:1,X=x=>6+x*(W-12),Y=y=>H-3-y*(H-6);for(let j=0;j<=400;j++){const p=D.pathXY(sh,j/400*n,S.p[pre+'px'],S.p[pre+'py']);j?g.lineTo(X(p[0]),Y(p[1])):g.moveTo(X(p[0]),Y(p[1]));}
+      if(sh!==7){g.strokeStyle=srcColor('e'+i);g.lineWidth=1.5;g.stroke();g.beginPath();}const t=performance.now()/1000*(S.p[pre+'lr']||1),p=D.pathXY(sh,sh===7?0:t%n,S.p[pre+'px'],S.p[pre+'py']);g.arc(X(p[0]),Y(p[1]),4,0,7);g.fillStyle=srcColor('e'+i);g.fill();return;}
     if(md===4){for(let x=0;x<W;x++){const v=D.komplex(x/W*2,S.p[pre+'ka']|0,S.p[pre+'kb']|0,S.p[pre+'ksa']|0,S.p[pre+'ksb']|0,S.p[pre+'kc']|0,S.p[pre+'kbl'],S.p[pre+'ken'])*2-1,y=H/2+4-v*(H/2-9);x?g.lineTo(x,y):g.moveTo(x,y);}}
     else if(md===2&&(S.p[pre+'lsh']|0)>=15){const lf=new D.Lfo();lf.start(0,0);for(let k=0;k<200;k++)lf.tick(.01,1,S.p[pre+'lsh']|0,0,0,[0]);for(let x=0;x<W;x++){const v=lf.tick(2/W,1,S.p[pre+'lsh']|0,0,0,[0]),y=H/2+4-v*(H/2-9);x?g.lineTo(x,y):g.moveTo(x,y);}} // chaos: run the real LFO code (it never repeats)
     else if(md===2){for(let x=0;x<W;x++){const ph=(x/W*2+S.p[pre+'lph'])%1;const v=D.lfoShape(S.p[pre+'lsh'],ph,S.custom[3+i]||[0]);const y=H/2+4-v*(H/2-9);x?g.lineTo(x,y):g.moveTo(x,y);}}
@@ -4274,24 +4297,27 @@ function envBody(i,bank){const pre='e'+i+'.',c=cv(274,bank?84:64);let draw=true;
       for(let x=0;x<W;x++){const q=x/W*n,f=q-Math.floor(q);if(x&&Math.floor(q)!==Math.floor((x-1)/W*n)){a=b;b=rn();}const v=sm?a+(b-a)*(f*f*(3-2*f)):(S.p[pre+'rsh']===7?(a>0?.9:-.9):a);const y=H/2+4-v*(H/2-9);x?g.lineTo(x,y):g.moveTo(x,y);}}
     g.strokeStyle=srcColor('e'+i);g.lineWidth=2;g.stroke();};
   const CI=3+i,led=envEditor(CI,274,bank?46:48,false,'l');led.style.display='none';const ltools=h('div',{class:'row ltl',style:'gap:3px;align-items:center;display:none'},envTools(CI,false,'l'+CI).filter((x,j)=>j===1).concat([h('button',{class:'btn sm',text:'Big',onclick:()=>lfoBigDialog(CI)})]));const lw=h('div',{class:'ledwrap'},[led,ltools]);animators.push({draw:()=>{if(led.offsetParent)led.draw();}});
-  const upd=()=>{if(!alive(row1))return false;const md=draw?(S.p[pre+'mode']|0):0,m=md===1;if(m&&!(S.draw[i-1]&&S.draw[i-1].length>1)&&typeof epBake==='function')epBake('e'+(i-1),true);c.style.display=md===0?'':'none';dcv.style.display=m?'':'none';const cu=md===2&&(S.p[pre+'lsh']|0)===7;lc.style.display=(md>=2&&!cu)?'':'none';led.style.display=cu?'':'none';ltools.style.display=cu?'flex':'none';lw.style.display=cu?'block':'none';row1.style.display=md===0?'':'none';rowS.style.display=md===0?'':'none';row2.style.display=m?'':'none';row3.style.display=md===2?'':'none';row4.style.display=md===3?'':'none';row5.style.display=md===4?'':'none';if(md>=2)lc.draw();};
-  ['lsh','lph','rsh','ka','kb','ksa','ksb','kc','kbl','ken'].forEach(x=>bind(pre+x,()=>{if(!alive(lc))return false;if(lc.style.display!=='none')lc.draw();upd();}));
+  const upd=()=>{if(!alive(row1))return false;const md=draw?(S.p[pre+'mode']|0):0,m=md===1;if(m&&!(S.draw[i-1]&&S.draw[i-1].length>1)&&typeof epBake==='function')epBake('e'+(i-1),true);c.style.display=md===0?'':'none';dcv.style.display=m?'':'none';const cu=md===2&&(S.p[pre+'lsh']|0)===7;lc.style.display=(md>=2&&!cu)?'':'none';led.style.display=cu?'':'none';ltools.style.display=cu?'flex':'none';lw.style.display=cu?'block':'none';row1.style.display=md===0?'':'none';rowS.style.display=md===0?'':'none';row2.style.display=m?'':'none';row3.style.display=md===2?'':'none';row4.style.display=md===3?'':'none';row5.style.display=md===4?'':'none';row6.style.display=md===5?'':'none';if(md>=2)lc.draw();};
+  {let pd=false;const pset=e=>{const b=lc.getBoundingClientRect();setV(pre+'px',clamp((e.clientX-b.left-6)/(b.width-12),0,1));setV(pre+'py',clamp((b.bottom-3-e.clientY)/(b.height-6),0,1));lc.draw();}; // Path Manual XY: drag the point (a joystick for two targets)
+    lc.addEventListener('pointerdown',e=>{if((S.p[pre+'mode']|0)!==5||(S.p[pre+'pth']|0)!==7)return;pd=true;lc.setPointerCapture(e.pointerId);pset(e);});lc.addEventListener('pointermove',e=>{if(pd)pset(e);});lc.addEventListener('pointerup',()=>{pd=false;});}
+  animators.push({draw:()=>{if(lc.offsetParent&&(S.p[pre+'mode']|0)===5)lc.draw();}});
+  ['lsh','lph','rsh','ka','kb','ksa','ksb','kc','kbl','ken','pth','px','py'].forEach(x=>bind(pre+x,()=>{if(!alive(lc))return false;if(lc.style.display!=='none')lc.draw();upd();}));
   if(draw)bind(pre+'mode',upd);
   const ROLE=i===1?'Main amp envelope, shapes the volume of every source by default (ADSR or Draw)':i===2?'Filter envelope, raise Env on a filter to use it':'Free modulator: ADSR, drawn shape, LFO or random';
   const modeSeg=draw?seg(pre+'mode',{short:['ADSR','Draw']}):null;if(modeSeg)modeSeg.classList.add('tight');
   const header=bank?null:h('div',{class:'row',style:'align-items:center'},[src('e'+i),h('span',{class:'sp'}),draw?seg(pre+'mode',{short:['ADSR','Draw']}):null]);
   c.draw=()=>{const live=S.V&&S.V.env?S.V.env[i-1]:undefined;drawEnv(c,envOf(pre),live);};envDrag(c,pre);
   animators.push({draw:()=>{if(S.page!==(bank?'sound':'mod')||!c.offsetParent&&!dcv.offsetParent)return;c.draw();dcv.draw();}});upd();
-  const out=[header,c,dcv,lc,lw,row1,rowS,row2,row3,row4,row5].filter(Boolean);out.modeSeg=modeSeg;out.role=ROLE;return out;}
+  const out=[header,c,dcv,lc,lw,row1,rowS,row2,row3,row4,row5,row6].filter(Boolean);out.modeSeg=modeSeg;out.role=ROLE;return out;}
 function envPanel(i){return panel('ENVELOPE '+i,envBody(i),'width:292px');}
-const MODTYPE=['ADSR','Draw','LFO','Random','Komplex'];
+const MODTYPE=['ADSR','Draw','LFO','Random','Komplex','Path'];
 function envBank(){let cur=1;const N=16;const parts=[];for(let i=1;i<=N;i++)parts.push(envBody(i,true));const bodies=parts.map((p,i)=>h('div',{class:'col',style:'gap:2px;display:'+(i===0?'':'none')},p));
   const names=['AMP','FLT'];for(let i=3;i<=N;i++)names.push(String(i));
   const tabs=h('div',{class:'seg tight mtabs'},names.map((n,j)=>h('b',{text:n,'data-tip':'Modulator '+(j+1)+': '+parts[j].role,onclick:()=>{cur=j+1;upd();}})));
   const asel=h('select',{class:'sel',style:'width:104px','data-tip':'Assign this modulator to any parameter. It is added to the modulation matrix, where you can set the amount.'});
   asel.appendChild(h('option',{value:'',text:'Assign to...'}));for(const [g,list] of destOptions()){const og=h('optgroup',{label:g});list.forEach(([k,l])=>og.appendChild(h('option',{value:k,text:l.replace(/ \(.*\)$/,'')})));asel.appendChild(og);}
   asel.onchange=()=>{if(asel.value){addSlot('e'+cur,asel.value);asel.value='';upd();}};
-  const tbtn=h('button',{class:'btn sm on mtype','data-tip':'Type of this slot. Click to cycle: ADSR, Draw (your own shape), LFO, Random, Komplex (two step curves). An LFO slot has every wave and random shape in its Shape menu. Slot 1 (amp) can be ADSR or Draw.',onclick:()=>{const k='e'+cur+'.mode',n=cur===1?2:5;setV(k,((S.p[k]|0)+1)%n);upd();}});
+  const tbtn=h('button',{class:'btn sm on mtype','data-tip':'Type of this slot. Click to cycle: ADSR, Draw (your own shape), LFO, Random, Komplex (two step curves), Path (a point on a shape, two outputs X and Y). An LFO slot has every wave and random shape in its Shape menu. Slot 1 (amp) can be ADSR or Draw.',onclick:()=>{const k='e'+cur+'.mode',n=cur===1?2:6;setV(k,((S.p[k]|0)+1)%n);upd();}});
   const holder=h('span',{});
   const upd=()=>{$$('b',tabs).forEach((b,j)=>{b.classList.toggle('on',j+1===cur);b.classList.toggle('lfo',(S.p['e'+(j+1)+'.mode']|0)>=2);});bodies.forEach((b,j)=>b.style.display=j+1===cur?'':'none');holder.innerHTML='';holder.appendChild(src('e'+cur,(cur===1?'AMP':cur===2?'FILT':'ENV '+cur)));tbtn.textContent=MODTYPE[S.p['e'+cur+'.mode']|0];updHandles();};
   for(let i=1;i<=N;i++)bind('e'+i+'.mode',()=>{if(!alive(tbtn))return false;upd();});
@@ -4316,7 +4342,7 @@ function destOptions(sel0){const opts=[];const add=(grp,list)=>{if(list.length)o
   const fxo=[];const walk=(l,pfx)=>{for(const n of l){const d=FXDEF[n.type];for(const s of d.order)if(s.k!=='list')fxo.push(['fx:'+n.id+':'+s.key,pfx+d.name+': '+s.l]);if(n.bands)n.bands.forEach((b,j)=>walk(b,pfx+d.name+' band '+(j+1)+' > '));}};
   const BN={t0:'OSC A',t1:'OSC B',t2:'OSC C',t4:'OSC D',t5:'OSC E',t6:'OSC F',t3:'Sub',t7:'Noise',x1:'FX 1',x2:'FX 2',mst:'Master'};for(const b in BN)walk(S.chains[b],BN[b]+' > ');add('Effects',fxo);return opts;}
 function matrixRow(s){const row=h('div',{class:'row',style:'align-items:center;gap:4px;width:100%'});
-  const ss=h('select',{class:'sel',style:'width:84px'});for(const id of D.SRCS)ss.appendChild(h('option',{value:id,text:SRCNAME[id]}));ss.value=s.s;ss.onchange=()=>{s.s=ss.value;sendSlots();refreshAll();};
+  const ss=h('select',{class:'sel',style:'width:84px'});for(const id of D.SRCS)if(srcShown(id)||id===s.s)ss.appendChild(h('option',{value:id,text:SRCNAME[id]}));ss.value=s.s;ss.onchange=()=>{s.s=ss.value;sendSlots();refreshAll();};
   const ds=h('select',{class:'sel',style:'width:190px'});for(const g of destOptions()){const og=h('optgroup',{label:g[0]});for(const o of g[1])og.appendChild(h('option',{value:o[0],text:o[1]}));ds.appendChild(og);}
   if(!ds.querySelector('option[value="'+s.d+'"]'))ds.appendChild(h('option',{value:s.d,text:s.d}));ds.value=s.d;ds.onchange=()=>{s.d=ds.value;sendSlots();refreshAll();};
   const val=h('span',{class:'mono',style:'width:36px;text-align:right',text:Math.round(s.a*100)+'%'});const rg=h('input',{type:'range',class:'rg',min:-100,max:100,value:Math.round(s.a*100),style:'flex:1;min-width:50px'});
@@ -4394,7 +4420,9 @@ function waveEnvPop(p,at){const old=document.querySelector('.wepop');if(old){old
 
 /* ===== MATRIX page (was Mod + Matrix): every route editable right in the page, no pop-ups. The global LFO strip and the source
    panel are gone; the modulators on the Sound page do LFO, ADSR, drawn and random shapes. Global LFO routes in old presets still work. ===== */
-const MSRC=()=>D.SRCS.filter(id=>!/^l\d$/.test(id)||S.slots.some(s=>s.s===id));
+const MSRC=()=>D.SRCS.filter(id=>(!/^l\d$/.test(id)||S.slots.some(s=>s.s===id))&&srcShown(id));
+/* a Path Y source (y1..y16) is listed only when its modulator is in Path mode or a route already uses it */
+function srcShown(id){if(id[0]!=='y')return true;return (S.p['e'+id.slice(1)+'.mode']|0)===5||S.slots.some(s=>s.s===id);}
 const MSRCGRP=()=>{const g=[['Modulators',[]],['Macros',[]],['Playing',[]],['Old global LFOs',[]]];for(const id of MSRC()){const k=/^e\d/.test(id)?0:/^m\d/.test(id)?1:/^l\d/.test(id)?3:2;g[k][1].push(id);}return g.filter(x=>x[1].length);};
 function srcSelect(cur,onch){const s=h('select',{class:'sel msrcsel'});for(const [gn,ids] of MSRCGRP()){const og=h('optgroup',{label:gn});for(const id of ids)og.appendChild(h('option',{value:id,text:SRCNAME[id]}));s.appendChild(og);}
   s.value=cur;s.style.borderLeft='4px solid '+srcColor(cur);s.onchange=()=>{s.style.borderLeft='4px solid '+srcColor(s.value);onch(s.value);};return s;}
@@ -4409,7 +4437,7 @@ function routeDetails(sl,chg){const box=h('div',{class:'mdet'});
   let pic=curvePic(sl.c|0);cs.onchange=()=>{sl.c=+cs.value;const np=curvePic(sl.c);pic.replaceWith(np);pic=np;chg();};
   const smv=h('span',{class:'mono mval',text:(sl.sm|0)+' ms'});const sm=h('input',{type:'range',class:'rg',min:0,max:1000,step:5,value:sl.sm|0,style:'width:90px','data-tip':'Smoothing: the modulation glides to each new value over this time. 0 is instant. Good against steppy random or fast envelopes.'});
   sm.oninput=()=>{sl.sm=+sm.value;smv.textContent=sl.sm+' ms';chg();};sm.ondblclick=()=>{sl.sm=0;sm.value=0;smv.textContent='0 ms';chg();};
-  const vs=h('select',{class:'sel','data-tip':'Via: a second source that scales this route. With the Mod Wheel here, the wheel sets how much the main source moves the target (wheel down: nothing, wheel up: the full amount). None: the amount is fixed.'},[h('option',{value:'',text:'Via: none'})].concat(D.SRCS.filter(x=>x!==sl.s).map(x=>h('option',{value:x,text:'Via '+(SRCNAME[x]||x)}))));vs.value=sl.v||'';vs.style.width='118px';
+  const vs=h('select',{class:'sel','data-tip':'Via: a second source that scales this route. With the Mod Wheel here, the wheel sets how much the main source moves the target (wheel down: nothing, wheel up: the full amount). None: the amount is fixed.'},[h('option',{value:'',text:'Via: none'})].concat(D.SRCS.filter(x=>x!==sl.s&&(srcShown(x)||x===sl.v)).map(x=>h('option',{value:x,text:'Via '+(SRCNAME[x]||x)}))));vs.value=sl.v||'';vs.style.width='118px';
   vs.onchange=()=>{sl.v=vs.value||undefined;if(!sl.v)delete sl.v;chg();};
   box.append(h('span',{class:'cap',text:'Curve'}),cs,pic,h('span',{class:'cap',text:'Smooth'}),sm,smv,vs);
   const m=/^e(\d+)$/.exec(sl.s);
