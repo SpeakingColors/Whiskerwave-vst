@@ -77,7 +77,7 @@ inline const std::array<double, 31>& fir4() {
     for (auto& v : a) v /= sm; return a; }();
   return k;
 }
-struct NzState { double a = 0, b = 0, c = 0, pw = 0, pd = 0, sh = 0, cnt = 0, gp = 0, lp1 = 0, lp2 = 0, hp1 = 0, hp2 = 0, v1 = 0, v2 = 0; };
+struct NzState { double a = 0, b = 0, c = 0, pw = 0, pd = 0, sh = 0, cnt = 0, gp = 0, lp1 = 0, lp2 = 0, hp1 = 0, hp2 = 0, v1 = 0, v2 = 0, lg = .4, en = 0, sg = 1; int lf = 1; };
 struct Grain { double pos, age, len, pan, rate; };
 struct OscCache {
   bool init = false; double pos = 0, posP = 0, w1a = 0, w1aP = 0, w2a = 0, w2aP = 0, ma = 0, maP = 0, fb = 0, fbP = 0, lvl = 0, lvlP = 0;
@@ -179,6 +179,14 @@ public:
       case 6: x = R.next() < .001 + .03 * c.nd ? (R.next() < .5 ? -1 : 1) * (1 + R.next()) * 1.5 : 0; break;
       case 7: if (--S.cnt <= 0) { S.sh = w; S.cnt = std::max(1.0, c.nrp); } x = S.sh; break;
       case 8: S.a = .97 * S.a + .03 * w; x = S.a * 1.2 + (R.next() < .0008 + .02 * c.nd ? w * 3 : 0); break;
+      case 10: { double g = S.lg; if (!(g > 0 && g < 1)) g = .4; g = (3.6 + .39 * c.nd) * g * (1 - g); S.lg = g; x = (g - .5) * 2; break; }
+      case 11: if (R.next() < .0005 + .02 * c.nd) S.en = 1; x = w * S.en * 1.5; S.en *= .9; break;
+      case 12: if (--S.cnt <= 0) { S.cnt = std::max(1.0, c.nrp); int l = S.lf; if (!l) l = 1; const int b = ((l >> 0) ^ (l >> 1)) & 1; l = (l >> 1) | (b << 14); S.lf = l; S.sh = (l & 1) ? 1 : -1; } x = S.sh * .8; break;
+      case 13: if (--S.cnt <= 0) { S.cnt = std::max(1.0, c.nrp); S.sh = std::round(w * 8) / 8; } x = S.sh; break;
+      case 14: if (R.next() < .0003) S.sg = S.sg > .5 ? .2 : 1; if (S.sg == 0) S.sg = 1; x = w * S.sg * (R.next() < .3 ? 1 : .35); break;
+      case 15: if (R.next() < .003 + .05 * c.nd) S.en = .4 + R.next() * .6; x = (w - S.pw) * S.en * 1.4; S.pw = w; S.en *= .97; break;
+      case 16: S.c = (S.c + .02 * w) / 1.02; x = S.c * 9 + (R.next() < .001 + .02 * c.nd ? (R.next() < .5 ? -1 : 1) * (1 + R.next()) : 0); break;
+      case 17: S.gp += kTau * 50 / sr; if (S.gp > kTau) S.gp -= kTau; x = (std::sin(S.gp) + .5 * std::sin(2 * S.gp) + .3 * std::sin(3 * S.gp) + .15 * std::sin(5 * S.gp)) * .55 + .08 * w; break;
       default: S.a = .97 * S.a + .03 * w; S.b = .9 * S.b + .1 * S.a; S.gp += kTau * .31 / sr; if (S.gp > kTau) S.gp -= kTau; x = (S.a + S.b) * 3 * (.45 + .55 * std::sin(S.gp) * std::sin(S.gp * .37 + 1));
     }
     if (c.lpc > 0) { S.lp1 += c.lpc * (x - S.lp1); S.lp2 += c.lpc * (S.lp1 - S.lp2); x = S.lp2; }

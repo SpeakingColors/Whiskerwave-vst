@@ -52,7 +52,7 @@ const LISTS={
  sync:['Hz','1/1','1/2','1/4','1/8','1/16','1/32','1/4T','1/8T','1/16T','1/4.','1/8.','1/16.'],
  vmode:['Poly','Mono','Legato'],stki:['Unison','Octave up','Fifth','Octave and fifth','Octave down','Octaves up (1, 2, 3)','Fifths and octaves','Octave down and up','Power (fifth, sub)','Fourths and octaves','Wide octaves'],
  subw:['Sine','Triangle','Square','Saw','Pulse','Half Sine','Soft Square','Organ','Parabola'],
- nzt:['White','Pink','Brown','Crackle','Blue','Violet','Dust','Sample and Hold','Vinyl','Wind'],
+ nzt:['White','Pink','Brown','Crackle','Blue','Violet','Dust','Sample and Hold','Vinyl','Wind','Chaos','Geiger','Digital','8-bit','Static','Rain','Fire','Hum'],
  arpm:['Up','Down','Up/Down','Random','As Played','Chord'],
  arpr:['1/4','1/8','1/16','1/32','1/8T','1/16T'],
  dest:['Master','Aux 1','Aux 2'],
@@ -128,7 +128,7 @@ def('s.sw','Sub wave',0,8,0,{k:'list',list:'subw',tip:'Sub oscillator waveform.'
 def('s.so','Sub oct',-4,4,-1,{k:'int',tip:'Octave of the sub against the key, from 4 below to 4 above.'});
 def('s.sl','Sub level',0,1,.5,{vo:true,tip:'Sub oscillator level.'});
 def('s.nz','Noise',0,1,0,{k:'int',tip:'Turn the noise generator on or off.'});
-def('s.nt','Noise type',0,9,0,{k:'list',list:'nzt',tip:'Ten noise colours and textures: white, pink, brown, crackle, blue, violet, dust, sample and hold, vinyl and wind.'});
+def('s.nt','Noise type',0,17,0,{k:'list',list:'nzt',tip:'Eighteen noise colours and textures: white, pink, brown, crackle, blue, violet, dust, sample and hold, vinyl, wind, chaos (a chaotic map at audio rate), Geiger (nuclear counter ticks), digital (a stepped shift register), 8-bit (coarse random steps), static (radio bursts), rain, fire (rumble and pops) and hum (mains buzz). Density and S&H rate shape most of them.'});
 def('s.nl','Noise level',0,1,.3,{vo:true,tip:'Noise level.'});
 def('s.pk','Punch',0,1,0,{tip:'Short click at the start of each note.'});
 def('s.rt','Route',0,3,0,{k:'list',list:'rt',tip:'Send sub and noise to filter 1, filter 2, both or neither.'});

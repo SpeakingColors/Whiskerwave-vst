@@ -137,7 +137,7 @@ function drawSubWave(c){const g=c.g,W=c.W,H=c.H;g.clearRect(0,0,W,H);g.fillStyle
 function drawNoise(c){const g=c.g,W=c.W,H=c.H,sr=48000;g.clearRect(0,0,W,H);g.fillStyle=cssv('--disp');g.fillRect(0,0,W,H);g.strokeStyle=cssv('--grid');g.lineWidth=1;g.beginPath();g.moveTo(0,H/2+.5);g.lineTo(W,H/2+.5);g.stroke();
   const p=S.p,nt=p['s.nt']|0,nlp=p['s.nlp'],nhp=p['s.nhp'],nf=Math.min(.45,(p['s.ntn']>0?1200:1000)/sr),TAU=Math.PI*2;
   const pcs={nd:p['s.nd']||0,nrp:sr/Math.max(1,p['s.nr']||4000),lpc:nlp>=19000?0:1-Math.exp(-TAU*nlp/sr),hpc:nhp<=25?0:1-Math.exp(-TAU*nhp/sr),ntn:p['s.ntn']||0,ng:2*Math.sin(Math.PI*nf),tc:.25/Math.sqrt(Math.max(1e-5,2*Math.sin(Math.PI*nf)*.04))};
-  const St={a:0,b:0,c:0,pw:0,pd:0,sh:0,cnt:0,gp:0,lp1:0,lp2:0,hp1:0,hp2:0,v1:0,v2:0},N=W*24,buf=new Float32Array(N);let pk=1e-6;for(let i=0;i<2000;i++)D.Voice.prototype.nzGen(St,nt,pcs,sr);for(let i=0;i<N;i++){buf[i]=D.Voice.prototype.nzGen(St,nt,pcs,sr);pk=Math.max(pk,Math.abs(buf[i]));}
+  const St={a:0,b:0,c:0,pw:0,pd:0,sh:0,cnt:0,gp:0,lp1:0,lp2:0,hp1:0,hp2:0,v1:0,v2:0,lg:.4,en:0,lf:1,sg:1},N=W*24,buf=new Float32Array(N);let pk=1e-6;for(let i=0;i<2000;i++)D.Voice.prototype.nzGen(St,nt,pcs,sr);for(let i=0;i<N;i++){buf[i]=D.Voice.prototype.nzGen(St,nt,pcs,sr);pk=Math.max(pk,Math.abs(buf[i]));}
   const sc=(H/2-4)/Math.max(.25,pk);g.fillStyle=p['s.nz']?cssv('--acc2'):cssv('--dim');for(let x=0;x<W;x++){let lo=1e9,hi=-1e9;for(let j=0;j<24;j++){const v=buf[x*24+j];if(v<lo)lo=v;if(v>hi)hi=v;}g.globalAlpha=.85;g.fillRect(x,H/2-hi*sc,1,Math.max(1,(hi-lo)*sc));}g.globalAlpha=1;
   g.fillStyle=cssv('--dim');g.font='9px JetBrains Mono,monospace';g.fillText(listOf(specOf('s.nt'))[nt]+(p['s.nz']?'':'  (off)'),4,10);}
 function filterStrip(){const wrap=h('div',{class:'col',style:'gap:4px'});

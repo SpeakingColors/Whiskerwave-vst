@@ -1145,7 +1145,7 @@ inline const ParamSpec kParams[kNumParams] = {
   {"s.so", "s_so", "Sub oct", -4.0f, 4.0f, -1.0f, PK::Int, false, "", "", "Octave of the sub against the key, from 4 below to 4 above."},
   {"s.sl", "s_sl", "Sub level", 0.0f, 1.0f, 0.5f, PK::Lin, true, "", "", "Sub oscillator level."},
   {"s.nz", "s_nz", "Noise", 0.0f, 1.0f, 0.0f, PK::Int, false, "", "", "Turn the noise generator on or off."},
-  {"s.nt", "s_nt", "Noise type", 0.0f, 9.0f, 0.0f, PK::List, false, "", "nzt", "Ten noise colours and textures: white, pink, brown, crackle, blue, violet, dust, sample and hold, vinyl and wind."},
+  {"s.nt", "s_nt", "Noise type", 0.0f, 17.0f, 0.0f, PK::List, false, "", "nzt", "Eighteen noise colours and textures: white, pink, brown, crackle, blue, violet, dust, sample and hold, vinyl, wind, chaos (a chaotic map at audio rate), Geiger (nuclear counter ticks), digital (a stepped shift register), 8-bit (coarse random steps), static (radio bursts), rain, fire (rumble and pops) and hum (mains buzz). Density and S&H rate shape most of them."},
   {"s.nl", "s_nl", "Noise level", 0.0f, 1.0f, 0.3f, PK::Lin, true, "", "", "Noise level."},
   {"s.pk", "s_pk", "Punch", 0.0f, 1.0f, 0.0f, PK::Lin, false, "", "", "Short click at the start of each note."},
   {"s.rt", "s_rt", "Route", 0.0f, 3.0f, 0.0f, PK::List, false, "", "rt", "Send sub and noise to filter 1, filter 2, both or neither."},
@@ -1791,7 +1791,7 @@ inline const char* const kList_sync[] = {"Hz", "1/1", "1/2", "1/4", "1/8", "1/16
 inline const char* const kList_vmode[] = {"Poly", "Mono", "Legato"};
 inline const char* const kList_stki[] = {"Unison", "Octave up", "Fifth", "Octave and fifth", "Octave down", "Octaves up (1, 2, 3)", "Fifths and octaves", "Octave down and up", "Power (fifth, sub)", "Fourths and octaves", "Wide octaves"};
 inline const char* const kList_subw[] = {"Sine", "Triangle", "Square", "Saw", "Pulse", "Half Sine", "Soft Square", "Organ", "Parabola"};
-inline const char* const kList_nzt[] = {"White", "Pink", "Brown", "Crackle", "Blue", "Violet", "Dust", "Sample and Hold", "Vinyl", "Wind"};
+inline const char* const kList_nzt[] = {"White", "Pink", "Brown", "Crackle", "Blue", "Violet", "Dust", "Sample and Hold", "Vinyl", "Wind", "Chaos", "Geiger", "Digital", "8-bit", "Static", "Rain", "Fire", "Hum"};
 inline const char* const kList_arpm[] = {"Up", "Down", "Up/Down", "Random", "As Played", "Chord"};
 inline const char* const kList_arpr[] = {"1/4", "1/8", "1/16", "1/32", "1/8T", "1/16T"};
 inline const char* const kList_dest[] = {"Master", "Aux 1", "Aux 2"};
@@ -1826,7 +1826,7 @@ inline const ListSpec kLists[] = {
   {"vmode", 3, kList_vmode},
   {"stki", 11, kList_stki},
   {"subw", 9, kList_subw},
-  {"nzt", 10, kList_nzt},
+  {"nzt", 18, kList_nzt},
   {"arpm", 6, kList_arpm},
   {"arpr", 6, kList_arpr},
   {"dest", 3, kList_dest},

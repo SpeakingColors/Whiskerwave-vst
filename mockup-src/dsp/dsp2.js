@@ -170,7 +170,7 @@ class Voice{
     this.diveT=[0,0,0,0,0,0];this.dive=[0,0,0,0,0,0];
     this.spos=S6.map(()=>new Float64Array(16));this.ckp=new Float64Array(6).fill(-1);this.ckr=new Float64Array(6).fill(1);this.ckz=new Float64Array(6);this.ckb=[null,null,null,null,null,null];
     this.grains=S6.map(()=>[]);this.gacc=[0,0,0,0,0,0];
-    this.subph=0;this.subph2=.31;this.subph3=.67;this.nzs=[0,0,0];this.nzp=0;this.punch=0;this.nzS=[{a:0,b:0,c:0,pw:0,pd:0,sh:0,cnt:0,gp:0,lp1:0,lp2:0,hp1:0,hp2:0,v1:0,v2:0},{a:0,b:0,c:0,pw:0,pd:0,sh:0,cnt:0,gp:0,lp1:0,lp2:0,hp1:0,hp2:0,v1:0,v2:0}];
+    this.subph=0;this.subph2=.31;this.subph3=.67;this.nzs=[0,0,0];this.nzp=0;this.punch=0;this.nzS=[{a:0,b:0,c:0,pw:0,pd:0,sh:0,cnt:0,gp:0,lp1:0,lp2:0,hp1:0,hp2:0,v1:0,v2:0,lg:.4,en:0,lf:1,sg:1},{a:0,b:0,c:0,pw:0,pd:0,sh:0,cnt:0,gp:0,lp1:0,lp2:0,hp1:0,hp2:0,v1:0,v2:0,lg:.4,en:0,lf:1,sg:1}];
     this.flt=[0,1,2,3,4,5,6,7].map(()=>[new VFilt(),new VFilt(),new VFilt()]);
     this.ev=0;this.evP=0;this.fo=[0,0];this.tmp=[0,0];
     this.pc=null; // resolved params for this block
@@ -318,6 +318,14 @@ class Voice{
       case 6:x=Math.random()<.001+.03*pcs.nd?(Math.random()<.5?-1:1)*(1+Math.random())*1.5:0;break;
       case 7:if(--S.cnt<=0){S.sh=w;S.cnt=Math.max(1,pcs.nrp);}x=S.sh;break;
       case 8:S.a=.97*S.a+.03*w;x=S.a*1.2+(Math.random()<.0008+.02*pcs.nd?w*3:0);break;
+      case 10:{let g=S.lg;if(!(g>0&&g<1))g=.4;g=(3.6+.39*pcs.nd)*g*(1-g);S.lg=g;x=(g-.5)*2;break;}
+      case 11:if(Math.random()<.0005+.02*pcs.nd)S.en=1;x=w*S.en*1.5;S.en*=.9;break;
+      case 12:if(--S.cnt<=0){S.cnt=Math.max(1,pcs.nrp);let l=S.lf|0;if(!l)l=1;const b=((l>>0)^(l>>1))&1;l=(l>>1)|(b<<14);S.lf=l;S.sh=(l&1)?1:-1;}x=S.sh*.8;break;
+      case 13:if(--S.cnt<=0){S.cnt=Math.max(1,pcs.nrp);S.sh=Math.round(w*8)/8;}x=S.sh;break;
+      case 14:if(Math.random()<.0003)S.sg=S.sg>.5?.2:1;if(!S.sg)S.sg=1;x=w*S.sg*(Math.random()<.3?1:.35);break;
+      case 15:if(Math.random()<.003+.05*pcs.nd)S.en=.4+Math.random()*.6;x=(w-S.pw)*S.en*1.4;S.pw=w;S.en*=.97;break;
+      case 16:S.c=(S.c+.02*w)/1.02;x=S.c*9+(Math.random()<.001+.02*pcs.nd?(Math.random()<.5?-1:1)*(1+Math.random()):0);break;
+      case 17:S.gp+=TAU*50/sr;if(S.gp>TAU)S.gp-=TAU;x=(Math.sin(S.gp)+.5*Math.sin(2*S.gp)+.3*Math.sin(3*S.gp)+.15*Math.sin(5*S.gp))*.55+.08*w;break;
       default:S.a=.97*S.a+.03*w;S.b=.9*S.b+.1*S.a;S.gp+=TAU*.31/sr;if(S.gp>TAU)S.gp-=TAU;x=(S.a+S.b)*3*(.45+.55*Math.sin(S.gp)*Math.sin(S.gp*.37+1));}
     if(pcs.lpc>0){S.lp1+=pcs.lpc*(x-S.lp1);S.lp2+=pcs.lpc*(S.lp1-S.lp2);x=S.lp2;}
     if(pcs.hpc>0){S.hp1+=pcs.hpc*(x-S.hp1);S.hp2+=pcs.hpc*(x-S.hp1-S.hp2);x=x-S.hp1-S.hp2;}
