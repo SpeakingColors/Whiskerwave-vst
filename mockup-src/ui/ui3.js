@@ -11,10 +11,11 @@ function moveFx(id,d){const l=findList(id);if(!l)return;const i=l.findIndex(n=>n
 function pickFx(list){const body=h('div',{class:'col',style:'width:640px;gap:8px'});
   /* preview: while the mouse rests on an effect it is added for real (at the end of this chain) so you can play keys and hear it; it goes away when the mouse leaves */
   let pv=null;const unprev=()=>{if(!pv)return;const i=list.indexOf(pv);if(i>=0)list.splice(i,1);pv=null;sendChains();};const prev=t=>{unprev();pv=D.newNode(t);list.push(pv);sendChains();};
-  body.appendChild(h('span',{class:'cap',style:'text-transform:none;white-space:normal',text:'Rest the mouse on an effect to hear it on your sound (play the computer keys or the demo), click to add it.'}));
+  body.appendChild(h('span',{class:'cap',style:'text-transform:none;white-space:normal;max-width:600px;display:block',text:'One module per family. Rest the mouse on one to hear it on your sound (play the computer keys or the demo), click to add it, then pick the flavour with the Type menu inside the module.'}));
   body.addEventListener('mouseleave',unprev);
-  for(const cat of D.FXCATS){const types=Object.keys(FXDEF).filter(t=>FXDEF[t].cat===cat&&t!=='haas');if(!types.length)continue;
-    body.appendChild(h('div',{class:'row',style:'align-items:flex-start;gap:6px'},[h('span',{class:'cap',style:'width:80px;padding-top:6px',text:cat}),h('div',{class:'row w',style:'flex:1'},types.map(t=>h('button',{class:'btn','data-tip':FXDEF[t].tip,text:FXDEF[t].name,onmouseenter:()=>prev(t),onclick:()=>{unprev();closeDlg();addFx(list,t);}})))]));}
+  const grid=h('div',{class:'famgrid'});body.appendChild(grid);
+  for(const [fam,l0] of (D.FXFAM||[])){const l=l0.filter(t=>FXDEF[t]&&!(D.FXHIDE||[]).includes(t));if(!l.length)continue;const t=l[0];
+    grid.appendChild(h('button',{class:'btn fam','data-tip':'Adds '+FXDEF[t].name+'. Inside the module, the Type menu switches to: '+l.map(x=>FXDEF[x].name).join(', ')+'.',onmouseenter:()=>prev(t),onclick:()=>{unprev();closeDlg();addFx(list,t);}},[h('b',{text:fam}),h('span',{text:l.map(x=>FXDEF[x].name).join(' / ')})]));}
   dialog('Add an effect',body,[['Cancel',unprev]]);}
 function nodeCard(n,list,i){const d=FXDEF[n.type];const el=h('div',{class:'node'+(S.sel.node===n.id?' sel':'')+(n.on?'':' off'),'data-tip':d.tip,onclick:e=>{if(e.target.closest('button'))return;S.sel.node=n.id;renderFx();}});
   const led=h('i',{class:'led'+(n.on?' on':''),onclick:e=>{e.stopPropagation();n.on=n.on?0:1;chainChanged();}});

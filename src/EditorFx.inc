@@ -344,13 +344,16 @@ struct Ed::FxPage : public juce::Component
                 const char* ml[2] = { "MID", "SIDE" }; for (int k = 0; k < 2; ++k) { auto b2 = bindFx(n, sp.mixIdx + 1 + k); b2.label = ml[k]; auto* w2 = ctl.add(new Widget(pg.ed, 'k', b2)); addAndMakeVisible(w2); w2->setBounds(width - 82 + k * 40, 84, 40, 68); } }
             setSize(width, (int) std::max(172.f, y + rowH + 10)); setMouseCursor(juce::MouseCursor::NormalCursor);
         }
+        juce::Rectangle<float> typeLR() const { return rc(8, 28, 14, 17); } juce::Rectangle<float> typeR() const { return rc(23, 28, kNameW - 38, 17); } juce::Rectangle<float> typeRR() const { return rc(kNameW - 14, 28, 14, 17); }
         juce::Rectangle<float> ledR() const { return rc(10, 13, 11, 11); } juce::Rectangle<float> onR() const { return rc(10, 48, 40, 20); } juce::Rectangle<float> preR() const { return rc(54, 48, 58, 20); } juce::Rectangle<float> miniR(int k) const { return rc(10 + k * 20.f, 74, 17, 17); }
         void paint(juce::Graphics& g) override
         {
             const auto& sp = kFx[n->type]; const bool on = n->st->on.load(), sel = pg.sel == n->id; const auto b = getLocalBounds().toFloat();
             paintBox(g, b, juce::Colour(0xff1b1c21), sel ? cAcc : cLine, 7); { int ci = 0; for (int k = 0; k < kNumFxCats; ++k) if (juce::String(kFxCats[k]) == sp.cat) ci = k; g.setColour(bandCol(ci).withAlpha(on ? .95f : .4f)); g.fillRoundedRectangle(b.getX() + 8, b.getY() + 1, b.getWidth() - 16, 3, 1.5f); } if (sel) { g.setColour(cAcc); g.fillRoundedRectangle(b.getX() + 1, b.getY() + 6, 3, b.getHeight() - 12, 1.5f); }
-            const float al = on ? 1.f : .5f; g.setColour(on ? cAcc : cLine); g.fillEllipse(ledR()); paintText(g, sp.name, rc(27, 8, kNameW - 20, 20), cText.withMultipliedAlpha(al), font(15, 700), juce::Justification::centredLeft);
-            paintText(g, juce::String(sp.cat).toUpperCase() + (inner ? "  (IN A BAND)" : ""), rc(10, 30, kNameW, 12), cDim, font(9, 400, false, .8f), juce::Justification::centredLeft);
+            const float al = on ? 1.f : .5f; g.setColour(on ? cAcc : cLine); g.fillEllipse(ledR()); paintText(g, sp.cat, rc(27, 8, kNameW - 20, 20), cText.withMultipliedAlpha(al), font(15, 700), juce::Justification::centredLeft);
+            if (inner) paintText(g, juce::String(sp.name) + "  (in a band)", rc(10, 30, kNameW, 12), cDim, font(9, 400, false, .8f), juce::Justification::centredLeft);
+            else { paintBox(g, typeR(), cBtn, cLine); paintText(g, sp.name, typeR().withTrimmedLeft(4).withTrimmedRight(4), cText, font(11, 600), juce::Justification::centredLeft); // Type menu: the other types of this family
+                   paintBox(g, typeLR(), cBtn, cLine); paintText(g, "<", typeLR(), cText, font(11)); paintBox(g, typeRR(), cBtn, cLine); paintText(g, ">", typeRR(), cText, font(11)); }
             paintBox(g, onR(), on ? cSelBg : cBtn, on ? cLilac : cLine); paintText(g, on ? "On" : "Off", onR(), on ? cMist : cDim, font(11)); paintBox(g, preR(), cBtn, cLine); paintText(g, "Presets", preR(), cText, font(11));
             static const char* mt[3] = { "^", "v", "x" }; for (int k = 0; k < 3; ++k) { paintBox(g, miniR(k), cPanel, cLine, 3); paintText(g, mt[k], miniR(k), cDim, font(10, 400, true)); }
             g.saveState(); if (!on) g.setOpacity(.5f); paintFxDisplay(g, disp(), n, pg.ed, hot); g.restoreState(); if (freqAxisDrawn() && hoverX >= 0) { EqGeom G; G.r = disp(); paintFreqHover(g, disp(), hoverX, G.xf(hoverX)); }
@@ -371,6 +374,11 @@ struct Ed::FxPage : public juce::Component
         void mouseDown(const juce::MouseEvent& e) override
         {
             const auto p = e.position; if (pg.sel != n->id) { pg.sel = n->id; pg.repaint(); if (auto* pc = getParentComponent()) pc->repaint(); }
+            if (!inner && (typeLR().contains(p) || typeRR().contains(p) || typeR().contains(p))) { const auto fam = FxPage::famOf(n->type); const int cur = std::max(0, fam.indexOf(n->type)); const auto id = n->id; juce::Component::SafePointer<FxPage> sp2(&pg);
+                if (typeR().contains(p)) { juce::PopupMenu m; m.addSectionHeader(juce::String(kFx[n->type].cat) + " types"); for (int k = 0; k < fam.size(); ++k) m.addItem(k + 1, kFx[fam[k]].name, true, fam[k] == n->type);
+                    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withTargetScreenArea(localAreaToGlobal(typeR().toNearestInt())), [sp2, id, fam](int r) { if (sp2 != nullptr && r > 0) sp2->switchType(id, fam[r - 1]); }); }
+                else { const int nt = fam[(cur + (typeLR().contains(p) ? -1 : 1) + fam.size()) % fam.size()]; juce::MessageManager::callAsync([sp2, id, nt] { if (sp2 != nullptr) sp2->switchType(id, nt); }); }
+                return; }
             if (ledR().expanded(3).contains(p) || onR().contains(p)) { n->st->on = !n->st->on.load(); repaint(); pg.repaint(); return; }
             if (preR().contains(p)) { pg.modPresetMenu(n, this, localAreaToGlobal(preR().toNearestInt())); return; }
             for (int k = 0; k < 3; ++k) if (miniR(k).contains(p)) { const auto id = n->id; const bool in = inner; juce::Component::SafePointer<FxPage> sp2(&pg); juce::MessageManager::callAsync([sp2, id, k, in] { if (sp2 != nullptr) sp2->moveNode(id, k, in); }); return; }
@@ -426,6 +434,16 @@ struct Ed::FxPage : public juce::Component
     static std::vector<NodeP> withList(const std::vector<NodeP>& root, const std::vector<std::pair<std::string, int>>& p, size_t d, const std::vector<NodeP>& nl)
     { if (d == p.size()) return nl; auto out = root; for (auto& n : out) if (n->id == p[d].first) { auto cp = std::make_shared<FxNode>(*n); cp->bands[p[d].second] = withList(n->bands[p[d].second], p, d + 1, nl); n = cp; } return out; }
     std::vector<NodeP> list() const { return listAt(ed.proc.chains[bus], path, 0); }
+    // families: the types of the family a type belongs to, in menu order (hidden types only when it is the current one)
+    static juce::Array<int> famOf(int t)
+    {
+        juce::Array<int> out; const juce::String me(kFx[t].type); const auto hid = juce::StringArray::fromTokens(kFxHidden, " ", "");
+        for (int f = 0; f < kNumFxCats; ++f) { const auto toks = juce::StringArray::fromTokens(kFxFamTypes[f], " ", ""); if (!toks.contains(me)) continue;
+            for (auto& tk : toks) if (tk == me || !hid.contains(tk)) for (int i = 0; i < kNumFxTypes; ++i) if (tk == kFx[i].type) out.add(i); }
+        if (out.isEmpty()) out.add(t); return out;
+    }
+    static int famDefault(int f) { const auto hid = juce::StringArray::fromTokens(kFxHidden, " ", ""); for (auto& tk : juce::StringArray::fromTokens(kFxFamTypes[f], " ", "")) if (!hid.contains(tk)) for (int i = 0; i < kNumFxTypes; ++i) if (tk == kFx[i].type) return i; return -1; }
+    void switchType(const std::string& id, int t) { auto l = list(); for (auto& x : l) if (x->id == id) { if (x->type == t) return; if (auto nn = ed.proc.makeNode(kFx[t].type)) { nn->st->on = x->st->on.load(); x = nn; setList(l); } return; } }
     void setList(const std::vector<NodeP>& l) { ed.proc.chains[bus] = withList(ed.proc.chains[bus], path, 0, l); ed.proc.commitChains(); rebuild(); }
     juce::Rectangle<float> busRect(int i) const { static const float w[11] = {44, 40, 40, 28, 28, 28, 28, 28, 28, 36, 46}; float x = 110; for (int k = 0; k < i; ++k) x += w[k] + 2; return rc(x, 12, w[i], 22); }
     juce::Rectangle<float> chainPreR() const { return rc(kPageW - 96, 11, 86, 24); }
@@ -491,20 +509,20 @@ struct Ed::FxPage : public juce::Component
     void unpreview() { if (!previewNode) return; ed.proc.chains[bus] = withList(ed.proc.chains[bus], path, 0, previewBase); ed.proc.commitChains(); previewNode.reset(); previewBase.clear(); }
     struct PreviewItem : juce::PopupMenu::CustomComponent
     {
-        juce::Component::SafePointer<FxPage> pg; int t; bool was = false;
-        PreviewItem(FxPage* p, int type) : pg(p), t(type) {}
+        juce::Component::SafePointer<FxPage> pg; int t; bool was = false; juce::String label;
+        PreviewItem(FxPage* p, int type, juce::String lab = {}) : pg(p), t(type), label(lab) {}
         void getIdealSize(int& w, int& h) override { w = 190; h = 24; }
         void paint(juce::Graphics& g) override
         {
             const bool on = isItemHighlighted(); if (on) { g.setColour(cSelBg); g.fillRect(getLocalBounds()); }
-            paintText(g, kFx[t].name, getLocalBounds().toFloat().withTrimmedLeft(12), on ? cMist : cText, font(13), juce::Justification::centredLeft);
+            paintText(g, label.isNotEmpty() ? label : juce::String(kFx[t].name), getLocalBounds().toFloat().withTrimmedLeft(12), on ? cMist : cText, font(13), juce::Justification::centredLeft);
             if (on != was) { was = on; if (on && pg != nullptr) { auto p = pg; const int ty = t; juce::MessageManager::callAsync([p, ty] { if (p != nullptr) p->preview(ty); }); } }
         }
     };
     void addMenu()
     {
-        juce::PopupMenu m; m.addSectionHeader("Rest the mouse on an effect to hear it, click to add it");
-        for (int cI = 0; cI < kNumFxCats; ++cI) { juce::PopupMenu sub; for (int t = 0; t < kNumFxTypes; ++t) if (juce::String(kFx[t].cat) == kFxCats[cI] && juce::String(kFx[t].type) != "haas") sub.addCustomItem(t + 1, std::make_unique<PreviewItem>(this, t), nullptr, kFx[t].name); if (sub.getNumItems() > 0) m.addSubMenu(kFxCats[cI], sub); }
+        juce::PopupMenu m; m.addSectionHeader("One module per family: rest on one to hear it, click to add, then pick the type in the module");
+        for (int f = 0; f < kNumFxCats; ++f) { const int t = famDefault(f); if (t >= 0) m.addCustomItem(t + 1, std::make_unique<PreviewItem>(this, t, kFxCats[f]), nullptr, kFxCats[f]); } // one entry per family; the Type menu in the module picks the flavour
         juce::Component::SafePointer<FxPage> self(this);
         m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withTargetScreenArea(localAreaToGlobal(addRect().toNearestInt())), [self](int r) { if (self == nullptr) return; self->unpreview(); if (r <= 0) return; auto l = self->list(); if (auto n = self->ed.proc.makeNode(kFx[r - 1].type)) { l.push_back(n); self->sel = n->id; self->setList(l); self->scrollTo(self->sel); } });
     }

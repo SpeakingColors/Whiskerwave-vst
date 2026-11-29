@@ -33,6 +33,7 @@ for (const t of types) h += `namespace ${t} { enum { ${G.FXDEF[t].order.map((s, 
 h += '}\n';
 // category order and per type lookup by name
 h += `inline const char* const kFxCats[] = {${G.FXCATS.map(esc).join(', ')}}; constexpr int kNumFxCats = ${G.FXCATS.length};\n`;
+h += `// families: the types of each family in menu order (first = what Add effect adds); kFxHidden: types that only load from old saves\ninline const char* const kFxFamTypes[] = {${(G.FXFAM||[]).map(f => esc(f[1].join(' '))).join(', ')}};\ninline const char* const kFxHidden = ${esc((G.FXHIDE||[]).join(' '))};\n`;
 h += '}\n';
 fs.writeFileSync('src/FxTable.h', h);
 console.log(types.length, 'fx types, max params', maxP);
