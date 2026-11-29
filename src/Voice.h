@@ -215,6 +215,7 @@ inline bool Voice::control(int n) {
       const int sy = (int)pv[x.lsy]; const double rate = sy > 0 ? pv[I.bpm] / 60 / kSyncDiv[sy] : R(x.lr);
       static const int RS[9] = {5, 6, 8, 9, 10, 11, 12, 13, 14};
       const int sh = md == 2 ? (int)pv[x.lsh] : RS[(int)pv[x.rsh]];
+      elfo[i].os = x.lmd >= 0 && pv[x.lmd] >= .5; elfo[i].dl = x.ldl >= 0 ? R(x.ldl) : 0;
       sv[S_E1 + i] = (elfo[i].tick(dt, rate, sh, R(x.lsm), R(x.lfd), E.custom[3 + i + 1 < 20 ? 3 + i + 1 : 0], E.customN[3 + i + 1 < 20 ? 3 + i + 1 : 0]) + 1) * .5; continue;
     }
     if (md == 1 && E.drawN[i] > 1)
@@ -229,7 +230,7 @@ inline bool Voice::control(int n) {
   // lfos
   for (int i = 0; i < 4; i++) {
     const LfoIdx& x = I.lfo[i]; const double sync = R(x.sync); double rate = R(x.rate); if (sync > 0) rate = pv[I.bpm] / 60 / kSyncDiv[(int)sync];
-    if (pv[x.mode] == 1) sv[S_L1 + i] = E.gl[i]; else sv[S_L1 + i] = lfo[i].tick(dt, rate, (int)R(x.shape), R(x.sm), R(x.fade), E.custom[i], E.customN[i]);
+    if (pv[x.mode] == 1) sv[S_L1 + i] = E.gl[i]; else { lfo[i].os = pv[x.mode] == 2; lfo[i].dl = x.dly >= 0 ? R(x.dly) : 0; sv[S_L1 + i] = lfo[i].tick(dt, rate, (int)R(x.shape), R(x.sm), R(x.fade), E.custom[i], E.customN[i]); }
   }
   for (int i = 0; i < 8; i++) sv[S_M1 + i] = R(I.m[i]);
   sv[S_VEL] = vel; sv[S_KEY] = clampd((note - 36) / 60.0, 0, 1); sv[S_WHEEL] = E.wheel; sv[S_BEND] = E.bend; sv[S_AT] = E.at; sv[S_RND] = rnd;

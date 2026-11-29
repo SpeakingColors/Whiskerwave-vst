@@ -9,8 +9,8 @@ inline int pidx(const std::string& key) {
   auto it = m.find(key); return it == m.end() ? -1 : it->second;
 }
 struct OscIdx { int ck, ckl, ckt, ckh, on, eng, pos, w1, w1a, w2, w2a, sw, sk, oct, semi, fine, lvl, pan, ph, rnd, uv, ud, us, ub, usp, anl, mm, ms, ma, dv, dt, fb, rt, sroot, sloop, gp, gs, gd, gj, pit, ea, ed, es, er, env, eo; };
-struct EnvIdx { int a, h, d, s, r, c, ca, mode, lr, lsy, lsh, rsh, lph, lsm, lfd, len, sync, loop, ls, le, slew, tb, em; };
-struct LfoIdx { int shape, rate, sync, ph, fade, mode, sm; };
+struct EnvIdx { int a, h, d, s, r, c, ca, mode, lr, lsy, lsh, rsh, lph, lsm, lfd, len, sync, loop, ls, le, slew, tb, em, lmd, ldl; };
+struct LfoIdx { int shape, rate, sync, ph, fade, mode, sm, dly; };
 struct FiltIdx { int type, cut, res, drv, kt, env, es, mix, sh, dm, hpf, hps, lpf, lps; };
 struct Idx {
   OscIdx osc[6]; EnvIdx env[16]; LfoIdx lfo[4]; FiltIdx filt[3];
@@ -33,9 +33,9 @@ inline const Idx& idx() {
       const std::string k = "e" + std::to_string(i + 1) + "."; EnvIdx& x = r.env[i];
       x.a = pidx(k + "a"); x.h = pidx(k + "h"); x.d = pidx(k + "d"); x.s = pidx(k + "s"); x.r = pidx(k + "r"); x.c = pidx(k + "c"); x.ca = pidx(k + "ca"); x.mode = pidx(k + "mode");
       x.lr = pidx(k + "lr"); x.lsy = pidx(k + "lsy"); x.lsh = pidx(k + "lsh"); x.rsh = pidx(k + "rsh"); x.lph = pidx(k + "lph"); x.lsm = pidx(k + "lsm"); x.lfd = pidx(k + "lfd");
-      x.len = pidx(k + "len"); x.sync = pidx(k + "sync"); x.loop = pidx(k + "loop"); x.ls = pidx(k + "ls"); x.le = pidx(k + "le"); x.slew = pidx(k + "slew"); x.tb = pidx(k + "tb"); x.em = pidx(k + "em");
+      x.len = pidx(k + "len"); x.sync = pidx(k + "sync"); x.loop = pidx(k + "loop"); x.ls = pidx(k + "ls"); x.le = pidx(k + "le"); x.slew = pidx(k + "slew"); x.tb = pidx(k + "tb"); x.em = pidx(k + "em"); x.lmd = pidx(k + "lmd"); x.ldl = pidx(k + "ldl");
     }
-    for (int i = 0; i < 4; i++) { const std::string k = "l" + std::to_string(i + 1) + "."; LfoIdx& x = r.lfo[i]; x.shape = pidx(k + "shape"); x.rate = pidx(k + "rate"); x.sync = pidx(k + "sync"); x.ph = pidx(k + "ph"); x.fade = pidx(k + "fade"); x.mode = pidx(k + "mode"); x.sm = pidx(k + "sm"); }
+    for (int i = 0; i < 4; i++) { const std::string k = "l" + std::to_string(i + 1) + "."; LfoIdx& x = r.lfo[i]; x.shape = pidx(k + "shape"); x.rate = pidx(k + "rate"); x.sync = pidx(k + "sync"); x.ph = pidx(k + "ph"); x.fade = pidx(k + "fade"); x.dly = pidx(k + "dly"); x.mode = pidx(k + "mode"); x.sm = pidx(k + "sm"); }
     for (int f = 0; f < 3; f++) { const std::string k = "f" + std::to_string(f + 1) + "."; FiltIdx& x = r.filt[f]; x.type = pidx(k + "type"); x.cut = pidx(k + "cut"); x.res = pidx(k + "res"); x.drv = pidx(k + "drv"); x.kt = pidx(k + "kt"); x.env = pidx(k + "env"); x.es = pidx(k + "es"); x.mix = pidx(k + "mix"); x.sh = pidx(k + "sh"); x.dm = pidx(k + "dm"); x.hpf = pidx(k + "hpf"); x.hps = pidx(k + "hps"); x.lpf = pidx(k + "lpf"); x.lps = pidx(k + "lps"); }
     for (int i = 0; i < 8; i++) { const std::string k = std::string(S[i]) + "."; r.srcEnv[i][0] = pidx(k + "ea"); r.srcEnv[i][1] = pidx(k + "ed"); r.srcEnv[i][2] = pidx(k + "es"); r.srcEnv[i][3] = pidx(k + "er"); r.srcEnv[i][4] = pidx(k + "env"); r.srcEnv[i][5] = pidx(k + "eo"); }
     #define S(n) r.n = pidx(std::string("s.") + #n);

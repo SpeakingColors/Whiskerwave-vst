@@ -25,7 +25,9 @@ for(let i=1;i<=16;i++){
   def('e'+i+'.mode','Type',0,3,0,{k:'list',list:'emode',tip:'What this modulator slot is: ADSR envelope, a drawn shape, an LFO, or a random source. All of them run per voice and start with each note.'});
   def('e'+i+'.lr','Rate',0.02,40,2,{k:'exp',u:' Hz',tip:'Speed of the LFO or random source in Hz (when Sync is Hz).'});
   def('e'+i+'.lsy','Sync',0,12,0,{k:'list',list:'sync',tip:'Tempo sync for the LFO or random source. Hz uses the Rate knob.'});
-  def('e'+i+'.lsh','Shape',0,14,0,{k:'list',list:'lshape',tip:'LFO shape.'});
+  def('e'+i+'.lsh','Shape',0,17,0,{k:'list',list:'lshape',tip:'LFO shape. The Chaos shapes never repeat: Lorenz swirls, Rossler spirals, Logistic jumps in steps.'});
+  def('e'+i+'.lmd','Trigger',0,1,0,{k:'list',list:'ltrig',tip:'Retrig: the LFO restarts and repeats with each note. Env: it runs one cycle per note and then holds, like an envelope with the LFO shape.'});
+  def('e'+i+'.ldl','Delay',0,3000,0,{u:' ms',tip:'Wait this long after the note starts before the LFO begins (then Fade in brings it up).'});
   def('e'+i+'.rsh','Random',0,8,1,{k:'list',list:'rshape',tip:'Random type: S&H holds steps, Smooth glides, Steps 4 and 8 repeat a pattern, Slew and Walk drift, Noise is fast, Gate jumps on and off, Ramp picks random slopes.'});
   def('e'+i+'.lph','Phase',0,1,0,{tip:'Start phase of the LFO at each note.'});
   def('e'+i+'.lsm','Smooth',0,1,0,{tip:'Smooths the LFO or random output.'});
@@ -37,7 +39,7 @@ for(let i=1;i<=16;i++){
   def('e'+i+'.le','Loop end',0,1,1,{tip:'End marker (snaps to a point).'});
   def('e'+i+'.slew','Smooth',0.05,100,2,{k:'exp',u:' ms',tip:'Rounds off hard jumps in the drawn shape so they do not click. 0.5 to 2 ms keeps edges sharp but clean; more makes the shape softer.'});
 }
-LISTS.emode=['ADSR','Draw','LFO','Random'];LISTS.etb=['ms','BPM'];LISTS.eem=['Digital','Analog'];LISTS.rshape=['S&H','Smooth','Steps 4','Steps 8','Slew','Walk','Noise','Gate','Ramp'];G.RSHAPE=[5,6,8,9,10,11,12,13,14];LISTS.esync=['Off','1/16','1/8','1/4','1/2','1 bar','2 bars','4 bars','8 bars'];LISTS.eloop=['Once (envelope)','Loop','Hold at marker','Loop markers'];G.ESYNCB=[0,.25,.5,1,2,4,8,16,32];LISTS.envsel=[];for(let i=1;i<=16;i++)LISTS.envsel.push('Env '+i);LISTS.fenvsel=['None'].concat(LISTS.envsel);
+LISTS.emode=['ADSR','Draw','LFO','Random'];LISTS.etb=['ms','BPM'];LISTS.ltrig=['Retrig','Env'];LISTS.eem=['Digital','Analog'];LISTS.rshape=['S&H','Smooth','Steps 4','Steps 8','Slew','Walk','Noise','Gate','Ramp'];G.RSHAPE=[5,6,8,9,10,11,12,13,14];LISTS.esync=['Off','1/16','1/8','1/4','1/2','1 bar','2 bars','4 bars','8 bars'];LISTS.eloop=['Once (envelope)','Loop','Hold at marker','Loop markers'];G.ESYNCB=[0,.25,.5,1,2,4,8,16,32];LISTS.envsel=[];for(let i=1;i<=16;i++)LISTS.envsel.push('Env '+i);LISTS.fenvsel=['None'].concat(LISTS.envsel);
 for(const k in PR){if(/^(e(1[0-6]|[1-9])|l[1-4])\.(a|h|d|s|r|c|ca|rate|ph|fade|sm|len|lr|lph|lsm|lfd)$/.test(k))PR[k].vo=true;}
 for(const k of ['glide'])PR[k].vo=false;
 const SRCS=['e1','e2','e3','e4','e5','e6','e7','e8','e9','e10','e11','e12','e13','e14','e15','e16','l1','l2','l3','l4','m1','m2','m3','m4','m5','m6','m7','m8','vel','key','wheel','bend','at','rnd'];
@@ -109,9 +111,11 @@ G.Env=Env;
 
 /* LFO value: shape at phase, with S&H memory */
 class Lfo{
-  constructor(){this.ph=0;this.sh=0;this.sh2=0;this.sm=0;this.fade=0;this.rt=0;this.si=-1;this.sv=0;this.sa=0;this.wk=0;this.dir=1;this.amp=1;}
-  start(ph,rnd){this.ph=ph;this.si=-1;this.wk=0;this.dir=1;this.amp=1;this.fade=0;this.sh2=Math.random()*2-1;this.sh=Math.random()*2-1;this.sm=0;}
+  constructor(){this.ph=0;this.sh=0;this.sh2=0;this.sm=0;this.fade=0;this.rt=0;this.si=-1;this.sv=0;this.sa=0;this.wk=0;this.dir=1;this.amp=1;this.os=false;this.dl=0;this.el=0;this.done=false;this.cx=1;this.cy=1;this.cz=20;this.lg=.4;}
+  start(ph,rnd){this.el=0;this.done=false;this.cx=1;this.cy=1;this.cz=20;this.lg=.4;this.ph=ph;this.si=-1;this.wk=0;this.dir=1;this.amp=1;this.fade=0;this.sh2=Math.random()*2-1;this.sh=Math.random()*2-1;this.sm=0;}
   tick(dt,rate,shape,smooth,fadeMs,custom){
+    if(this.dl>0){this.el+=dt*1000;if(this.el<this.dl)return 0;} // Delay: nothing until the delay has passed
+    if(this.os){if(this.done)return this.sm;if(this.ph+rate*dt>=1){this.ph=.999999;this.done=true;}} // Envelope mode: one cycle, then hold
     this.ph+=rate*dt;let wrapped=false;if(this.ph>=1){this.ph-=Math.floor(this.ph);wrapped=true;}
     if(wrapped){this.sh=this.sh2;this.sh2=Math.random()*2-1;this.dir=Math.random()<.5?1:-1;this.amp=.4+Math.random()*.6;}
     const p=this.ph;let v=0;
@@ -129,9 +133,14 @@ class Lfo{
       case 11:{this.wk+=(Math.random()*2-1)*Math.sqrt(Math.max(rate,.05)*dt)*1.6;if(this.wk>1)this.wk=2-this.wk;if(this.wk<-1)this.wk=-2-this.wk;this.wk=clamp(this.wk,-1,1);v=this.wk;break;}
       case 12:v=Math.random()*2-1;break;
       case 14:v=(this.dir>0?2*p-1:1-2*p)*this.amp;break;
+      case 15:case 16:{const h=rate*dt*(shape===15?1.5:6),ns=Math.max(1,Math.ceil(h/.005)),st=h/ns;let x=this.cx,y=this.cy,z=this.cz; // chaos: Lorenz or Rossler attractor, speed from the rate
+        for(let k=0;k<ns;k++){let dx,dy,dz;if(shape===15){dx=10*(y-x);dy=x*(28-z)-y;dz=x*y-8/3*z;}else{dx=-y-z;dy=x+.2*y;dz=.2+z*(x-5.7);}x+=dx*st;y+=dy*st;z+=dz*st;}
+        if(!isFinite(x+y+z)){x=1;y=1;z=20;}this.cx=x;this.cy=y;this.cz=z;v=clamp(shape===15?x/20:x/11,-1,1);break;}
+      case 17:{const idx=Math.floor(p*8);if(idx!==this.si){this.si=idx;this.lg=3.9*this.lg*(1-this.lg);if(!(this.lg>0&&this.lg<1))this.lg=.4;}v=this.lg*2-1;break;}
     }
     if(smooth>0){const a=1-Math.exp(-dt/(0.0005+smooth*0.2));this.sm+=(v-this.sm)*a;v=this.sm;}
     if(fadeMs>0){this.fade=Math.min(1,this.fade+dt*1000/fadeMs);v*=this.fade;}
+    if(this.os)this.sm=v;
     return v;}
 }
 G.Lfo=Lfo;
@@ -219,7 +228,7 @@ class Voice{
     // envelopes
     for(let i=0;i<16;i++){const e=this.env[i],k='e'+(i+1)+'.',md=pv[k+'mode']|0;
       if(md>=2&&i>0){const sy=pv[k+'lsy']|0;const rate=sy>0?pv.bpm/60/SYNCDIV[sy]:R(k+'lr');const sh=md===2?pv[k+'lsh']|0:G.RSHAPE[pv[k+'rsh']|0];
-        this.sv['e'+(i+1)]=(this.elfo[i].tick(dt,rate,sh,R(k+'lsm'),R(k+'lfd'),E.custom[3+i+1]||E.custom[0])+1)*.5;continue;} // LFO or random in a modulator slot: 0..1, restarts with the note
+        this.elfo[i].os=pv[k+'lmd']===1;this.elfo[i].dl=R(k+'ldl');this.sv['e'+(i+1)]=(this.elfo[i].tick(dt,rate,sh,R(k+'lsm'),R(k+'lfd'),E.custom[3+i+1]||E.custom[0])+1)*.5;continue;} // LFO or random in a modulator slot: 0..1, restarts with the note
       this.sv['e'+(i+1)]=(md===1&&E.draw[i]&&E.draw[i].length>1)?e.drawTick(dt,pv[k+'sync']?60000/Math.max(20,pv.bpm||120)*G.ESYNCB[pv[k+'sync']|0]:R(k+'len'),pv[k+'loop']|0,R(k+'ls'),R(k+'le'),E.draw[i],R(k+'r'),R(k+'slew')):(e.an=pv[k+'em']|0,pv[k+'tb']?e.tick(dt,bsnap(R(k+'a')*aef,pv.bpm),bsnap(R(k+'h'),pv.bpm),bsnap(R(k+'d')*aef,pv.bpm),R(k+'s'),bsnap(R(k+'r')*aef,pv.bpm),R(k+'ca'),R(k+'c')):e.tick(dt,R(k+'a')*aef,R(k+'h'),R(k+'d')*aef,R(k+'s'),R(k+'r')*aef,R(k+'ca'),R(k+'c')));}
     // per-source envelopes
     const SK=['a','b','c','sub','nz','d','e','f'];
@@ -229,7 +238,7 @@ class Voice{
     for(let i=0;i<4;i++){const k='l'+(i+1)+'.',sync=R(k+'sync');
       let rate=R(k+'rate');if(sync>0)rate=pv.bpm/60/SYNCDIV[sync];
       if(pv[k+'mode']===1){this.sv['l'+(i+1)]=E.gl[i];}
-      else this.sv['l'+(i+1)]=this.lfo[i].tick(dt,rate,R(k+'shape'),R(k+'sm'),R(k+'fade'),E.custom[i]);}
+      else{const lf=this.lfo[i];lf.os=pv[k+'mode']===2;lf.dl=R(k+'dly');this.sv['l'+(i+1)]=lf.tick(dt,rate,R(k+'shape'),R(k+'sm'),R(k+'fade'),E.custom[i]);}}
     for(let i=1;i<=8;i++)this.sv['m'+i]=R('m'+i);
     this.sv.vel=this.vel;this.sv.key=clamp((this.note-36)/60,0,1);this.sv.wheel=E.wheel;this.sv.bend=E.bend;this.sv.at=E.at;this.sv.rnd=this.rnd;
     this.evP=this.ev;this.ev=this.env[0].v;

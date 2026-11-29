@@ -47,8 +47,8 @@ const LISTS={
  clicks:['Off', 'Click soft', 'Click hard', 'Click tok', 'Kick punch', 'Kick hard', 'Sub thump', 'Snare crack', 'Snare tight', 'Clap', 'Rim', 'Hat closed', 'Hat open', 'Pluck soft', 'Pluck hard', 'Pluck pizz', 'Pluck glass', 'Chime', 'Zap', 'Air puff', 'Piano hammer', 'Piano tick', 'Kick click', 'Kick beater', 'Kick knock', 'Bow bite', 'Bow chiff', 'Breath chiff', 'Pick attack', 'Mallet tok', 'Key thock', 'Brass blat', 'Vinyl pop', 'Tine ping', 'Piano thump', 'Piano body', 'Piano felt', 'Pizz knock', 'Click fat', 'Hammer thud'],
  ftype:['Off','LP 12','LP 24 Ladder','LP 18 Acid','HP 12','HP 24','BP','Notch','Peak','Comb +','Comb -','Formant','Phaser'],
  frt:['Serial','Parallel'],
- lshape:['Sine','Triangle','Saw Up','Saw Down','Square','S&H','Smooth Rnd','Custom','Rnd Steps 4','Rnd Steps 8','Rnd Slew','Rnd Walk','Rnd Noise','Rnd Gate','Rnd Ramp'],
- lmode:['Retrigger','Free (global)'],
+ lshape:['Sine','Triangle','Saw Up','Saw Down','Square','S&H','Smooth Rnd','Custom','Rnd Steps 4','Rnd Steps 8','Rnd Slew','Rnd Walk','Rnd Noise','Rnd Gate','Rnd Ramp','Chaos Lorenz','Chaos Rossler','Chaos Logistic'],
+ lmode:['Retrigger','Free (global)','Envelope (once)'],
  sync:['Hz','1/1','1/2','1/4','1/8','1/16','1/32','1/4T','1/8T','1/16T','1/4.','1/8.','1/16.'],
  vmode:['Poly','Mono','Legato'],stki:['Unison','Octave up','Fifth','Octave and fifth','Octave down','Octaves up (1, 2, 3)','Fifths and octaves','Octave down and up','Power (fifth, sub)','Fourths and octaves','Wide octaves'],
  subw:['Sine','Triangle','Square','Saw','Pulse','Half Sine','Soft Square','Organ','Parabola'],
@@ -176,12 +176,13 @@ for(let i=1;i<=16;i++){
 }
 // LFOs
 for(let i=1;i<=4;i++){
-  def('l'+i+'.shape','Shape',0,14,0,{k:'list',list:'lshape',tip:'LFO '+i+' shape. The Rnd shapes are random: steps hold a new random value, Slew glides between random values, Walk drifts, Noise is fast random, Gate jumps between high and low, Ramp picks a random slope each cycle.'});
+  def('l'+i+'.shape','Shape',0,17,0,{k:'list',list:'lshape',tip:'LFO '+i+' shape. The Rnd shapes are random: steps hold a new random value, Slew glides between random values, Walk drifts, Noise is fast random, Gate jumps between high and low, Ramp picks a random slope each cycle.'});
   def('l'+i+'.rate','Rate',0.02,40,[4,1,.3,6][i-1],{k:'exp',u:' Hz',tip:'LFO '+i+' rate in Hz.'});
   def('l'+i+'.sync','Sync',0,12,0,{k:'list',list:'sync',tip:'Tempo sync. Hz means free rate.'});
   def('l'+i+'.ph','Phase',0,1,0,{tip:'Start phase.'});
   def('l'+i+'.fade','Fade in',0,3000,0,{u:' ms',tip:'Time for the LFO to fade in after a note starts.'});
-  def('l'+i+'.mode','Mode',0,1,0,{k:'list',list:'lmode',tip:'Retrigger restarts per note. Free is one global LFO, which can also move FX.'});
+  def('l'+i+'.mode','Mode',0,2,0,{k:'list',list:'lmode',tip:'Retrigger restarts per note. Free is one global LFO, which can also move FX. Envelope runs one cycle per note and then holds its last value, like an envelope you draw with the LFO shape.'});
+  def('l'+i+'.dly','Delay',0,3000,0,{u:' ms',tip:'Wait this long after the note starts before the LFO begins (then Fade in brings it up). 0 starts at once.'});
   def('l'+i+'.sm','Smooth',0,1,0,{tip:'Smooths the LFO output.'});
 }
 for(let i=1;i<=8;i++)def('m'+i,'Macro '+i,0,1,0,{vo:true,tip:'Macro '+i+': a fast control. Drag its circle onto any knobs, then turn this one knob to move them all.'});

@@ -64,8 +64,11 @@ struct Env {
 
 struct Lfo {
   double ph = 0, sh = 0, sh2 = 0, sm = 0, fade = 0; int si = -1; double sv = 0, sa = 0, wk = 0; int dir = 1; double amp = 1;
-  void start(double p) { ph = p; si = -1; wk = 0; dir = 1; amp = 1; fade = 0; sh2 = gRng.bi(); sh = gRng.bi(); sm = 0; }
+  bool os = false, done = false; double dl = 0, el = 0, cx = 1, cy = 1, cz = 20, lg = .4; // os: Envelope (once) mode; dl: Delay in ms; c*: chaos state
+  void start(double p) { el = 0; done = false; cx = 1; cy = 1; cz = 20; lg = .4; ph = p; si = -1; wk = 0; dir = 1; amp = 1; fade = 0; sh2 = gRng.bi(); sh = gRng.bi(); sm = 0; }
   double tick(double dt, double rate, int shape, double smooth, double fadeMs, const float* custom, int cn) {
+    if (dl > 0) { el += dt * 1000; if (el < dl) return 0; }
+    if (os) { if (done) return sm; if (ph + rate * dt >= 1) { ph = .999999; done = true; } }
     ph += rate * dt; bool wrapped = false; if (ph >= 1) { ph -= std::floor(ph); wrapped = true; }
     if (wrapped) { sh = sh2; sh2 = gRng.bi(); dir = gRng.next() < .5 ? 1 : -1; amp = .4 + gRng.next() * .6; }
     const double p = ph; double v = 0;
@@ -83,9 +86,14 @@ struct Lfo {
       case 11: { wk += gRng.bi() * std::sqrt(std::max(rate, .05) * dt) * 1.6; if (wk > 1) wk = 2 - wk; if (wk < -1) wk = -2 - wk; wk = clampd(wk, -1, 1); v = wk; break; }
       case 12: v = gRng.bi(); break;
       case 14: v = (dir > 0 ? 2 * p - 1 : 1 - 2 * p) * amp; break;
+      case 15: case 16: { const double h = rate * dt * (shape == 15 ? 1.5 : 6); const int ns = std::max(1, (int)std::ceil(h / .005)); const double st = h / ns; double x = cx, y = cy, z = cz; // chaos: Lorenz or Rossler
+        for (int k = 0; k < ns; k++) { double dx, dy, dz; if (shape == 15) { dx = 10 * (y - x); dy = x * (28 - z) - y; dz = x * y - 8.0 / 3 * z; } else { dx = -y - z; dy = x + .2 * y; dz = .2 + z * (x - 5.7); } x += dx * st; y += dy * st; z += dz * st; }
+        if (!std::isfinite(x + y + z)) { x = 1; y = 1; z = 20; } cx = x; cy = y; cz = z; v = clampd(shape == 15 ? x / 20 : x / 11, -1, 1); break; }
+      case 17: { const int idx = (int)std::floor(p * 8); if (idx != si) { si = idx; lg = 3.9 * lg * (1 - lg); if (!(lg > 0 && lg < 1)) lg = .4; } v = lg * 2 - 1; break; }
     }
     if (smooth > 0) { const double a = 1 - std::exp(-dt / (0.0005 + smooth * 0.2)); sm += (v - sm) * a; v = sm; }
     if (fadeMs > 0) { fade = std::min(1.0, fade + dt * 1000 / fadeMs); v *= fade; }
+    if (os) sm = v;
     return v;
   }
 };

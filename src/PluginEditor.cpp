@@ -288,7 +288,8 @@ void Ed::Widget::paintDisplay(juce::Graphics& g, juce::Rectangle<float> r)
             case 11: { double a = 0; const int n = (int) (x * 32); for (int i = 0; i <= n; ++i) a = juce::jlimit(-1.0, 1.0, a + rv[i] * .35); return a; } case 12: return rv[(int) (x * 64)]; case 13: return rv[(int) (x * 8)] > 0 ? 1.0 : -1.0;
             default: { const double q = x * 8; const int i = (int) q; return rv[i] * (2 * (q - i) - 1); } } };
         g.setColour(cGrid); g.fillRect(r.getX(), r.getCentreY(), r.getWidth(), 1.f); for (int i = 1; i < 4; ++i) g.fillRect(r.getX() + r.getWidth() * i / 4, r.getY(), 1.f, r.getHeight());
-        juce::Path p; const int n = juce::jmax(2, (int) r.getWidth() - 4); for (int i = 0; i < n; ++i) { const double x = (double) i / n; const float X = r.getX() + 2 + i, Y = r.getCentreY() - (float) juce::jlimit(-1.0, 1.0, val(std::min(x, .9999))) * (r.getHeight() / 2 - 5); if (i) p.lineTo(X, Y); else p.startNewSubPath(X, Y); }
+        Lfo chaos; const bool isChaos = !rnd && sh >= 15; if (isChaos) for (int k = 0; k < 200; ++k) chaos.tick(.01, 1, sh, 0, 0, nullptr, 0); // chaos shapes: run the real LFO code (it never repeats)
+        juce::Path p; const int n = juce::jmax(2, (int) r.getWidth() - 4); for (int i = 0; i < n; ++i) { const double x = (double) i / n; const float X = r.getX() + 2 + i, Y = r.getCentreY() - (float) juce::jlimit(-1.0, 1.0, isChaos ? chaos.tick(2.0 / n, 1, sh, 0, 0, nullptr, 0) : val(std::min(x, .9999))) * (r.getHeight() / 2 - 5); if (i) p.lineTo(X, Y); else p.startNewSubPath(X, Y); }
         g.setColour((rnd ? cPink : juce::Colour(0xff6CC9F5)).withAlpha(.9f)); g.strokePath(p, juce::PathStrokeType(1.8f));
         if (!rnd && sh == 7) paintText(g, "Custom shape: click to edit", r.reduced(6, 2).withHeight(12), cDim, font(9, 400, true), juce::Justification::centredRight);
     }
