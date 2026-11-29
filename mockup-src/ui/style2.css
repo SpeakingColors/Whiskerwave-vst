@@ -254,3 +254,7 @@ select.sel:focus,select.sel:focus-visible{outline:none;box-shadow:none}
 .mcurve{width:22px;height:14px}
 .mrow .mdir{flex:0 0 92px;width:92px}
 .mrow .mmore{flex:0 0 auto}
+/* voice box: the stack is one group (knobs with the notes menu right under them), master lives next to the output meter */
+.stkgrp{display:flex;flex-direction:column;align-items:center;gap:1px;padding:0 6px;border:1px solid var(--line);border-radius:6px;background:rgba(255,255,255,.015)}
+.stkgrp .stkh{font-size:9px;letter-spacing:1.5px;color:var(--acc4)}
+.stkgrp .stksel{width:104px;height:22px;font-size:11px}

@@ -69,23 +69,36 @@ public:
     lastVel = vel; lastKey = clampd((note - 36) / 60.0, 0, 1); lastNote = note; lastRnd = gRng.bi();
     if (mode == 0) {
       for (auto& x : vs()) if (x->active && !x->kfd && x->note == note) { x->fadeKill(x->gate ? 6 : 40); x->gate = false; } // same note again: the old one (held or ringing out) fades, so repeated notes do not pile up
-      static const int IV[5][4] = {{0}, {0, 12}, {0, 7}, {0, 12, 7, 19}, {0, -12}}; static const int IN[5] = {1, 2, 2, 4, 2};
-      const int k = std::max(1, (int)std::lround(pv(ix.stk))), si = std::clamp((int)pv(ix.stki), 0, 4); const double sd = pv(ix.stkd), sw = pv(ix.stkw);
+      const int k = std::max(1, std::min(16, (int)std::lround(pv(ix.stk)))); const int ser = S.serial;
       for (int j = 0; j < k; j++) { Voice* v = alloc((int)pv(ix.poly)); if (v->active) v->kill(); S.hasGlide = false; // a stack of whole voices per note
-        const double u = k > 1 ? (double)j / (k - 1) * 2 - 1 : 0, p = u * sw * (j % 2 ? -1 : 1), g = 1 / std::sqrt((double)k); v->stkOff = u * sd / 100 + IV[si][j % IN[si]]; v->pgL = g * (p > 0 ? 1 - p : 1); v->pgR = g * (p < 0 ? 1 + p : 1); v->start(note, vel, true); }
+        stackSet(*v, j, k, ser); v->start(note, vel, true); }
     } else {
-      Voice* v = voices[0].get(); v->stkOff = 0; v->pgL = v->pgR = 1; const bool leg = mode == 2 && v->active && v->gate;
-      S.hasGlide = v->active; S.glideFrom = v->noteCur;
-      int j = 0; for (int i = 0; i < nMstack; i++) if (mstack[i].n != note) mstack[j++] = mstack[i]; nMstack = j; if (nMstack < 64) mstack[nMstack++] = {note, vel};
-      v->start(note, vel, !leg);
+      const int k = std::max(1, std::min({16, (int)std::lround(pv(ix.stk)), nv.load()})); Voice* v = voices[0].get(); const bool leg = mode == 2 && v->active && v->gate;
+      S.hasGlide = v->active; S.glideFrom = v->noteCur; const int ser = S.serial;
+      for (int j = k; j < 16 && j < nv.load(); j++) { Voice* w = voices[j].get(); if (w->active && !w->kfd) w->fadeKill(6); } // mono and legato stack too: voices 1 to k-1 follow voice 0
+      for (int j = 0; j < k; j++) { Voice* w = voices[j].get(); stackSet(*w, j, k, ser); if (j > 0 && !leg && w->active) w->kill(); if (j > 0) w->noteCur = v->active ? v->noteCur : note; }
+      int jj = 0; for (int i = 0; i < nMstack; i++) if (mstack[i].n != note) mstack[jj++] = mstack[i]; nMstack = jj; if (nMstack < 64) mstack[nMstack++] = {note, vel};
+      for (int j = k - 1; j >= 0; j--) { Voice* w = voices[j].get(); w->start(note, vel, !(leg && w->active && w->gate)); }
     }
+  }
+  // voice stack: same maths as stackSet() in the mockup (dsp3d.js): intervals, detune curve, alternating pan, vintage offsets from a hash of the voice and the note count
+  static double shash(double a, double b) { const double x = std::sin(a * 12.9898 + b * 78.233) * 43758.5453; return x - std::floor(x); }
+  void stackSet(Voice& v, int j, int k, int ser) {
+    static const int IV[11][5] = {{0}, {0, 12}, {0, 7}, {0, 12, 7, 19}, {0, -12}, {0, 12, 24, 36}, {0, 7, 12, 19, 24}, {0, -12, 12}, {0, 7, -12}, {0, 5, 12, 17}, {0, 12, -12, 24}};
+    static const int IN[11] = {1, 2, 2, 4, 2, 4, 5, 3, 3, 4, 4};
+    const Idx& ix = I(); const int si = std::clamp((int)pv(ix.stki), 0, 10); const double sd = pv(ix.stkd), sw = pv(ix.stkw), vin = pv(ix.stkv);
+    const double u = k > 1 ? (double)j / (k - 1) * 2 - 1 : 0, cu = (u > 0 ? 1 : u < 0 ? -1 : 0) * std::pow(std::fabs(u), .8);
+    const double r1 = shash(j + 1, ser) * 2 - 1, r2 = shash(j + 7, ser) * 2 - 1, r3 = shash(j + 13, ser) * 2 - 1;
+    const double p = clampd(cu * sw * (j % 2 ? -1 : 1) + r3 * vin * .25, -1, 1), g = 1 / std::sqrt((double)k) * std::pow(10.0, r2 * vin * 1.5 / 20);
+    v.stkOff = cu * sd / 100 + IV[si][j % IN[si]] + r1 * vin * .15; v.pgL = g * (p > 0 ? 1 - p : 1); v.pgR = g * (p < 0 ? 1 + p : 1);
   }
   void untrigger(int note) {
     const Idx& ix = I();
     if ((int)pv(ix.vmode) == 0) { for (auto& v : vs()) if (v->active && v->gate && v->note == note) v->release(); return; }
     int j = 0; for (int i = 0; i < nMstack; i++) if (mstack[i].n != note) mstack[j++] = mstack[i]; nMstack = j;
     Voice* v = voices[0].get(); if (!v->active || !v->gate || v->note != note) return;
-    if (nMstack) { const Note b = mstack[nMstack - 1]; S.hasGlide = true; S.glideFrom = v->noteCur; v->start(b.n, b.v, (int)pv(ix.vmode) == 1); } else v->release();
+    const int k = std::max(1, std::min({16, (int)std::lround(pv(ix.stk)), nv.load()}));
+    if (nMstack) { const Note b = mstack[nMstack - 1]; S.hasGlide = true; S.glideFrom = v->noteCur; for (int j = k - 1; j >= 0; j--) voices[j]->start(b.n, b.v, (int)pv(ix.vmode) == 1); } else for (int j = 0; j < k; j++) { Voice* w = voices[j].get(); if (w->active && w->gate) w->release(); }
   }
   void noteOn(int note, double vel = .8) {
     const Idx& ix = I();

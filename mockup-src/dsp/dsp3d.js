@@ -33,7 +33,16 @@ G.defaultChains=()=>({t0:[],t1:[],t2:[],t3:[],x1:[G.newNode('verb',{mix:1})],x2:
 G.FXCATS=['Dynamics','Tone','Filter','Voice','Distort','Modulation','Time','Space','Tools','Routing'];
 
 /* ================= Engine ================= */
-const TNAMES=['t0','t1','t2','t3'];const GMODKEY=/^(bus\.[a-z0-9]+\.(vol|pan|s1|s2)|master)$/; // mixer and master targets of the matrix
+const TNAMES=['t0','t1','t2','t3'];
+/* voice stack (better than a plain unison): every stacked voice is a whole voice (all oscillators, filters, envelopes).
+   Notes: which interval each stacked voice plays. Detune: spread in cents, centre voices closer (curve). Width: alternating pan.
+   Vintage: each stacked voice gets its own small fixed offsets in pitch, level and pan, new for every note, from a hash, so it is the same in the plugin. */
+const STKIV=[[0],[0,12],[0,7],[0,12,7,19],[0,-12],[0,12,24,36],[0,7,12,19,24],[0,-12,12],[0,7,-12],[0,5,12,17],[0,12,-12,24]];
+function shash(a,b){const x=Math.sin(a*12.9898+b*78.233)*43758.5453;return x-Math.floor(x);}
+function stackSet(v,pv,j,k,ser){const u=k>1?j/(k-1)*2-1:0,cu=Math.sign(u)*Math.pow(Math.abs(u),.8),IV=STKIV[pv.stki|0]||STKIV[0],iv=IV[j%IV.length],vin=pv.stkv||0;
+  const r1=shash(j+1,ser)*2-1,r2=shash(j+7,ser)*2-1,r3=shash(j+13,ser)*2-1;
+  const p=clamp(cu*pv.stkw*(j%2?-1:1)+r3*vin*.25,-1,1),g=1/Math.sqrt(k)*Math.pow(10,r2*vin*1.5/20);
+  v.stkOff=cu*pv.stkd/100+iv+r1*vin*.15;v.pgL=g*(p>0?1-p:1);v.pgR=g*(p<0?1+p:1);}const GMODKEY=/^(bus\.[a-z0-9]+\.(vol|pan|s1|s2)|master)$/; // mixer and master targets of the matrix
 class Engine{
   constructor(sr){
     this.sr=sr;this.pv={};this.bn={};for(const k in PR){this.pv[k]=PR[k].d;this.bn[k]=toN(k,PR[k].d);}
@@ -113,23 +122,27 @@ class Engine{
     this.lastVel=vel;this.lastKey=clamp((note-36)/60,0,1);this.lastNote=note;this.lastRnd=Math.random()*2-1;
     if(mode===0){for(const x of this.voices)if(x.active&&!x.kfd&&x.note===note){x.fadeKill(x.gate?6:40);x.gate=false;} // same note again: new voice, the old one (held or still ringing out) fades, so repeated notes do not pile up
       while(this.voices.length<pv.poly)this.voices.push(new Voice(this,this.voices.length)); // more voices are made when the limit is raised
-      const k=Math.max(1,Math.round(pv.stk||1)),IV=[[0],[0,12],[0,7],[0,12,7,19],[0,-12]][pv.stki|0];
+      const k=Math.max(1,Math.round(pv.stk||1)),ser=this.serial||0;
       for(let j=0;j<k;j++){const v=this.alloc(Math.min(pv.poly,this.polyCap||256));if(v.active)v.kill();this.glideFrom=null; // a stack of whole voices per note
-        const u=k>1?j/(k-1)*2-1:0,iv=IV[j%IV.length],p=u*pv.stkw*(j%2?-1:1),g=1/Math.sqrt(k);v.stkOff=u*pv.stkd/100+iv;v.pgL=g*(p>0?1-p:1);v.pgR=g*(p<0?1+p:1);v.start(note,vel,true);}}
-    else{const v=this.voices[0];v.stkOff=0;v.pgL=1;v.pgR=1;const leg=mode===2&&v.active&&v.gate;this.glideFrom=v.active?v.noteCur:null;
-      this.mstack=this.mstack.filter(x=>x.n!==note);this.mstack.push({n:note,v:vel});v.start(note,vel,!leg);}}
+        stackSet(v,pv,j,k,ser);v.start(note,vel,true);}}
+    else{const k=Math.max(1,Math.min(16,Math.round(pv.stk||1))),v=this.voices[0],leg=mode===2&&v.active&&v.gate;this.glideFrom=v.active?v.noteCur:null;const ser=this.serial||0;
+      while(this.voices.length<k)this.voices.push(new Voice(this,this.voices.length));
+      for(let j=k;j<16&&j<this.voices.length;j++){const w=this.voices[j];if(w.active&&!w.kfd)w.fadeKill(6);} // mono and legato stack too: voices 1 to k-1 follow voice 0
+      for(let j=0;j<k;j++){const w=this.voices[j];stackSet(w,pv,j,k,ser);if(j>0&&!leg&&w.active)w.kill();if(j>0){w.noteCur=v.active?v.noteCur:note;}}
+      this.mstack=this.mstack.filter(x=>x.n!==note);this.mstack.push({n:note,v:vel});for(let j=k-1;j>=0;j--){const w=this.voices[j];w.start(note,vel,!(leg&&w.active&&w.gate));}}}
   untrigger(note){const pv=this.pv;
     if(pv.vmode===0){for(const v of this.voices)if(v.active&&v.gate&&v.note===note)v.release();}
     else{this.mstack=this.mstack.filter(x=>x.n!==note);const v=this.voices[0];
       if(!v.active||!v.gate||v.note!==note)return;
-      if(this.mstack.length){const b=this.mstack[this.mstack.length-1];this.glideFrom=v.noteCur;v.start(b.n,b.v,pv.vmode===1);}else v.release();}}
+      const k=Math.max(1,Math.min(16,Math.round(pv.stk||1),this.voices.length));
+      if(this.mstack.length){const b=this.mstack[this.mstack.length-1];this.glideFrom=v.noteCur;for(let j=k-1;j>=0;j--)this.voices[j].start(b.n,b.v,pv.vmode===1);}else for(let j=0;j<k;j++){const w=this.voices[j];if(w.active&&w.gate)w.release();}}}
   noteOn(note,vel){vel=vel===undefined?.8:vel;
     if(this.pv['arp.on']){if(this.pv['arp.hold']&&this.down===0)this.held=[];this.down++;this.held=this.held.filter(x=>x.n!==note);this.held.push({n:note,v:vel});return;}
     this.trigger(note,vel);}
   noteOff(note){
     if(this.pv['arp.on']){this.down=Math.max(0,this.down-1);if(!this.pv['arp.hold'])this.held=this.held.filter(x=>x.n!==note);return;}
     this.untrigger(note);}
-  panic(){for(const v of this.voices)v.kill();this.held=[];this.mstack=[];this.evq=[];this.down=0;}
+  panic(){for(const v of this.voices)v.kill();this.held=[];this.mstack=[];this.evq=[];this.down=0;this.sus=0;for(const id in this.rt){const r=this.rt[id];if(r.reset)r.reset();else delete this.rt[id];}} // also clears every effect tail (reverb, delay ...)
   arpNotes(){const pv=this.pv,oc=pv['arp.oct'];let base=this.held.map(x=>x.n);const vel={};for(const x of this.held)vel[x.n]=x.v;
     if(pv['arp.mode']!==4)base=base.slice().sort((a,b)=>a-b);
     const out=[];for(let o=0;o<oc;o++)for(const n of base)out.push({n:n+12*o,v:vel[n]});return out;}

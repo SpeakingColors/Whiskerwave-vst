@@ -86,7 +86,7 @@ void WhiskerwaveProcessor::processBlock(juce::AudioBuffer<float>& buf, juce::Mid
     const int num = buf.getNumSamples(); buf.clear(); blockCounter.fetch_add(1);
     if (buf.getNumChannels() < 2) return;
     applyPendingConfig();
-    if (wantPanic.exchange(false)) { engine->panic(); sustain = false; for (int n = 0; n < 128; ++n) keyDown[n] = keySus[n] = false; }
+    if (wantPanic.exchange(false)) { engine->panic(); fx->wantReset = true; sustain = false; for (int n = 0; n < 128; ++n) keyDown[n] = keySus[n] = false; }
     if (wantHard.exchange(false)) { engine->panic(); syncParams(true); } else syncParams(false);
     blockMidi.clear(); blockMidi.addEvents(midi, 0, num, 0);
     { const juce::SpinLock::ScopedTryLockType l(uiLock); if (l.isLocked() && !uiNotes.isEmpty()) { blockMidi.addEvents(uiNotes, 0, -1, 0); uiNotes.clear(); } }

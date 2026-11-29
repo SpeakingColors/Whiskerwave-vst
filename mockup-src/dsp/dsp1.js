@@ -50,7 +50,7 @@ const LISTS={
  lshape:['Sine','Triangle','Saw Up','Saw Down','Square','S&H','Smooth Rnd','Custom','Rnd Steps 4','Rnd Steps 8','Rnd Slew','Rnd Walk','Rnd Noise','Rnd Gate','Rnd Ramp'],
  lmode:['Retrigger','Free (global)'],
  sync:['Hz','1/1','1/2','1/4','1/8','1/16','1/32','1/4T','1/8T','1/16T','1/4.','1/8.','1/16.'],
- vmode:['Poly','Mono','Legato'],stki:['Unison','Octave up','Fifth','Octave and fifth','Octave down'],
+ vmode:['Poly','Mono','Legato'],stki:['Unison','Octave up','Fifth','Octave and fifth','Octave down','Octaves up (1, 2, 3)','Fifths and octaves','Octave down and up','Power (fifth, sub)','Fourths and octaves','Wide octaves'],
  subw:['Sine','Triangle','Square','Saw','Pulse','Half Sine','Soft Square','Organ','Parabola'],
  nzt:['White','Pink','Brown','Crackle','Blue','Violet','Dust','Sample and Hold','Vinyl','Wind'],
  arpm:['Up','Down','Up/Down','Random','As Played','Chord'],
@@ -64,14 +64,15 @@ SYNCDIV[1]=4;SYNCDIV[2]=2;SYNCDIV[3]=1;SYNCDIV[4]=.5;SYNCDIV[5]=.25;SYNCDIV[6]=.
 G.SYNCDIV=SYNCDIV;
 
 // global
-def('master','Master',-60,6,-6,{u:' dB',tip:'Master output level before the limiter.'});
+def('master','Master',-60,18,-6,{u:' dB',tip:'Master output level before the limiter, up to +18 dB. The limiter keeps the peaks under the ceiling, so you can push it loud.'});
 def('poly','Voices',1,256,32,{k:'int',tip:'Maximum number of notes playing at once, up to 256. Releasing notes are stolen first. More voices use more CPU only while they are playing, and memory only once you set the limit that high.'});
 def('vmode','Voice mode',0,2,0,{k:'list',list:'vmode',tip:'Poly plays chords. Mono plays one note with retrigger. Legato glides without retriggering envelopes.'});
 def('glide','Glide',0,2000,0,{u:' ms',tip:'Portamento time between notes.',vo:true});
-def('stk','Stack',1,8,1,{k:'int',tip:'Plays every note with this many whole voices at once (all oscillators), detuned and spread: a much thicker sound. Each stacked voice counts towards the polyphony.'});
+def('stk','Stack',1,16,1,{k:'int',tip:'Plays every note with this many whole voices at once (all oscillators), detuned and spread: a much thicker sound. Each stacked voice counts towards the polyphony.'});
 def('stkd','Stack detune',0,100,12,{u:' ct',tip:'How far the stacked voices are detuned from each other, in cents.'});
 def('stkw','Stack width',0,1,.6,{tip:'How far the stacked voices are spread across the stereo field.'});
-def('stki','Stack notes',0,4,0,{k:'list',list:'stki',tip:'Unison: all on the same note. Octave up, Fifth, Octave and fifth, Octave down: every second stacked voice plays that interval instead.'});
+def('stki','Stack notes',0,10,0,{k:'list',list:'stki',tip:'Which note each stacked voice plays. Unison: all on the same note. The others spread the stacked voices over octaves, fifths and fourths for a huge chord-like sound from one key.'});
+def('stkv','Stack vintage',0,1,.3,{tip:'Gives every stacked voice its own small differences in pitch, level and position, new for every note, like the voices of an old analog poly. 0 is perfectly even.'});
 def('bendr','Bend range',0,24,2,{k:'int',u:' st',tip:'Pitch wheel range in semitones.'});
 def('bpm','Tempo',40,220,140,{k:'int',u:' BPM',tip:'Tempo for synced LFOs, arp and delays. In the plugin it follows the host.'});
 def('vel','Velocity',0,1,.6,{tip:'How much key velocity changes the volume.'});

@@ -66,6 +66,7 @@ struct FxStepDelayI : FxInst {
   struct Slot { double cur = 0, ph = 0, cn = 0, hl = 0, hr = 0, fd = 0, stp[8] = {}; BiS f; ShTab::St st[2]; DelayLine fl[2]; int idx = 0, ty = -1; };
   DelayLine dl[2]; BiS hp[2], lp[2]; Slot sl[2]; double t = 0; bool init = false;
   FxStepDelayI() { nvb = 4; }
+  void reset() override { dl[0].clear(); dl[1].clear(); for (auto& q : sl) { q.fl[0].clear(); q.fl[1].clear(); } }
   void prepare(double sr) override { const int m = (int)std::floor(sr * 4) + 16; dl[0].init(m); dl[1].init(m); for (auto& s : sl) { s.fl[0].init((int)std::floor(sr * .02) + 16); s.fl[1].init((int)std::floor(sr * .02) + 16); } }
   static void slot(Slot& s, int ty, double u, double amt, double l, double r, int i, double sr, double* o) {
     if (ty == 1) { const double g = 1 - amt + amt * u; o[0] = l * g; o[1] = r * g; return; }

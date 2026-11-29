@@ -80,6 +80,7 @@ public:
   static void thunk(void* c, int ch, float* L, float* R, int n, int d) { static_cast<FxHost*>(c)->run(ch, L, R, n, d); }
   void beginBlock() {
     if (ChainSet* p = pending.exchange(nullptr)) { cur = p; adopted.store(p->gen); for (auto& q : quiet) q = 0; }
+    if (wantReset.exchange(false) && cur) for (const FxNode* n : cur->all) if (n->st->inst) n->st->inst->reset(); // Panic: clear every effect tail
     env.bpm = eng.pv(idx().bpm); env.beat = eng.beat;
     if (cur) applyMod();
   }
@@ -96,6 +97,7 @@ public:
   void runList(const std::vector<NodeP>& list, float* L, float* R, int n, int depth);
   double srcValue(int s) const;
   void applyMod();
+  std::atomic<bool> wantReset { false };
   float dryL[8][kBlock], dryR[8][kBlock];
 private:
   void collect(const std::vector<NodeP>& l, std::vector<const FxNode*>& out) { for (auto& n : l) { out.push_back(n.get()); for (int b = 0; b < 4; b++) collect(n->bands[b], out); } }

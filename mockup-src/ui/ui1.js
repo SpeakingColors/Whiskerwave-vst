@@ -47,7 +47,7 @@ function syncAll(){send({t:'setm',p:S.p});sendSlots();sendChains();for(const o o
   if(S.samples)for(const o in S.samples)send({t:'sample',o:+o,d:S.samples[o].d,sr:S.samples[o].sr});}
 let startP=null;function startAudio(){if(!startP)startP=startAudio_();return startP;}
 async function startAudio_(){
-  if(eng)return true;
+  if(eng)return true; // already running (the button itself toggles, see audioToggle)
   try{actx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});}catch(e){toast('Audio is not available here');return false;}
   let ok=false;
   try{const url=URL.createObjectURL(new Blob([D.workletSource()],{type:'text/javascript'}));await actx.audioWorklet.addModule(url);
@@ -183,7 +183,7 @@ function drawMeter(c,l,r,vertical,pk){const g=c.g,W=c.W,H=c.H;g.clearRect(0,0,W,
     else{const bh=(H-12)/2-1,by=i*(bh+2);g.fillStyle='rgba(255,255,255,.05)';g.fillRect(0,by,W,bh);g.save();g.beginPath();g.rect(0,by,p*W,bh);g.clip();g.fillStyle=meterGrad(g,0,0,W,0);g.fillRect(0,by,W,bh);g.restore();
       if(pkk.v>DBMIN+1){g.fillStyle=peakCol(pkk.v);g.fillRect(Math.min(W-2,pp*W),by,2,bh);}}}
   g.fillStyle=cssv('--dim');g.font='8px JetBrains Mono,monospace';g.textAlign='left';
-  for(const t of [-48,-36,-24,-12,-6,0]){const p=dbpos(t);if(vertical){g.fillRect(10,H-p*H,3,1);g.fillText(t,0,H-p*H+3);}else{g.fillRect(p*W,H-5,1,3);g.fillText(t,p*W-6,H-1);}}}
+  for(const t of [-48,-36,-24,-12,-6,0]){const p=dbpos(t);if(vertical){g.fillRect(10,H-p*H,3,1);g.fillText(t,0,H-p*H+3);}else{g.fillRect(p*W,H-5,1,3);if(t!==-6||W>260)g.fillText(t,Math.min(W-g.measureText(String(t)).width-1,p*W-g.measureText(String(t)).width/2),H-1);}}}
 /* ---------- view scale and handles: the default size is the design size (1280 x 900); a smaller browser window shrinks it to fit, it never opens bigger ---------- */
 const VIEW={zoom:1,base:1,W:1280,H:900};
 function fit(){const vw=innerWidth,vh=innerHeight;VIEW.base=Math.min(1,vw/VIEW.W,vh/VIEW.H);const s=VIEW.base*VIEW.zoom;const st=$('#stage');st.style.transform='translate('+(-VIEW.W*s/2)+'px,'+(-VIEW.H*s/2)+'px) scale('+s+')';
@@ -230,3 +230,8 @@ function freqHover(c,x2f){if(c._fh)return;c._fh=1;let tag=null;
     tag.style.left=(e.clientX)+'px';tag.style.top=r.top+'px';tag.style.height=r.height+'px';const t=tag.lastChild;t.textContent=(f>=1000?(f/1000).toFixed(f>=10000?1:2)+' kHz':f.toFixed(f<100?1:0)+' Hz')+'  '+noteOfHz(f);
     t.style.left=(e.clientX-r.left>r.width-90?-86:6)+'px';});
   c.addEventListener('mouseleave',hide);c.addEventListener('pointerdown',hide);}
+
+/* the Audio button: starts the engine the first time, then switches the sound off and on (the engine keeps its state) */
+async function audioToggle(){const b=$('#audiobtn');if(!eng){await startAudio();return;}
+  if(actx.state==='running'){send({t:'panic'});await actx.suspend();b.textContent='Audio off';b.classList.remove('on');}
+  else{await actx.resume();b.textContent='Audio on';b.classList.add('on');}}
