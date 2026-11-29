@@ -81,7 +81,7 @@ struct NzState { double a = 0, b = 0, c = 0, pw = 0, pd = 0, sh = 0, cnt = 0, gp
 struct Grain { double pos, age, len, pan, rate; };
 struct OscCache {
   bool init = false; double pos = 0, posP = 0, w1a = 0, w1aP = 0, w2a = 0, w2aP = 0, ma = 0, maP = 0, fb = 0, fbP = 0, lvl = 0, lvlP = 0;
-  double ckl = 0, ckk = 1; int w1 = 0, w2 = 0, mm = 0, ms = 0, eng = 0, loop = 0; bool os = false, jp = false; int mip = 0; double fmax = 0, jg = 0, gp = 0, gs = 0, gd = 0, gj = 0, root = 60, pr = 1;
+  double ckl = 0, ckk = 1, ckhk = 0; int w1 = 0, w2 = 0, mm = 0, ms = 0, eng = 0, loop = 0; bool os = false, jp = false; int mip = 0; double fmax = 0, jg = 0, gp = 0, gs = 0, gd = 0, gj = 0, root = 60, pr = 1;
   double pi = 0, a1i = 0, a2i = 0, mai = 0, fbi = 0, lvi = 0;
 };
 struct SubNzCache { double sl, nl, sf, sf2, sf3, th, spn, sph, spw, sfm, sdr, npn, nw, lpc, hpc, ntn, ng, tc, nd, nrp; };
@@ -94,7 +94,7 @@ public:
   Env env[16]; Lfo elfo[16], lfo[4]; Env sen[8]; double senV[8] = {}, senP[8] = {};
   double sv[kNumSrc] = {};
   double ph[6][16] = {}, inc[6][16] = {}, gl[6][16] = {}, gr[6][16] = {}, spos[6][16] = {}; int nU[6] = {1, 1, 1, 1, 1, 1};
-  double ckp[6] = {-1, -1, -1, -1, -1, -1}, ckr[6] = {1, 1, 1, 1, 1, 1}, ckz[6] = {}; const std::vector<float>* ckb[6] = {};
+  double ckp[6] = {-1, -1, -1, -1, -1, -1}, ckr[6] = {1, 1, 1, 1, 1, 1}, ckz[6] = {}, ckh[6] = {}; const std::vector<float>* ckb[6] = {};
   double last[8] = {}, fbs[6] = {}, oh[6][512] = {}; int ow[6][16] = {};
   double diveT[6] = {};
   Grain grains[6][24]; int ngr[6] = {}; double gacc[6] = {};
@@ -128,7 +128,7 @@ public:
         const OscIdx& x = I.osc[o]; const double rn = E.pv[x.rnd], p0 = E.pv[x.ph];
         for (int u = 0; u < 16; u++) { ph[o][u] = std::fmod(p0 + gRng.next() * rn, 1.0); spos[o][u] = 0; }
         diveT[o] = 0; ngr[o] = 0;
-        { const int ck = (int)E.pv[x.ck]; ckz[o] = 0; if (ck > 0 && ck < kClickCount && E.clicks && E.pv[x.on] != 0 && E.clicks->d[ck].size() > 2) { ckp[o] = 0; ckb[o] = &E.clicks->d[ck]; ckr[o] = clickKeyed(ck) ? std::pow(2.0, (n - 60) / 12.0) : 1; } else ckp[o] = -1; }
+        { const int ck = (int)E.pv[x.ck]; ckz[o] = 0; ckh[o] = 0; if (ck > 0 && ck < kClickCount && E.clicks && E.pv[x.on] != 0 && E.clicks->d[ck].size() > 2) { ckp[o] = 0; ckb[o] = &E.clicks->d[ck]; ckr[o] = clickKeyed(ck) ? std::pow(2.0, (n - 60) / 12.0) : 1; } else ckp[o] = -1; }
       }
     } else { for (auto& e : env) if (e.st == 5) e.on(); }
     fade = 0; pfresh = true; kf = 1; kfd = 0;
@@ -276,7 +276,7 @@ inline bool Voice::control(int n) {
     OscCache& c = pc[o];
     c.posP = c.pos; c.w1aP = c.w1a; c.w2aP = c.w2a; c.maP = c.ma; c.fbP = c.fb; c.lvlP = c.lvl;
     c.pos = R(x.pos); c.w1 = (int)pv[x.w1]; c.w1a = R(x.w1a); c.w2 = (int)pv[x.w2]; c.w2a = R(x.w2a); c.lvl = R(x.lvl);
-    c.ckl = pv[x.ckl]; c.ckk = 1 - std::exp(-kTau * pv[x.ckt] / sr); c.mm = (int)pv[x.mm]; c.ms = (int)pv[x.ms]; c.ma = R(x.ma); c.fb = R(x.fb); c.eng = eng;
+    c.ckl = pv[x.ckl]; c.ckk = 1 - std::exp(-kTau * pv[x.ckt] / sr); c.ckhk = 1 - std::exp(-kTau * (x.ckh >= 0 ? pv[x.ckh] : 20.0) / sr); c.mm = (int)pv[x.mm]; c.ms = (int)pv[x.ms]; c.ma = R(x.ma); c.fb = R(x.fb); c.eng = eng;
     c.os = eng == 0 && ((c.w1 > 0 && c.w1a > 0) || (c.w2 > 0 && c.w2a > 0) || (c.mm > 0 && c.ma > 0) || c.fb > 0);
     if (!c.init || pfresh) { c.posP = c.pos; c.w1aP = c.w1a; c.w2aP = c.w2a; c.maP = c.ma; c.fbP = c.fb; c.lvlP = c.lvl; c.init = true; }
     double fm = 0; for (int u = 0; u < nu; u++) fm = std::max(fm, inc[o][u] * sr); c.fmax = fm;
@@ -384,7 +384,7 @@ inline void Voice::render(int n) {
         double hp = (sumL - (kSqrt2 + g) * S[b] - S[b + 1]) * dn, bp = g * hp + S[b]; S[b] = g * hp + bp; S[b + 1] += 2 * g * bp; sumL = hp;
         hp = (sumR - (kSqrt2 + g) * S[b + 2] - S[b + 3]) * dn; bp = g * hp + S[b + 2]; S[b + 2] = g * hp + bp; S[b + 3] += 2 * g * bp; sumR = hp;
       }
-      double ckv = 0; if (ckp[o] >= 0) { const std::vector<float>& d = *ckb[o]; const double p = ckp[o]; const int i0 = (int)p; if (i0 < (int)d.size() - 1) { const double fq = p - i0; ckz[o] += c.ckk * ((d[(size_t)i0] * (1 - fq) + d[(size_t)i0 + 1] * fq) * c.ckl - ckz[o]); ckp[o] = p + ckr[o]; } else { ckz[o] *= 1 - c.ckk; if (std::fabs(ckz[o]) < 1e-6) ckp[o] = -1; } ckv = ckz[o]; }
+      double ckv = 0; if (ckp[o] >= 0) { const std::vector<float>& d = *ckb[o]; const double p = ckp[o]; const int i0 = (int)p; if (i0 < (int)d.size() - 1) { const double fq = p - i0; ckz[o] += c.ckk * ((d[(size_t)i0] * (1 - fq) + d[(size_t)i0 + 1] * fq) * c.ckl - ckz[o]); ckp[o] = p + ckr[o]; } else { ckz[o] *= 1 - c.ckk; if (std::fabs(ckz[o]) < 1e-6) ckp[o] = -1; } ckh[o] += c.ckhk * (ckz[o] - ckh[o]); ckv = ckz[o] - ckh[o]; }
       double amp = c.lvi * .5; const double own = senP[sl_] + (senV[sl_] - senP[sl_]) * t;
       amp *= sg(sl_, eo[sl_] ? own : own * evS[sl_]);
       if (eo[sl_]) amp *= velg;

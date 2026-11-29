@@ -1,5 +1,5 @@
 /* Built-in attack sounds (clicks, plucks, thumps) made from maths: no recorded audio. Same generator as src/Clicks.h in the plugin. */
-const clickKeyed=i=>(i>=13&&i<=17)||i===21||i===26||i===28||i===33||i===34||i===35||i===37;
+const clickKeyed=i=>(i>=13&&i<=17)||i===21||i===26||i===28||i===33||i===34||i===37;
 function makeClicks(sr){const bank=[new Float32Array(2)];let seed=987654321;
   const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return (seed>>>8)/16777216*2-1;};
   const TP=6.283185307179586,PI_=3.141592653589793,N=sec=>Math.floor(sec*sr),sgn=x=>x>0?1:(x<0?-1:0),B=n=>new Float32Array(n),E=Math.exp,S=Math.sin;
@@ -47,7 +47,7 @@ function makeClicks(sr){const bank=[new Float32Array(2)];let seed=987654321;
   fin(32,lpn(each(B(N(.03)),(t,i)=>rnd()*E(-i/sr/.002)),.4));
   {const f=1046.5;fin(33,each(B(N(.2)),t=>S(TP*f*t)*E(-t/.03)+.5*S(TP*f*5.4*t)*E(-t/.008)));}
   {const a=ks(.3,261.63,.45,.6);for(let i=0;i<a.length;i++)a[i]=a[i]*E(-i/sr/.07);fin(34,lpn(a,.5));}
-  {const a=ks(.25,196,.5,.5);for(let i=0;i<a.length;i++){const t=i/sr;a[i]=a[i]*E(-t/.08)*.8+S(TP*130*t)*E(-t/.06)*.6;}fin(35,a);}
+  {const a=ks(.14,196,.5,.5);for(let i=0;i<a.length;i++){const t=i/sr;a[i]=a[i]*E(-t/.03)*.8+S(TP*130*t)*E(-t/.022)*.6;}fin(35,a);} // short and snappy: the body knocks, it does not ring
   fin(36,lpn(each(B(N(.14)),t=>{const r=rnd();return (r*.8+S(TP*220*t)*.9)*E(-t/.03)*Math.min(1,t/.001);}),.15));
   {const a=ks(.25,329.63,.5,.45);for(let i=0;i<a.length;i++){const t=i/sr;a[i]=a[i]*E(-t/.07)+.7*S(TP*(180*t+3*(1-E(-t/.02))))*E(-t/.05);}fin(37,a);}
   fin(38,lpn(each(B(N(.08)),t=>{const r=rnd();return r*E(-t/.012)+.8*S(TP*150*t)*E(-t/.03);}),.3));

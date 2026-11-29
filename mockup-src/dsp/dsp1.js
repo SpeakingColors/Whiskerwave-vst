@@ -108,7 +108,8 @@ for(const o of ['a','b','c','d','e','f']){
   def(o+'.ms','Mod from',0,7,o==='a'?1:0,{k:'list',list:'msrc',tip:'Which source does the modulating: any of the six oscillators, the sub or the noise. The source does not need to be heard: turn its Level down and it still modulates.'});
   def(o+'.ck','Attack sound',0,39,0,{k:'list',list:'clicks',tip:'A short built-in sound played at the start of every note of this oscillator: clicks, plucks, hammers and thumps that give the note a clear front. It follows the level, envelope, filter route and effects of this oscillator. Plucks and chimes follow the key.'});
   def(o+'.ckl','Attack level',0,1.5,.7,{tip:'Level of the attack sound.'});
-  def(o+'.ckt','Attack tone',300,16000,5000,{k:'exp',u:' Hz',tip:'High cut of the attack sound. Lower is rounder and less clicky.'});
+  def(o+'.ckt','Attack high cut',300,16000,5000,{k:'exp',u:' Hz',tip:'Low-pass of the attack sound: lower is rounder and less clicky.'});
+  def(o+'.ckh','Attack low cut',20,4000,20,{k:'exp',u:' Hz',tip:'High-pass of the attack sound: raise it to keep only the click and take out its thump. 20 Hz is off.'});
   def(o+'.ma','Mod amt',0,1,0,{vo:true,tip:'Amount of FM, AM or ring modulation.'});
   def(o+'.dv','Dive',-24,24,0,{u:' st',tip:'Pitch dive at note start. The note starts this far off and falls into tune. Used for hoover sounds.'});
   def(o+'.dt','Dive time',5,2000,120,{k:'exp',u:' ms',tip:'How long the dive takes.'});

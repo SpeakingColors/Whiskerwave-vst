@@ -7,7 +7,7 @@
 #include <memory>
 namespace whisker {
 constexpr int kClickCount = 40;
-inline bool clickKeyed(int i) { return (i >= 13 && i <= 17) || i == 21 || i == 26 || i == 28 || i == 33 || i == 34 || i == 35 || i == 37; } // plucks and chimes follow the key
+inline bool clickKeyed(int i) { return (i >= 13 && i <= 17) || i == 21 || i == 26 || i == 28 || i == 33 || i == 34 || i == 37; } // plucks and chimes follow the key
 struct ClickBank { std::vector<float> d[kClickCount]; };
 inline std::unique_ptr<ClickBank> makeClicks(double sr) {
   auto bank = std::make_unique<ClickBank>();
@@ -61,7 +61,7 @@ inline std::unique_ptr<ClickBank> makeClicks(double sr) {
   { Buf a(N(0.03), 0.f); for (size_t i = 0; i < a.size(); ++i) a[i] = (float)(rnd() * std::exp(-(double)i / sr / 0.002)); fin(32, lpn(a, 0.4)); }
   { Buf a(N(0.2), 0.f); const double f = 1046.5; for (size_t i = 0; i < a.size(); ++i) { const double t = (double)i / sr; a[i] = (float)(std::sin(TP * f * t) * std::exp(-t / 0.03) + 0.5 * std::sin(TP * f * 5.4 * t) * std::exp(-t / 0.008)); } fin(33, a); }
   { Buf a = ks(0.3, 261.63, 0.45, 0.6); for (size_t i = 0; i < a.size(); ++i) a[i] = (float)(a[i] * std::exp(-(double)i / sr / 0.07)); fin(34, lpn(a, 0.5)); }
-  { Buf a = ks(0.25, 196, 0.5, 0.5); for (size_t i = 0; i < a.size(); ++i) { const double t = (double)i / sr; a[i] = (float)(a[i] * std::exp(-t / 0.08) * 0.8 + std::sin(TP * 130 * t) * std::exp(-t / 0.06) * 0.6); } fin(35, a); }
+  { Buf a = ks(0.14, 196, 0.5, 0.5); for (size_t i = 0; i < a.size(); ++i) { const double t = (double)i / sr; a[i] = (float)(a[i] * std::exp(-t / 0.03) * 0.8 + std::sin(TP * 130 * t) * std::exp(-t / 0.022) * 0.6); } fin(35, a); } // short and snappy
   { Buf a(N(0.14), 0.f); for (size_t i = 0; i < a.size(); ++i) { const double t = (double)i / sr; const double r = rnd(); a[i] = (float)((r * 0.8 + std::sin(TP * 220 * t) * 0.9) * std::exp(-t / 0.03) * std::min(1.0, t / 0.001)); } fin(36, lpn(a, 0.15)); }
   { Buf a = ks(0.25, 329.63, 0.5, 0.45); for (size_t i = 0; i < a.size(); ++i) { const double t = (double)i / sr; a[i] = (float)(a[i] * std::exp(-t / 0.07) + 0.7 * std::sin(TP * (180 * t + 3 * (1 - std::exp(-t / 0.02)))) * std::exp(-t / 0.05)); } fin(37, a); }
   { Buf a(N(0.08), 0.f); for (size_t i = 0; i < a.size(); ++i) { const double t = (double)i / sr; const double r = rnd(); a[i] = (float)(r * std::exp(-t / 0.012) + 0.8 * std::sin(TP * 150 * t) * std::exp(-t / 0.03)); } fin(38, lpn(a, 0.3)); }
