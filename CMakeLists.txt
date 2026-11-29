@@ -17,11 +17,11 @@ juce_add_plugin(Whiskerwave
     IS_SYNTH TRUE NEEDS_MIDI_INPUT TRUE)
 
 # the 41 wavetables (data/ww_tables.bin, made by tools/export_tables.js) are compiled into the plugin
-juce_add_binary_data(WhiskerBinary NAMESPACE WhiskerBinary HEADER_NAME WhiskerBinary.h SOURCES data/ww_tables.bin data/presets.json data/fxui.json data/demos.json data/uiextra.json data/logo.svg
+juce_add_binary_data(WhiskerBinary NAMESPACE WhiskerBinary HEADER_NAME WhiskerBinary.h SOURCES data/ww_tables.bin data/presets.json data/fxui.json data/demos.json data/rolllib.json data/uiextra.json data/logo.svg
     data/fonts/barlow_condensed_400.ttf data/fonts/barlow_condensed_600.ttf data/fonts/barlow_condensed_700.ttf data/fonts/jetbrains_mono_400.ttf data/fonts/jetbrains_mono_600.ttf)
 set_target_properties(WhiskerBinary PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-target_sources(Whiskerwave PRIVATE src/PluginProcessor.cpp src/PluginEditor.cpp)
+target_sources(Whiskerwave PRIVATE src/PluginProcessor.cpp src/PluginEditor.cpp src/melody_gen.cpp)
 target_include_directories(Whiskerwave PRIVATE src)
 target_compile_definitions(Whiskerwave PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
 target_link_libraries(Whiskerwave PRIVATE WhiskerBinary cat_ui juce::juce_audio_utils juce::juce_dsp

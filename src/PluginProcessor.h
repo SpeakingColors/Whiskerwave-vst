@@ -60,6 +60,10 @@ public:
     // ---- demo player: plays a pattern on the sound that is loaded. It never touches the preset.
     struct Demo { juce::String name; double bpm = 120; int len = 64; struct Ev { int step, dur, n; float vel; int notes[8]; }; std::vector<Ev> ev; };
     std::vector<Demo> demos; std::atomic<int> demoSel { 0 }; std::atomic<bool> demoOn { false };
+    // ---- piano roll (ARP page): notes in 24 ticks per beat, played sample-timed at the Tempo of the ARP page; the notes go to the sound like played keys
+    struct RollNote { int t = 0, d = 6, n = 60, v = 100; };
+    void setRoll(const std::vector<RollNote>& notes, int bars); // message thread
+    std::atomic<bool> rollOn { false }, rollLoop { true }; std::atomic<int> rollPos { 0 }; // rollPos: the tick being played, for the playhead
     // ---- undo history (message thread)
     struct Hist { juce::String label, time, name; juce::var st; juce::int64 key = 0; };
     std::vector<Hist> hist; int histPos = -1;
@@ -114,6 +118,8 @@ private:
     bool sustain = false, keyDown[128] = {}, keySus[128] = {}; // sustain pedal (CC 64)
     std::atomic<const whisker::Sample*> smpPtr[6] {}; std::vector<std::pair<std::shared_ptr<whisker::Sample>, uint64_t>> smpGrave;
     int busOfParam[whisker::kNumParams]; juce::MidiBuffer blockMidi; juce::AudioFormatManager formats;
+    juce::SpinLock rollLock; RollNote rollN[1024]; int nRoll = 0, rollBars = 2; // written by the message thread under the lock, read by the audio thread
+    bool rollWas = false; int rollK = 0, nRollHeld = 0; double rollLeft = 0; struct RollHeld { int n, end; } rollHeld[64];
     bool demoWas = false; int demoStep = 0, demoCur = -1, nDemoHeld = 0; double demoLeft = 0; struct DemoHeld { int n, end; } demoHeld[64];
     bool histBusy = false;
     std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);

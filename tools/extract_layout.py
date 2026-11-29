@@ -10,7 +10,7 @@ JS = r"""
  const rgb=c=>{const m=c.match(/[\d.]+/g);if(!m)return 'ffffffff';const a=m.length>3?Math.round(+m[3]*255):255;return [a,+m[0],+m[1],+m[2]].map(x=>Math.round(x).toString(16).padStart(2,'0')).join('');};
  const walk=(e,inKnob,op)=>{if(!vis(e))return;const cs=getComputedStyle(e);op*=+cs.opacity;
   const cl=e.classList;
-  if(e.id==='dlg'||e.id==='tip'||e.id==='toast'||e.id==='ghost')return;
+  if(e.id==='dlg'||e.id==='tip'||e.id==='toast'||e.id==='ghost'||(e.hasAttribute&&e.hasAttribute('data-native')))return; // data-native: drawn by hand in the plugin (the ARP piano roll)
   if(cl.contains('knob')){const c=e.querySelector('canvas');const le=e.querySelector('.l'),ve=e.querySelector('.v'),lc=getComputedStyle(le),vc=getComputedStyle(ve);items.push({t:'knob',k:e.dataset.p,r:R(e),c:R(c),l:le.textContent,lr:R(le),vr:R(ve),lfs:parseFloat(lc.fontSize),vfs:parseFloat(vc.fontSize),lcol:rgb(lc.color),vcol:rgb(vc.color),sm:cl.contains('sm')?1:0,tip:e.dataset.tip||'',op,pg:inPg(e)});return;}
   if(e.tagName==='SELECT'){items.push({pg:inPg(e),eid:eid(e),t:'sel',k:e.dataset.p||'',r:R(e),tip:e.dataset.tip||'',txt:e.options[e.selectedIndex]?e.options[e.selectedIndex].text:'',opts:e.dataset.p?null:[...e.options].map(o=>o.text),op});return;}
   if(cl.contains('seg')){items.push({pg:inPg(e),eid:eid(e),t:'seg',k:e.dataset.p||'',r:R(e),tip:e.dataset.tip||'',cells:[...e.children].map(b=>({txt:b.textContent,r:R(b),on:b.classList.contains('on')?1:0})),op});return;}

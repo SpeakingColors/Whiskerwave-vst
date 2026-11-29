@@ -4,6 +4,7 @@
 #include <map>
 #include <functional>
 #include <cstring>
+#include "melody_gen.h"
 using namespace whisker; using namespace wwui; using namespace wwl;
 namespace {
 // header wordmark: "Whisker" in the title lilac, "Wave" in a teal to purple gradient, a small wave line and STUDIO 87 spaced out (same as the mockup)
@@ -772,6 +773,7 @@ struct Ed::MatrixPage : public juce::Component
 
 #include "EditorWave.inc"
 #include "EditorPresets.inc"
+#include "EditorRoll.inc"
 
 // ================================================================= the stage: static look of the mockup plus the live controls
 struct Ed::Stage : public juce::Component
@@ -799,16 +801,16 @@ struct Ed::Stage : public juce::Component
         if (!polyArea().contains(e.position) || w.deltaY == 0) return; wheelAcc += w.deltaY; if (std::abs(wheelAcc) < .12f) return; stepPoly(wheelAcc > 0 ? 1 : -1); wheelAcc = 0; // trackpads send many small steps: add them up
     }
     void mouseMove(const juce::MouseEvent& e) override { setMouseCursor(polyArea().contains(e.position) ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::NormalCursor); }
-    Ed& ed; juce::OwnedArray<Widget> widgets; std::unique_ptr<juce::Drawable> logo; std::unique_ptr<Keyboard> kb; std::unique_ptr<FxPage> fx; std::unique_ptr<MatrixPage> matrix; std::unique_ptr<WavePage> wave; std::unique_ptr<PresetBrowser> pbrowser; std::unique_ptr<Overlay> over;
+    Ed& ed; juce::OwnedArray<Widget> widgets; std::unique_ptr<juce::Drawable> logo; std::unique_ptr<Keyboard> kb; std::unique_ptr<FxPage> fx; std::unique_ptr<MatrixPage> matrix; std::unique_ptr<WavePage> wave; std::unique_ptr<PresetBrowser> pbrowser; std::unique_ptr<RollPanel> roll; std::unique_ptr<Overlay> over;
     explicit Stage(Ed& e) : ed(e)
     {
         setBounds(0, 0, (int) kW, (int) kH); setOpaque(true); logo = juce::Drawable::createFromImageData(WhiskerBinary::logo_svg, (size_t) WhiskerBinary::logo_svgSize);
         for (int i = 0; i < kNumCtls; ++i) { auto* w = widgets.add(new Widget(ed, &kCtls[i])); addChildComponent(w); }
-        kb = std::make_unique<Keyboard>(ed); addAndMakeVisible(*kb); fx = std::make_unique<FxPage>(ed); addChildComponent(*fx); matrix = std::make_unique<MatrixPage>(ed); addChildComponent(*matrix); wave = std::make_unique<WavePage>(ed); addChildComponent(*wave); pbrowser = std::make_unique<PresetBrowser>(ed); addChildComponent(*pbrowser); over = std::make_unique<Overlay>(ed); addChildComponent(*over);
+        kb = std::make_unique<Keyboard>(ed); addAndMakeVisible(*kb); fx = std::make_unique<FxPage>(ed); addChildComponent(*fx); matrix = std::make_unique<MatrixPage>(ed); addChildComponent(*matrix); wave = std::make_unique<WavePage>(ed); addChildComponent(*wave); pbrowser = std::make_unique<PresetBrowser>(ed); addChildComponent(*pbrowser); roll = std::make_unique<RollPanel>(ed); addChildComponent(*roll); over = std::make_unique<Overlay>(ed); addChildComponent(*over);
         showPage();
     }
     void syncVars() { for (auto* w : widgets) w->setVisible((w->c->page < 0 || w->c->page == ed.page) && ed.varOn(w->c->var, w->c->grp)); repaint(); }
-    void showPage() { for (auto* w : widgets) w->setVisible((w->c->page < 0 || w->c->page == ed.page) && ed.varOn(w->c->var, w->c->grp)); fx->setVisible(ed.page == 3); matrix->setVisible(ed.page == 2); matrix->toFront(false); wave->setVisible(ed.page == 6); if (ed.page == 3) fx->rebuild(); repaint(); }
+    void showPage() { for (auto* w : widgets) w->setVisible((w->c->page < 0 || w->c->page == ed.page) && ed.varOn(w->c->var, w->c->grp)); fx->setVisible(ed.page == 3); matrix->setVisible(ed.page == 2); matrix->toFront(false); wave->setVisible(ed.page == 6); roll->setVisible(ed.page == 5); if (ed.page == 3) fx->rebuild(); repaint(); }
     bool dimmed(int grp) const { return grp >= 1 && grp <= 3 && ed.proc.paramValue(pidx(std::string(1, "abcdef"[ed.oscOf(grp)]) + ".on")) < .5f; }
     void paint(juce::Graphics& g) override
     {
@@ -855,7 +857,7 @@ Ed::WhiskerwaveEditor(WhiskerwaveProcessor& p) : juce::AudioProcessorEditor(&p),
             if (self == nullptr) return; self->tip.setMillisecondsBeforeTipAppears(10000000); self->tip.hideTip(); juce::File dir(snapDir); dir.createDirectory(); self->setSize((int) (kW + 2 * kCheek), (int) kH);
             auto shot = [&](const juce::String& name) { const auto img = self->createComponentSnapshot(self->getLocalBounds(), true, 1.f); juce::FileOutputStream os(dir.getChildFile(name + ".png")); if (os.openedOk()) { os.setPosition(0); os.truncate(); juce::PNGImageFormat().writeImageToStream(img, os); } };
             static const char* names[8] = {"sound", "filter", "mod", "fx", "mixer", "arp", "wave", "presets"};
-            for (int i = 0; i < 7; ++i) { self->setPage(i); shot(names[i]); }
+            for (int i = 0; i < 7; ++i) { self->setPage(i); if (i == 5) self->stage->roll->generate(4242); shot(names[i]); }
             self->setPage(0); self->showPresetBrowser(); shot("presets"); self->stage->pbrowser->close();
             self->proc.setCurrentProgram(4); self->rebindAll(); self->setPage(3); self->stage->fx->bus = 0; self->stage->fx->rebuild(); shot("fx_preset"); self->setPage(0); shot("sound_preset"); self->setPage(1); shot("filter_preset"); self->addRoute("l1", "f1.cut", .4); self->addRoute("e2", "a.pos", -.6); self->addRoute("m1", "f1.res", .3); self->setPage(2); shot("mod_preset"); self->matrixList = true; self->setPage(2); shot("mod_list"); { auto& sl = self->proc.slots; if (sl.size() >= 2) { sl[1].u = 2; sl[1].c = 1; sl[1].sm = 80; self->proc.commitSlots(); } self->stage->matrix->open = { 0, 1 }; self->stage->matrix->repaint(); shot("mod_more"); self->stage->matrix->open.clear(); } self->dragMove("l2", { 400.f, 300.f }); self->matrixList = false; self->setPage(0); shot("sound_routes"); self->dragSrc.clear();
             auto setP = [&](const char* id, float v) { if (auto* q = self->proc.apvts.getParameter(id)) q->setValueNotifyingHost(q->convertTo0to1(v)); };
