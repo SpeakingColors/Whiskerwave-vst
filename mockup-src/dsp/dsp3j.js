@@ -36,3 +36,24 @@ fx('xdelay','X-over Delay','Delay','Two delays whose repeats cross over: each ec
  ['fb','Feedback',0,.95,.45,{tip:'How many repeats.'}],['cross','Cross',0,1,.7,{tip:'How much of each repeat goes to the other side. 0 is two separate delays, 1 is full ping-pong between the two times.'}],
  ['lc','Low cut',20,2000,120,{k:'exp',u:' Hz',tip:'Removes lows from the repeats.'}],['hc','High cut',500,20000,7000,{k:'exp',u:' Hz',tip:'Darkens each repeat.'}]
 ],FxXDelay,.3);
+
+/* Vocal FX: turns the synth into a singing voice character: chipmunk, monster, opera, choir, robot or whisper. Pitch shifting plus a three formant vowel filter. */
+const VFORM=[[800,1150,2900],[400,1600,2700],[270,2140,2950],[450,830,2830],[325,700,2530]];
+class FxVocal{constructor(E){this.E=E;this.ps=[new PS(E.sr),new PS(E.sr),new PS(E.sr)];this.ps[1].ph=.33;this.ps[2].ph=.66;this.bp=[new BiS(),new BiS(),new BiS()];this.vp=0;this.t=0;this.env=0;}
+  proc(L,R,n,P){const sr=this.E.sr,md=Math.round(P('mode')),am=P('amount'),vw=P('vowel'),vib=P('vib'),rate=P('rate'),br=P('bright');
+    const st=md===0?7+5*am:md===1?-(7+5*am):0,r0=Math.pow(2,st/12),fs=(md===0?1.25+.35*am:md===1?.7-.15*am:1)*Math.pow(2,br*.5);
+    const p=clamp(vw,0,1)*4,i=Math.min(3,Math.floor(p)),f=p-i;for(let j=0;j<3;j++)this.bp[j].set('bp',clamp((VFORM[i][j]*(1-f)+VFORM[i+1][j]*f)*fs,60,sr*.45),[6,9,11][j],0,sr);
+    const vc=vib*(md===2?45:md===3?20:12),ch=md===3?6+10*am:0,cu=Math.pow(2,ch/1200),cd=1/cu,ea=1-Math.exp(-1/(sr*.005)),er=1-Math.exp(-1/(sr*.06)),fw=md>=2?am:.5*am;
+    for(let k=0;k<n;k++){const m=(L[k]+R[k])*.5;this.vp+=rate/sr;if(this.vp>=1)this.vp-=1;const r=r0*Math.pow(2,vc*Math.sin(TAU*this.vp)/1200);
+      let yl,yr;if(md===3){const a=this.ps[0].p(m,r*cu),b=this.ps[1].p(m,r*cd),c=this.ps[2].p(m,r);yl=(a+.6*c)*.62;yr=(b+.6*c)*.62;}else{yl=yr=this.ps[0].p(m,r);}
+      if(md===4){this.t+=100/sr;if(this.t>=1)this.t-=1;const rg=Math.sin(TAU*this.t)*1.4;yl=yl*(1-am)+yl*rg*am;yr=yr*(1-am)+yr*rg*am;}
+      if(md===5){const a=Math.abs(yl);this.env+=(a>this.env?ea:er)*(a-this.env);const nz=(Math.random()*2-1)*this.env*1.6*am;yl=yl*(1-am)+nz;yr=yr*(1-am)+nz;}
+      const fm=(yl+yr)*.5,fo=(this.bp[0].p(0,fm)+.7*this.bp[1].p(0,fm)+.45*this.bp[2].p(0,fm))*2.2;
+      L[k]=(fo*fw+yl*(1-fw*.7))*1.7;R[k]=(fo*fw+yr*(1-fw*.7))*1.7;}}}
+fx('vocal','Vocal FX','Voice','Makes the synth sing in a character: Chipmunk and Monster shift the pitch and the formants up or down, Opera sings a wide vibrato on a vowel, Choir is three detuned singers, Robot rings like a vocoder robot, Whisper turns it into breath.',[
+ ['mode','Voice',0,0,2,{list:['Chipmunk','Monster','Opera','Choir','Robot','Whisper'],tip:'The character.'}],
+ ['amount','Amount',0,1,.7,{tip:'How strong the character is: for Chipmunk and Monster how far the pitch moves (7 to 12 semitones), for the others how much of the vowel and effect you hear.'}],
+ ['vowel','Vowel',0,1,0,{tip:'Which vowel it sings: A, E, I, O, U from left to right. Modulate it to make it talk.'}],
+ ['vib','Vibrato',0,1,.4,{tip:'Depth of the vibrato (opera gets the widest).'}],['rate','Vib rate',2,8,5.5,{u:' Hz',tip:'Speed of the vibrato.'}],
+ ['bright','Brightness',-1,1,0,{tip:'Moves the vowel formants up (brighter, smaller singer) or down (darker, bigger singer).'}]
+],FxVocal,.7);

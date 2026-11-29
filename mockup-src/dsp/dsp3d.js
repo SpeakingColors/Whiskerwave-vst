@@ -33,7 +33,7 @@ G.defaultChains=()=>({t0:[],t1:[],t2:[],t3:[],t4:[],t5:[],t6:[],t7:[],x1:[G.newN
 /* Effect families: Add effect lists one entry per family (its first type is the default); inside a module the Type menu switches to another type of the same family. */
 const FXFAM=[['Drive',['fatcat','dist','fat','tape','purrvc','crush','folder','mbdist','exciter']],['EQ',['eq','deq']],['Dynamics',['comp','squeeze','mbc','dmaster','thick','maxi','gate','trans']],
   ['Rhythm',['tgate','pump','stutter']],['Filter',['filt','envf','vowel']],['Modulation',['chorus','unison','flanger','phaser','rotary','trem','ring','fshift']],['Delay',['delay','xdelay','taps','sdelay']],['Reverb',['verb','purr']],
-  ['Width',['wider','image','mbw','disp','haas']],['Pitch and texture',['pitch','gran','freeze']],['Voice',['voc','talk','tune']],['Tools',['util','subx','split']]];
+  ['Width',['wider','image','mbw','disp','haas']],['Pitch and texture',['pitch','gran','freeze']],['Voice',['vocal','voc','talk','tune']],['Tools',['util','subx','split']]];
 for(const [f,l] of FXFAM)for(const t of l)if(FXDEF[t])FXDEF[t].cat=f;
 for(const t in FXDEF)if(!FXFAM.some(([,l])=>l.includes(t)))FXDEF[t].cat='Tools';
 G.FXFAM=FXFAM;G.FXCATS=FXFAM.map(x=>x[0]);G.FXHIDE=['haas']; // haas lives on as the Haas mode of the Widener; old saves still load it

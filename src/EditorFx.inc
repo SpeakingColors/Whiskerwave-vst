@@ -344,6 +344,7 @@ struct Ed::FxPage : public juce::Component
                 const char* ml[2] = { "MID", "SIDE" }; for (int k = 0; k < 2; ++k) { auto b2 = bindFx(n, sp.mixIdx + 1 + k); b2.label = ml[k]; auto* w2 = ctl.add(new Widget(pg.ed, 'k', b2)); addAndMakeVisible(w2); w2->setBounds(width - 82 + k * 40, 84, 40, 68); } }
             setSize(width, (int) std::max(172.f, y + rowH + 10)); setMouseCursor(juce::MouseCursor::NormalCursor);
         }
+        juce::Rectangle<float> sayR() const { return rc(10, 98, kNameW - 16, 20); } // Talk Box: type a word
         juce::Rectangle<float> typeLR() const { return rc(8, 28, 14, 17); } juce::Rectangle<float> typeR() const { return rc(23, 28, kNameW - 38, 17); } juce::Rectangle<float> typeRR() const { return rc(kNameW - 14, 28, 14, 17); }
         juce::Rectangle<float> ledR() const { return rc(10, 13, 11, 11); } juce::Rectangle<float> onR() const { return rc(10, 48, 40, 20); } juce::Rectangle<float> preR() const { return rc(54, 48, 58, 20); } juce::Rectangle<float> miniR(int k) const { return rc(10 + k * 20.f, 74, 17, 17); }
         void paint(juce::Graphics& g) override
@@ -354,7 +355,7 @@ struct Ed::FxPage : public juce::Component
             if (inner) paintText(g, juce::String(sp.name) + "  (in a band)", rc(10, 30, kNameW, 12), cDim, font(9, 400, false, .8f), juce::Justification::centredLeft);
             else { paintBox(g, typeR(), cBtn, cLine); paintText(g, sp.name, typeR().withTrimmedLeft(4).withTrimmedRight(4), cText, font(11, 600), juce::Justification::centredLeft); // Type menu: the other types of this family
                    paintBox(g, typeLR(), cBtn, cLine); paintText(g, "<", typeLR(), cText, font(11)); paintBox(g, typeRR(), cBtn, cLine); paintText(g, ">", typeRR(), cText, font(11)); }
-            paintBox(g, onR(), on ? cSelBg : cBtn, on ? cLilac : cLine); paintText(g, on ? "On" : "Off", onR(), on ? cMist : cDim, font(11)); paintBox(g, preR(), cBtn, cLine); paintText(g, "Presets", preR(), cText, font(11));
+            paintBox(g, onR(), on ? cSelBg : cBtn, on ? cLilac : cLine); paintText(g, on ? "On" : "Off", onR(), on ? cMist : cDim, font(11)); paintBox(g, preR(), cBtn, cLine); paintText(g, "Presets", preR(), cText, font(11)); if (n->type == FX_talk && !inner) { paintBox(g, sayR(), cBtn, cLine); paintText(g, "Say a word...", sayR(), cText, font(11)); }
             static const char* mt[3] = { "^", "v", "x" }; for (int k = 0; k < 3; ++k) { paintBox(g, miniR(k), cPanel, cLine, 3); paintText(g, mt[k], miniR(k), cDim, font(10, 400, true)); }
             g.saveState(); if (!on) g.setOpacity(.5f); paintFxDisplay(g, disp(), n, pg.ed, hot); g.restoreState(); if (freqAxisDrawn() && hoverX >= 0) { EqGeom G; G.r = disp(); paintFreqHover(g, disp(), hoverX, G.xf(hoverX)); }
             for (auto& bx : boxes) { paintBox(g, bx.r, cPanel, cLine, 6); paintText(g, bx.label.toUpperCase(), rc(bx.r.getX() + 6, bx.r.getY() + 3, bx.r.getWidth() - 8, 11), cGold, font(9, 400, false, .6f), juce::Justification::centredLeft); }
@@ -380,6 +381,11 @@ struct Ed::FxPage : public juce::Component
                 else { const int nt = fam[(cur + (typeLR().contains(p) ? -1 : 1) + fam.size()) % fam.size()]; juce::MessageManager::callAsync([sp2, id, nt] { if (sp2 != nullptr) sp2->switchType(id, nt); }); }
                 return; }
             if (ledR().expanded(3).contains(p) || onR().contains(p)) { n->st->on = !n->st->on.load(); repaint(); pg.repaint(); return; }
+            if (n->type == FX_talk && !inner && sayR().contains(p)) { // Say: a word becomes up to eight vowel shapes in Steps mode (same as sayBox in the mockup)
+                auto* w = new juce::AlertWindow("Say a word", "The Talk Box steps through its sounds, up to eight. Vowels stay vowels, consonants become the closest mouth shape.", juce::MessageBoxIconType::NoIcon);
+                w->addTextEditor("t", "", "Word"); w->addButton("Say", 1, juce::KeyPress(juce::KeyPress::returnKey)); w->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+                juce::Component::SafePointer<Strip> self(this);
+                w->enterModalState(true, juce::ModalCallbackFunction::create([self, w](int r) { if (r == 1 && self != nullptr) self->say(w->getTextEditorContents("t")); }), true); return; }
             if (preR().contains(p)) { pg.modPresetMenu(n, this, localAreaToGlobal(preR().toNearestInt())); return; }
             for (int k = 0; k < 3; ++k) if (miniR(k).contains(p)) { const auto id = n->id; const bool in = inner; juce::Component::SafePointer<FxPage> sp2(&pg); juce::MessageManager::callAsync([sp2, id, k, in] { if (sp2 != nullptr) sp2->moveNode(id, k, in); }); return; }
             if (!disp().contains(p)) { grab = p.x < kDispX && !inner; grabAt = p; return; } const auto d = disp();
@@ -402,6 +408,13 @@ struct Ed::FxPage : public juce::Component
             if (drag == 100) { vocDrag(e.position); return; } if (drag == 101) { sdDrag(e.position); return; }
             if (drag < 0) return; EqGeom G; G.r = disp(); EqBand B[6]; eqBands(n->type, B); const auto& b = B[drag]; setP(b.f, G.xf(e.position.x));
             if (b.g >= 0) { const double db = G.toDb(e.position.y); if (b.r >= 0 && e.mods.isShiftDown()) setP(b.r, db - n->st->p[b.g].load()); else setP(b.g, db); } repaint();
+        }
+        void say(const juce::String& txt)
+        {
+            namespace q = fxp::talk; static const char* L = "aeiyouwmbpqnlrszctdkgjxhfv"; static const double V[] = { 0, 1, 2, 2, 3, 4, 4, 4, 4, 4, 4, 3.4, 3.2, 3.6, 1.6, 1.6, 1.6, 1.6, 1.6, 1.6, 1.6, 1.6, 1.6, .4, 2.4, 2.4 };
+            std::vector<double> c; for (auto ch : txt.toLowerCase()) { const char* f = std::strchr(L, (int) ch); if (f == nullptr || ch == 0) continue; const double v = V[f - L]; if (!c.empty() && c.back() == v) continue; c.push_back(v); if (c.size() >= 8) break; }
+            if (c.size() < 2) return; const int sk[8] = { q::p_s1, q::p_s2, q::p_s3, q::p_s4, q::p_s5, q::p_s6, q::p_s7, q::p_s8 };
+            for (size_t k = 0; k < c.size(); ++k) setP(sk[k], c[k]); setP(q::p_steps, (double) c.size()); setP(q::p_mode, 1); repaint();
         }
         // OTT: drag a band up or down for its level, a dotted border left or right for its split (same as the mockup)
         int ottB = -1; bool ottSplit = false; juce::Point<float> ottP0; double ottV0 = 0;

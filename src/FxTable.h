@@ -2,7 +2,7 @@
 #pragma once
 #include "ParamTable.h"
 namespace whisker {
-constexpr int kNumFxTypes = 53; constexpr int kMaxFxParams = 38;
+constexpr int kNumFxTypes = 54; constexpr int kMaxFxParams = 38;
 enum FxType : int {
   FX_eq = 0,
   FX_comp = 1,
@@ -56,7 +56,8 @@ enum FxType : int {
   FX_unison = 49,
   FX_rotary = 50,
   FX_xdelay = 51,
-  FX_split = 52,
+  FX_vocal = 52,
+  FX_split = 53,
 };
 struct FxParamSpec { const char* key; const char* label; float mn, mx, def; PK kind; const char* unit; const char* tip; const char* const* items; int nItems; };
 struct FxSpec { const char* type; const char* name; const char* cat; const char* tip; int np; const FxParamSpec* ps; int mixIdx; bool special; };
@@ -817,6 +818,18 @@ inline const FxParamSpec kFxPs_xdelay[] = {
   {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
   {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
 };
+inline const char* const kFxList_vocal_mode[] = {"Chipmunk", "Monster", "Opera", "Choir", "Robot", "Whisper"};
+inline const FxParamSpec kFxPs_vocal[] = {
+  {"mode", "Voice", 0.0f, 5.0f, 2.0f, PK::List, "", "The character.", kFxList_vocal_mode, 6},
+  {"amount", "Amount", 0.0f, 1.0f, 0.7f, PK::Lin, "", "How strong the character is: for Chipmunk and Monster how far the pitch moves (7 to 12 semitones), for the others how much of the vowel and effect you hear.", nullptr, 0},
+  {"vowel", "Vowel", 0.0f, 1.0f, 0.0f, PK::Lin, "", "Which vowel it sings: A, E, I, O, U from left to right. Modulate it to make it talk.", nullptr, 0},
+  {"vib", "Vibrato", 0.0f, 1.0f, 0.4f, PK::Lin, "", "Depth of the vibrato (opera gets the widest).", nullptr, 0},
+  {"rate", "Vib rate", 2.0f, 8.0f, 5.5f, PK::Lin, " Hz", "Speed of the vibrato.", nullptr, 0},
+  {"bright", "Brightness", -1.0f, 1.0f, 0.0f, PK::Lin, "", "Moves the vowel formants up (brighter, smaller singer) or down (darker, bigger singer).", nullptr, 0},
+  {"mix", "Mix", 0.0f, 1.0f, 0.7f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+};
 inline const char* const kFxList_split_mode[] = {"Frequency", "Mid / Side"};
 inline const FxParamSpec kFxPs_split[] = {
   {"x1", "Split 1", 40.0f, 1000.0f, 150.0f, PK::Exp, " Hz", "First crossover. Modulate it to sweep the band edge.", nullptr, 0},
@@ -884,6 +897,7 @@ inline const FxSpec kFx[kNumFxTypes] = {
   {"unison", "Unisoniser", "Modulation", "Turns any sound into a unison stack: two to eight pitch shifted copies, detuned and spread across the stereo field. Thickens leads, pads and even single voices.", 7, kFxPs_unison, 4, false},
   {"rotary", "Rotary", "Modulation", "Rotating speaker: a spinning horn for the highs and a slower drum for the lows, with the speed-up and slow-down of the real thing. Organs, keys, leads.", 8, kFxPs_rotary, 5, false},
   {"xdelay", "X-over Delay", "Delay", "Two delays whose repeats cross over: each echo feeds the other side, so the repeats weave left and right in two different times.", 10, kFxPs_xdelay, 7, false},
+  {"vocal", "Vocal FX", "Voice", "Makes the synth sing in a character: Chipmunk and Monster shift the pitch and the formants up or down, Opera sings a wide vibrato on a vowel, Choir is three detuned singers, Robot rings like a vocoder robot, Whisper turns it into breath.", 9, kFxPs_vocal, 6, false},
   {"split", "Band Split", "Tools", "Splits the sound into 2 to 4 frequency bands, or into mid and side. Each part gets its own effect chain and level. Parts can hold more splitters.", 11, kFxPs_split, 8, true},
 };
 namespace fxp {
@@ -939,10 +953,11 @@ namespace purrvc { enum { p_tube = 0, p_gain = 1, p_colour = 2, p_voicing = 3, p
 namespace unison { enum { p_voices = 0, p_detune = 1, p_spread = 2, p_win = 3, p_mix = 4, p_wmid = 5, p_wside = 6 }; }
 namespace rotary { enum { p_speed = 0, p_accel = 1, p_drive = 2, p_horn = 3, p_width = 4, p_mix = 5, p_wmid = 6, p_wside = 7 }; }
 namespace xdelay { enum { p_sync = 0, p_time = 1, p_ratio = 2, p_fb = 3, p_cross = 4, p_lc = 5, p_hc = 6, p_mix = 7, p_wmid = 8, p_wside = 9 }; }
+namespace vocal { enum { p_mode = 0, p_amount = 1, p_vowel = 2, p_vib = 3, p_rate = 4, p_bright = 5, p_mix = 6, p_wmid = 7, p_wside = 8 }; }
 namespace split { enum { p_x1 = 0, p_x2 = 1, p_x3 = 2, p_g1 = 3, p_g2 = 4, p_g3 = 5, p_g4 = 6, p_mode = 7, p_mix = 8, p_wmid = 9, p_wside = 10 }; }
 }
 inline const char* const kFxCats[] = {"Drive", "EQ", "Dynamics", "Rhythm", "Filter", "Modulation", "Delay", "Reverb", "Width", "Pitch and texture", "Voice", "Tools"}; constexpr int kNumFxCats = 12;
 // families: the types of each family in menu order (first = what Add effect adds); kFxHidden: types that only load from old saves
-inline const char* const kFxFamTypes[] = {"fatcat dist fat tape purrvc crush folder mbdist exciter", "eq deq", "comp squeeze mbc dmaster thick maxi gate trans", "tgate pump stutter", "filt envf vowel", "chorus unison flanger phaser rotary trem ring fshift", "delay xdelay taps sdelay", "verb purr", "wider image mbw disp haas", "pitch gran freeze", "voc talk tune", "util subx split"};
+inline const char* const kFxFamTypes[] = {"fatcat dist fat tape purrvc crush folder mbdist exciter", "eq deq", "comp squeeze mbc dmaster thick maxi gate trans", "tgate pump stutter", "filt envf vowel", "chorus unison flanger phaser rotary trem ring fshift", "delay xdelay taps sdelay", "verb purr", "wider image mbw disp haas", "pitch gran freeze", "vocal voc talk tune", "util subx split"};
 inline const char* const kFxHidden = "haas";
 }
