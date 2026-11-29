@@ -40,7 +40,7 @@ async def main():
         await pg.evaluate("(t)=>document.querySelector('#tabs [data-page=\"sound\"]').click()"); await pg.wait_for_timeout(300)
         await pg.evaluate("()=>{setV('a.eng',1);setV('b.eng',1);setV('c.eng',1);}"); await pg.wait_for_timeout(300); out['sound_smp']=await pg.evaluate(JS)
         await pg.evaluate("()=>{setV('a.eng',0);setV('b.eng',0);setV('c.eng',0);}"); await pg.wait_for_timeout(200)
-        for m in (1,2,3):
+        for m in (1,2,3,4):
             await pg.evaluate("(m)=>{setV('e1.mode',m);}",m); await pg.wait_for_timeout(300); out['sound_m%d'%m]=await pg.evaluate(JS); await pg.screenshot(path=f'/tmp/ref_sound_m{m}.png')
         await pg.evaluate("()=>{setV('e1.mode',0);}")
         json.dump(out,open('data/layout_raw.json','w'))

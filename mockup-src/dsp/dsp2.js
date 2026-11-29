@@ -24,7 +24,14 @@ for(let i=1;i<=16;i++){
   def('e'+i+'.em','Character',0,2,0,{k:'list',list:'eem',tip:'Digital: exact segments shaped by the curve knobs (Serum style). Analog: capacitor style, the attack bends like an RC charge and decay and release fall exponentially, like hardware envelopes. PPG: straight lines, the more linear feel of the old wavetable synths. The curve knobs only work in Digital.'});
   def('e'+i+'.dly','Delay',0,2000,0,{u:' ms',tip:'Wait this long after the note starts before the attack begins (a DADSR envelope).'});
   def('e'+i+'.tb','Time',0,1,0,{k:'list',list:'etb',tip:'ms: attack, hold, decay and release are free times. BPM: each time snaps to the nearest 1/64 note at the song tempo, so the envelope locks to the beat.'});
-  def('e'+i+'.mode','Type',0,3,0,{k:'list',list:'emode',tip:'What this modulator slot is: ADSR envelope, a drawn shape, an LFO, or a random source. All of them run per voice and start with each note.'});
+  def('e'+i+'.ka','Steps A',2,32,8,{k:'int',tip:'Komplex: number of steps in curve A.'});
+  def('e'+i+'.kb','Steps B',2,32,5,{k:'int',tip:'Komplex: number of steps in curve B. A different count than A makes a pattern that takes long to repeat.'});
+  def('e'+i+'.ksa','Pattern A',0,99,1,{k:'int',tip:'Komplex: which pattern curve A plays (each number is a different set of step values).'});
+  def('e'+i+'.ksb','Pattern B',0,99,2,{k:'int',tip:'Komplex: which pattern curve B plays.'});
+  def('e'+i+'.kc','Curve',0,4,0,{k:'list',list:'kcurve',tip:'How the curves move from step to step: Step holds, Linear ramps, Smooth eases, Saw restarts every step, Curve bends.'});
+  def('e'+i+'.kbl','Blend',0,1,.5,{tip:'Komplex: 0 is curve A only, 1 is curve B only, in between both mixed.'});
+  def('e'+i+'.ken','Entropy',0,1,0,{tip:'Komplex: each new cycle changes the step values a little (more is wilder). 0 repeats exactly.'});
+  def('e'+i+'.mode','Type',0,4,0,{k:'list',list:'emode',tip:'What this modulator slot is: ADSR envelope, a drawn shape, an LFO, or a random source. All of them run per voice and start with each note.'});
   def('e'+i+'.lr','Rate',0.02,40,2,{k:'exp',u:' Hz',tip:'Speed of the LFO or random source in Hz (when Sync is Hz).'});
   def('e'+i+'.lsy','Sync',0,12,0,{k:'list',list:'sync',tip:'Tempo sync for the LFO or random source. Hz uses the Rate knob.'});
   def('e'+i+'.lsh','Shape',0,17,0,{k:'list',list:'lshape',tip:'LFO shape. The Chaos shapes never repeat: Lorenz swirls, Rossler spirals, Logistic jumps in steps.'});
@@ -41,7 +48,7 @@ for(let i=1;i<=16;i++){
   def('e'+i+'.le','Loop end',0,1,1,{tip:'End marker (snaps to a point).'});
   def('e'+i+'.slew','Smooth',0.05,100,2,{k:'exp',u:' ms',tip:'Rounds off hard jumps in the drawn shape so they do not click. 0.5 to 2 ms keeps edges sharp but clean; more makes the shape softer.'});
 }
-LISTS.emode=['ADSR','Draw','LFO','Random'];LISTS.etb=['ms','BPM'];LISTS.ltrig=['Retrig','Env'];LISTS.eem=['Digital','Analog','PPG'];LISTS.elp=['Off','AD loop','ADSR loop'];LISTS.rshape=['S&H','Smooth','Steps 4','Steps 8','Slew','Walk','Noise','Gate','Ramp'];G.RSHAPE=[5,6,8,9,10,11,12,13,14];LISTS.esync=['Off','1/16','1/8','1/4','1/2','1 bar','2 bars','4 bars','8 bars'];LISTS.eloop=['Once (envelope)','Loop','Hold at marker','Loop markers'];G.ESYNCB=[0,.25,.5,1,2,4,8,16,32];LISTS.envsel=[];for(let i=1;i<=16;i++)LISTS.envsel.push('Env '+i);LISTS.fenvsel=['None'].concat(LISTS.envsel);
+LISTS.emode=['ADSR','Draw','LFO','Random','Komplex'];LISTS.kcurve=['Step','Linear','Smooth','Saw','Curve'];LISTS.etb=['ms','BPM'];LISTS.ltrig=['Retrig','Env'];LISTS.eem=['Digital','Analog','PPG'];LISTS.elp=['Off','AD loop','ADSR loop'];LISTS.rshape=['S&H','Smooth','Steps 4','Steps 8','Slew','Walk','Noise','Gate','Ramp'];G.RSHAPE=[5,6,8,9,10,11,12,13,14];LISTS.esync=['Off','1/16','1/8','1/4','1/2','1 bar','2 bars','4 bars','8 bars'];LISTS.eloop=['Once (envelope)','Loop','Hold at marker','Loop markers'];G.ESYNCB=[0,.25,.5,1,2,4,8,16,32];LISTS.envsel=[];for(let i=1;i<=16;i++)LISTS.envsel.push('Env '+i);LISTS.fenvsel=['None'].concat(LISTS.envsel);
 for(const k in PR){if(/^(e(1[0-6]|[1-9])|l[1-4])\.(a|h|d|s|r|c|ca|rate|ph|fade|sm|len|lr|lph|lsm|lfd)$/.test(k))PR[k].vo=true;}
 for(const k of ['glide'])PR[k].vo=false;
 const SRCS=['e1','e2','e3','e4','e5','e6','e7','e8','e9','e10','e11','e12','e13','e14','e15','e16','l1','l2','l3','l4','m1','m2','m3','m4','m5','m6','m7','m8','vel','key','wheel','bend','at','rnd','out'];
@@ -66,6 +73,13 @@ function subWave(w,p,dt,pw){dt=Math.min(.45,Math.max(1e-6,dt));
 /* BPM time mode: snap a time in ms to the nearest 1/64 note (zero stays zero) */
 function bsnap(ms,bpm){if(!(ms>0))return ms;const q=60000/Math.max(20,bpm||120)/16;return Math.max(q,Math.round(ms/q)*q);}
 G.bsnap=bsnap;
+/* Komplex modulator: two step curves (2 to 32 steps) from pattern numbers, blended; entropy varies the steps from cycle to cycle. ph counts cycles of curve A (curve B runs at the same step speed). Output 0..1. */
+function khash(a,b,c){const x=Math.sin(a*12.9898+b*78.233+c*37.719)*43758.5453;return x-Math.floor(x);}
+function kcurve(t,n,seed,cv,en){const st=t*n,i=Math.floor(st),f=st-i,cy=Math.floor(i/n),j=((i%n)+n)%n,j2=(j+1)%n,cy2=j2===0?cy+1:cy;
+  const val=(jj,cc)=>{const b=khash(seed,jj,0);return en>0?Math.min(1,Math.max(0,b+(khash(seed,jj,cc+1)-.5)*en)):b;};const a=val(j,cy),b=val(j2,cy2);
+  switch(cv){case 1:return a+(b-a)*f;case 2:{const u=f*f*(3-2*f);return a+(b-a)*u;}case 3:return a*f;case 4:{const u=f*f;return a+(b-a)*u;}default:return a;}}
+function komplex(ph,na,nb,sa,sb,cv,bl,en){const A=kcurve(ph,Math.max(2,na),sa,cv,en),B=kcurve(ph*Math.max(2,nb)/Math.max(2,na),Math.max(2,nb),sb+100,cv,en);return A*(1-bl)+B*bl;}
+G.komplex=komplex;
 class Env{
   constructor(){this.st=0;this.v=0;this.x=0;this.v0=0;this.t=0;this.a0=0;this.y=0;}
   on(){this.a0=this.st===0?0:this.v;this.st=1;this.x=0;this.t=0;this.dlt=0;} // retrigger starts the attack from the current level (no drop to zero, no click)
@@ -200,6 +214,7 @@ class Voice{
       for(const e of this.env)e.on();for(const e of this.sen)e.on();
       for(let i=0;i<4;i++)this.lfo[i].start(E.pv['l'+(i+1)+'.ph'],0);
       for(let i=0;i<16;i++)this.elfo[i].start(E.pv['e'+(i+1)+'.lph']||0,0);
+      {const kp=this.kph||(this.kph=new Float64Array(16));for(let i=0;i<16;i++)kp[i]=E.pv['e'+(i+1)+'.lph']||0;}
       {const A=this.an||(this.an={p:new Float64Array(48),c:[0,0],e:0,dr:new Float64Array(6),dt:new Float64Array(6)});for(let j=0;j<48;j++)A.p[j]=Math.random()*2-1;A.c[0]=Math.random()*2-1;A.c[1]=Math.random()*2-1;A.e=Math.random()*2-1;for(let j=0;j<6;j++){A.dt[j]=Math.random()*2-1;A.dr[j]=A.dt[j];}} // analog: fixed per-voice offsets, new on each note
       this.rnd=Math.random()*2-1;this.punch=1;if(E.pv['s.srs']){this.subph=0;this.subph2=.31;this.subph3=.67;}
       for(let o=0;o<6;o++){const k=OSK[o];const rnd=E.pv[k+'.rnd'],ph=E.pv[k+'.ph'];
@@ -245,6 +260,8 @@ class Voice{
     if(AN&&anl>0){const k1=Math.min(1,dt/.7),pn=Math.min(1,dt/1.1);for(let j=0;j<6;j++){if(Math.random()<pn)AN.dt[j]=Math.random()*2-1;AN.dr[j]+=(AN.dt[j]-AN.dr[j])*k1;}}
     // envelopes
     for(let i=0;i<16;i++){const e=this.env[i],k='e'+(i+1)+'.',md=pv[k+'mode']|0;
+      if(md===4&&i>0){const sy=pv[k+'lsy']|0,rate=sy>0?pv.bpm/60/SYNCDIV[sy]:R(k+'lr'),kp=this.kph||(this.kph=new Float64Array(16));kp[i]+=rate*dt;
+        this.sv['e'+(i+1)]=komplex(kp[i],pv[k+'ka']|0,pv[k+'kb']|0,pv[k+'ksa']|0,pv[k+'ksb']|0,pv[k+'kc']|0,R(k+'kbl'),R(k+'ken'));continue;} // Komplex: two step curves blended, with entropy
       if(md>=2&&i>0){const sy=pv[k+'lsy']|0;const rate=sy>0?pv.bpm/60/SYNCDIV[sy]:R(k+'lr');const sh=md===2?pv[k+'lsh']|0:G.RSHAPE[pv[k+'rsh']|0];
         this.elfo[i].os=pv[k+'lmd']===1;this.elfo[i].dl=R(k+'ldl');this.sv['e'+(i+1)]=(this.elfo[i].tick(dt,rate,sh,R(k+'lsm'),R(k+'lfd'),E.custom[3+i+1]||E.custom[0])+1)*.5;continue;} // LFO or random in a modulator slot: 0..1, restarts with the note
       this.sv['e'+(i+1)]=(md===1&&E.draw[i]&&E.draw[i].length>1)?e.drawTick(dt,pv[k+'sync']?60000/Math.max(20,pv.bpm||120)*G.ESYNCB[pv[k+'sync']|0]:R(k+'len'),pv[k+'loop']|0,R(k+'ls'),R(k+'le'),E.draw[i],R(k+'r'),R(k+'slew')):(e.an=pv[k+'em']|0,e.lp=pv[k+'elp']|0,e.dly=R(k+'dly'),pv[k+'tb']?e.tick(dt,bsnap(R(k+'a')*aef,pv.bpm),bsnap(R(k+'h'),pv.bpm),bsnap(R(k+'d')*aef,pv.bpm),R(k+'s'),bsnap(R(k+'r')*aef,pv.bpm),R(k+'ca'),R(k+'c')):e.tick(dt,R(k+'a')*aef,R(k+'h'),R(k+'d')*aef,R(k+'s'),R(k+'r')*aef,R(k+'ca'),R(k+'c')));}

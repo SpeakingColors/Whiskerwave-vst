@@ -88,6 +88,15 @@ struct SubNzCache { double sl, nl, sf, sf2, sf3, th, spn, sph, spw, sfm, sdr, np
 
 // BPM time mode: snap a time in ms to the nearest 1/64 note (zero stays zero); same as bsnap() in the mockup
 inline double bsnap(double ms, double bpm) { if (!(ms > 0)) return ms; const double q = 60000.0 / std::max(20.0, bpm > 0 ? bpm : 120.0) / 16; return std::max(q, std::round(ms / q) * q); }
+// Komplex modulator: two step curves from pattern numbers, blended, with entropy per cycle (same as komplex() in the mockup)
+inline double khash(double a, double b, double c) { const double x = std::sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return x - std::floor(x); }
+inline double kcurveV(double t, int n, double seed, int cv, double en) {
+  const double st = t * n; const double i = std::floor(st), f = st - i, cy = std::floor(i / n); const double j = std::fmod(std::fmod(i, n) + n, n), j2 = std::fmod(j + 1, n), cy2 = j2 == 0 ? cy + 1 : cy;
+  auto val = [&](double jj, double cc) { const double b = khash(seed, jj, 0); return en > 0 ? std::min(1.0, std::max(0.0, b + (khash(seed, jj, cc + 1) - .5) * en)) : b; };
+  const double a = val(j, cy), b = val(j2, cy2);
+  switch (cv) { case 1: return a + (b - a) * f; case 2: { const double u = f * f * (3 - 2 * f); return a + (b - a) * u; } case 3: return a * f; case 4: { const double u = f * f; return a + (b - a) * u; } default: return a; }
+}
+inline double komplexV(double ph, int na, int nb, int sa, int sb, int cv, double bl, double en) { na = std::max(2, na); nb = std::max(2, nb); const double A = kcurveV(ph, na, sa, cv, en), B = kcurveV(ph * nb / na, nb, sb + 100, cv, en); return A * (1 - bl) + B * bl; }
 class Voice {
 public:
   Shared& E; int vindex;
@@ -96,7 +105,7 @@ public:
   Env env[16]; Lfo elfo[16], lfo[4]; Env sen[8]; double senV[8] = {}, senP[8] = {};
   double sv[kNumSrc] = {};
   double ph[6][16] = {}, inc[6][16] = {}, gl[6][16] = {}, gr[6][16] = {}, spos[6][16] = {}; int nU[6] = {1, 1, 1, 1, 1, 1};
-  double ckp[6] = {-1, -1, -1, -1, -1, -1}, ckr[6] = {1, 1, 1, 1, 1, 1}, ckz[6] = {}, ckh[6] = {}, trp[6] = {}; const std::vector<float>* ckb[6] = {};
+  double ckp[6] = {-1, -1, -1, -1, -1, -1}, ckr[6] = {1, 1, 1, 1, 1, 1}, ckz[6] = {}, ckh[6] = {}, trp[6] = {}, kph[16] = {}; const std::vector<float>* ckb[6] = {};
   double last[8] = {}, fbs[6] = {}, oh[6][512] = {}; int ow[6][16] = {};
   double diveT[6] = {};
   Grain grains[6][24]; int ngr[6] = {}; double gacc[6] = {};
@@ -123,7 +132,7 @@ public:
       if (env[0].st == 0) { std::memset(s1, 0, sizeof s1); std::memset(s2, 0, sizeof s2); }
       for (auto& e : env) e.on(); for (auto& e : sen) e.on();
       for (int i = 0; i < 4; i++) lfo[i].start(E.pv[I.lfo[i].ph]);
-      for (int i = 0; i < 16; i++) elfo[i].start(E.pv[I.env[i].lph]);
+      for (int i = 0; i < 16; i++) elfo[i].start(E.pv[I.env[i].lph]); for (int i = 0; i < 16; i++) kph[i] = E.pv[I.env[i].lph];
       for (int j = 0; j < 48; j++) an.p[j] = gRng.bi(); an.c[0] = gRng.bi(); an.c[1] = gRng.bi(); an.e = gRng.bi(); for (int j = 0; j < 6; j++) { an.dt[j] = gRng.bi(); an.dr[j] = an.dt[j]; } hasAn = true;
       rnd = gRng.bi(); punch = 1; if (E.pv[I.srs]) { subph = 0; subph2 = .31; subph3 = .67; }
       for (int o = 0; o < 6; o++) {
@@ -223,6 +232,8 @@ inline bool Voice::control(int n) {
   // envelopes and modulator slots
   for (int i = 0; i < 16; i++) {
     Env& e = env[i]; const EnvIdx& x = I.env[i]; const int md = (int)pv[x.mode];
+    if (md == 4 && i > 0) { const int sy = (int)pv[x.lsy]; const double rate = sy > 0 ? pv[I.bpm] / 60 / kSyncDiv[sy] : R(x.lr); kph[i] += rate * dt; // Komplex
+      sv[S_E1 + i] = komplexV(kph[i], (int)pv[x.ka], (int)pv[x.kb], (int)pv[x.ksa], (int)pv[x.ksb], (int)pv[x.kc], R(x.kbl), R(x.ken)); continue; }
     if (md >= 2 && i > 0) {
       const int sy = (int)pv[x.lsy]; const double rate = sy > 0 ? pv[I.bpm] / 60 / kSyncDiv[sy] : R(x.lr);
       static const int RS[9] = {5, 6, 8, 9, 10, 11, 12, 13, 14};

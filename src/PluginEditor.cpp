@@ -276,6 +276,12 @@ void Ed::Widget::paintDisplay(juce::Graphics& g, juce::Rectangle<float> r)
         g.setFont(font(9, 400, true)); g.setColour(cDim); g.drawText(P.tableName(o), r.withTrimmedLeft(5).withHeight(14), juce::Justification::centredLeft, false); g.drawText("frame " + juce::String(fp + 1, 1) + "/" + juce::String(nf), r.withTrimmedRight(6).withHeight(14), juce::Justification::centredRight, false);
     }
     else if (kind == 5 && ed.envMode() == 1) { se.key = drawKey(); se.paint(g, r, false); } // a drawn shape: edit it right here
+    else if (kind == 5 && ed.envMode() == 4) // Komplex: two cycles of the blended step curves (real code)
+    {
+        const juce::String e = "e" + juce::String(ed.envSel) + "."; g.setColour(cGrid); g.fillRect(r.getX(), r.getCentreY(), r.getWidth(), 1.f); juce::Path p; const int n = juce::jmax(2, (int) r.getWidth() - 4);
+        for (int i = 0; i < n; ++i) { const double v = komplexV(2.0 * i / n, (int) pvk(e + "ka"), (int) pvk(e + "kb"), (int) pvk(e + "ksa"), (int) pvk(e + "ksb"), (int) pvk(e + "kc"), pvk(e + "kbl"), pvk(e + "ken")) * 2 - 1; const float X = r.getX() + 2 + i, Y = r.getCentreY() - (float) v * (r.getHeight() / 2 - 5); if (i) p.lineTo(X, Y); else p.startNewSubPath(X, Y); }
+        g.setColour(cGold.withAlpha(.9f)); g.strokePath(p, juce::PathStrokeType(1.8f));
+    }
     else if (kind == 5 && ed.envMode() >= 2) // LFO or random source: what one stretch of it looks like
     {
         static const int RS[9] = {5, 6, 8, 9, 10, 11, 12, 13, 14}; const juce::String e = "e" + juce::String(ed.envSel) + "."; const bool rnd = ed.envMode() == 3; const int sh = rnd ? RS[juce::jlimit(0, 8, (int) pvk(e + "rsh"))] : (int) pvk(e + "lsh"); const double ph0 = pvk(e + "lph");
@@ -407,7 +413,7 @@ double Ed::Widget::dispSig() const
     if (c->a == 4) { const int o = ed.oscOf(c->grp); const auto& I = idx(); sg += P.tableOf(o) * 13 + P.userTabVer[o] * 7.5 + P.paramValue(I.osc[o].pos) * 311 + P.paramValue(I.osc[o].sw) * 17 + P.paramValue(I.osc[o].sk) * 19 + P.paramValue(I.osc[o].on) + P.paramValue(I.osc[o].w1) * 23 + P.paramValue(I.osc[o].w1a) * 29 + P.paramValue(I.osc[o].w2) * 31 + P.paramValue(I.osc[o].w2a) * 37 + P.paramValue(I.osc[o].uv) * 41 + P.paramValue(I.osc[o].ud) * 43 + (P.paramValue(I.osc[o].uv) > 1 ? std::fmod(juce::Time::getMillisecondCounterHiRes() * .01, 1000.0) : 0) + (P.voicesOn.load() > 0 ? std::round(P.outL.load() * 40) : 0); }
     else if (c->a == 12) { for (auto k : { "s.sw", "s.spw", "s.sph", "s.sth", "s.sdr", "s.sub" }) sg = sg * 1.0001 + pvk(k); }
     else if (c->a == 13) { for (auto k : { "s.nt", "s.nd", "s.nhp", "s.nlp", "s.ntn", "s.nr", "s.nz" }) sg = sg * 1.0001 + pvk(k); }
-    else if (c->a == 5 || c->a == 10) { const int en = c->a == 5 ? ed.envSel : (int) pvk("f" + juce::String(c->b) + ".es"); sg += en * 3; if (c->a == 5) { const juce::String e = "e" + juce::String(en) + "."; sg += ed.envMode() * 31 + ed.shapeVer * 17 + pvk(e + "lsh") * 5 + pvk(e + "rsh") * 3 + pvk(e + "lph"); } if (en >= 1) { const juce::String e = "e" + juce::String(en) + "."; for (auto k : { "a", "h", "d", "s", "r", "ca", "c", "tb", "em" }) sg = sg * 1.0001 + pvk(e + k); sg += pvk("bpm") * .001 + envHov * 7; } }
+    else if (c->a == 5 || c->a == 10) { const int en = c->a == 5 ? ed.envSel : (int) pvk("f" + juce::String(c->b) + ".es"); sg += en * 3; if (c->a == 5) { const juce::String e = "e" + juce::String(en) + "."; sg += ed.envMode() * 31 + ed.shapeVer * 17 + pvk(e + "lsh") * 5 + pvk(e + "rsh") * 3 + pvk(e + "lph"); } if (en >= 1) { const juce::String e = "e" + juce::String(en) + "."; for (auto k : { "a", "h", "d", "s", "r", "ca", "c", "tb", "em", "ka", "kb", "ksa", "ksb", "kc", "kbl", "ken" }) sg = sg * 1.0001 + pvk(e + k); sg += pvk("bpm") * .001 + envHov * 7; } }
     else { for (auto k : { "f1.type", "f1.cut", "f1.res", "f1.sh", "f2.type", "f2.cut", "f2.res", "f2.sh", "frt" }) sg = sg * 1.0001 + pvk(k); sg += ed.padSel; }
     return sg;
 }
@@ -971,7 +977,7 @@ bool Ed::varOn(int var, int grp) const
 {
     if (var == 0) return true;
     if (var & 0x100) { if (grp < 1 || grp > 3) return true; const int eng = (int) proc.paramValue(pidx(std::string(1, "abcdef"[oscOf(grp)]) + ".eng")); return (var & (eng == 0 ? 1 : 2)) != 0; }
-    if (var & 0x10) return (var & (1 << envMode())) != 0;
+    if (var & 0x1000) return (var & (1 << envMode())) != 0;
     return true;
 }
 void Ed::defaultSize()
