@@ -65,7 +65,7 @@ G.SYNCDIV=SYNCDIV;
 
 // global
 def('master','Master',-60,6,-6,{u:' dB',tip:'Master output level before the limiter.'});
-def('poly','Voices',1,32,16,{k:'int',tip:'Maximum number of notes playing at once, up to 32. Releasing notes are stolen first. More voices use more CPU only while they are playing.'});
+def('poly','Voices',1,256,32,{k:'int',tip:'Maximum number of notes playing at once, up to 256. Releasing notes are stolen first. More voices use more CPU only while they are playing, and memory only once you set the limit that high.'});
 def('vmode','Voice mode',0,2,0,{k:'list',list:'vmode',tip:'Poly plays chords. Mono plays one note with retrigger. Legato glides without retriggering envelopes.'});
 def('glide','Glide',0,2000,0,{u:' ms',tip:'Portamento time between notes.',vo:true});
 def('bendr','Bend range',0,24,2,{k:'int',u:' st',tip:'Pitch wheel range in semitones.'});

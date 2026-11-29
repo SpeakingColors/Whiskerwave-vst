@@ -35,6 +35,6 @@ int main(int argc, char** argv) {
   const auto t0 = std::chrono::steady_clock::now(); double worst = 0;
   for (int b = 0; b < N / B; b++) { const auto a = std::chrono::steady_clock::now(); e.process(L.data(), R.data(), B); const double d = std::chrono::duration<double>(std::chrono::steady_clock::now() - a).count(); worst = std::max(worst, d / (B / sr)); }
   const double el = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-  int vo = 0; for (auto& v : e.voices) if (v->active) vo++;
+  int vo = 0; for (auto& v : e.vs()) if (v->active) vo++;
   std::printf("%5.1f%% avg %5.1f%% worst block, %d voices\n", 100 * el / (N / sr), 100 * worst, vo);
 }

@@ -41,3 +41,15 @@ FXCHAINS['Robot, alien, monster']={
  'Tiny creature':{d:'An octave up with fast high vowels.',t0:[FXM('tune','Tiny creature'),FXM('talk','Tiny creature')]},
  'Demon':{d:'A sour low copy, ring modulation and a dark vocoder.',t0:[FXM('tune','Demon detune'),['ring',{freq:55,wave:0,mix:.35}],FXM('voc','Monster shift down')]}};
 })();
+(function(){const add=(t,l)=>{FXMOD[t]=FXMOD[t]||[];for(const e of l)if(!FXMOD[t].some(x=>x[0]===e[0]))FXMOD[t].push(e);};
+add('purr',[['Big synth hall',{type:1,decay:.7,size:1.2,pre:25,damp:6500,mod:.5,lc:150},'A large smooth hall for leads and pads.'],['Velvet lead',{type:2,decay:.65,size:1,pre:30,color:.2,mod:.6,lc:200},'The lush two hall reverb, a little bright.'],
+ ['Bright plate',{type:0,decay:.5,pre:10,damp:9000,lc:180},'Dense plate for plucks and stabs.'],['Shimmer pad bloom',{type:1,decay:.85,size:1.3,shim:.45,spit:12,shim2:.2,spit2:7,mod:.6,lc:200,hc:9000},'Octave and fifth shimmer rising out of a long hall.'],
+ ['Octave shimmer plate',{type:0,decay:.7,shim:.5,spit:12,lc:250},'Classic octave up shimmer on a plate.'],['Dark sub shimmer',{type:1,decay:.8,shim:.4,spit:-12,damp:3000,lc:60},'An octave down swell under the sound.'],
+ ['Lexicat hall',{lex:1,lmode:0,decay:.65,size:1,bass:1.2,shape:.4,diff:.75,spin:.5,pre:20,lc:120},'Lexicat alone: a classic studio hall with a longer low end.'],['Lexicat random hall',{lex:1,lmode:1,decay:.7,spin:.7,shape:.5,lc:150},'The random hall: wandering, never metallic.'],
+ ['Hall plus Lexicat',{type:1,lex:.5,lmode:0,decay:.65,pre:25,lc:150},'Both engines side by side: very dense.'],['Small room',{type:3,decay:.4,size:.8,pre:5,damp:7000,lc:150},'A short room that just adds space.'],['Chamber keys',{type:4,decay:.5,pre:12,damp:6000,lc:140},'A warm chamber for keys and plucks.'],
+ ['Arena lead',{type:5,decay:.6,pre:60,lc:250,hc:8000},'A huge dark arena behind a lead.'],['Spring boing',{type:6,decay:.5,special:.8,lc:200,hc:6000},'Spring tank with a lot of boing.'],['Gated 80s',{type:7,decay:.7,special:.35,lc:150},'Big tail cut off shortly after the sound stops.'],
+ ['Reverse swell',{type:8,decay:.6,special:.6,lc:200},'The tail plays backwards and swells into the next note.'],['Trance breakdown',{type:2,decay:.9,size:1.4,pre:40,shim:.25,spit:12,mod:.7,lc:250,hc:8000},'Very long and wide for breakdowns.']]);
+Object.assign(FXG,{purr:[['Space','type decay size pre'],['Tone','damp mod color special'],['Shimmer','shim spit shim2 spit2'],['Lexicat','lex lmode bass shape diff spin'],['Wet filters','lc hc']]});
+FXCHAINS['Mix ready']['Send reverb: Purrrverb hall']={d:'Purrrverb on FX 1 as a shared hall, fully wet, low cut so it stays out of the bass. Turn up To FX 1 on the tracks.',x1:[['purr',{type:1,decay:.7,size:1.2,pre:30,lc:250,hc:9000,mix:1}]],p:SEND('t0',.25)};
+FXCHAINS['Mix ready']['Send reverb: shimmer']={d:'Purrrverb shimmer on FX 1, fully wet.',x1:[['purr',{type:1,decay:.85,shim:.45,spit:12,shim2:.2,spit2:7,lc:300,hc:9000,mix:1}]],p:SEND('t0',.3)};
+})();

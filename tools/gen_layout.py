@@ -130,7 +130,7 @@ def emit(page, items, glob):
 
 # ---- variants of the Sound page. An item gets var = 0 (always) or a code with one bit per state it is shown in:
 #   oscillator panels: 0x100 | (1 wavetable mode, 2 sample or granular mode);  modulator panel: 0x10 | (1 ADSR, 2 Draw, 4 LFO, 8 Random)
-def sig(i): return (i['t'], i.get('k') or '', '' if (i.get('k') or i['t'] == 'canvas') else (i.get('txt') or ''), round(i['r'][0]), round(i['r'][1]), round(i['r'][2]), round(i['r'][3]), '' if i['t'] in ('btn', 'box') and i.get('k') else i.get('cls', '').replace(' on', ''))
+def sig(i): return (i['t'], i.get('k') or '', '' if (i.get('k') or i['t'] == 'canvas' or 'mtype' in i.get('cls', '')) else (i.get('txt') or ''), round(i['r'][0]), round(i['r'][1]), round(i['r'][2]), round(i['r'][3]), '' if i['t'] in ('btn', 'box') and i.get('k') else i.get('cls', '').replace(' on', ''))
 def region_boxes(items):
     its = [i for i in items if i.get('pg', 0) != 0]
     pns = sorted([i['r'] for i in its if i['t'] == 'box' and i['cls'].split(' ')[0] == 'pn'], key=lambda r: (round(r[1] / 50), r[0]))

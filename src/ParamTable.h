@@ -757,7 +757,7 @@ enum class PK : uint8_t { Lin, Exp, Int, List };
 struct ParamSpec { const char* key; const char* id; const char* label; float mn, mx, def; PK kind; bool perVoice; const char* unit; const char* list; const char* tip; };
 inline const ParamSpec kParams[kNumParams] = {
   {"master", "master", "Master", -60.0f, 6.0f, -6.0f, PK::Lin, false, " dB", "", "Master output level before the limiter."},
-  {"poly", "poly", "Voices", 1.0f, 32.0f, 16.0f, PK::Int, false, "", "", "Maximum number of notes playing at once, up to 32. Releasing notes are stolen first. More voices use more CPU only while they are playing."},
+  {"poly", "poly", "Voices", 1.0f, 256.0f, 32.0f, PK::Int, false, "", "", "Maximum number of notes playing at once, up to 256. Releasing notes are stolen first. More voices use more CPU only while they are playing, and memory only once you set the limit that high."},
   {"vmode", "vmode", "Voice mode", 0.0f, 2.0f, 0.0f, PK::List, false, "", "vmode", "Poly plays chords. Mono plays one note with retrigger. Legato glides without retriggering envelopes."},
   {"glide", "glide", "Glide", 0.0f, 2000.0f, 0.0f, PK::Lin, false, " ms", "", "Portamento time between notes."},
   {"bendr", "bendr", "Bend range", 0.0f, 24.0f, 2.0f, PK::Int, false, " st", "", "Pitch wheel range in semitones."},

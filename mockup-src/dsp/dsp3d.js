@@ -102,9 +102,9 @@ class Engine{
     if(best){best.kill();return best;}return vs[0];}
   trigger(note,vel){const pv=this.pv,mode=pv.vmode;
     this.lastVel=vel;this.lastKey=clamp((note-36)/60,0,1);this.lastNote=note;this.lastRnd=Math.random()*2-1;
-    if(mode===0){const same=this.voices.find(x=>x.active&&x.gate&&x.note===note);
-      if(same){same.fadeKill(6);same.gate=false;} // same note again: new voice, old one fades (no phase jump)
-      const v=this.alloc(pv.poly);if(v.active)v.kill();this.glideFrom=null;v.start(note,vel,true);}
+    if(mode===0){for(const x of this.voices)if(x.active&&!x.kfd&&x.note===note){x.fadeKill(x.gate?6:40);x.gate=false;} // same note again: new voice, the old one (held or still ringing out) fades, so repeated notes do not pile up
+      while(this.voices.length<pv.poly)this.voices.push(new Voice(this,this.voices.length)); // more voices are made when the limit is raised
+      const v=this.alloc(Math.min(pv.poly,this.polyCap||256));if(v.active)v.kill();this.glideFrom=null;v.start(note,vel,true);}
     else{const v=this.voices[0];const leg=mode===2&&v.active&&v.gate;this.glideFrom=v.active?v.noteCur:null;
       this.mstack=this.mstack.filter(x=>x.n!==note);this.mstack.push({n:note,v:vel});v.start(note,vel,!leg);}}
   untrigger(note){const pv=this.pv;
@@ -213,12 +213,15 @@ G.Engine=Engine;
 /* source of the AudioWorklet module (the whole DSP is sent along so it runs on the audio thread) */
 G.workletSource=function(){
   return "const WWMAKE="+WWMAKE.toString()+";\n"+
-  "class WWP extends AudioWorkletProcessor{constructor(){super();const G={};WWMAKE(G);this.E=new G.Engine(sampleRate);this.t=0;this.bad=false;\n"+
+  "class WWP extends AudioWorkletProcessor{constructor(){super();const G={};WWMAKE(G);this.E=new G.Engine(sampleRate);this.t=0;this.bad=false;this.ld=0;this.ln=0;this.load=0;\n"+
   " this.port.onmessage=e=>{try{this.E.msg(e.data);}catch(x){this.port.postMessage({t:'err',m:String(x&&x.stack||x)});}};\n"+
   " this.port.postMessage({t:'ready'});}\n"+
   " process(i,o){const c=o[0],L=c[0],R=c[1]||c[0];\n"+
-  "  if(!this.bad){try{this.E.process(L,R,L.length);}catch(x){this.bad=true;this.port.postMessage({t:'err',m:String(x&&x.stack||x)});}}\n"+
-  "  this.t+=L.length;if(this.t>=2048){this.t=0;try{this.port.postMessage(Object.assign({t:'vis'},this.E.vis()));}catch(x){}}\n"+
+  "  const t0=Date.now();if(!this.bad){try{this.E.process(L,R,L.length);}catch(x){this.bad=true;this.port.postMessage({t:'err',m:String(x&&x.stack||x)});}}\n"+
+  // browser safety net: when this page cannot render in real time, play fewer voices instead of stuttering (the plugin has no such limit)
+  "  this.ld+=Date.now()-t0;this.ln+=L.length;if(this.ln>=sampleRate*.25){const E=this.E,load=this.ld/(this.ln/sampleRate*1000);this.ld=0;this.ln=0;this.load=load;let cap=E.polyCap||256;const act=E.voices.filter(v=>v.active&&!v.kfd);\n"+
+  "   if(load>.8){cap=Math.max(3,Math.min(cap,act.length)-(load>1.1?3:1));const rel=act.filter(v=>!v.gate).sort((a,b)=>a.serial-b.serial);for(let k=0;k<rel.length&&act.length-k>cap;k++)rel[k].fadeKill(20);}else if(load<.45&&cap<256)cap+=2;E.polyCap=cap;}\n"+
+  "  this.t+=L.length;if(this.t>=2048){this.t=0;try{this.port.postMessage(Object.assign({t:'vis',load:this.load,cap:this.E.polyCap||256},this.E.vis()));}catch(x){}}\n"+
   "  return true;}}\n"+
   "registerProcessor('ww',WWP);";};
 } // end WWMAKE

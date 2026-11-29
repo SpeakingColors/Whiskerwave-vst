@@ -210,6 +210,19 @@ void paintFxDisplay(juce::Graphics& g, juce::Rectangle<float> r, const NodeP& n,
             juce::Path p; for (float X = X0 + 30; X < X0 + W - 4; X += 1) { const double f = G.xf(X); double mag = 1e-4; for (int k = 0; k < 3; ++k) { const double fc = (F[v0][k] + (F[v0 + 1][k] - F[v0][k]) * fr) * sh, x = f / fc - fc / f; mag += 1 / (1 + qq * qq * x * x) * (k ? .6 : 1); } const float Y = juce::jlimit(Y0 + 2, Y0 + H - 12, toY(10 * std::log10(mag) + 6)); if (X > X0 + 30) p.lineTo(X, Y); else p.startNewSubPath(X, Y); }
             g.setColour(cAcc); g.strokePath(p, juce::PathStrokeType(2.f)); static const char* vn = "AEIOU"; cap(juce::String("formants between ") + juce::String::charToString((juce::juce_wchar) vn[v0]) + " and " + juce::String::charToString((juce::juce_wchar) vn[v0 + 1])); }
     }
+    else if (t == FX_purr)
+    {   // a sketch of the settings (pre-delay gap, decay slope, damping colour, shimmer voices, Lexicat blend), not a measurement
+        namespace q = fxp::purr; const int ty = juce::jlimit(0, 8, PI(q::p_type)); const double dec = P(q::p_decay), size = P(q::p_size), pre = P(q::p_pre), damp = P(q::p_damp), sh1 = P(q::p_shim), sh2 = P(q::p_shim2), lex = P(q::p_lex);
+        const float x0 = X0 + 10, x1 = X0 + W - 26, top = Y0 + 18, bot = Y0 + H - 14, px = x0 + (float) (pre / 250) * (x1 - x0) * .25f, len = (float) juce::jlimit(.05, 1.0, (.12 + .88 * dec * dec) * (.6 + .4 * size / 2)), ex = px + (x1 - px) * len;
+        g.setColour(cGrid); for (int i = 1; i < 4; ++i) g.fillRect(x0, top + (bot - top) * i / 4, x1 - x0, 1.f);
+        const double dk = juce::jlimit(0.0, 1.0, std::log(damp / 800) / std::log(20.0)); juce::ColourGradient gr(cAcc, px, 0, dk > .6 ? cBlue : cPink, ex, 0, false);
+        juce::Path p; p.startNewSubPath(px, bot); p.lineTo(px, top + 4); if (ty == 8) { p.lineTo(px, bot); p.quadraticTo(px + (ex - px) * .7f, bot, ex, top + 4); p.lineTo(ex, bot); } else if (ty == 7) { p.lineTo(px + (ex - px) * .6f, top + 10); p.lineTo(px + (ex - px) * .62f, bot); } else p.quadraticTo(px + (ex - px) * .25f, bot - 4, ex, bot); p.closeSubPath();
+        g.setGradientFill(gr); g.setOpacity(.3f); g.fillPath(p); g.setOpacity(1.f); g.setGradientFill(gr); g.strokePath(p, juce::PathStrokeType(2.f)); g.setColour(cText); g.fillRect(x0, top, 2.f, bot - top);
+        const double sv[2][2] = { { sh1, P(q::p_spit) }, { sh2, P(q::p_spit2) } }; for (int k = 0; k < 2; ++k) { if (sv[k][0] <= .001) continue; const float y = bot - (float) (.35 + .3 * k + juce::jlimit(-12.0, 24.0, sv[k][1]) / 80) * (bot - top); const auto col = k ? cPink : cGold;
+            juce::Path d; d.startNewSubPath(px + 8, y + 10); d.lineTo(ex, y - 10 * (float) sv[k][0]); const float dl[2] = { 5, 3 }; juce::Path dd; juce::PathStrokeType(1.4f).createDashedStroke(dd, d, dl, 2); g.setColour(col.withAlpha((float) (.4 + .6 * sv[k][0]))); g.fillPath(dd); dispText(g, (sv[k][1] > 0 ? "+" : "") + juce::String((int) std::lround(sv[k][1])) + " st", std::min(ex + 2, x1 - 30), y - 10 * (float) sv[k][0], col, 40); }
+        g.setColour(cPanel); g.fillRect(X0 + W - 18, top, 10.f, bot - top); g.setColour(cPurple); g.fillRect(X0 + W - 18, bot - (float) lex * (bot - top), 10.f, (float) lex * (bot - top)); dispText(g, "LEX", X0 + W - 22, Y0 + H - 6, cDim, 22);
+        cap(juce::String(sp.ps[q::p_type].items[ty]) + (sh1 > .001 || sh2 > .001 ? " + shimmer" : "") + (lex > .001 ? juce::String(" + Lexicat ") + sp.ps[q::p_lmode].items[juce::jlimit(0, 4, PI(q::p_lmode))] : juce::String()));
+    }
     else if (t == FX_mbw)
     {
         namespace q = fxp::mbw; EqGeom G; G.r = r; freqGrid(g, G); auto wy = [&](double w) { return Y0 + H - 14 - (float) (juce::jlimit(0.0, 2.0, w) / 2) * (H - 28); };

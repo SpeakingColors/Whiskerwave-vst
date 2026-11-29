@@ -1,6 +1,7 @@
 // Widener (six ways to widen) and Multiband Widener. Ports of dsp3f.js of the mockup engine.
 #pragma once
 #include "FxMb.h"
+#include "PurrReverb.h"
 namespace whisker {
 struct FxWiderI : FxInst {
   DelayLine dm, dr; AP1 ap[6], al[4], ar[4]; BiS hp, sh; double ph = 0, cm = 0, cx = 0;
@@ -45,5 +46,18 @@ struct FxMbwI : FxInst {
   }
   void alignDry(float* L, float* R, int n) override { xd.set(f, E->sr); xd.split(L, R, n, bd); od.prep(E->sr); auto id = [](double v, double, double) { return v; };
     for (int i = 0; i < n; i++) { L[i] = (float)od.p(0, bd[0][0][i] + bd[1][0][i] + bd[2][0][i], id, 0, 0); R[i] = (float)od.p(1, bd[0][1][i] + bd[1][1][i] + bd[2][1][i], id, 0, 0); } }
+};
+
+// Purrrverb in the rack: the reverb unit of our Purrrverb plugin (src/PurrReverb.h), driven by the rack parameters.
+struct FxPurrI : FxInst {
+  wm::engine::ReverbUnit u; wm::engine::ReverbSettings s;
+  void prepare(double sr) override { u.prepare((float)sr); }
+  void reset() override { u.reset(); }
+  void proc(float* L, float* R, int n, const FxPar& P, const FxNode&, int) override {
+    namespace q = fxp::purr; auto& p = s.p; s.type = (wm::engine::ReverbType)std::clamp(P.ix(q::p_type), 0, 8); p.decay = (float)P(q::p_decay); p.size = (float)P(q::p_size); p.preDelayMs = (float)P(q::p_pre); p.dampHz = (float)P(q::p_damp); p.modDepth = (float)P(q::p_mod); p.color = (float)P(q::p_color); p.special = (float)P(q::p_special);
+    s.shimmer = true; s.shimmerAmount = (float)P(q::p_shim); s.shimmerSemis = (float)P(q::p_spit); s.shimmer2Amount = (float)P(q::p_shim2); s.shimmer2Semis = (float)P(q::p_spit2); s.lexBlend = (float)P(q::p_lex); p.lexMode = std::clamp(P.ix(q::p_lmode), 0, 4); p.bass = (float)P(q::p_bass); p.xoverHz = 500; p.shape = (float)P(q::p_shape); p.spread = .5f; p.diffusion = (float)P(q::p_diff); p.spin = (float)P(q::p_spin); p.wander = .5f; p.early = .5f;
+    s.wetHpHz = (float)P(q::p_lc); s.wetLpHz = (float)P(q::p_hc); s.mix = 1; s.level = 1; s.spGain = s.shGain = s.lxGain = 1;
+    for (int i = 0; i < n; i++) { float ol, orr; u.process(L[i], R[i], ol, orr, s); L[i] = ol; R[i] = orr; }
+  }
 };
 } // namespace whisker

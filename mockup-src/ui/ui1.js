@@ -52,7 +52,7 @@ async function startAudio_(){
   let ok=false;
   try{const url=URL.createObjectURL(new Blob([D.workletSource()],{type:'text/javascript'}));await actx.audioWorklet.addModule(url);
     const node=new AudioWorkletNode(actx,'ww',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2]});
-    node.port.onmessage=e=>{const m=e.data;if(m.t==='vis')S.V=m;else if(m.t==='err')console.error('engine',m.m);};node.connect(actx.destination);
+    node.port.onmessage=e=>{const m=e.data;if(m.t==='vis'){S.V=m;if(m.cap<getV('poly')&&m.load>.8&&!S.capWarned){S.capWarned=1;toast('This browser cannot play that many voices in real time, so the preview plays fewer for now. The plugin plays all of them.');}}else if(m.t==='err')console.error('engine',m.m);};node.connect(actx.destination);
     eng={post:m=>node.port.postMessage(m),mode:'worklet'};ok=true;}
   catch(err){console.warn('worklet unavailable, using fallback',err&&err.message);}
   if(!ok){const E=new D.Engine(actx.sampleRate);const sp=actx.createScriptProcessor(1024,0,2);

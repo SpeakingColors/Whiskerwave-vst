@@ -49,7 +49,7 @@ void WhiskerwaveProcessor::refreshTables()
 }
 void WhiskerwaveProcessor::timerCallback()
 {
-    refreshTables();
+    refreshTables(); if (engine) engine->ensureVoices((int) rawP[(size_t) idx().poly]->load()); // more voices are made here, never on the audio thread
     // the master limiter looks 5 ms ahead: tell the host, from here and not from the audio thread
     const int lat = rawP[(size_t) idx().lim]->load() != 0.f ? engine->mlim->latency() : 0;
     if (lat != lastLatency) { lastLatency = lat; setLatencySamples(lat); }
@@ -129,7 +129,7 @@ void WhiskerwaveProcessor::processBlock(juce::AudioBuffer<float>& buf, juce::Mid
     }
     renderTo(num);
     outL = juce::jmax(outL.load() * .9f, buf.getMagnitude(0, 0, num)); outR = juce::jmax(outR.load() * .9f, buf.getMagnitude(1, 0, num)); limGr = (float) engine->limGR;
-    int vo = 0; for (auto& v : engine->voices) if (v->active) ++vo; voicesOn = vo;
+    int vo = 0; for (auto& v : engine->vs()) if (v->active) ++vo; voicesOn = vo;
 }
 
 // ---------------------------------------------------------------- patches

@@ -1,6 +1,7 @@
 // Engine: voices, mono/legato/poly, arp, global LFOs, tracks, buses and master limiter (port of Engine in dsp3d.js).
 // Audio thread only; the processor feeds it through Engine::noteOn/noteOff/setSmooth and friends.
 #pragma once
+#include <atomic>
 #include "Voice.h"
 #include "Limiter.h"
 #include <memory>
@@ -11,6 +12,10 @@ using ChainFn = void (*)(void* ctx, int chain, float* L, float* R, int n, int de
 class Engine {
 public:
   Shared S; std::unique_ptr<Voice> voices[kMaxVoices];
+  std::atomic<int> nv { kStartVoices }; struct VRange { std::unique_ptr<Voice>* b; std::unique_ptr<Voice>* e; std::unique_ptr<Voice>* begin() const { return b; } std::unique_ptr<Voice>* end() const { return e; } };
+  VRange vs() { return { voices, voices + nv.load(std::memory_order_acquire) }; }
+  // message thread only: make more voices before the audio thread may use them
+  void ensureVoices(int n) { n = std::min(kMaxVoices, n); const int have = nv.load(); if (n <= have) return; for (int i = have; i < n; i++) { voices[i] = std::make_unique<Voice>(S, i); voices[i]->ks = 1 - std::exp(-1 / (S.sr * .00035)); } nv.store(n, std::memory_order_release); }
   Lfo glfo[4]; ArpSeq seq;
   double beat = 0; int nHeldDown = 0;
   struct Note { int n; double v; };
@@ -28,8 +33,8 @@ public:
   ChainFn chainFn = nullptr; void* chainCtx = nullptr; void (*preFn)(void*) = nullptr;
   double wheelT = 0, bendT = 0, atT = 0;
 
-  explicit Engine(double sr) { S.sr = sr; for (int i = 0; i < kMaxVoices; i++) voices[i] = std::make_unique<Voice>(S, i); mlim = std::make_unique<LookLim>(sr); clickBank = makeClicks(sr); S.clicks = clickBank.get(); }
-  void setSampleRate(double sr) { S.sr = sr; for (auto& v : voices) v->ks = 1 - std::exp(-1 / (sr * .00035)); mlim = std::make_unique<LookLim>(sr); }
+  explicit Engine(double sr) { S.sr = sr; for (int i = 0; i < kStartVoices; i++) voices[i] = std::make_unique<Voice>(S, i); mlim = std::make_unique<LookLim>(sr); clickBank = makeClicks(sr); S.clicks = clickBank.get(); }
+  void setSampleRate(double sr) { S.sr = sr; for (auto& v : vs()) v->ks = 1 - std::exp(-1 / (sr * .00035)); mlim = std::make_unique<LookLim>(sr); }
   const Idx& I() const { return idx(); }
   double pv(int k) const { return S.pv[k]; }
   void setParam(int k, double v) { S.setParam(k, v); }
@@ -44,15 +49,15 @@ public:
   }
   // ---- voices
   Voice* alloc(int poly) {
-    int live = 0; for (auto& v : voices) if (v->active && !v->kfd) live++;
-    auto freeV = [&]() -> Voice* { for (auto& v : voices) if (!v->active) return v.get(); return nullptr; };
+    int live = 0; for (auto& v : vs()) if (v->active && !v->kfd) live++;
+    auto freeV = [&]() -> Voice* { for (auto& v : vs()) if (!v->active) return v.get(); return nullptr; };
     if (live < poly) { if (Voice* f = freeV()) return f; }
     Voice* best = nullptr;
-    for (auto& v : voices) { if (!v->active || v->kfd) continue; if (!v->gate && (!best || v->serial < best->serial)) best = v.get(); }
-    if (!best) for (auto& v : voices) { if (!v->active || v->kfd) continue; if (!best || v->serial < best->serial) best = v.get(); }
+    for (auto& v : vs()) { if (!v->active || v->kfd) continue; if (!v->gate && (!best || v->serial < best->serial)) best = v.get(); }
+    if (!best) for (auto& v : vs()) { if (!v->active || v->kfd) continue; if (!best || v->serial < best->serial) best = v.get(); }
     if (best) best->fadeKill(6);
     if (Voice* f = freeV()) return f;
-    Voice* o = nullptr; for (auto& v : voices) if (v->kfd && (!o || v->kf < o->kf)) o = v.get();
+    Voice* o = nullptr; for (auto& v : vs()) if (v->kfd && (!o || v->kf < o->kf)) o = v.get();
     if (o) { o->kill(); return o; }
     if (best) { best->kill(); return best; }
     return voices[0].get();
@@ -61,7 +66,7 @@ public:
     const Idx& ix = I(); const int mode = (int)pv(ix.vmode);
     lastVel = vel; lastKey = clampd((note - 36) / 60.0, 0, 1); lastNote = note; lastRnd = gRng.bi();
     if (mode == 0) {
-      for (auto& x : voices) if (x->active && x->gate && x->note == note) { x->fadeKill(6); x->gate = false; break; }
+      for (auto& x : vs()) if (x->active && !x->kfd && x->note == note) { x->fadeKill(x->gate ? 6 : 40); x->gate = false; } // same note again: the old one (held or ringing out) fades, so repeated notes do not pile up
       Voice* v = alloc((int)pv(ix.poly)); if (v->active) v->kill(); S.hasGlide = false; v->start(note, vel, true);
     } else {
       Voice* v = voices[0].get(); const bool leg = mode == 2 && v->active && v->gate;
@@ -72,7 +77,7 @@ public:
   }
   void untrigger(int note) {
     const Idx& ix = I();
-    if ((int)pv(ix.vmode) == 0) { for (auto& v : voices) if (v->active && v->gate && v->note == note) v->release(); return; }
+    if ((int)pv(ix.vmode) == 0) { for (auto& v : vs()) if (v->active && v->gate && v->note == note) v->release(); return; }
     int j = 0; for (int i = 0; i < nMstack; i++) if (mstack[i].n != note) mstack[j++] = mstack[i]; nMstack = j;
     Voice* v = voices[0].get(); if (!v->active || !v->gate || v->note != note) return;
     if (nMstack) { const Note b = mstack[nMstack - 1]; S.hasGlide = true; S.glideFrom = v->noteCur; v->start(b.n, b.v, (int)pv(ix.vmode) == 1); } else v->release();
@@ -90,7 +95,7 @@ public:
     if (pv(ix.arpOn) != 0) { nHeldDown = std::max(0, nHeldDown - 1); if (pv(ix.arpHold) == 0) { int j = 0; for (int i = 0; i < nHeld; i++) if (held[i].n != note) held[j++] = held[i]; nHeld = j; } return; }
     untrigger(note);
   }
-  void panic() { for (auto& v : voices) v->kill(); nHeld = 0; nMstack = 0; nEv = 0; nHeldDown = 0; }
+  void panic() { for (auto& v : vs()) v->kill(); nHeld = 0; nMstack = 0; nEv = 0; nHeldDown = 0; }
   // ---- arp
   void tickArp(double bb) {
     const Idx& ix = I(); static const double DIV[6] = {1, .5, .25, .125, 1.0 / 3, 1.0 / 6}; const double div = DIV[(int)pv(ix.arpRate) % 6]; const double end = beat + bb;
@@ -128,13 +133,13 @@ public:
     for (auto& q : psm) { if (q.k < 0) continue; if (--q.left <= 0) { setParam(q.k, q.v); q.k = -1; } else { const double nn = S.bn[q.k] + q.d; S.bn[q.k] = nn; S.pv[q.k] = fromNorm(q.k, nn); } }
     { const double kk = 1 - std::exp(-dt / .008); S.wheel += (wheelT - S.wheel) * kk; S.bend += (bendT - S.bend) * kk; S.at += (atT - S.at) * kk; }
     if (pv(ix.arpOn) != 0) tickArp(bb);
-    else if (arpWas) { arpWas = false; for (int i = 0; i < nEv; i++) if (!evq[i].on) untrigger(evq[i].n); nEv = 0; for (auto& v : voices) if (v->active && v->gate) v->release(); nHeld = 0; nHeldDown = 0; }
+    else if (arpWas) { arpWas = false; for (int i = 0; i < nEv; i++) if (!evq[i].on) untrigger(evq[i].n); nEv = 0; for (auto& v : vs()) if (v->active && v->gate) v->release(); nHeld = 0; nHeldDown = 0; }
     for (int i = 0; i < 4; i++) { const LfoIdx& x = ix.lfo[i]; const int sy = (int)pv(x.sync); const double rate = sy > 0 ? bpm / 60 / kSyncDiv[sy] : pv(x.rate);
       S.gl[i] = glfo[i].tick(dt, rate, (int)pv(x.shape), pv(x.sm), pv(x.fade), S.custom[i], S.customN[i]); }
-    { const Voice* b = nullptr; for (auto& v : voices) if (v->active && !v->kfd && (!b || v->serial > b->serial)) b = v.get(); curPitch = (b ? b->noteCur : lastNote) + S.bend * pv(ix.bendr); } // pitch of the newest voice, for the Autotune and Vocoder FX
+    { const Voice* b = nullptr; for (auto& v : vs()) if (v->active && !v->kfd && (!b || v->serial > b->serial)) b = v.get(); curPitch = (b ? b->noteCur : lastNote) + S.bend * pv(ix.bendr); } // pitch of the newest voice, for the Autotune and Vocoder FX
     if (preFn) preFn(chainCtx);
     for (int t = 0; t < 4; t++) { std::fill(S.tk[t].l, S.tk[t].l + m, 0.f); std::fill(S.tk[t].r, S.tk[t].r + m, 0.f); }
-    for (auto& v : voices) if (v->active) { if (v->control(m)) v->render(m); }
+    for (auto& v : vs()) if (v->active) { if (v->control(m)) v->render(m); }
     mixdown(m); beat += bb;
   }
   void swapG(int b, double tl, double tr, double& pl, double& pr) { if (!bgInit[b]) { bgL[b] = tl; bgR[b] = tr; bgInit[b] = true; } pl = bgL[b]; pr = bgR[b]; bgL[b] = tl; bgR[b] = tr; }

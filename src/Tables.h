@@ -14,7 +14,7 @@
 #include "TableNames.h"
 namespace whisker {
 constexpr int kBlock = 32;           // control rate block, like the JS engine
-constexpr int kMaxVoices = 32;
+constexpr int kMaxVoices = 256, kStartVoices = 32; // voices beyond the first 32 are made on the message thread when the Voices limit is raised
 constexpr int kLevels = 11;          // band-limited copies of every frame
 constexpr int kStride = kTableLen + 1;
 // ---------------------------------------------------------------- wavetables

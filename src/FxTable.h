@@ -2,7 +2,7 @@
 #pragma once
 #include "ParamTable.h"
 namespace whisker {
-constexpr int kNumFxTypes = 46; constexpr int kMaxFxParams = 25;
+constexpr int kNumFxTypes = 47; constexpr int kMaxFxParams = 25;
 enum FxType : int {
   FX_eq = 0,
   FX_comp = 1,
@@ -49,7 +49,8 @@ enum FxType : int {
   FX_mbdist = 42,
   FX_wider = 43,
   FX_mbw = 44,
-  FX_split = 45,
+  FX_purr = 45,
+  FX_split = 46,
 };
 struct FxParamSpec { const char* key; const char* label; float mn, mx, def; PK kind; const char* unit; const char* tip; const char* const* items; int nItems; };
 struct FxSpec { const char* type; const char* name; const char* cat; const char* tip; int np; const FxParamSpec* ps; int mixIdx; bool special; };
@@ -577,6 +578,31 @@ inline const FxParamSpec kFxPs_mbw[] = {
   {"out", "Output", -24.0f, 12.0f, 0.0f, PK::Lin, " dB", "Output level.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
 };
+inline const char* const kFxList_purr_type[] = {"Plate", "Hall", "Velvet", "Room", "Chamber", "Arena", "Spring", "Gated", "Reverse"};
+inline const char* const kFxList_purr_lmode[] = {"Hall", "Random Hall", "Plate", "Chamber", "Room"};
+inline const FxParamSpec kFxPs_purr[] = {
+  {"type", "Type", 0.0f, 8.0f, 1.0f, PK::List, "", "Plate is dense and bright. Hall is big and smooth. Velvet is two halls at once: the lush synth reverb. Room, Chamber and Arena are the hall at other sizes. Spring boings. Gated cuts the tail off. Reverse plays the tail backwards.", kFxList_purr_type, 9},
+  {"decay", "Decay", 0.0f, 1.0f, 0.6f, PK::Lin, "", "Length of the tail.", nullptr, 0},
+  {"size", "Size", 0.3f, 2.0f, 1.0f, PK::Lin, "", "Size of the space.", nullptr, 0},
+  {"pre", "Pre-delay", 0.0f, 250.0f, 20.0f, PK::Lin, " ms", "Gap before the reverb starts. Keeps the dry sound clear.", nullptr, 0},
+  {"damp", "Damping", 800.0f, 16000.0f, 6000.0f, PK::Exp, " Hz", "The highs of the tail die away above this.", nullptr, 0},
+  {"mod", "Modulation", 0.0f, 1.0f, 0.5f, PK::Lin, "", "Slow movement inside the tail. More is lusher.", nullptr, 0},
+  {"color", "Colour", -1.0f, 1.0f, 0.0f, PK::Lin, "", "Dark to bright. Works on Velvet.", nullptr, 0},
+  {"special", "Special", 0.0f, 1.0f, 0.5f, PK::Lin, "", "Gated: hold time. Reverse: window length. Spring: how much boing.", nullptr, 0},
+  {"shim", "Shimmer", 0.0f, 1.0f, 0.0f, PK::Lin, "", "How much of the pitched tail is fed back into the reverb. 0 is off.", nullptr, 0},
+  {"spit", "Shimmer pitch", -12.0f, 24.0f, 12.0f, PK::Int, " st", "Pitch of the first shimmer voice. 12 is the classic octave up.", nullptr, 0},
+  {"shim2", "Shimmer 2", 0.0f, 1.0f, 0.0f, PK::Lin, "", "Second shimmer voice. 0 is off.", nullptr, 0},
+  {"spit2", "Shimmer 2 pitch", -12.0f, 24.0f, 7.0f, PK::Int, " st", "Pitch of the second shimmer voice. 7 is a fifth.", nullptr, 0},
+  {"lex", "Lexicat", 0.0f, 1.0f, 0.0f, PK::Lin, "", "Blend of the Lexicat hall engine: 0 is the chosen type only, 100% is Lexicat only, in between both run side by side.", nullptr, 0},
+  {"lmode", "Lexicat mode", 0.0f, 4.0f, 0.0f, PK::List, "", "Character of the Lexicat engine.", kFxList_purr_lmode, 5},
+  {"bass", "Bass time", 0.5f, 2.0f, 1.0f, PK::Lin, "", "Lexicat: length of the low end of the tail against the mids. Above 1 the bass rings longer.", nullptr, 0},
+  {"shape", "Shape", 0.0f, 1.0f, 0.5f, PK::Lin, "", "Lexicat: 0 the reverb is there at once, higher it builds up slowly.", nullptr, 0},
+  {"diff", "Diffusion", 0.0f, 1.0f, 0.7f, PK::Lin, "", "Lexicat: how fast the echoes get dense.", nullptr, 0},
+  {"spin", "Spin", 0.0f, 1.0f, 0.5f, PK::Lin, "", "Lexicat: speed of the slow random movement.", nullptr, 0},
+  {"lc", "Low cut", 20.0f, 1000.0f, 120.0f, PK::Exp, " Hz", "Removes lows from the reverb only. 20 Hz is off.", nullptr, 0},
+  {"hc", "High cut", 1000.0f, 20000.0f, 20000.0f, PK::Exp, " Hz", "Removes highs from the reverb only. 20 kHz is off.", nullptr, 0},
+  {"mix", "Mix", 0.0f, 1.0f, 0.3f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
+};
 inline const FxParamSpec kFxPs_split[] = {
   {"x1", "Split 1", 40.0f, 1000.0f, 150.0f, PK::Exp, " Hz", "First crossover. Modulate it to sweep the band edge.", nullptr, 0},
   {"x2", "Split 2", 200.0f, 8000.0f, 1800.0f, PK::Exp, " Hz", "Second crossover.", nullptr, 0},
@@ -633,6 +659,7 @@ inline const FxSpec kFx[kNumFxTypes] = {
   {"mbdist", "Multiband Drive", "Distort", "Three bands, each with its own distortion curve, drive and level: keep the sub clean, crunch the mids and add air on top. Oversampled and anti-aliased.", 13, kFxPs_mbdist, 12, false},
   {"wider", "Widener", "Space", "Six ways to widen a sound: plain width, a mono safe widener, Haas delay, a doubler, stereoize and disperse. The display shows how well it folds to mono.", 6, kFxPs_wider, 5, false},
   {"mbw", "Multiband Widener", "Space", "Stereo width per band: keep the lows mono, leave the mids, open the highs. Stereoize makes width where there is none, and stays mono safe. Mid and side drive add density.", 10, kFxPs_mbw, 9, false},
+  {"purr", "Purrrverb", "Space", "The reverb engine of our Purrrverb plugin: nine room types, two shimmer voices that feed a pitched copy of the tail back in, and the Lexicat hall engine that can run next to any type.", 21, kFxPs_purr, 20, false},
   {"split", "Band Split", "Routing", "Splits the sound into 2 to 4 bands. Each band gets its own effect chain. Bands can hold more band splitters.", 8, kFxPs_split, 7, true},
 };
 namespace fxp {
@@ -681,6 +708,7 @@ namespace mbc { enum { p_x1 = 0, p_x2 = 1, p_x3 = 2, p_t1 = 3, p_r1 = 4, p_g1 = 
 namespace mbdist { enum { p_x1 = 0, p_x2 = 1, p_lt = 2, p_ld = 3, p_lg = 4, p_mt = 5, p_md = 6, p_mg = 7, p_ht = 8, p_hd = 9, p_hg = 10, p_out = 11, p_mix = 12 }; }
 namespace wider { enum { p_mode = 0, p_width = 1, p_amt = 2, p_size = 3, p_bass = 4, p_mix = 5 }; }
 namespace mbw { enum { p_x1 = 0, p_x2 = 1, p_wl = 2, p_wm = 3, p_wh = 4, p_st = 5, p_md = 6, p_sd = 7, p_out = 8, p_mix = 9 }; }
+namespace purr { enum { p_type = 0, p_decay = 1, p_size = 2, p_pre = 3, p_damp = 4, p_mod = 5, p_color = 6, p_special = 7, p_shim = 8, p_spit = 9, p_shim2 = 10, p_spit2 = 11, p_lex = 12, p_lmode = 13, p_bass = 14, p_shape = 15, p_diff = 16, p_spin = 17, p_lc = 18, p_hc = 19, p_mix = 20 }; }
 namespace split { enum { p_x1 = 0, p_x2 = 1, p_x3 = 2, p_g1 = 3, p_g2 = 4, p_g3 = 5, p_g4 = 6, p_mix = 7 }; }
 }
 inline const char* const kFxCats[] = {"Dynamics", "Tone", "Filter", "Voice", "Distort", "Modulation", "Time", "Space", "Tools", "Routing"}; constexpr int kNumFxCats = 10;
