@@ -10,7 +10,8 @@ const FT=[
  ['Vowel AEIOU','Voice'],['Choir','Voice'],['Throat','Voice'],['Telephone','Voice'],
  ['Phaser 4','Phase'],['Phaser 8','Phase'],['Phaser 12','Phase'],['Disperser','Phase'],
  ['Dual Peak','Creative'],['Dual Notch','Creative'],['Harmonic Bank','Creative'],['Odd Bank','Creative'],['DJ Filter','Creative'],
- ['Rate Crush','Creative'],['Fold LP','Creative'],['Scream','Creative'],['Wah','Creative'],['Tilt','Creative']
+ ['Rate Crush','Creative'],['Fold LP','Creative'],['Scream','Creative'],['Wah','Creative'],['Tilt','Creative'],
+ ['MG Ladder 24','Analog'],['MS-style 12','Analog'],['Jupiter-style 24','Analog'],['JP-style 24','Digital'],['SEM-style 12','Analog'],['Prophet-style 24','Analog'],['Digital 24','Digital']
 ];
 G.FT=FT;LISTS.ftype=FT.map(f=>f[0]);LISTS.dmode=['Warm','Clean','Hard','Fold'];
 const FTIP=[
@@ -24,7 +25,14 @@ const FTIP=[
  'Three formant peaks. Cutoff walks through A, E, I, O, U.','Four formants for a choir-like body.','Two low formants plus body for a throaty growl.','Telephone band, moves with the cutoff.',
  'Four stage phaser. Shape spreads the stages.','Eight stage phaser, deeper notches.','Twelve stage phaser, jet-like.','Allpass cascade: flat level but smears time. Shape spreads the stages. Reso adds stages.',
  'Two peaks either side of the cutoff. Shape sets the gap. Reso sets the boost.','Two notches either side of the cutoff. Shape sets the gap.','Four peaks at 1x, 2x, 3x, 4x the cutoff. Shape tilts the balance. Reso narrows them.','Four peaks at odd multiples (1, 3, 5, 7). Hollow, square-ish.',
- 'One knob DJ filter: below the middle is low-pass, above is high-pass, the middle is flat.','Sample rate reducer at the cutoff rate. Reso smooths the steps.','Wavefolds the input then low-passes it. Reso sets the fold amount.','Band-pass into hard saturation for a screaming, vocal edge.','Wah pedal band-pass, narrower toward the low end.','Tilts the spectrum around the cutoff: reso below the middle darkens, above brightens.'
+ 'One knob DJ filter: below the middle is low-pass, above is high-pass, the middle is flat.','Sample rate reducer at the cutoff rate. Reso smooths the steps.','Wavefolds the input then low-passes it. Reso sets the fold amount.','Band-pass into hard saturation for a screaming, vocal edge.','Wah pedal band-pass, narrower toward the low end.','Tilts the spectrum around the cutoff: reso below the middle darkens, above brightens.',
+ 'Ladder in the style of the classic American mono: fat, round low end, saturates as you push it, screams near the top. Sound from maths, not a copy of any circuit.',
+ 'Two pole low-pass with a clipped resonance loop in the style of the MS-20 type: raw, screaming, gritty at high resonance.',
+ 'Four pole OTA low-pass in the style of the 80s Japanese poly: smooth, glassy, keeps more bass at high resonance than the ladder.',
+ 'Clean digital four pole low-pass in the style of late 90s virtual analog: precise, bright resonance, no saturation.',
+ 'Two pole state variable low-pass in the style of the 70s American poly module: soft, open, vocal resonance.',
+ 'Four pole low-pass in the style of the 80s American poly chip: punchy, bass thins out as resonance rises.',
+ 'Pure digital Butterworth 24 dB: no colour at all, resonance only sharpens the corner.'
 ];
 G.FTIP=FTIP;
 const fastTanh=x=>{if(x>3)return 1;if(x<-3)return -1;const x2=x*x;return x*(27+x2)/(27+9*x2);};
@@ -71,7 +79,7 @@ class VFilt{
     this.set0(type,fc,res,drv,mix,sr,sh,dm);this.fresh=false;
     if(!same){this.rs=0;return;}
     nb=nb||32;const inv=1/nb;
-    const t=type;this.nc=(t>=2&&t<=4)||t===6||t===7||t===8||t===9||t===10||t===11||t===12||t===13||t===19||(t>=29&&t<=32)||(t>=37&&t<=41)||t>=43&&t<=45||t===20?16:0;
+    const t=type;this.nc=(t>=2&&t<=4)||t===6||t===7||t===8||t===9||t===10||t===11||t===12||t===13||t===19||(t>=29&&t<=32)||(t>=37&&t<=41)||t>=43&&t<=45||t===20||t===48||t===50||t===51||t===53?16:0;
     this.nap=(t>=33&&t<=36)?12:0;this.nw=(t===39||t===40)?4:0;
     for(let i=0;i<this.nc;i++){this.tc[i]=this.c[i];this.dc[i]=(this.c[i]-this.oc[i])*inv;this.c[i]=this.oc[i];}
     for(let i=0;i<ns;i++){this.ts[i]=this[SC[i]];this.ds[i]=(this.ts[i]-this.os[i])*inv;this[SC[i]]=this.os[i];}
@@ -115,6 +123,11 @@ class VFilt{
     else if(t===43){this.su(0,fc,1.2);this.fg=1+res*6;}
     else if(t===44||t===45){this.su(0,fc,t===44?1.2:Math.max(q,.25));}
     else if(t===46){}
+    else if(t===47||t===49||t===52){const g=Math.tan(Math.PI*fc/sr);this.gg=g/(1+g);this.kfb=res*(t===47?4.2:t===49?3.9:4.0);}
+    else if(t===48){this.su(0,fc,1.35);}
+    else if(t===50){this.su(0,fc,1.848);this.su(1,fc,Math.max(.04,.765*(1-res*.97)));}
+    else if(t===51){this.su(0,fc,Math.max(.05,2-1.9*res));}
+    else if(t===53){this.su(0,fc,1.848);this.su(1,fc,Math.max(.12,.765*(1-res*.8)));}
   }
   uu(ch,i,x){const c=this.c,s=this.s,j=i*4,so=ch*24+i*2,a1=c[j],a2=c[j+1],a3=c[j+2],k=c[j+3];
     const v3=x-s[so+1],v1=a1*s[so]+a2*v3,v2=s[so+1]+a2*s[so]+a3*v3;s[so]=2*v1-s[so];s[so+1]=2*v2-s[so+1];
@@ -184,6 +197,13 @@ class VFilt{
       case 44:return this.o4().p(ch|0,this.u(ch,0,xi,4),VFilt.sh44,0,0);
       case 45:return this.u(ch,0,xi,4)*1.3;
       case 46:{s[o+20]+=this.a*(xi-s[o+20]);const lp=s[o+20],hp=xi-lp,tl=this.G;return lp*(1+tl)+hp*(1-tl);}
+      case 47:{this.lad(ch,fastTanh(xi*.9)*1.11,true);return fastTanh(s[o+19]*(1+.35*res)*1.2)*.85;}
+      case 48:{const xin=xi-res*2.8*fastTanh(s[o+20]*2.5),y=this.u(ch,0,xin,0);s[o+20]=y;return y*(1+.7*res);}
+      case 49:{this.lad(ch,xi,false);const y=s[o+19]*(1+.9*res);return fastTanh(y*.8)*1.25;}
+      case 50:return this.u(ch,1,this.u(ch,0,xi,0),0)*(1-.35*res);
+      case 51:{const y=this.u(ch,0,xi,0);return fastTanh(y*(1+.3*res)*.9)*1.11;}
+      case 52:{this.lad(ch,xi,true);return s[o+19];}
+      case 53:return this.u(ch,1,this.u(ch,0,xi,0),0);
     }
     return xi;}
   cuts(hpf,hps,lpf,lps,sr){if(!this.hc){this.hc=new CutChain();this.lc=new CutChain();}this.hc.set(true,hpf,hps,sr);this.lc.set(false,lpf,lps,sr);this.cutOn=this.hc.n>0||this.lc.n>0;}

@@ -43,7 +43,7 @@ function stackSet(v,pv,j,k,ser){const u=k>1?j/(k-1)*2-1:0,cu=Math.sign(u)*Math.p
   const r1=shash(j+1,ser)*2-1,r2=shash(j+7,ser)*2-1,r3=shash(j+13,ser)*2-1;
   const p=clamp(cu*pv.stkw*(j%2?-1:1)+r3*vin*.25,-1,1),g=Math.pow(k,-.35)*Math.pow(10,r2*vin*1.5/20); // more voices = louder and thicker (the limiter keeps the peaks), not quieter
   v.stkOff=cu*pv.stkd/100+iv+r1*vin*.15;v.pgL=g*(p>0?1-p:1);v.pgR=g*(p<0?1+p:1);
-  const dr=k>1?(pv.stkdr||0):0;v.drA=dr*.12;v.drR=.12+.55*shash(j+19,ser);v.drP=shash(j+23,ser);v.stkT=0;} // drift: each stacked voice slowly wanders around its pitch on its ownconst GMODKEY=/^(bus\.[a-z0-9]+\.(vol|pan|s1|s2)|master)$/; // mixer and master targets of the matrix
+  const dr=k>1?(pv.stkdr||0):0;v.drA=dr*.12;v.drR=.12+.55*shash(j+19,ser);v.drP=shash(j+23,ser);v.stkT=0;} // drift: each stacked voice slowly wanders around its pitch on its own
 class Engine{
   constructor(sr){
     this.sr=sr;this.pv={};this.bn={};for(const k in PR){this.pv[k]=PR[k].d;this.bn[k]=toN(k,PR[k].d);}

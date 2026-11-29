@@ -1087,7 +1087,7 @@ inline const ParamSpec kParams[kNumParams] = {
   {"s.ntn", "s_ntn", "Noise tone", 0.0f, 1.0f, 0.0f, PK::Lin, true, "", "", "Turns the noise into a pitched whistle that follows the key, like breath or wind over a bottle."},
   {"s.nd", "s_nd", "Density", 0.0f, 1.0f, 0.25f, PK::Lin, true, "", "", "How many crackles, dust specks or pops per second."},
   {"s.nr", "s_nr", "S&H rate", 50.0f, 20000.0f, 4000.0f, PK::Exp, true, " Hz", "", "Step rate of the Sample and Hold noise."},
-  {"f1.type", "f1_type", "Filter 1", 0.0f, 46.0f, 14.0f, PK::List, false, "", "ftype", "Filter 1 type."},
+  {"f1.type", "f1_type", "Filter 1", 0.0f, 53.0f, 14.0f, PK::List, false, "", "ftype", "Filter 1 type."},
   {"f1.cut", "f1_cut", "Cutoff", 20.0f, 20000.0f, 9000.0f, PK::Exp, true, " Hz", "", "Cutoff frequency (or comb pitch, formant vowel position)."},
   {"f1.res", "f1_res", "Reso", 0.0f, 1.0f, 0.2f, PK::Lin, true, "", "", "Resonance. Ladder and acid types can self oscillate near the top."},
   {"f1.drv", "f1_drv", "Drive", 0.0f, 1.0f, 0.0f, PK::Lin, true, "", "", "Filter drive. Level is compensated so louder does not fool you."},
@@ -1095,7 +1095,7 @@ inline const ParamSpec kParams[kNumParams] = {
   {"f1.env", "f1_env", "Env amt", -1.0f, 1.0f, 0.0f, PK::Lin, true, "", "", "How far the chosen envelope opens the cutoff, up to 5 octaves."},
   {"f1.es", "f1_es", "Envelope", 0.0f, 16.0f, 2.0f, PK::List, false, "", "fenvsel", "Which envelope moves this filter. None means no envelope on this filter. Pick Env 1 to 16 to attach one; edit it in the envelope bank."},
   {"f1.mix", "f1_mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, true, "", "", "Dry and filtered mix."},
-  {"f2.type", "f2_type", "Filter 2", 0.0f, 46.0f, 0.0f, PK::List, false, "", "ftype", "Filter 2 type."},
+  {"f2.type", "f2_type", "Filter 2", 0.0f, 53.0f, 0.0f, PK::List, false, "", "ftype", "Filter 2 type."},
   {"f2.cut", "f2_cut", "Cutoff", 20.0f, 20000.0f, 12000.0f, PK::Exp, true, " Hz", "", "Cutoff frequency (or comb pitch, formant vowel position)."},
   {"f2.res", "f2_res", "Reso", 0.0f, 1.0f, 0.2f, PK::Lin, true, "", "", "Resonance. Ladder and acid types can self oscillate near the top."},
   {"f2.drv", "f2_drv", "Drive", 0.0f, 1.0f, 0.0f, PK::Lin, true, "", "", "Filter drive. Level is compensated so louder does not fool you."},
@@ -1103,7 +1103,7 @@ inline const ParamSpec kParams[kNumParams] = {
   {"f2.env", "f2_env", "Env amt", -1.0f, 1.0f, 0.0f, PK::Lin, true, "", "", "How far the chosen envelope opens the cutoff, up to 5 octaves."},
   {"f2.es", "f2_es", "Envelope", 0.0f, 16.0f, 2.0f, PK::List, false, "", "fenvsel", "Which envelope moves this filter. None means no envelope on this filter. Pick Env 1 to 16 to attach one; edit it in the envelope bank."},
   {"f2.mix", "f2_mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, true, "", "", "Dry and filtered mix."},
-  {"f3.type", "f3_type", "Filter 3", 0.0f, 46.0f, 0.0f, PK::List, false, "", "ftype", "Filter 3 type."},
+  {"f3.type", "f3_type", "Filter 3", 0.0f, 53.0f, 0.0f, PK::List, false, "", "ftype", "Filter 3 type."},
   {"f3.cut", "f3_cut", "Cutoff", 20.0f, 20000.0f, 12000.0f, PK::Exp, true, " Hz", "", "Cutoff frequency (or comb pitch, formant vowel position)."},
   {"f3.res", "f3_res", "Reso", 0.0f, 1.0f, 0.2f, PK::Lin, true, "", "", "Resonance. Ladder and acid types can self oscillate near the top."},
   {"f3.drv", "f3_drv", "Drive", 0.0f, 1.0f, 0.0f, PK::Lin, true, "", "", "Filter drive. Level is compensated so louder does not fool you."},
@@ -1635,7 +1635,7 @@ inline const char* const kList_rt[] = {"Dry", "F1", "F2", "F1+F2"};
 inline const char* const kList_msrc[] = {"Osc A", "Osc B", "Osc C", "Sub", "Osc D", "Osc E", "Osc F", "Noise"};
 inline const char* const kList_mmode[] = {"Mod off", "FM", "AM", "Ring mod"};
 inline const char* const kList_clicks[] = {"Off", "Click soft", "Click hard", "Click tok", "Kick punch", "Kick hard", "Sub thump", "Snare crack", "Snare tight", "Clap", "Rim", "Hat closed", "Hat open", "Pluck soft", "Pluck hard", "Pluck pizz", "Pluck glass", "Chime", "Zap", "Air puff", "Piano hammer", "Piano tick", "Kick click", "Kick beater", "Kick knock", "Bow bite", "Bow chiff", "Breath chiff", "Pick attack", "Mallet tok", "Key thock", "Brass blat", "Vinyl pop", "Tine ping", "Piano thump", "Piano body", "Piano felt", "Pizz knock", "Click fat", "Hammer thud"};
-inline const char* const kList_ftype[] = {"Off", "LP 6", "LP 12", "LP 24", "LP 48", "HP 6", "HP 12", "HP 24", "BP 12", "BP 24", "Notch", "Peak", "Low Shelf", "High Shelf", "Ladder 24", "Ladder 12", "Acid 18", "Ladder HP", "Ladder BP", "Dirty 12", "Morph LP-N-HP", "Smooth 24", "Warm Diode", "Comb +", "Comb -", "Flange Comb", "Resonator", "Harmonic Comb", "Metal Comb", "Vowel AEIOU", "Choir", "Throat", "Telephone", "Phaser 4", "Phaser 8", "Phaser 12", "Disperser", "Dual Peak", "Dual Notch", "Harmonic Bank", "Odd Bank", "DJ Filter", "Rate Crush", "Fold LP", "Scream", "Wah", "Tilt"};
+inline const char* const kList_ftype[] = {"Off", "LP 6", "LP 12", "LP 24", "LP 48", "HP 6", "HP 12", "HP 24", "BP 12", "BP 24", "Notch", "Peak", "Low Shelf", "High Shelf", "Ladder 24", "Ladder 12", "Acid 18", "Ladder HP", "Ladder BP", "Dirty 12", "Morph LP-N-HP", "Smooth 24", "Warm Diode", "Comb +", "Comb -", "Flange Comb", "Resonator", "Harmonic Comb", "Metal Comb", "Vowel AEIOU", "Choir", "Throat", "Telephone", "Phaser 4", "Phaser 8", "Phaser 12", "Disperser", "Dual Peak", "Dual Notch", "Harmonic Bank", "Odd Bank", "DJ Filter", "Rate Crush", "Fold LP", "Scream", "Wah", "Tilt", "MG Ladder 24", "MS-style 12", "Jupiter-style 24", "JP-style 24", "SEM-style 12", "Prophet-style 24", "Digital 24"};
 inline const char* const kList_frt[] = {"Serial", "Parallel"};
 inline const char* const kList_lshape[] = {"Sine", "Triangle", "Saw Up", "Saw Down", "Square", "S&H", "Smooth Rnd", "Custom", "Rnd Steps 4", "Rnd Steps 8", "Rnd Slew", "Rnd Walk", "Rnd Noise", "Rnd Gate", "Rnd Ramp"};
 inline const char* const kList_lmode[] = {"Retrigger", "Free (global)"};
@@ -1667,7 +1667,7 @@ inline const ListSpec kLists[] = {
   {"msrc", 8, kList_msrc},
   {"mmode", 4, kList_mmode},
   {"clicks", 40, kList_clicks},
-  {"ftype", 47, kList_ftype},
+  {"ftype", 54, kList_ftype},
   {"frt", 2, kList_frt},
   {"lshape", 15, kList_lshape},
   {"lmode", 2, kList_lmode},

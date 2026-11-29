@@ -55,7 +55,7 @@ struct VFilt {
     set0(t, fcut, rs_, drv, mx, sr_, shp, dmode); fresh = false;
     if (!same) { rs = 0; return; }
     if (nb < 1) nb = 32; const double inv = 1.0 / nb;
-    nc = ((t >= 2 && t <= 4) || (t >= 6 && t <= 13) || t == 19 || (t >= 29 && t <= 32) || (t >= 37 && t <= 41) || (t >= 43 && t <= 45) || t == 20) ? 16 : 0;
+    nc = ((t >= 2 && t <= 4) || (t >= 6 && t <= 13) || t == 19 || (t >= 29 && t <= 32) || (t >= 37 && t <= 41) || (t >= 43 && t <= 45) || t == 20 || t == 48 || t == 50 || t == 51 || t == 53) ? 16 : 0;
     nap = (t >= 33 && t <= 36) ? 12 : 0; nw = (t == 39 || t == 40) ? 4 : 0;
     for (int i = 0; i < nc; i++) { tc[i] = c[i]; dc[i] = (c[i] - oc[i]) * inv; c[i] = oc[i]; }
     for (int i = 0; i < kNS; i++) { ts[i] = *scp[i]; ds[i] = (ts[i] - os[i]) * inv; *scp[i] = os[i]; }
@@ -72,6 +72,11 @@ struct VFilt {
     type = t; sr = sr_; mix = mx; res = rs_; sh = shp; dm = dmode; dg = 1 + drv * 7; mk = 1 / std::sqrt(dg);
     fcut = clampd(fcut, 20, sr * .45); fc = fcut; const double q = 2 - 1.96 * res;
     if (t == 1 || t == 5 || t == 46) { a = 1 - std::exp(-kTau * fcut / sr); G = res * 2 - 1; }
+    else if (t == 47 || t == 49 || t == 52) { const double g = std::tan(kPi * fcut / sr); gg = g / (1 + g); kfb = res * (t == 47 ? 4.2 : t == 49 ? 3.9 : 4.0); }
+    else if (t == 48) su(0, fcut, 1.35);
+    else if (t == 50) { su(0, fcut, 1.848); su(1, fcut, std::max(.04, .765 * (1 - res * .97))); }
+    else if (t == 51) su(0, fcut, std::max(.05, 2 - 1.9 * res));
+    else if (t == 53) { su(0, fcut, 1.848); su(1, fcut, std::max(.12, .765 * (1 - res * .8))); }
     else if (t == 2 || t == 6 || t == 8 || t == 10 || t == 20) su(0, fcut, q);
     else if (t == 3 || t == 7) { su(0, fcut, 1.4); su(1, fcut, q); }
     else if (t == 4) { su(0, fcut, 1.5); su(1, fcut, 1.5); su(2, fcut, 1.5); su(3, fcut, q); }
@@ -179,6 +184,13 @@ struct VFilt {
       case 44: return o4p(ch, u(ch, 0, xi, 4), sh44, 0);
       case 45: return u(ch, 0, xi, 4) * 1.3;
       case 46: { s[o + 20] += a * (xi - s[o + 20]); const double lp = s[o + 20], hp = xi - lp, tl = G; return lp * (1 + tl) + hp * (1 - tl); }
+      case 47: { lad(ch, fastTanh(xi * .9) * 1.11, true); return fastTanh(s[o + 19] * (1 + .35 * res) * 1.2) * .85; }
+      case 48: { const double xin = xi - res * 2.8 * fastTanh(s[o + 20] * 2.5), y = u(ch, 0, xin, 0); s[o + 20] = y; return y * (1 + .7 * res); }
+      case 49: { lad(ch, xi, false); const double y = s[o + 19] * (1 + .9 * res); return fastTanh(y * .8) * 1.25; }
+      case 50: return u(ch, 1, u(ch, 0, xi, 0), 0) * (1 - .35 * res);
+      case 51: { const double y = u(ch, 0, xi, 0); return fastTanh(y * (1 + .3 * res) * .9) * 1.11; }
+      case 52: lad(ch, xi, true); return s[o + 19];
+      case 53: return u(ch, 1, u(ch, 0, xi, 0), 0);
     }
     return xi;
   }
