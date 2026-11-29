@@ -146,15 +146,15 @@ void paintFxDisplay(juce::Graphics& g, juce::Rectangle<float> r, const NodeP& n,
     else if (t == FX_mbdist) { namespace q = fxp::mbdist; static const int TI[3] = { q::p_lt, q::p_mt, q::p_ht }, DI[3] = { q::p_ld, q::p_md, q::p_hd }, GI[3] = { q::p_lg, q::p_mg, q::p_hg }; static const char* nm[3] = { "Low", "Mid", "High" }; const juce::Colour cc[3] = { cBlue, cAcc, cViolet }; std::vector<Cv> L;
         for (int b = 0; b < 3; ++b) { const int ty = PI(TI[b]) - 1; const double dg = dbv(P(DI[b])), lv = dbv(P(GI[b])); const juce::String nme = juce::String(nm[b]) + ": " + sp.ps[TI[b]].items[ty + 1] + (ty < 0 ? juce::String() : "  +" + juce::String(P(DI[b]), 0) + " dB");
             if (ty < 0) L.push_back({ [=](double v) { return v * lv; }, cc[b], nme, b == 1 ? 2.f : 1.5f, false }); else { auto f = norm([=](double v) { return shp(ty, v * dg) - shp(ty, 0); }); const double l2 = std::min(1.2, lv); L.push_back({ [f, l2](double v) { return f(v) * l2; }, cc[b], nme, b == 1 ? 2.f : 1.5f, false }); } }
-        curves(L, "one curve per band"); }
+        curves(L, "per band"); }
     else if (t == FX_dbdist) { namespace q = fxp::dbdist; static const int TI[2] = { q::p_lt, q::p_ht }, DI[2] = { q::p_ld, q::p_hd }, GI[2] = { q::p_lg, q::p_hg }; static const char* nm[2] = { "Low", "High" }; const juce::Colour cc[2] = { cBlue, cViolet }; std::vector<Cv> L;
         for (int b = 0; b < 2; ++b) { const int ty = PI(TI[b]) - 1; const double dg = dbv(P(DI[b])), lv = dbv(P(GI[b])); const juce::String nme = juce::String(nm[b]) + ": " + sp.ps[TI[b]].items[ty + 1] + (ty < 0 ? juce::String() : "  +" + juce::String(P(DI[b]), 0) + " dB");
             if (ty < 0) L.push_back({ [=](double v) { return v * lv; }, cc[b], nme, 1.8f, false }); else { auto f = norm([=](double v) { return shp(ty, v * dg) - shp(ty, 0); }); const double l2 = std::min(1.2, lv); L.push_back({ [f, l2](double v) { return f(v) * l2; }, cc[b], nme, 1.8f, false }); } }
-        curves(L, "one curve per band"); }
+        curves(L, "per band"); }
     else if (t == FX_dcol) { namespace q = fxp::dcol; const int ty = PI(q::p_t); const double gg = dbv(P(q::p_amt)); std::vector<Cv> L;
         L.push_back({ [](double v) { return v; }, cDim, "quiet: clean", 1.f, false });
         L.push_back({ norm([=](double v) { return shp(ty, v * gg) / gg; }), cAcc, "loud: " + juce::String(sp.ps[q::p_t].items[ty]) + " +" + juce::String(P(q::p_amt), 0) + " dB in the band", 2.f, false });
-        curves(L, "the band curve when quiet and when loud"); }
+        curves(L, "quiet vs loud"); }
     else if (t == FX_squeeze) { namespace q = fxp::squeeze; bands({ "LOW", "MID", "HIGH" }, { P(q::p_xlo), P(q::p_xhi) }, false, "bars: squeeze (dB), line: band level", nullptr);
         { const float bw = (W - 50) / 3, top = Y0 + 14, bot = Y0 + H - 16, mid = (top + bot) / 2, sc = (bot - top) / 2 / 18; const int lk[3] = { q::p_lowg, q::p_midg, q::p_highg }; // band levels (drag them) and the split borders
           for (int b = 0; b < 3; ++b) { const float X = X0 + 38 + b * bw, y = juce::jlimit(top, bot, mid - (float) P(lk[b]) * sc); g.setColour(cText); g.fillRect(X + 4, y - 1, bw - 16, 2.f); g.fillEllipse(X + (bw - 8) / 2 - 3.5f, y - 3.5f, 7.f, 7.f); }
@@ -450,7 +450,7 @@ struct Ed::FxPage : public juce::Component
     Ed& ed; int bus = 10; std::vector<std::pair<std::string, int>> path; std::string sel; juce::OwnedArray<Strip> strips; juce::Viewport vp; Rack rack;
     explicit FxPage(Ed& e) : ed(e)
     {
-        setBounds((int) kPageX, (int) kPageY, (int) kPageW, (int) kPageH); addAndMakeVisible(vp); vp.setViewedComponent(&rack, false); vp.setScrollBarsShown(true, false); vp.setScrollBarThickness(8);
+        setBounds((int) kPageX, (int) kPageY, (int) kPageW, (int) kPageH); addAndMakeVisible(vp); vp.setViewedComponent(&rack, false); vp.setScrollBarsShown(false, false); // no scrollbar: the wheel scrolls the rack (same as the mockup)
         vp.setBounds(248, 78, (int) kPageW - 256, (int) kPageH - 90); rebuild();
     }
     static std::vector<NodeP> listAt(const std::vector<NodeP>& root, const std::vector<std::pair<std::string, int>>& p, size_t d) { if (d == p.size()) return root; for (auto& n : root) if (n->id == p[d].first) return listAt(n->bands[p[d].second], p, d + 1); return {}; }

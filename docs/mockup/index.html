@@ -323,8 +323,8 @@ select.sel:focus,select.sel:focus-visible{outline:none;box-shadow:none}
 #stage .dlg .pbox{max-width:96%!important}
 .ledwrap{position:relative;display:none}.ledwrap .ltl{position:absolute;right:3px;top:3px;background:rgba(0,0,0,.6);border-radius:4px;padding:1px}.ledwrap .ltl select{width:64px;font-size:10px;padding:0 2px}.ledwrap .ltl .btn{padding:0 5px}
 /* v1.9.16 FX rack */
-.fxrack{display:flex;flex-direction:column;gap:8px;max-height:476px;overflow-y:auto;overflow-x:hidden;padding-right:4px;scrollbar-width:thin;scrollbar-color:var(--selbd) transparent}
-.fxrack::-webkit-scrollbar{width:7px}.fxrack::-webkit-scrollbar-thumb{background:var(--selbd);border-radius:4px}
+.fxrack{display:flex;flex-direction:column;gap:8px;max-height:580px;overflow-y:auto;overflow-x:hidden;padding-right:4px;scrollbar-width:none} /* three modules fit; more scroll with the wheel, no scrollbar */
+.fxrack::-webkit-scrollbar{display:none}
 .fxstrip{flex:none;min-height:172px;box-sizing:border-box}.fxstrip.sel{border-color:var(--acc);box-shadow:inset 3px 0 0 var(--acc)}
 .fxgroups{display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:0;align-content:flex-start}
 .fxg{display:flex;flex-direction:column;gap:2px;padding:3px 4px 2px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
@@ -5227,10 +5227,10 @@ FXDISP.fatcat=x=>fxCurves(x,()=>{const pur=x.P('char')===1,fn=D.fatcatCurve(x.P(
   if(x.P('fuzz')>0){const fz=4+24*x.P('fuzz')*.01;L.unshift({fn:v=>Math.tanh(v*fz)*x.P('fuzz')*.005,col:'--acc4',name:'fuzz on the highs',w:1.2,dash:[2,3]});}return L;},'level stays, the curve is the tone');
 FXDISP.tape=x=>fxCurves(x,()=>{const d=Math.pow(10,x.P('drive')/20),b=x.P('bias')*.35;return [{fn:fxNormFn(v=>(Math.tanh(v*d+b)-Math.tanh(b))/Math.sqrt(d)),col:'--acc4',name:'tape  +'+x.P('drive').toFixed(0)+' dB  top '+fmtHz(x.P('hf'))+' Hz'}];});
 FXDISP.mbdist=x=>fxCurves(x,()=>['l','m','h'].map((k,i)=>{const t=Math.round(x.P(k+'t'))-1,dg=Math.pow(10,x.P(k+'d')/20),lv=Math.pow(10,x.P(k+'g')/20);
-  return {fn:t<0?(v=>v*lv):(f=>v=>f(v)*Math.min(1.2,lv))(fxNormFn(v=>D.shp(t,v*dg)-D.shp(t,0))),col:['--m1','--acc','--m3'][i],name:['Low','Mid','High'][i]+': '+FXDEF.mbdist.ps[k+'t'].list[t+1]+(t<0?'':'  +'+x.P(k+'d').toFixed(0)+' dB'),w:i===1?2:1.5};}),'one curve per band');
+  return {fn:t<0?(v=>v*lv):(f=>v=>f(v)*Math.min(1.2,lv))(fxNormFn(v=>D.shp(t,v*dg)-D.shp(t,0))),col:['--m1','--acc','--m3'][i],name:['Low','Mid','High'][i]+': '+FXDEF.mbdist.ps[k+'t'].list[t+1]+(t<0?'':'  +'+x.P(k+'d').toFixed(0)+' dB'),w:i===1?2:1.5};}),'per band');
 FXDISP.dbdist=x=>fxCurves(x,()=>['l','h'].map((k,i)=>{const t=Math.round(x.P(k+'t'))-1,dg=Math.pow(10,x.P(k+'d')/20),lv=Math.pow(10,x.P(k+'g')/20);
-  return {fn:t<0?(v=>v*lv):(f=>v=>f(v)*Math.min(1.2,lv))(fxNormFn(v=>D.shp(t,v*dg)-D.shp(t,0))),col:['--m1','--m3'][i],name:['Low','High'][i]+': '+FXDEF.dbdist.ps[k+'t'].list[t+1]+(t<0?'':'  +'+x.P(k+'d').toFixed(0)+' dB'),w:1.8};}),'one curve per band');
-FXDISP.dcol=x=>fxCurves(x,()=>{const t=Math.round(x.P('t')),g=Math.pow(10,x.P('amt')/20);return [{fn:v=>v,col:'--dim',name:'quiet: clean',w:1},{fn:fxNormFn(v=>D.shp(t,v*g)/g),col:'--acc',name:'loud: '+FXDEF.dcol.ps.t.list[t]+' +'+x.P('amt').toFixed(0)+' dB in the band',w:2}];},'the band curve when quiet and when loud');
+  return {fn:t<0?(v=>v*lv):(f=>v=>f(v)*Math.min(1.2,lv))(fxNormFn(v=>D.shp(t,v*dg)-D.shp(t,0))),col:['--m1','--m3'][i],name:['Low','High'][i]+': '+FXDEF.dbdist.ps[k+'t'].list[t+1]+(t<0?'':'  +'+x.P(k+'d').toFixed(0)+' dB'),w:1.8};}),'per band');
+FXDISP.dcol=x=>fxCurves(x,()=>{const t=Math.round(x.P('t')),g=Math.pow(10,x.P('amt')/20);return [{fn:v=>v,col:'--dim',name:'quiet: clean',w:1},{fn:fxNormFn(v=>D.shp(t,v*g)/g),col:'--acc',name:'loud: '+FXDEF.dcol.ps.t.list[t]+' +'+x.P('amt').toFixed(0)+' dB in the band',w:2}];},'quiet vs loud');
 /* ---- band meters: one column per band, gain change from the middle line, split frequencies under it ---- */
 function fxBands(x,o){const {g,W,H,c}=x;c.draw=()=>{x.clear();const nb=o.names.length,v=x.vis()||[],bw=(W-50)/nb,top=14,bot=H-16,mid=o.down?top:(top+bot)/2,R=o.range||18,sc=(o.down?(bot-top):(bot-top)/2)/R;
     for(const db of (o.down?[0,-6,-12,-18]:[12,6,0,-6,-12])){const y=mid-db*sc;g.strokeStyle=cssv('--grid');g.beginPath();g.moveTo(34,y);g.lineTo(W-6,y);g.stroke();g.fillStyle=cssv(db?'--dim':'--acc4');g.fillText((db>0?'+':'')+db,6,y+3);}
