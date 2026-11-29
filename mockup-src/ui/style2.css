@@ -180,7 +180,7 @@ textarea.txt{background:var(--disp);border:1px solid var(--line);color:var(--tex
 select.sel:focus,select.sel:focus-visible{outline:none;box-shadow:none}
 
 /* popup browser */
-.pbox{width:900px;max-width:96vw!important;height:580px;max-height:94%!important;padding:0!important;gap:0!important}
+.pbox{width:1180px;max-width:96vw!important;height:720px;max-height:94%!important;padding:0!important;gap:0!important}
 .pbh{padding:16px 24px 12px;border-bottom:1px solid var(--line)}
 .pbh h2{font-size:26px!important;letter-spacing:.1em;text-transform:uppercase;color:var(--acc4)!important}
 .pbbody{display:flex;gap:22px;padding:16px 24px;flex:1;min-height:0}
@@ -197,7 +197,7 @@ select.sel:focus,select.sel:focus-visible{outline:none;box-shadow:none}
 .pbn i{font-style:normal;font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pbt{font-size:10.5px;letter-spacing:.14em;color:var(--dim);text-transform:uppercase}
 .pbx{color:var(--dim);padding:0 4px}.pbx:hover{color:var(--acc2)}
-.pbrt{flex:1;min-width:0;display:flex;flex-direction:column;gap:16px;overflow-y:auto;scrollbar-width:none}
+.pbrt{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;overflow-y:auto;scrollbar-width:none}
 .pbcap{font-size:11px;letter-spacing:.16em;color:var(--acc);font-weight:700;margin-bottom:7px}
 .pbq{width:100%;box-sizing:border-box;height:42px;font-size:16px!important;padding:0 14px!important;border:2px solid var(--selbd)!important;border-radius:9px!important;background:var(--disp)!important;color:var(--text)}
 .pbq:focus{outline:none;border-color:var(--acc4)!important}
@@ -260,7 +260,7 @@ select.sel:focus,select.sel:focus-visible{outline:none;box-shadow:none}
 .stkgrp .stksel{width:104px;height:22px;font-size:11px}
 /* mixer: twelve channels (A to F, Sub, Noise, FX 1, FX 2, FX Out, Master) */
 .page[data-page=mixer]{gap:4px!important}
-.page[data-page=mixer] .strip{width:96px;padding:5px 3px;gap:4px}
+.page[data-page=mixer] .strip{width:114px;padding:5px 3px;gap:4px}
 .page[data-page=mixer] .strip .sel{width:90px}
 .page[data-page=mixer] .strip .row{gap:0}
 .polyarr{font-size:9px;line-height:10px;color:var(--dim);cursor:pointer;padding:0 8px;user-select:none}.polyarr:hover{color:var(--acc)}
@@ -288,3 +288,6 @@ select.sel:focus,select.sel:focus-visible{outline:none;box-shadow:none}
 .seg.tiny b{padding:0 3px;font-size:9px}
 .envk.env8 .knob.sm{width:34px}.envk.env8 .knob.sm .l{max-width:34px;font-size:8.5px}.envk.env8 .knob.sm .v{font-size:8.5px;letter-spacing:-.3px}
 .wenvb{height:16px;padding:0 6px;font-size:10px;line-height:14px}
+
+.pbdet{display:flex;flex-direction:column;gap:6px}
+.pb3{flex:none;width:300px;border-left:1px solid var(--line);padding-left:14px} /* details and Generate inside the preset browser */

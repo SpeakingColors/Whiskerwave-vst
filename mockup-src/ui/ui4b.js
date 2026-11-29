@@ -38,7 +38,7 @@ function stepPreset(d){const l=visiblePresets();if(!l.length)return;let i=l.find
 function randomPreset(){const l=visiblePresets();if(!l.length){toast('No presets match the filters');return;}loadPreset(l[Math.floor(Math.random()*l.length)]);}
 function toggleFav(){const p=curPreset();if(!p){toast('Save this sound first, then you can favorite it');return;}setMeta(p,{fav:!p.fav});refreshPresetUI();toast(p.fav?'Removed from favorites':'Added to favorites');}
 function updateFavBtn(){const b=$('#favbtn');if(!b)return;const p=curPreset();b.textContent=p&&p.fav?'♥':'♡';b.classList.toggle('on',!!(p&&p.fav));}
-let buildPresetList=null,buildPresetSide=null,buildPresetDetail=null;
+let buildPresetList=null,buildPresetSide=null,buildPresetDetail=null,presetDetailFill=null,presetPopDetail=null;
 function refreshPresetUI(){updateFavBtn();buildPresetList&&buildPresetList();buildPresetSide&&buildPresetSide();buildPresetDetail&&buildPresetDetail();}
 const COMMON_TAGS=['Bright','Dark','Warm','Wide','Mono','Soft','Aggressive','Evolving','Plucky','Sub','Rhythmic','Spacey','Echo','Vocal','Lo-Fi','Cinematic','Vintage','Digital','Metallic','Punchy','Clean','Gritty'];
 function stars(val,onset,big){const w=h('span',{class:'stars'+(big?' big':'')});for(let i=1;i<=5;i++)w.appendChild(h('i',{class:i<=val?'on':'',text:i<=val?'★':'☆',onclick:e=>{e.stopPropagation();onset(val===i?0:i);}}));return w;}
@@ -127,7 +127,7 @@ function presetsPage(){const pg=h('div',{class:'page','data-page':'presets',styl
     if(!l.length)list.appendChild(h('div',{class:'cap',style:'padding:20px;text-align:center',text:'Nothing matches. Clear a filter or try Generate on the right.'}));};
   mid.append(h('h3',{text:'PRESETS'}),h('div',{class:'row',style:'align-items:center;gap:8px'},[q,sortS,h('button',{class:'btn sm on',text:'Popup browser','data-tip':'The big browser with type and genre filters and history.',onclick:()=>presetBrowser()}),h('button',{class:'btn sm',text:'Random preset','data-tip':'Loads a random preset from the list as filtered now.',onclick:randomPreset}),count]),list);
   /* details and edit */
-  buildPresetDetail=()=>{if(!alive(right))return false;right.innerHTML='';const p=curPreset();
+  const fillDetail=right=>{right.innerHTML='';const p=curPreset();
     right.append(h('h3',{text:'DETAILS'}));
     if(!p){right.append(h('span',{class:'cap',style:'white-space:normal;text-transform:none',text:'"'+S.name+'" is not saved yet. Save it to give it a category, genre, tags, rating and notes.'}),h('div',{class:'row'},[h('button',{class:'btn on',text:'Save as new',onclick:savePresetDialog})]));}
     else{const nm=h('input',{type:'text',class:'txt',value:p.name,style:'width:100%',readonly:p.kind==='f'});
@@ -148,5 +148,7 @@ function presetsPage(){const pg=h('div',{class:'page','data-page':'presets',styl
     right.append(h('h3',{text:'GENERATE',style:'margin-top:6px'}),h('div',{class:'row',style:'align-items:center;gap:6px'},[h('span',{class:'cap',text:'Amount'}),rg,amtV]),h('div',{class:'row w',style:'gap:3px'},gb),
       h('div',{class:'row w',style:'gap:4px'},[h('button',{class:'btn sm on',text:'Randomize','data-tip':'New random sound from the chosen sections. The amount sets how far it travels from the current sound.',onclick:()=>randomizeSound('random')}),h('button',{class:'btn sm',text:'Mutate','data-tip':'Small random changes to the current sound, to find a variation.',onclick:()=>randomizeSound('mutate')}),h('button',{class:'btn sm',text:'Undo',onclick:undoGen})]),
       h('div',{class:'row',style:'gap:4px'},[txt,h('button',{class:'btn sm on',text:'Generate','data-tip':'Builds a sound from words: a category (lead, pluck, bass, keys, pad, arp, fx), a genre, and moods like dark, bright, warm, wide, mono, wobble, acid, growl, evolving, vowel, lofi, spacey.',onclick:()=>generateFromText(txt.value)})]));};
+  presetDetailFill=fillDetail;
+  buildPresetDetail=()=>{if(alive(right))fillDetail(right);if(presetPopDetail&&presetPopDetail.isConnected)fillDetail(presetPopDetail);}; // the details and Generate show in the preset browser popup
   pg.append(side,mid,right,dl);refreshPresetUI();return pg;}
 PAGES.presets=presetsPage;

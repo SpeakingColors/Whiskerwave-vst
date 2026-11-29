@@ -1,7 +1,7 @@
 /* ---------- shared popup browser (search, chips, favorites, history) used by the preset and FX browsers ---------- */
 function browserPopup(c){
-  const st={q:'',f:{},fav:false,more:{}};const d=$('#dlg');d.innerHTML='';
-  const list=h('div',{class:'pbl'}),right=h('div',{class:'pbrt'}),cnt=h('span',{class:'cap',style:'font-size:12px'});
+  const st={q:'',f:{},fav:false,more:{},sort:0};const d=$('#dlg');d.innerHTML='';
+  const third=c.third?h('div',{class:'pbrt pb3'}):null,list=h('div',{class:'pbl'}),right=h('div',{class:'pbrt'}),cnt=h('span',{class:'cap',style:'font-size:12px'});
   const q=h('input',{type:'text',class:'pbq',placeholder:c.placeholder||'name, type, genre or tag',spellcheck:'false'});
   let vis=[];
   const close=()=>{d.classList.remove('on');document.removeEventListener('keydown',esc,true);};
@@ -14,15 +14,17 @@ function browserPopup(c){
     if(c.setFav)r.appendChild(h('span',{class:'hrt'+(it.fav?' on':''),text:it.fav?'♥':'♡','data-tip':'Favorite',onclick:e=>{e.stopPropagation();c.setFav(it,!it.fav);redraw();}}));
     r.appendChild(h('span',{class:'pbn'},[h('b',{text:it.name}),it.sub?h('i',{text:it.sub}):null].filter(Boolean)));
     if(it.tag)r.appendChild(h('span',{class:'pbt',text:it.tag}));
+    if(it.stars!=null)r.appendChild(h('span',{class:'pbt',style:'color:var(--acc4);letter-spacing:1px',text:'★'.repeat(it.stars)+'☆'.repeat(5-it.stars)}));
     if(it.del)r.appendChild(h('span',{class:'pbx',text:'x','data-tip':'Delete this saved preset.',onclick:e=>{e.stopPropagation();it.del();redraw();}}));
     return r;};
-  const drawList=()=>{const sc=list.scrollTop;list.innerHTML='';const all=c.items();vis=all.filter(match);cnt.textContent=vis.length+' '+(c.noun||'sounds');
+  const drawList=()=>{const sc=list.scrollTop;list.innerHTML='';const all=c.items();vis=all.filter(match);if(c.sorts&&st.sort>0){vis=c.sorts[st.sort].fn(vis.slice());vis=vis.map(it=>Object.assign({},it,{group:c.sorts[st.sort].label.toUpperCase()}));}cnt.textContent=vis.length+' '+(c.noun||'sounds');
     let g=null;for(const it of vis){if(it.group!==g){g=it.group;list.appendChild(h('div',{class:'pbg',text:g}));}list.appendChild(row(it));}
     if(!vis.length)list.appendChild(h('div',{class:'cap',style:'padding:24px;text-align:center;white-space:normal',text:'Nothing matches. Clear the search or a filter.'}));
     list.scrollTop=sc;return all;};
   const chip=(label,on,fn)=>h('span',{class:'pbchip'+(on?' on':''),text:label,onclick:fn});
   const drawRight=all=>{right.innerHTML='';
     right.append(h('div',{},[h('div',{class:'pbcap',text:'SEARCH'}),q]));
+    if(c.sorts)right.append(h('div',{},[h('div',{class:'pbcap',text:'SORT'}),h('div',{class:'pbchips'},c.sorts.map((s,i)=>chip(s.label,st.sort===i,()=>{st.sort=i;redraw();})))]));
     for(const r of (c.rows||[])){const m={};for(const it of all)for(const v of [].concat((it.cats||{})[r.key]||[]))m[v]=(m[v]||0)+1;
       let vals=Object.keys(m).sort((a,b)=>r.order?(r.order.indexOf(a)<0?99:r.order.indexOf(a))-(r.order.indexOf(b)<0?99:r.order.indexOf(b)):m[b]-m[a]||a.localeCompare(b));
       if(!r.fav&&(!vals.length||(vals.length<2&&!r.always)))continue;const lim=r.max||99,ex=st.more[r.key];const shown=ex?vals:vals.slice(0,lim);
@@ -33,14 +35,14 @@ function browserPopup(c){
     if(!(c.rows||[]).length&&c.setFav)right.append(h('div',{class:'pbchips'},[chip('♥ Favorites',st.fav,()=>{st.fav=!st.fav;redraw();})]));
     const hs=c.history?c.history():[];if(hs.length)right.append(h('div',{},[h('div',{class:'pbcap',text:'HISTORY (CLICK TO GO BACK)'}),h('div',{class:'pbchips'},hs.map(n=>chip(n,false,()=>{c.histPick(n);redraw();})))]));
     if(c.hint)right.append(h('div',{class:'pbhint',text:c.hint}));
-    if(c.extra)right.append(c.extra);};
+    if(c.extra)right.append(c.extra);if(c.third&&third){third.innerHTML='';c.third(third);}};
   const redraw=()=>{const all=drawList();drawRight(all);q.value=st.q;};
   q.oninput=()=>{st.q=q.value;const pos=q.selectionStart;const all=drawList();cnt.textContent=cnt.textContent;};
   q.onkeydown=e=>{e.stopPropagation();
     if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!vis.length)return;let i=vis.findIndex(x=>x.sel&&x.sel());i=e.key==='ArrowDown'?Math.min(vis.length-1,i+1):Math.max(0,i<0?0:i-1);c.pick(vis[i]);drawList();const on=list.querySelector('.pbr.on');if(on)on.scrollIntoView({block:'nearest'});}
     else if(e.key==='Enter')close();};
   const foot=h('div',{class:'pbf'},[cnt,h('span',{class:'sp'}),...(c.footer||[]),h('button',{class:'btn on',text:'Close',onclick:close})]);
-  const box=h('div',{class:'pbox'},[h('div',{class:'pbh'},[h('h2',{text:c.title})]),h('div',{class:'pbbody'},[list,right]),foot]);
+  const box=h('div',{class:'pbox'},[h('div',{class:'pbh'},[h('h2',{text:c.title})]),h('div',{class:'pbbody'},[list,right,third].filter(Boolean)),foot]);
   d.appendChild(box);d.classList.add('on');d.onclick=e=>{if(e.target===d)close();};document.addEventListener('keydown',esc,true);
   c.redraw=redraw;redraw();setTimeout(()=>{const on=list.querySelector('.pbr.on');if(on)on.scrollIntoView({block:'center'});},30);return c;}
 
@@ -49,17 +51,19 @@ let presetPop=null;
 function presetBrowser(){
   const TS=['Lead','Pluck','Bass','Keys','Pad','Arp','FX'];
   presetPop=browserPopup({title:'Preset browser',noun:'sounds',placeholder:'name, type, genre or tag',
-    hint:'Click a sound to load it, use the arrow keys to step through the list, Enter to close. ♥ marks your favorites. Save, rate, tag and delete live on the Presets tab.',
-    items:()=>{const all=allPresets();const out=[];const mk=(p,group)=>({id:p.id,name:p.name,tag:p.type,group,fav:p.fav,sel:()=>p.id===S.pid||(!S.pid&&p.name===S.name),tip:p.note||'',cats:{Type:[p.type],Genre:[p.genre],Show:[p.kind==='u'?'My presets':'Factory']},tags:p.tags,p});
+    hint:'Click a sound to load it, use the arrow keys to step through the list, Enter to close. ♥ marks your favorites. Below: rate, tag, note, duplicate or delete the loaded preset, and Generate new sounds.',
+    items:()=>{const all=allPresets();const out=[];const mk=(p,group)=>({id:p.id,name:p.name,tag:p.type,group,fav:p.fav,sel:()=>p.id===S.pid||(!S.pid&&p.name===S.name),tip:p.note||'',cats:{Type:[p.type],Genre:[p.genre],Tag:p.tags||[],Rating:[].concat(p.rating>=3?['★3+']:[],p.rating>=4?['★4+']:[],p.rating>=5?['★5']:[]),Show:[p.kind==='u'?'My presets':'Factory']},tags:p.tags,stars:p.rating|0,p});
       for(const p of all.filter(x=>x.start).sort((a,b)=>a.name.localeCompare(b.name)))out.push(mk(p,'START HERE'));
       for(const t of TS)for(const p of all.filter(x=>x.type===t&&!x.start).sort((a,b)=>a.name.localeCompare(b.name)))out.push(mk(p,t==='FX'?'FX':t.toUpperCase()+'S'));
       for(const p of all.filter(x=>!x.start&&!TS.includes(x.type)))out.push(mk(p,'OTHER'));
       const mine=all.filter(x=>x.kind==='u').sort((a,b)=>a.name.localeCompare(b.name));for(const p of mine){const i=out.findIndex(o=>o.p===p);if(i>=0)out.splice(i,1);}for(const p of mine)out.unshift(mk(p,'MY PRESETS'));
       return out;},
-    rows:[{key:'Type',label:'TYPE',order:TS},{key:'Genre',label:'GENRE',max:14,fav:false},{key:'Show',label:'SHOW',fav:true}],
+    rows:[{key:'Type',label:'TYPE',order:TS},{key:'Genre',label:'GENRE',max:10,fav:false},{key:'Tag',label:'TAGS',max:10},{key:'Rating',label:'MIN RATING',order:['★3+','★4+','★5']},{key:'Show',label:'SHOW',fav:true}],
+    sorts:[{label:'Groups'},{label:'Name',fn:v=>v.sort((a,b)=>a.name.localeCompare(b.name))},{label:'Rating',fn:v=>v.sort((a,b)=>(b.stars-a.stars)||a.name.localeCompare(b.name))},{label:'Newest',fn:v=>v.sort((a,b)=>((b.p.added||0)-(a.p.added||0))||a.name.localeCompare(b.name))}],
+    third:col=>{presetPopDetail=h('div',{class:'pbdet'});col.append(presetPopDetail);if(presetDetailFill)presetDetailFill(presetPopDetail);},
     pick:it=>loadPreset(it.p),setFav:(it,v)=>{setMeta(it.p,{fav:v});refreshPresetUI();},
     history:()=>S.hist.slice(0,8),histPick:n=>{const p=allPresets().find(x=>x.name===n);if(p)loadPreset(p);},
-    footer:[h('button',{class:'btn',text:'Save current','data-tip':'Opens the save box for the sound as it is now.',onclick:()=>{closeDlg();savePresetDialog();}}),h('button',{class:'btn',text:'Library tab','data-tip':'Rate, tag, edit, import and export presets.',onclick:()=>{closeDlg();showPage('presets');}})]});}
+    footer:[h('button',{class:'btn',text:'Random preset','data-tip':'Loads a random preset from the ones the filters show.',onclick:()=>{randomPreset();presetPop&&presetPop.redraw&&presetPop.redraw();}}),h('button',{class:'btn',text:'Import','data-tip':'Load presets from a file.',onclick:()=>importDialog()}),h('button',{class:'btn',text:'Export','data-tip':'Save presets to a file to share or back up.',onclick:()=>exportDialog()}),h('button',{class:'btn on',text:'Save current','data-tip':'Opens the save box for the sound as it is now.',onclick:()=>{closeDlg();savePresetDialog();}})]});}
 
 /* FX browsers */
 const FXU_FAV='whiskerwave.fxfavs.v1',FXU_HIST='whiskerwave.fxhist.v1';
