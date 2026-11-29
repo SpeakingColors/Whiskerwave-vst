@@ -25,7 +25,7 @@ Call Stack (most recent call first):
   CMakeLists.txt:11 (juce_add_plugin)
 
 
--- Configuring done (145.5s)
+-- Configuring done (146.5s)
 -- Generating done (0.2s)
 CMake Warning (unused-cli):
   Manually-specified variables were not used by the project:
@@ -74,11 +74,11 @@ MSBuild version 18.12.3-1.26559.12+8df097b6f for .NET Framework
   BinaryData4.cpp
   BinaryData5.cpp
   BinaryData6.cpp
+  juce_gui_basics_5.cpp
   BinaryData7.cpp
   BinaryData8.cpp
   BinaryData9.cpp
   BinaryData10.cpp
-  juce_gui_basics_5.cpp
   BinaryData11.cpp
   Generating Code...
   WhiskerBinary.vcxproj -> D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Release\WhiskerBinary.lib
@@ -100,14 +100,14 @@ D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(89,36): warning C4458: declara
       D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(25,55):
       see declaration of 'whisker::Engine::si'
   
-D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(101,110): warning C4456: declaration of 'j' hides previous local declaration [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
+D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(102,110): warning C4456: declaration of 'j' hides previous local declaration [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
   (compiling source file '../src/PluginProcessor.cpp')
-      D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(98,9):
+      D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(99,9):
       see declaration of 'j'
   
-D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(101,202): warning C4456: declaration of 'j' hides previous local declaration [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
+D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(102,202): warning C4456: declaration of 'j' hides previous local declaration [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
   (compiling source file '../src/PluginProcessor.cpp')
-      D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(98,9):
+      D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(99,9):
       see declaration of 'j'
   
 D:\a\Whiskerwave-vst\Whiskerwave-vst\src\FxDyn.h(64,41): warning C4458: declaration of 'gr' hides class member [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
@@ -120,23 +120,23 @@ D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(89,36): warning C4458: declara
       D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(25,55):
       see declaration of 'whisker::Engine::si'
   
-D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(101,110): warning C4456: declaration of 'j' hides previous local declaration [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
+D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(102,110): warning C4456: declaration of 'j' hides previous local declaration [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
   (compiling source file '../src/PluginEditor.cpp')
-      D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(98,9):
+      D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(99,9):
       see declaration of 'j'
   
-D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(101,202): warning C4456: declaration of 'j' hides previous local declaration [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
+D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(102,202): warning C4456: declaration of 'j' hides previous local declaration [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
   (compiling source file '../src/PluginEditor.cpp')
-      D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(98,9):
+      D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(99,9):
       see declaration of 'j'
-  
-D:\a\Whiskerwave-vst\Whiskerwave-vst\src\FxDyn.h(64,41): warning C4458: declaration of 'gr' hides class member [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
-  (compiling source file '../src/PluginEditor.cpp')
-      D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Fx.h(28,57):
-      see declaration of 'whisker::FxInst::gr'
   
 D:\a\Whiskerwave-vst\Whiskerwave-vst\src\FxWide.h(115,197): warning C4458: declaration of 'gr' hides class member [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
   (compiling source file '../src/PluginProcessor.cpp')
+      D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Fx.h(28,57):
+      see declaration of 'whisker::FxInst::gr'
+  
+D:\a\Whiskerwave-vst\Whiskerwave-vst\src\FxDyn.h(64,41): warning C4458: declaration of 'gr' hides class member [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
+  (compiling source file '../src/PluginEditor.cpp')
       D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Fx.h(28,57):
       see declaration of 'whisker::FxInst::gr'
   
@@ -147,7 +147,7 @@ D:\a\Whiskerwave-vst\Whiskerwave-vst\src\FxWide.h(115,197): warning C4458: decla
   
 D:\a\Whiskerwave-vst\Whiskerwave-vst\src\EditorFx.inc(329,78): warning C4458: declaration of 'sel' hides class member [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
   (compiling source file '../src/PluginEditor.cpp')
-      D:\a\Whiskerwave-vst\Whiskerwave-vst\src\EditorFx.inc(382,85):
+      D:\a\Whiskerwave-vst\Whiskerwave-vst\src\EditorFx.inc(382,86):
       see declaration of 'WhiskerwaveEditor::FxPage::sel'
   
   juce_gui_basics.cpp
