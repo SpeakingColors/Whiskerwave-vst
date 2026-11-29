@@ -221,3 +221,12 @@ function knobMenu(key,x,y,el){const old=$('#kmenu');if(old)old.remove();const sp
   m.appendChild(item('Reset to default ('+fmt(sp,sp.d)+')',()=>setV(key,sp.d)));
   document.body.appendChild(m);const w=m.offsetWidth,hh=m.offsetHeight;m.style.left=Math.max(4,Math.min(innerWidth-w-4,x))+'px';m.style.top=Math.max(4,Math.min(innerHeight-hh-4,y))+'px';
   setTimeout(()=>document.addEventListener('pointerdown',off,true),30);}
+/* hover readout on frequency displays: a thin line plus Hz and note at the mouse, only while hovering (scientific note names, C4 = MIDI 60) */
+function noteOfHz(f){const m=Math.round(69+12*Math.log2(f/440)),c=Math.round(100*(69+12*Math.log2(f/440)-m));return ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'][((m%12)+12)%12]+(Math.floor(m/12)-1)+(c?(c>0?' +':' ')+c+'c':'');}
+function freqHover(c,x2f){if(c._fh)return;c._fh=1;let tag=null;
+  const hide=()=>{if(tag){tag.remove();tag=null;}};
+  c.addEventListener('mousemove',e=>{const r=c.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*c.W;const f=x2f(px);if(!(f>=10&&f<=24000)){hide();return;}
+    if(!tag){tag=h('div',{class:'fhover'},[h('i'),h('span')]);document.body.appendChild(tag);}
+    tag.style.left=(e.clientX)+'px';tag.style.top=r.top+'px';tag.style.height=r.height+'px';const t=tag.lastChild;t.textContent=(f>=1000?(f/1000).toFixed(f>=10000?1:2)+' kHz':f.toFixed(f<100?1:0)+' Hz')+'  '+noteOfHz(f);
+    t.style.left=(e.clientX-r.left>r.width-90?-86:6)+'px';});
+  c.addEventListener('mouseleave',hide);c.addEventListener('pointerdown',hide);}

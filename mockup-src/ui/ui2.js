@@ -12,7 +12,14 @@ function loadTable(o,name){const k='abcdef'[o];S.tabs[k]=name;delete S.frames[k]
 const tableCache={};
 function framesOf(k){if(S.frames[k])return S.frames[k];if(!tableCache[k]||tableCache[k].name!==S.tabs[k]){const t=D.makeTable(S.tabs[k],32);tableCache[k]={name:S.tabs[k],fr:t.src};}return tableCache[k].fr;}
 const WFS={};
-function drawWaterfall(c,k){const g=c.g,W=c.W,H=c.H,fr=framesOf(k),nf=fr.length;g.clearRect(0,0,W,H);g.fillStyle=cssv('--disp');g.fillRect(0,0,W,H);
+/* the display shows what the oscillator plays: Spec and Smear (spectral), both warps and the unison stack */
+const SPC={};function shownFrames(k){const base=framesOf(k),sw=S.p[k+'.sw']||0,sk=S.p[k+'.sk']||0;if(!sw&&!sk)return base;
+  const key=(S.frames[k]?'u':S.tabs[k])+'|'+sw.toFixed(3)+'|'+sk.toFixed(3);const c=SPC[k];if(c&&c.key===key&&c.base===base)return c.fr;
+  const t=D.WTfromFrames('x','',base.map(f=>Float64Array.from(f.length>2048?f.subarray(0,2048):f))).build(sw,sk);const fr=t.lv[0];SPC[k]={key,base,fr};return fr;}
+function warpRead(k,fr,i){const w1=S.p[k+'.w1']|0,a1=S.p[k+'.w1a']||0,w2=S.p[k+'.w2']|0,a2=S.p[k+'.w2a']||0;let q=i/128;if(q>=1)q=.99999;
+  if(w1>=1&&w1<=8&&a1>0)q=D.wph(w1,a1,q);if(w2>=1&&w2<=8&&a2>0)q=D.wph(w2,a2,q);q-=Math.floor(q);let s=fr[Math.floor(q*2047)];
+  if(w1>=9&&a1>0)s=D.wamp(w1,a1,s,q);if(w2>=9&&a2>0)s=D.wamp(w2,a2,s,q);return s;}
+function drawWaterfall(c,k){const g=c.g,W=c.W,H=c.H,fr=shownFrames(k),nf=fr.length;g.clearRect(0,0,W,H);g.fillStyle=cssv('--disp');g.fillRect(0,0,W,H);
   const t=performance.now()/1000,st=WFS[k]||(WFS[k]={p:S.p[k+'.pos'],l:0,ph:0});
   const pos=S.p[k+'.pos'],live=S.V&&S.V.nv>0&&S.V.pos&&S.V.pos['abcdef'.indexOf(k)]!==undefined;
   const tgt=live?S.V.pos['abcdef'.indexOf(k)]:pos;st.p+=(tgt-st.p)*.22;st.l+=((live?1:0)-st.l)*.08;st.ph+=.02+.05*st.l;
@@ -20,11 +27,13 @@ function drawWaterfall(c,k){const g=c.g,W=c.W,H=c.H,fr=framesOf(k),nf=fr.length;
   const A=H*.2,base=H-6-A-3,rise=H-12-2*A-8,w=W*.78,sx=W*.18,cs=cssv('--selbd'),ca=cssv('--acc'),amp=.5+2.2*st.l,drift=Math.sin(t*.45)*2.5;
   const trace=(wave,ox,oy,ph,a,fam)=>{g.beginPath();for(let i=0;i<=128;i++){const v=wave(i);const x=ox+i/128*w,y=oy-v*A+Math.sin(ph+i*.11)*a+Math.sin(ph*.7-i*.05)*a*.5;i?g.lineTo(x,y):g.moveTo(x,y);}};
   for(let f=nf-1;f>=0;f--){const d=f-fp,near=Math.exp(-d*d/5),ox=8+drift*(f/nf)+(f/nf)*sx,oy=base-(f/nf)*rise;
-    trace(i=>fr[f][Math.floor(i/128*2047)],ox,oy,st.ph*3+f*.4,amp*(.35+near),0);
+    trace(i=>warpRead(k,fr[f],i),ox,oy,st.ph*3+f*.4,amp*(.35+near),0);
     g.strokeStyle=cs;g.globalAlpha=Math.min(1,.2+.35*(f/nf)+.55*near*(.5+.5*st.l));g.lineWidth=1;g.stroke();}
   /* the live morphed frame: glows, travels through the stack as the position moves */
   const ox=8+drift*(fp/nf)+(fp/nf)*sx,oy=base-(fp/nf)*rise;
-  const wv=i=>{const q=Math.floor(i/128*2047);return fr[f0][q]*(1-fx)+fr[f1][q]*fx;};
+  const wv=i=>warpRead(k,fr[f0],i)*(1-fx)+warpRead(k,fr[f1],i)*fx;
+  {const nu=Math.max(1,S.p[k+'.uv']|0),dt=S.p[k+'.ud']||0;if(nu>1&&dt>0){ // unison: the detuned copies drift against each other, drawn as shifted ghosts
+    for(let u=0;u<Math.min(nu,8);u++){const sh=(u/(Math.min(nu,8)-1)-.5)*dt*.35*Math.sin(t*.7+u*1.3);trace(i=>wv(((i+sh*128)%128+128)%128),ox,oy,st.ph*3+fp*.4+u,amp,1);g.strokeStyle=ca;g.globalAlpha=.22;g.lineWidth=1;g.stroke();}g.globalAlpha=1;}}
   trace(wv,ox,oy,st.ph*3+fp*.4,amp*1.3,1);g.shadowColor=ca;g.shadowBlur=6+8*st.l;g.strokeStyle=ca;g.globalAlpha=1;g.lineWidth=1.8;g.stroke();g.shadowBlur=0;
   /* a soft light that sweeps along the live trace */
   const sw=((t*(.35+.5*st.l))%1);const sxp=ox+sw*w;g.globalAlpha=.55;const gr=g.createRadialGradient(sxp,oy,0,sxp,oy,16);gr.addColorStop(0,ca);gr.addColorStop(1,'transparent');g.fillStyle=gr;g.fillRect(sxp-16,oy-18,32,36);
@@ -112,7 +121,7 @@ function filterResponse(type,cut,res,sh,W){const key=type+'|'+cut.toFixed(1)+'|'
   for(let i=0;i<N;i++){f.proc(i===0?.01:0,0,o);x[i]=o[0]*100;}D.fft(x,im);const out=[];
   for(let i=0;i<W;i++){const fr=20*Math.pow(1000,i/(W-1)),b=fr/sr*N,b0=Math.floor(b),a=Math.hypot(x[b0],im[b0]);out.push(20*Math.log10(a+1e-6));}
   if(fresp.size>200)fresp.clear();fresp.set(key,out);return out;}
-function drawFilter(c,fi){const g=c.g,W=c.W,H=c.H,k='f'+fi+'.';g.clearRect(0,0,W,H);g.fillStyle=cssv('--disp');g.fillRect(0,0,W,H);
+function drawFilter(c,fi){const g=c.g,W=c.W,H=c.H,k='f'+fi+'.';freqHover(c,px=>20*Math.pow(1000,(px-24)/(W-24)));g.clearRect(0,0,W,H);g.fillStyle=cssv('--disp');g.fillRect(0,0,W,H);
   g.font='9px JetBrains Mono,monospace';g.fillStyle=cssv('--dim');g.strokeStyle=cssv('--grid');g.lineWidth=1;
   for(const db of [-48,-36,-24,-12,0,12,24]){const y=H-(db+60)/96*H;g.beginPath();g.moveTo(24,y);g.lineTo(W,y);g.stroke();g.fillText(db,2,y+3);}
   for(const f of [50,100,200,500,1000,2000,5000,10000]){const x=24+Math.log(f/20)/Math.log(1000)*(W-24);g.beginPath();g.moveTo(x,0);g.lineTo(x,H-10);g.stroke();g.fillText(fmtHz(f),x-8,H-1);}
@@ -128,7 +137,7 @@ function filterPanel(fi){const k='f'+fi+'.',c=cv(360,170);c.dataset.f=fi;let dra
   c.dataset.tip='Drag left and right to move the cutoff. The curve is measured from the real filter code.';
   return panel('FILTER '+fi,[h('div',{class:'row',style:'align-items:center'},[sel(k+'type',{groups:filterGroups()}),sel(k+'dm')]),c,tipLine,knobs([k+'cut',k+'res',k+'drv',k+'sh',k+'kt',k+'env',k+'mix']),...filterExtras(fi)],'width:392px');}
 function filterPage(){const pg=h('div',{class:'page','data-page':'filter'});
-  const comb=cv(380,200);comb.dataset.tip='Both filters together as set on this page, in the routing you picked.';comb.draw=()=>{const g=comb.g,W=comb.W,H=comb.H;g.clearRect(0,0,W,H);g.fillStyle=cssv('--disp');g.fillRect(0,0,W,H);g.font='9px JetBrains Mono,monospace';g.fillStyle=cssv('--dim');g.strokeStyle=cssv('--grid');
+  const comb=cv(380,200);comb.dataset.tip='Both filters together as set on this page, in the routing you picked.';comb.draw=()=>{const g=comb.g,W=comb.W,H=comb.H;freqHover(comb,px=>20*Math.pow(1000,(px-24)/(W-24)));g.clearRect(0,0,W,H);g.fillStyle=cssv('--disp');g.fillRect(0,0,W,H);g.font='9px JetBrains Mono,monospace';g.fillStyle=cssv('--dim');g.strokeStyle=cssv('--grid');
     for(const db of [-48,-36,-24,-12,0,12,24]){const y=H-(db+60)/96*H;g.beginPath();g.moveTo(24,y);g.lineTo(W,y);g.stroke();g.fillText(db,2,y+3);}
     for(const f of [50,100,200,500,1000,2000,5000,10000]){const x=24+Math.log(f/20)/Math.log(1000)*(W-24);g.beginPath();g.moveTo(x,0);g.lineTo(x,H-10);g.stroke();g.fillText(fmtHz(f),x-8,H-1);}
     const r1=filterResponse(S.p['f1.type'],S.p['f1.cut'],S.p['f1.res'],S.p['f1.sh'],W-24),r2=filterResponse(S.p['f2.type'],S.p['f2.cut'],S.p['f2.res'],S.p['f2.sh'],W-24),ser=S.p.frt===0;g.beginPath();
@@ -229,7 +238,7 @@ function cellDialog(src,grp){const body=h('div',{class:'col',style:'min-width:52
       row.append(ds,rg,val,h('button',{class:'btn sm',text:'x','data-tip':'Remove this route.',onclick:()=>{S.slots.splice(S.slots.indexOf(sl),1);sendSlots();refreshAll();buildMatrix();draw();}}));body.appendChild(row);}
     body.appendChild(h('button',{class:'btn sm on',text:'+ Add route',onclick:()=>{if(S.slots.length>=64){toast('Matrix is full');return;}const used=new Set(mine.map(x=>x.d)),d=(opts.find(o=>!used.has(o[0]))||opts[0]);if(!d)return;S.slots.push({s:src,d:d[0],a:.5,u:0});sendSlots();refreshAll();buildMatrix();draw();}}));};
   draw();dialog(SRCNAME[src]+' to '+grp,body,[['Done',null,true]]);}
-function buildGrid(){if(!gridEl)return;gridEl.innerHTML='';const srcs=D.SRCS,n=srcs.length;
+function buildGrid(){if(!gridEl)return;gridEl.innerHTML='';const srcs=(typeof MSRC==='function'?MSRC():D.SRCS),n=srcs.length;
   gridEl.style.gridTemplateColumns='104px repeat('+n+',minmax(0,1fr))';
   gridEl.appendChild(h('div',{}));for(const id of srcs){const hd=h('div',{class:'mgh','data-tip':SRCNAME[id]+': click a cell below to route it.',text:srcShort(id)});hd.style.color=srcColor(id);gridEl.appendChild(hd);}
   for(const grp of MGROUPS){gridEl.appendChild(h('div',{class:'mgl',text:grp}));

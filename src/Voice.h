@@ -20,7 +20,14 @@ inline double toNorm(int k, double v) {
 }
 // sources: e1..e16, l1..l4, m1..m8, vel, key, wheel, bend, at, rnd
 enum Src { S_E1 = 0, S_L1 = 16, S_M1 = 20, S_VEL = 28, S_KEY, S_WHEEL, S_BEND, S_AT, S_RND, kNumSrc };
-struct Slot { int src = 0, dst = -1; double amt = 0; bool uni = false; };
+struct Slot { int src = 0, dst = -1; double amt = 0; int uni = 0, curve = 0; double sm = 0; }; // uni: 0 both ways, 1 up only, 2 down only
+// one matrix route, same maths as mshape() in the mockup: direction, curve (0 linear, 1 exponential, 2 logarithmic, 3 S-curve), smoothing in ms with state y
+inline double mcurveV(int c, double x) { return c == 1 ? x * x : c == 2 ? 1 - (1 - x) * (1 - x) : c == 3 ? x * x * (3 - 2 * x) : x; }
+inline double mshapeV(int u, int c, double sm, double v, double& y, bool& init, double dt)
+{
+  if (u) v = (v + 1) * .5; if (c) { const double a = std::min(1.0, std::fabs(v)); v = (v < 0 ? -1.0 : v > 0 ? 1.0 : 0.0) * mcurveV(c, a); } if (u == 2) v = -v;
+  if (sm > 0) { if (!init) { y = v; init = true; } y += (v - y) * (1 - std::exp(-dt * 1000 / sm)); return y; } y = v; init = true; return v;
+}
 struct Sample { std::vector<float> d; double sr = 44100; };
 struct Track { float l[kBlock] = {}, r[kBlock] = {}; };
 inline const double kSyncDiv[13] = {0, 4, 2, 1, .5, .25, .125, 2.0 / 3, 1.0 / 3, 1.0 / 6, 1.5, .75, .375};
@@ -97,14 +104,16 @@ public:
   OscCache pc[6]; SubNzCache pcs{};
   struct Analog { double p[48] = {}, c[2] = {}, e = 0, dr[6] = {}, dt[6] = {}; } an; bool hasAn = false;
   double jps[24] = {};
+  double msm[64] = {}; bool msmInit[64] = {}; // smoothing state of each matrix route
   double acc[kNumParams]; bool accSet[kNumParams]; int accList[256]; int nAcc = 0;
   double tmp[2] = {};
   bool srcAct[8] = {}, srcIdle[8] = {true, true, true, true, true, true, true, true}; // a source that is switched off and whose filters have rung out is skipped
 
   Voice(Shared& e, int i) : E(e), vindex(i) { ks = 1 - std::exp(-1 / (e.sr * .00035)); std::memset(acc, 0, sizeof acc); std::memset(accSet, 0, sizeof accSet); }
 
+  double stkOff = 0, pgL = 1, pgR = 1; // voice stack: pitch offset in semitones and left / right gain
   void start(int n, double v, bool retrig) {
-    const Idx& I = idx_(); active = true; gate = true; note = n; vel = v; age = 0; serial = ++E.serial;
+    const Idx& I = idx_(); active = true; gate = true; note = n; vel = v; age = 0; serial = ++E.serial; if (retrig) std::fill(std::begin(msmInit), std::end(msmInit), false);
     if (retrig) {
       noteCur = (E.hasGlide && E.pv[I.glide] > 0) ? E.glideFrom : n;
       if (env[0].st == 0) { std::memset(s1, 0, sizeof s1); std::memset(s2, 0, sizeof s2); }
@@ -183,7 +192,7 @@ inline bool Voice::control(int n) {
   for (int i = 0; i < E.nSlots; i++) {
     const Slot& s = E.slots[i]; if (s.dst < 0) continue;
     double v = (s.src >= S_L1 && s.src < S_L1 + 4 && E.pv[I.lfo[s.src - S_L1].mode] == 1) ? E.gl[s.src - S_L1] : sv[s.src];
-    if (s.uni) v = (v + 1) * .5;
+    v = mshapeV(s.uni, s.curve, s.sm, v, msm[i], msmInit[i], dt);
     if (!accSet[s.dst]) { accSet[s.dst] = true; acc[s.dst] = 0; if (nAcc < 256) accList[nAcc++] = s.dst; }
     acc[s.dst] += v * s.amt;
   }
@@ -230,7 +239,7 @@ inline bool Voice::control(int n) {
   }
   if (!alive) { kill(); return false; }
   // oscillator control
-  const double bend = E.bend * pv[I.bendr];
+  const double bend = E.bend * pv[I.bendr] + stkOff; // stacked voices sit a little off the note
   for (int o = 0; o < 6; o++) {
     const OscIdx& x = I.osc[o]; if (!pv[x.on]) { nU[o] = 0; continue; }
     const double dv = R(x.dv), dtm = R(x.dt); diveT[o] += dt * 1000;
@@ -414,7 +423,7 @@ inline void Voice::render(int n) {
         else { f1.proc(l, r, out); const double a = out[0], b = out[1]; f2.proc(l, r, out); l = (a + out[0]) * .707; r = (b + out[1]) * .707; }
       }
       if (!srcAct[s]) { const double a = std::fabs(l) + std::fabs(r); if (a > qpk[s]) qpk[s] = a; }
-      Track& T = E.tk[TKOF[s]]; T.l[i] += (float)(l * kg); T.r[i] += (float)(r * kg);
+      Track& T = E.tk[TKOF[s]]; T.l[i] += (float)(l * kg * pgL); T.r[i] += (float)(r * kg * pgR);
     }
   }
   for (int s = 0; s < 8; s++) if (!srcAct[s] && !srcIdle[s] && qpk[s] < 1e-7) { srcIdle[s] = true; flt[s][0].reset(); flt[s][1].reset(); }

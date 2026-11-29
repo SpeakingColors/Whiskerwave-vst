@@ -4,15 +4,16 @@ Free and open source wavetable synth by Studio 87. This is a **test build**: the
 
 **Download the one zip below.** Inside: installers for Windows (.exe), macOS (.pkg) and Linux (Flatpak extensions and a plain .vst3), the PDF manual with a numbered tour of every page, INSTALL.txt and SHA-256 sums. Everything works offline. It collects nothing.
 
-### In this build
-- The real window: the approved mockup drawn natively (Sound, Filter, Mod + Matrix, FX, Mixer, Arp, Presets), wood cheeks, resizable, info bubbles on every control, meters with a dB scale.
-- New in v0.2.1: filter curves with dB and Hz scales, cutoff and resonance pad, filter tools, sources panel, drag a source onto any knob, matrix grid and list, sustain pedal. Lighter on the CPU (about half), no memory growth when sweeping Spec or Smear, cleaner hard distortion (16 times oversampling for hard clip, fold, the Wavefolder and Fat Cat).
-- Full engine: 6 wavetable oscillators (41 tables) with unison, warp, FM and ring modulation, sub, noise, 47 filter types, 16 modulators, 4 LFOs, 64 modulation routes, 8 macros, voice modes and glide, arpeggiator with step sequencer, mixer with two send buses, lookahead limiter.
-- 41 effects in freely built chains on every track, the buses and the master, with band splitting. Every effect can be added as often as you like. New: Vocoder, Talk Box and Autotune (no microphone needed, they work on the synth's own sound), Dynamic EQ, Noise Gate, Tape, Granular, Freeze, Envelope Filter and Fat Cat.
-- 72 factory presets and your own presets, in the same format as the web mockup.
-
-### Not in the plugin window yet
-Wave Lab (own wavetables), sample loading for the Sample and Granular oscillator modes, the drawing editor for Draw and LFO modulators (presets that use them play correctly), the small displays inside each effect, effect chain presets, undo and history, favourites, themes, Guide and Settings windows, mixer mute and solo, demo player.
+### In this build (v0.3.0)
+- The whole window is ported: Sound, Filter, Matrix, FX rack, Mixer, Arp, Wave Lab, Presets, plus undo and history, favourites, themes, Guide and Settings, mixer mute and solo, demo player.
+- Matrix page: every route edited in its row. Direction (both ways, up only, down only), curve (linear, exponential, logarithmic, S-curve), smoothing in ms, and the source's own settings (type, loop or once, rate, ADSR) right under the route with More. Grid view with an editor under it.
+- FX rack: every effect is a rack unit with its own display and grouped controls, drag and drop (also between chains), module presets and chain presets (Mix ready, Band Split, Mid / Side, Robot alien monster, Creative).
+- New effects: Purrrverb (Plate, Hall, Shimmer, Lexicat and more), Step Delay (8 steps per slot), Widener (6 modes), Multiband Widener, Thickener (opto leveller with weight, density, body and silk), Mid/Side mode in Band Split.
+- Up to 256 voices (default 32), a Voice stack (octaves and fifths), click the voice counter for polyphony.
+- Wave Lab: more tools (invert, mirror, fold, octave up, remove DC, random, basic waves, spectral fill, normalize all, blur frames, bake warps).
+- Displays: oscilloscope with a steady trigger, left and right channels and peak in dB; hover any frequency display to read the Hz and the note.
+- Fat Cat: new Smooth knob against harshness, wider Stereo Turbo.
+- Demos: octaves set by the frequency map (leads from about 147 Hz, basses 41 to 123 Hz).
 
 Windows and macOS installers are not code signed or notarized, so the system shows a notice on first run. See INSTALL.txt.
 

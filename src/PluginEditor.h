@@ -20,7 +20,7 @@ public:
     void setTheme(const juce::String& id); void defaultSize(); void showGuide(); void showShapeEditor(const juce::String& key); void historyMenu(juce::Component* at); void settingsMenu(juce::Component* at); void shapesMenu(juce::Component* at, const juce::String& key);
     int envMode() const;
     WhiskerwaveProcessor& proc;
-    int page = 0, oscSel[3] = {0, 0, 0}, envSel = 1, padSel = 0; bool matrixList = false;
+    int page = 0, oscSel[3] = {0, 0, 0}, envSel = 1, padSel = 0; bool matrixList = true; // Matrix page: true shows the route rows, false the grid
     juce::String dragSrc; juce::Point<float> dragPos; // a modulation source being dragged onto a knob
     void dragMove(const juce::String& src, juce::Point<float> stagePos); void dragEnd(juce::Point<float> stagePos);
     void addRoute(const juce::String& src, const juce::String& dest, double amt = .5);

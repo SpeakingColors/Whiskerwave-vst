@@ -3,7 +3,7 @@
 JS=${1:-/home/claude/ww-src/ww-dsp.js}
 g++ -O2 -std=c++17 tests/fx_parity.cpp -o /tmp/fx_parity || exit 1
 fail=0
-run() { a=$(/tmp/fx_parity "$1" "$2" | awk '{printf "%s %.5f %.5f", $1, $3, $5}'); b=$(node tools/fx_parity_js.js "$JS" "$1" "$2" | tail -1 | awk '{printf "%s %.5f %.5f", $1, $3, $5}'); if [ "$a" = "$b" ]; then echo "ok   $a  [$2]"; elif [ "$1" = purr ] && echo "$a $b" | awk '{dp=$2-$5; if(dp<0)dp=-dp; dr=$3-$6; if(dr<0)dr=-dr; exit !(dp<=0.02*$5+0.001 && dr<=0.01*$6+0.0005)}'; then echo "ok   $a  [$2] (float engine: within 2 percent of js $b)"; else echo "DIFF c++ $a | js $b  [$2]"; fail=1; fi; }
+run() { a=$(/tmp/fx_parity "$1" "$2" | awk '{printf "%s %.5f %.5f", $1, $3, $5}'); b=$(node tools/fx_parity_js.js "$JS" "$1" "$2" | tail -1 | awk '{printf "%s %.5f %.5f", $1, $3, $5}'); if [ "$a" = "$b" ]; then echo "ok   $a  [$2]"; elif { [ "$1" = purr ] || [ "$1" = sdelay ]; } && echo "$a $b" | awk '{dp=$2-$5; if(dp<0)dp=-dp; dr=$3-$6; if(dr<0)dr=-dr; exit !(dp<=0.02*$5+0.001 && dr<=0.01*$6+0.0005)}'; then echo "ok   $a  [$2] (float engine: within 2 percent of js $b)"; else echo "DIFF c++ $a | js $b  [$2]"; fail=1; fi; }
 for t in eq comp maxi squeeze pump tgate trans dist fat crush folder fshift ring vowel filt chorus flanger phaser trem delay taps pitch verb disp image haas util subx exciter split; do run $t ""; done
 run eq "hp=120;lg=6;m1g=-9;m1q=4;m2g=5;hg=-6;lp=6000"
 run comp "thr=-30;ratio=8;att=1;rel=40;knee=0;makeup=6;mix=.5"
@@ -27,7 +27,7 @@ run verb "size=0;decay=.2;diff=0;mod=0;early=1;width=0"
 run disp "amount=64;freq=300;pinch=1;fb=.7;spread=1"; run disp "amount=1;pinch=-1;range=5"
 run image "width=2;bass=200;mid=-6;side=6;pan=.5"; run haas "time=25;side=0;decor=1;mix=1"
 run util "gain=-12;pan=-.6;mono=1;invert=1;swap=1;dc=1"; run subx "freq=150;amount=1;harm=1;level=6"; run exciter "freq=2000;drive=24;amount=1.5"
-run split "x1=200;x2=1500;g1=-12;g3=6;mix=.7"
+run split "x1=200;x2=1500;g1=-12;g3=6;mix=.7"; run split "mode=1;g1=-6;g2=4"; run split "mode=1;g1=0;g2=0"
 for t in gate deq tape freeze envf voc talk tune fatcat; do run $t ""; done
 run gate "thr=-20;range=-30;hold=100;hyst=10"; run deq "r1=-12;t1=-40;r2=9;t2=-50;r3=-18;t3=-60;q3=4"
 run tape "drive=24;wow=1;flutter=1;bias=-1;bump=9;hf=3000;mix=.5"; run freeze "on=1;size=200;pitch=7;thru=0"
@@ -44,5 +44,8 @@ run mbdist "lt=0;mt=4;md=30;ht=9"; run mbdist "lt=2;ld=36;mt=7;md=24;ht=10;hd=18
 run fatcat "drive=100"; run fatcat "fuzz=100;drive=100"; run fatcat "char=1;drive=100;xs=100;grit=100"; run fatcat "xs=60;grit=60;color=70;turbo=50"
 for m in 0 1 2 3 4 5; do run wider "mode=$m;amt=.8;width=1.5"; done; run wider "mode=1;size=30;bass=20;mix=.5"
 for t in 0 1 2 3 4 5 6 7 8; do run purr "type=$t;mix=1"; done; run purr "type=1;shim=.6;shim2=.4;decay=.8;mix=1"; run purr "lex=1;lmode=1;mix=1"; run purr "type=2;lex=.5;lmode=2;lc=300;hc=6000;mix=.5"
+run chorus "wmid=0;wside=1"; run verb "wmid=.2;wside=1;mix=.6"; run dist "drive=20;wmid=1;wside=0"; run fat "wmid=.5;wside=.3"
+for c in 0 1 2; do run thick "char=$c"; run thick "char=$c;amount=.9;rel=.4;weight=1;density=1;body=6;silk=1;out=-6"; done; run thick "amount=0;weight=.5;density=0;body=0;silk=0"
+run sdelay ""; for t in 1 2 3 4 5 6 7 8 9; do run sdelay "at=$t;bt=$t;bpre=1;bmd=2;asp=4;fb=.7"; done; run sdelay "at=8;bt=7;bpre=1;amd=3;agl=0;pp=0;time=4"; run sdelay "at=1;amd=1;bt=2;bmd=3;bsp=5;mix=1"
 run mbw ""; run mbw "wl=1;wm=1.6;wh=2;st=.8"; run mbw "st=1;md=1;sd=1;x1=300;x2=6000;out=-6"; run mbw "wl=0;wm=0;wh=0;mix=.5"
 run voc "bw=.4;lo=200;hi=6000"; run voc "bw=3;g1=-24;g4=12;g8=6;bands=3"; run voc "carrier=3;bw=.5;g2=-12;g6=9"

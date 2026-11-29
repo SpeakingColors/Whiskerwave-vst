@@ -5,7 +5,7 @@
 #include "Params.h"
 
 // One modulation route as the mockup stores it: source id, destination (parameter key or "fx:<node id>:<param key>"), amount, unipolar.
-struct SlotDesc { juce::String s, d; double a = 0; bool u = false, b = false; };
+struct SlotDesc { juce::String s, d; double a = 0; int u = 0, c = 0; double sm = 0; bool b = false; }; // u: 0 both ways, 1 up only, 2 down only; c: curve; sm: smoothing ms
 
 class WhiskerwaveProcessor : public juce::AudioProcessor, private juce::Timer
 {

@@ -226,7 +226,9 @@ struct FxFatCatI : FxInst {
     double operator()(double v) const { v = v > 8 ? 8 : v < -8 ? -8 : v; if (pur) return fcPurr(v, d, x, z) * mk; const double u = v * g, b = u / std::pow(1 + std::pow(std::fabs(u), p), 1 / p) * nm; return st2 ? fcPurr(b, 0, x1, z1) * mk : b; } };
   OS16 os[2], of[2]; OS2 oc[2]; BiS band, fhp, nlp; double env = 0, dc[2] = {0, 0}; float er[8] = {}; int ew = 0; float tr[4096] = {}; int tp = 0; Sh S; double kd = -1, kx = -1, kz = -1; int kp = -1;
   std::unique_ptr<ShTab> tab{new ShTab()}; ShTab::St ss[2], sf[2]; const ShTab* tt = &tanhTab(); // the curve lives in a table (rebuilt when Drive, Transistor, Grit or Character change) and is read with antiderivative anti-aliasing
+  BiS hs, shp; AP1 ap[6];
   FxFatCatI() { for (int c = 0; c < 2; c++) oc[c].warm(); }
+  void prepare(double sr) override { const double k = std::max(1.0, sr / 44100); for (auto& a : ap) a.init((int)std::floor(1024 * k)); }
   void proc(float* L, float* R, int n, const FxPar& P, const FxNode&, int) override {
     namespace q = fxp::fatcat; const double sr = E->sr, drive = P(q::p_drive) * .01, xs = P(q::p_xs) * .01, gz = P(q::p_grit) * .01, fuzz = P(q::p_fuzz) * .01, color = P(q::p_color), og = dbv(P(q::p_out)); const bool pur = P.ix(q::p_char) == 1;
     if (drive != kd || xs != kx || gz != kz || (int)pur != kp) { kd = drive; kx = xs; kz = gz; kp = pur; S.pur = pur; S.d = drive; S.x = xs; S.z = gz;
@@ -236,7 +238,7 @@ struct FxFatCatI : FxInst {
     const ShTab& T = *tab;
     const double nast = pur ? std::max({fcSs((drive - .8) * 5), fcSs((xs - .8) * 5), fcSs((gz - .8) * 5)}) : 0, ck = color * .01 * 1.6 * 1.4;
     band.set(BT::bp, 150 * std::pow(40.0, color * .01), 1.4, 0, sr); fhp.set(BT::hp, 1500, .7071, 0, sr); if (nast > 0) nlp.set(BT::lp, std::max(3000.0, 14000 - 10000 * nast), .7071, 0, sr);
-    const double aA = std::exp(-1 / (.001 * sr)), aR = std::exp(-1 / (.05 * sr)), fzg = 4 + 24 * fuzz, dl = std::min(4094.0, P(q::p_turbo) * .01 * .012 * sr);
+    const double aA = std::exp(-1 / (.001 * sr)), aR = std::exp(-1 / (.05 * sr)), fzg = 4 + 24 * fuzz, dl = std::min(4094.0, P(q::p_turbo) * .01 * .012 * sr), sm = P(q::p_smooth) * .01, tb = P(q::p_turbo) * .01, kk = sr / 44100; static const double AD[6] = {113, 167, 229, 307, 401, 521}; if (sm > 0) hs.set(BT::hs, 4500, .7, -9 * sm, sr); shp.set(BT::hp, 200, .7071, 0, sr);
     const ShTab& TT = *tt; auto cl = [](double x, double, double) { return fcClip(x); };
     for (auto& o : oc) o.prep(sr);
     for (int i = 0; i < n; i++) {
@@ -249,9 +251,10 @@ struct FxFatCatI : FxInst {
         if (nast > 0) w = nlp.p(c, w);
         w *= ev; dc[c] += .0005 * (w - dc[c]); w -= dc[c];
         if (fuzz > 0) { const double aa = fhp.p(c, w) / (ev + 1e-5) * fzg; ShTab::St& s1 = sf[c]; w += fuzz * .5 * of[c].p(c, aa, [&TT, &s1](double v, double, double) { return TT.p(s1, v); }, 0, 0) * ev; }
-        w = oc[c].p(c, w, cl, 0, 0) * og;
+        w = oc[c].p(c, w, cl, 0, 0) * og; if (sm > 0) w = hs.p(c, w); // Smooth: softens the top the saturation adds
         if (c) { tr[tp] = (float)w; double rp = tp - dl; if (rp < 0) rp += 4096; const int i0 = (int)std::floor(rp); const double fr = rp - i0; w = tr[i0 & 4095] * (1 - fr) + tr[(i0 + 1) & 4095] * fr; tp = (tp + 1) & 4095; R[i] = (float)w; } else L[i] = (float)w;
       }
+      if (tb > 0) { const double m = ((double)L[i] + R[i]) * .5; double y = m; for (int z = 0; z < 6; z++) y = ap[z].p(y, std::floor(AD[z] * kk), .55); const double s = tb * .7 * shp.p(0, y); L[i] = (float)(L[i] + s); R[i] = (float)(R[i] - s); } // Turbo also adds new sides from the centre, which cancel in mono
     }
   }
   void alignDry(float* L, float* R, int n) override { for (int i = 0; i < n; i++) { L[i] = (float)oc[0].lin(0, os[0].lin(0, L[i])); R[i] = (float)oc[1].lin(1, os[1].lin(1, R[i])); } }

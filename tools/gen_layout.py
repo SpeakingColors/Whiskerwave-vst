@@ -75,6 +75,7 @@ def emit(page, items, glob):
             if page == 'filter' and not glob and i['cls'].startswith('cap') and 344 <= r[1] <= 362: dyn = 5 if r[0] < 400 else 6
             if 'limgr' in i['cls']: dyn = 2
             elif i.get('eid') == 'nvoices' and i['mono']: dyn = 3
+            elif i.get('eid') == 'polymax': dyn = 8
             elif i.get('eid', '').startswith('vol_'): dyn = 10 + BUS.index(i['eid'][4:])
             if s.startswith('Studio 87') and 'mockup' in s: s = 'Studio 87 · WhiskerWave'
             if re.fullmatch(r'C\d', s) and i['fs'] <= 9 and glob: continue

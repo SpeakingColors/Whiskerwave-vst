@@ -3,6 +3,20 @@
 #include <set>
 #include <cstring>
 using namespace whisker; using namespace wwui; using namespace wwl;
+namespace {
+// header wordmark: "Whisker" in the title lilac, "Wave" in a teal to purple gradient, a small wave line and STUDIO 87 spaced out (same as the mockup)
+void paintWordmark(juce::Graphics& g, float x, float y)
+{
+    const auto f = font(25, 800); juce::GlyphArrangement ga; ga.addLineOfText(f, "Whisker", 0, 0); const float w1 = ga.getBoundingBox(0, -1, true).getWidth();
+    juce::GlyphArrangement gb; gb.addLineOfText(f, "Wave", 0, 0); const float w2 = gb.getBoundingBox(0, -1, true).getWidth();
+    g.setFont(f); g.setColour(juce::Colour(0xffe1cbf4)); g.drawText("Whisker", juce::Rectangle<float>(x, y, w1 + 4, 32), juce::Justification::centredLeft, false);
+    const float x2 = x + w1 + 1; juce::ColourGradient gr(juce::Colour(0xff02ebba), x2, 0, juce::Colour(0xffa43dff), x2 + w2, 0, false); gr.addColour(.45, juce::Colour(0xff6cc9f5));
+    g.setGradientFill(gr); g.drawText("Wave", juce::Rectangle<float>(x2, y, w2 + 4, 32), juce::Justification::centredLeft, false);
+    juce::Path wv; const float wy = y + 37; wv.startNewSubPath(x, wy); for (int k = 0; k < 4; ++k) wv.quadraticTo(x + k * 11 + 5.5f, wy + (k % 2 ? 4.f : -4.f), x + (k + 1) * 11.f, wy);
+    juce::ColourGradient wg(juce::Colour(0xff02ebba), x, 0, juce::Colour(0xffa43dff), x + 44, 0, false); g.setGradientFill(wg); g.strokePath(wv, juce::PathStrokeType(1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    g.setColour(juce::Colour(0xffa9adb8)); g.setFont(font(9.5f, 600, false, 3.f)); g.drawText("STUDIO 87", juce::Rectangle<float>(x + 50, wy - 7, 120, 14), juce::Justification::centredLeft, false);
+}
+}
 namespace { constexpr int kCheek = 36; constexpr float kPageX = 10.f, kPageY = 96.f, kPageW = kW - 20.f, kPageH = 646.f;
 juce::Rectangle<float> rc(float x, float y, float w, float h) { return { x, y, w, h }; } }
 using Ed = WhiskerwaveEditor;
@@ -55,8 +69,9 @@ struct Ed::Widget : public juce::Component, public juce::SettableTooltipClient
         juce::PopupMenu m; for (int i = 0; i < items.size(); ++i) m.addItem(i + 1, items[i], true, i == current);
         m.setLookAndFeel(&getLookAndFeel()); m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this), [fn](int r) { if (r > 0) fn(r - 1); });
     }
-    void mouseMove(const juce::MouseEvent& e) override { if (drawMode()) { se.key = drawKey(); if (se.move(e.position, area())) repaint(); return; } if (type == 'M') { const int cc2 = (int) ((e.position.x - ox()) / c->lfs), rr2 = (int) ((e.position.y - oy()) / c->vfs); if (cc2 != hotC || rr2 != hotR) { hotC = cc2; hotR = rr2; repaint(); } } }
-    void mouseExit(const juce::MouseEvent&) override { if (type == 'M') { hotC = hotR = -1; repaint(); } }
+    float hoverX = -1; // mouse x over a frequency display, -1 when the mouse is elsewhere
+    void mouseMove(const juce::MouseEvent& e) override { if (type == 'c' && (c->a == 3 || c->a == 6 || c->a == 8)) { hoverX = e.position.x; repaint(); } if (drawMode()) { se.key = drawKey(); if (se.move(e.position, area())) repaint(); return; } if (type == 'M') { const int cc2 = (int) ((e.position.x - ox()) / c->lfs), rr2 = (int) ((e.position.y - oy()) / c->vfs); if (cc2 != hotC || rr2 != hotR) { hotC = cc2; hotR = rr2; repaint(); } } }
+    void mouseExit(const juce::MouseEvent&) override { if (hoverX >= 0) { hoverX = -1; repaint(); } if (type == 'M') { hotC = hotR = -1; repaint(); } }
     void gridClick();
     bool dragging = false; double wheelV = 0; int seqStart = 0, hotR = -1, hotC = -1; ShapeEdit se;
     bool drawMode() const { return type == 'c' && c != nullptr && c->a == 5 && ed.envMode() == 1; }
@@ -88,7 +103,7 @@ void Ed::Widget::paint(juce::Graphics& g)
         {
             paintBox(g, r, cBtn.withMultipliedAlpha(al), cLine.withMultipliedAlpha(al));
             juce::String t = type == 'T' ? ed.proc.tableName(ed.oscOf(c->grp)) : type == 'd' ? (ed.proc.demos.empty() ? juce::String("No demo") : ed.proc.demos[(size_t) juce::jlimit(0, (int) ed.proc.demos.size() - 1, ed.proc.demoSel.load())].name) : (b.valid() ? b.text(b.get()) : juce::String());
-            if (type == 's' && b.key.endsWith(".ms")) t = "by " + t;
+            if (type == 's' && b.key.endsWith(".ms")) t = "by " + t; if (b.key == "bendr") t = "Bend " + t;
             paintText(g, t, r.withTrimmedLeft(8).withTrimmedRight(18), cText.withMultipliedAlpha(al), font(12), juce::Justification::centredLeft);
             juce::Path ch; const float ax = r.getRight() - 12, ay = r.getCentreY() - 2; ch.startNewSubPath(ax - 4, ay); ch.lineTo(ax, ay + 4); ch.lineTo(ax + 4, ay); g.setColour(cText.withMultipliedAlpha(al)); g.strokePath(ch, juce::PathStrokeType(1.8f));
             break;
@@ -182,10 +197,22 @@ void Ed::Widget::paintDisplay(juce::Graphics& g, juce::Rectangle<float> r)
         for (int ch = 0; ch < 2; ++ch) { const double db = ch ? rr : l; const float y = r.getY() + 5 + ch * 8.f; g.setColour(cGrid); g.fillRect(x0, y, w, 6.f); if (db > -60) { juce::ColourGradient gr(meterColour(-60), x0, 0, meterColour(6), x0 + w, 0, false); gr.addColour(26.0 / 66, meterColour(-34)); gr.addColour(38.0 / 66, meterColour(-22)); gr.addColour(52.0 / 66, meterColour(-8)); gr.addColour(59.0 / 66, meterColour(-1)); g.setGradientFill(gr); g.fillRect(x0, y, xdb(db) - x0, 6.f); } }
         for (int db : { -48, -36, -24, -12, -6, 0 }) { g.setColour(cDim); g.setFont(font(7, 400, true)); g.drawText(juce::String(db), juce::Rectangle<float>(xdb(db) - 12, r.getBottom() - 12, 24, 10), juce::Justification::centred, false); g.setColour(cLine); g.fillRect(xdb(db), r.getY() + 4, 1.f, 16.f); }
     }
-    else if (kind == 2) // scope
+    else if (kind == 2) // scope: steady trigger on a rising zero crossing, fine grid, filled glow trace, right channel ghost, peak in dB (same as the mockup)
     {
-        const float* sc = P.engine->scope; const int sp = P.engine->sp; juce::Path p; const int n = 512; for (int i = 0; i < n; ++i) { const float v = sc[(sp - n + i + 2048) & 2047]; const float x = r.getX() + r.getWidth() * i / (n - 1.f), y = r.getCentreY() - juce::jlimit(-1.f, 1.f, v) * (r.getHeight() / 2 - 4); if (i) p.lineTo(x, y); else p.startNewSubPath(x, y); }
-        g.setColour(cGrid); g.fillRect(r.getX(), r.getCentreY(), r.getWidth(), 1.f); g.setColour(cAcc); g.strokePath(p, juce::PathStrokeType(1.4f));
+        const float mid = r.getCentreY(), amp = r.getHeight() / 2 - 5, W = r.getWidth(); const int sp = P.engine->sp; const float* L = P.engine->scL; const float* R = P.engine->scR; const int n = 1024;
+        auto at = [&](const float* a, int i) { return a[(sp - n + i + 4096) & 2047]; };
+        { juce::ColourGradient bg(cDisp, 0, r.getY(), cDisp, 0, r.getBottom(), false); bg.addColour(.5, juce::Colour::fromRGBA(40, 44, 60, 90)); g.setGradientFill(bg); g.fillRect(r); }
+        g.setColour(cGrid.withMultipliedAlpha(.55f)); for (int i = 1; i < 8; ++i) g.fillRect(r.getX() + std::round(W * i / 8), r.getY(), 1.f, r.getHeight()); for (float q : { -.5f, .5f }) g.fillRect(r.getX(), std::round(mid - q * amp), W, 1.f);
+        g.setColour(cGrid); g.fillRect(r.getX(), std::round(mid), W, 1.f); for (float x = 0; x < W; x += 4) g.fillRect(r.getX() + x, std::round(mid) - 1, 1.f, 3.f);
+        int t0 = 0; for (int i = 1; i < n / 2; ++i) if (at(L, i - 1) <= 0 && at(L, i) > 0) { t0 = i; break; } const int span = std::min(n - t0, 384);
+        auto trace = [&](const float* a) { juce::Path p; for (int x = 0; x < (int) W; ++x) { const float v = at(a, t0 + (int) (x / W * span)); const float y = mid - juce::jlimit(-1.f, 1.f, v) * amp; if (x) p.lineTo(r.getX() + x, y); else p.startNewSubPath(r.getX(), y); } return p; };
+        float pk = 0; for (int i = 0; i < n; ++i) pk = std::max({ pk, std::abs(at(L, i)), std::abs(at(R, i)) });
+        g.setColour(cLilac.withAlpha(.35f)); g.strokePath(trace(R), juce::PathStrokeType(1.f));
+        auto pl = trace(L); { juce::Path f = pl; f.lineTo(r.getRight(), mid); f.lineTo(r.getX(), mid); f.closeSubPath(); juce::ColourGradient fg(cAcc.withAlpha(.22f), 0, mid - amp, cAcc.withAlpha(.22f), 0, mid + amp, false); fg.addColour(.5, cAcc.withAlpha(.02f)); g.setGradientFill(fg); g.fillPath(f); }
+        g.setColour(cAcc.withAlpha(.25f)); g.strokePath(pl, juce::PathStrokeType(4.f)); g.setColour(cAcc); g.strokePath(pl, juce::PathStrokeType(1.4f));
+        static float hold = 0; static juce::uint32 holdT = 0; const auto now = juce::Time::getMillisecondCounter(); if (pk >= hold || now - holdT > 900) { hold = pk; holdT = now; }
+        g.setFont(font(8, 400, true)); g.setColour(hold > .98f ? cPink : cDim); g.drawText(hold > 1.0e-4f ? juce::String(20 * std::log10(hold), 1) + " dB" : juce::String("-inf"), juce::Rectangle<float>(r.getRight() - 60, r.getY() + 1, 57, 10), juce::Justification::centredRight, false);
+        g.setColour(cDim); g.drawText("L", juce::Rectangle<float>(r.getX() + 3, r.getY() + 1, 8, 10), juce::Justification::centredLeft, false); g.setColour(cLilac); g.drawText("R", juce::Rectangle<float>(r.getX() + 11, r.getY() + 1, 8, 10), juce::Justification::centredLeft, false);
     }
     else if (kind == 3) // spectrum, -80 to -20 dB
     {
@@ -203,16 +230,22 @@ void Ed::Widget::paintDisplay(juce::Graphics& g, juce::Rectangle<float> r)
         const float W = r.getWidth(), H = r.getHeight(), A = H * .2f, base = H - 6 - A - 3, rise = H - 12 - 2 * A - 8, w = W * .78f, sx = W * .18f; const int nf = kTableFrames;
         const float fp = P.paramValue(I.osc[o].pos) * (nf - 1); const int f0 = juce::jlimit(0, nf - 1, (int) fp), f1 = juce::jmin(nf - 1, f0 + 1); const float fx = fp - f0;
         const float lv = P.voicesOn.load() > 0 ? juce::jlimit(0.f, 1.f, P.outL.load() * 2.f) : 0.f;
+        // what the oscillator plays: the warps on top of the table (Spec and Smear are already in the table), then the unison ghosts
+        const int w1 = (int) P.paramValue(I.osc[o].w1), w2 = (int) P.paramValue(I.osc[o].w2); const double a1 = P.paramValue(I.osc[o].w1a), a2 = P.paramValue(I.osc[o].w2a);
+        auto rd = [&](const float* fr, int i) { double q = std::min(.99999, i / 128.0); if (w1 >= 1 && w1 <= 8 && a1 > 0) q = wph(w1, a1, q); if (w2 >= 1 && w2 <= 8 && a2 > 0) q = wph(w2, a2, q); q -= std::floor(q); double s = fr[(int) (q * 2047)]; if (w1 >= 9 && a1 > 0) s = wamp(w1, a1, s, q); if (w2 >= 9 && a2 > 0) s = wamp(w2, a2, s, q); return (float) s; };
         if (t != nullptr)
         {
             for (int f = nf - 1; f >= 0; --f)
             {
                 const float d = f - fp, near = std::exp(-d * d / 5), oxx = r.getX() + 8 + ((float) f / nf) * sx, oyy = r.getY() + base - ((float) f / nf) * rise; const float* fr = t->frame(0, f);
-                juce::Path p; for (int i = 0; i <= 128; ++i) { const float x = oxx + i / 128.f * w, y = oyy - fr[(i * 2047) / 128] * A; if (i) p.lineTo(x, y); else p.startNewSubPath(x, y); }
+                juce::Path p; for (int i = 0; i <= 128; ++i) { const float x = oxx + i / 128.f * w, y = oyy - rd(fr, i) * A; if (i) p.lineTo(x, y); else p.startNewSubPath(x, y); }
                 g.setColour(cLilac.withAlpha(juce::jmin(1.f, .2f + .35f * f / nf + .55f * near * (.5f + .5f * lv)))); g.strokePath(p, juce::PathStrokeType(1.f));
             }
             const float oxx = r.getX() + 8 + (fp / nf) * sx, oyy = r.getY() + base - (fp / nf) * rise; const float* a = t->frame(0, f0); const float* b2 = t->frame(0, f1);
-            juce::Path p; for (int i = 0; i <= 128; ++i) { const int q = (i * 2047) / 128; const float x = oxx + i / 128.f * w, y = oyy - (a[q] * (1 - fx) + b2[q] * fx) * A; if (i) p.lineTo(x, y); else p.startNewSubPath(x, y); }
+            auto wv = [&](int i) { return rd(a, i) * (1 - fx) + rd(b2, i) * fx; };
+            { const int nu = juce::jmin(8, (int) P.paramValue(I.osc[o].uv)); const double dt = P.paramValue(I.osc[o].ud); const double tt = juce::Time::getMillisecondCounterHiRes() * .001; if (nu > 1 && dt > 0) for (int u = 0; u < nu; ++u) { const double sh = ((double) u / (nu - 1) - .5) * dt * .35 * std::sin(tt * .7 + u * 1.3);
+                juce::Path gp; for (int i = 0; i <= 128; ++i) { const int ii = (((int) std::lround(i + sh * 128)) % 128 + 128) % 128; const float x = oxx + i / 128.f * w, y = oyy - wv(ii) * A; if (i) gp.lineTo(x, y); else gp.startNewSubPath(x, y); } g.setColour(cAcc.withAlpha(.22f)); g.strokePath(gp, juce::PathStrokeType(1.f)); } } // unison: the detuned copies drift against each other
+            juce::Path p; for (int i = 0; i <= 128; ++i) { const float x = oxx + i / 128.f * w, y = oyy - wv(i) * A; if (i) p.lineTo(x, y); else p.startNewSubPath(x, y); }
             g.setColour(cAcc.withAlpha(.16f + .2f * lv)); g.strokePath(p, juce::PathStrokeType(6.f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded)); g.setColour(cAcc); g.strokePath(p, juce::PathStrokeType(1.8f));
         }
         g.setFont(font(9, 400, true)); g.setColour(cDim); g.drawText(P.tableName(o), r.withTrimmedLeft(5).withHeight(14), juce::Justification::centredLeft, false); g.drawText("frame " + juce::String(fp + 1, 1) + "/" + juce::String(nf), r.withTrimmedRight(6).withHeight(14), juce::Justification::centredRight, false);
@@ -285,13 +318,15 @@ void Ed::Widget::paintDisplay(juce::Graphics& g, juce::Rectangle<float> r)
         const auto& m = P.engine->meter[juce::jlimit(0, 7, c->b)]; const double db[2] = { toDb(m.l), toDb(m.r) };
         for (int ch = 0; ch < 2; ++ch) { const float x = r.getX() + 4 + ch * (r.getWidth() / 2 - 1), w = r.getWidth() / 2 - 7, top = r.getY() + 4, h = r.getHeight() - 8; const float lv = (float) juce::jlimit(0.0, 1.0, (db[ch] + 60.0) / 66.0); if (lv > 0) { juce::ColourGradient gr(meterColour(-60), 0, top + h, meterColour(6), 0, top, false); gr.addColour(26.0 / 66, meterColour(-34)); gr.addColour(38.0 / 66, meterColour(-22)); gr.addColour(52.0 / 66, meterColour(-8)); gr.addColour(59.0 / 66, meterColour(-1)); g.setGradientFill(gr); g.fillRect(x, top + h * (1 - lv), w, h * lv); } }
     }
+    // hover readout on frequency displays, only while the mouse is there
+    if ((kind == 3 || kind == 6 || kind == 8) && hoverX >= 0) paintFreqHover(g, r, hoverX, kind == 3 ? 30.0 * std::pow(20000.0 / 30.0, (hoverX - r.getX() - 22) / (r.getWidth() - 26)) : 20.0 * std::pow(1000.0, (hoverX - r.getX() - 24) / (r.getWidth() - 24)));
     g.restoreState();
 }
 
 double Ed::Widget::dispSig() const
 {
     auto& P = ed.proc; double sg = c->a * 1000.0 + ed.envSel * 7 + ed.oscSel[0] + ed.oscSel[1] * 2 + ed.oscSel[2] * 4;
-    if (c->a == 4) { const int o = ed.oscOf(c->grp); const auto& I = idx(); sg += P.tableOf(o) * 13 + P.userTabVer[o] * 7.5 + P.paramValue(I.osc[o].pos) * 311 + P.paramValue(I.osc[o].sw) * 17 + P.paramValue(I.osc[o].sk) * 19 + P.paramValue(I.osc[o].on) + (P.voicesOn.load() > 0 ? std::round(P.outL.load() * 40) : 0); }
+    if (c->a == 4) { const int o = ed.oscOf(c->grp); const auto& I = idx(); sg += P.tableOf(o) * 13 + P.userTabVer[o] * 7.5 + P.paramValue(I.osc[o].pos) * 311 + P.paramValue(I.osc[o].sw) * 17 + P.paramValue(I.osc[o].sk) * 19 + P.paramValue(I.osc[o].on) + P.paramValue(I.osc[o].w1) * 23 + P.paramValue(I.osc[o].w1a) * 29 + P.paramValue(I.osc[o].w2) * 31 + P.paramValue(I.osc[o].w2a) * 37 + P.paramValue(I.osc[o].uv) * 41 + P.paramValue(I.osc[o].ud) * 43 + (P.paramValue(I.osc[o].uv) > 1 ? std::fmod(juce::Time::getMillisecondCounterHiRes() * .01, 1000.0) : 0) + (P.voicesOn.load() > 0 ? std::round(P.outL.load() * 40) : 0); }
     else if (c->a == 5 || c->a == 10) { const int en = c->a == 5 ? ed.envSel : (int) pvk("f" + juce::String(c->b) + ".es"); sg += en * 3; if (c->a == 5) { const juce::String e = "e" + juce::String(en) + "."; sg += ed.envMode() * 31 + ed.shapeVer * 17 + pvk(e + "lsh") * 5 + pvk(e + "rsh") * 3 + pvk(e + "lph"); } if (en >= 1) { const juce::String e = "e" + juce::String(en) + "."; for (auto k : { "a", "h", "d", "s", "r", "ca", "c" }) sg = sg * 1.0001 + pvk(e + k); } }
     else { for (auto k : { "f1.type", "f1.cut", "f1.res", "f1.sh", "f2.type", "f2.cut", "f2.res", "f2.sh", "frt" }) sg = sg * 1.0001 + pvk(k); sg += ed.padSel; }
     return sg;
@@ -386,48 +421,203 @@ struct Ed::Keyboard : public juce::Component
 
 // ================================================================= modulation matrix as a list (the grid view of the mockup is not ported yet)
 struct Ed::MatrixPage : public juce::Component
-{
-    Ed& ed; int first = 0; int dragRow = -1; static constexpr int kRows = 12;
-    explicit MatrixPage(Ed& e) : ed(e) { setBounds(331, 268, 937, 470); }
-    float PW() const { return (float) getWidth(); }
-    juce::Rectangle<float> row(int i) const { return rc(14, 44 + i * 33.f, PW() - 28, 28); }
-    juce::Rectangle<float> segRect() const { return rc(710, 7, 76, 20); }
-    juce::String destName(const juce::String& d) const { return ed.destName(d); }
+{   // MATRIX page: every route edited right in its row (Routes), or a source by target grid with the routes of the picked cell edited below it (Grid).
+    // Each row: on/off, source, target, amount, direction, More (curve, smoothing and the source's own settings, no pop-up), x. Same as the mockup (ui2b.js).
+    Ed& ed; int first = 0, selR = -1, selC = -1, hotR = -1, hotC = -1; juce::StringArray fxIds; std::vector<std::pair<int, juce::Rectangle<float>>> shown; std::set<int> open;
+    struct Hit { enum Kind { Amt, Smooth, Knob } kind; int k; juce::Rectangle<float> r; juce::String key; }; std::vector<Hit> hits; int dragHit = -1; float dragY0 = 0, dragV0 = 0;
+    static constexpr float kRowH = 30.f, kDetH = 92.f;
+    explicit MatrixPage(Ed& e) : ed(e) { setBounds((int) kPageX, (int) kPageY, (int) kPageW, (int) kPageH); }
+    static const char* groupName(int r) { static const char* g[15] = {"OSC A", "OSC B", "OSC C", "OSC D", "OSC E", "OSC F", "Sub + Noise", "Filter 1", "Filter 2", "Envelopes", "LFOs", "Macros", "Effects", "Mixer", "Voice + Arp"}; return g[juce::jlimit(0, 14, r)]; }
+    juce::StringArray srcs() const { juce::StringArray v; for (int i = 0; i < kNumSrc; ++i) { const juce::String id = srcId(i); if (id.startsWithChar('l') && id.length() == 2) { bool used = false; for (auto& s : ed.proc.slots) if (s.s == id) used = true; if (!used) continue; } v.add(id); } return v; }
+    static juce::String srcLabel(const juce::String& id) { for (int i = 0; i < kNumSrc; ++i) if (id == srcId(i)) return srcName(i); return id; }
+    bool list() const { return ed.matrixList; }
+    juce::Rectangle<float> segR(int k) const { return rc(getWidth() - 330.f + k * 62, 8, 60, 20); }
+    juce::Rectangle<float> addR() const { return rc(getWidth() - 196.f, 8, 92, 20); } juce::Rectangle<float> clrR() const { return rc(getWidth() - 98.f, 8, 86, 20); }
+    // ---- parameters of a source, by key ("e2.mode")
+    juce::RangedAudioParameter* prm(const juce::String& k) const { return ed.proc.apvts.getParameter(k.replaceCharacter('.', '_')); }
+    double pv(const juce::String& k) const { const int i = pidx(k.toStdString()); return i >= 0 ? (double) ed.proc.paramValue(i) : 0.0; }
+    // ---- layout: Routes view is two columns (the first holds at least 8 rows), an open row adds a details strip under it
+    struct Parts { juce::Rectangle<float> led, src, dst, bar, val, dir, more, x; };
+    static Parts parts(juce::Rectangle<float> r, bool withSrc)
+    {
+        Parts p; float x = r.getX() + 6; p.led = rc(x, r.getCentreY() - 6, 12, 12); x += 18; if (withSrc) { p.src = rc(x, r.getY() + 4, 120, r.getHeight() - 8); x += 132; }
+        const float right = r.getRight() - 6; p.x = rc(right - 24, r.getY() + 4, 24, r.getHeight() - 8); p.more = rc(right - 72, r.getY() + 4, 44, r.getHeight() - 8); p.dir = rc(right - 168, r.getY() + 4, 92, r.getHeight() - 8); p.val = rc(right - 216, r.getY(), 44, r.getHeight());
+        const float dw = std::min(190.f, (right - 220 - x) * .5f); p.dst = rc(x, r.getY() + 4, dw, r.getHeight() - 8); p.bar = rc(x + dw + 10, r.getCentreY() - 4, right - 226 - (x + dw + 10), 8); return p;
+    }
+    void layoutRows(std::vector<int> ks, juce::Rectangle<float> area, int cols)
+    {
+        shown.clear(); const float w = (area.getWidth() - (cols - 1) * 12.f) / cols; const int n = (int) ks.size(), firstCol = cols == 1 ? n : juce::jmax(juce::jmin(8, n), (n + 1) / 2);
+        float y[2] = { area.getY(), area.getY() }; for (int i = 0; i < n; ++i) { const int c = i < firstCol ? 0 : 1; const float h = kRowH + (open.count(ks[(size_t) i]) ? kDetH : 0); if (y[c] + kRowH > area.getBottom()) continue; shown.push_back({ ks[(size_t) i], rc(area.getX() + c * (w + 12), y[c], w, h) }); y[c] += h + 4; }
+    }
+    // ---- painting helpers
+    void box(juce::Graphics& g, juce::Rectangle<float> b, const juce::String& t, juce::Colour edge, float al = 1) { paintBox(g, b, cBtn.withMultipliedAlpha(al), cLine); if (edge != juce::Colour()) { g.setColour(edge.withMultipliedAlpha(al)); g.fillRect(b.getX(), b.getY() + 1, 4.f, b.getHeight() - 2); }
+        paintText(g, t, b.withTrimmedLeft(10).withTrimmedRight(14), cText.withMultipliedAlpha(al), font(11.5f), juce::Justification::centredLeft); juce::Path ch; const float ax = b.getRight() - 9, ay = b.getCentreY() - 2; ch.startNewSubPath(ax - 3, ay); ch.lineTo(ax, ay + 3); ch.lineTo(ax + 3, ay); g.setColour(cDim); g.strokePath(ch, juce::PathStrokeType(1.3f)); }
+    void miniKnob(juce::Graphics& g, float x, float y, const juce::String& key, const juce::String& label, int k)
+    {
+        auto* p = prm(key); if (p == nullptr) return; const float v = p->getValue(); const juce::Rectangle<float> kr(x + 9, y, 26, 26); const float a0 = -2.36f, a1 = 2.36f, av = a0 + (a1 - a0) * v;
+        juce::Path tr; tr.addCentredArc(kr.getCentreX(), kr.getCentreY(), 11, 11, 0, a0, a1, true); g.setColour(cLine); g.strokePath(tr, juce::PathStrokeType(3.f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        juce::Path va; va.addCentredArc(kr.getCentreX(), kr.getCentreY(), 11, 11, 0, a0, av, true); g.setColour(cAcc); g.strokePath(va, juce::PathStrokeType(3.f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.setColour(cText); g.drawLine(kr.getCentreX(), kr.getCentreY(), kr.getCentreX() + std::sin(av) * 8, kr.getCentreY() - std::cos(av) * 8, 1.6f);
+        paintText(g, label.toUpperCase(), rc(x - 6, y + 27, 56, 10), cDim, font(8, 400, false, .5f)); paintText(g, p->getCurrentValueAsText(), rc(x - 8, y + 37, 60, 11), cGold, font(9, 400, true));
+        hits.push_back({ Hit::Knob, k, rc(x, y, 44, 48), key });
+    }
+    float selBox(juce::Graphics& g, float x, float y, float w, const juce::String& key) { auto* p = prm(key); box(g, rc(x, y, w, 22), p != nullptr ? p->getCurrentValueAsText() : juce::String("?"), juce::Colour()); return x + w + 6; }
+    void paintDetails(juce::Graphics& g, juce::Rectangle<float> d, int k, const SlotDesc& s)
+    {
+        g.setColour(juce::Colour(0xff121317)); g.fillRoundedRectangle(d, 5); g.setColour(cLine); g.drawRoundedRectangle(d.reduced(.5f), 5, 1);
+        float x = d.getX() + 22, y = d.getY() + 6; static const char* cn[4] = { "Linear", "Exponential", "Logarithmic", "S-curve" };
+        paintText(g, "CURVE", rc(x, y, 40, 22), cDim, font(9, 400, false, .5f), juce::Justification::centredLeft); x += 44; box(g, rc(x, y, 104, 22), cn[juce::jlimit(0, 3, s.c)], juce::Colour()); x += 110;
+        { const auto pr = rc(x, y + 4, 22, 14); g.setColour(cGrid); g.drawRect(pr, 1.f); juce::Path cp; for (int i = 0; i <= 20; ++i) { const double xx = i / 20.0, yy = mcurveV(s.c, xx); const float px = pr.getX() + 1 + (float) xx * 20, py = pr.getBottom() - 1 - (float) yy * 12; if (i) cp.lineTo(px, py); else cp.startNewSubPath(px, py); } g.setColour(cAcc); g.strokePath(cp, juce::PathStrokeType(1.2f)); }
+        x += 32; paintText(g, "SMOOTH", rc(x, y, 46, 22), cDim, font(9, 400, false, .5f), juce::Justification::centredLeft); x += 50;
+        const auto sb = rc(x, y + 7, 90, 8); g.setColour(cDisp); g.fillRoundedRectangle(sb, 4); const float sx = sb.getX() + (float) (s.sm / 1000.0) * sb.getWidth(); g.setColour(cAcc); g.fillEllipse(sx - 6, sb.getCentreY() - 6, 12, 12); hits.push_back({ Hit::Smooth, k, sb.expanded(4, 6), {} });
+        paintText(g, juce::String((int) s.sm) + " ms", rc(sb.getRight() + 6, y, 56, 22), cText, font(11, 400, true), juce::Justification::centredLeft);
+        x = d.getX() + 22; y += 30;
+        if (s.s.startsWithChar('e') && s.s.length() >= 2 && s.s.substring(1).containsOnly("0123456789"))
+        {
+            const juce::String k0 = s.s + "."; paintText(g, srcLabel(s.s).toUpperCase(), rc(x, y, 50, 22), srcColour(s.s), font(9, 600), juce::Justification::centredLeft); x += 52; const int md = (int) pv(k0 + "mode"); x = selBox(g, x, y, 80, k0 + "mode");
+            if (md == 0) { const char* kk[4] = { "a", "d", "s", "r" }; const char* nn[4] = { "Attack", "Decay", "Sustain", "Release" }; for (int i = 0; i < 4; ++i) { miniKnob(g, x, y - 4, k0 + kk[i], nn[i], k); x += 50; } paintText(g, "ONCE PER NOTE", rc(x, y, 100, 22), cDim, font(9, 400, false, .5f), juce::Justification::centredLeft); }
+            else if (md == 1) { x = selBox(g, x, y, 110, k0 + "loop"); miniKnob(g, x, y - 4, k0 + "len", "Length", k); x += 50; x = selBox(g, x, y, 80, k0 + "sync"); }
+            else { x = selBox(g, x, y, 100, k0 + (md == 2 ? "lsh" : "rsh")); x = selBox(g, x, y, 70, k0 + "lsy"); miniKnob(g, x, y - 4, k0 + "lr", "Rate", k); x += 50; paintText(g, "LOOPS", rc(x, y, 60, 22), cDim, font(9, 400, false, .5f), juce::Justification::centredLeft); }
+        }
+        else if (s.s.startsWithChar('m') && s.s.length() == 2) { paintText(g, srcLabel(s.s) + ": the macro knob on the Sound page", rc(x, y, 260, 22), cDim, font(10), juce::Justification::centredLeft); miniKnob(g, x + 266, y - 4, s.s, "Value", k); }
+    }
+    void paintRoute(juce::Graphics& g, juce::Rectangle<float> rAll, int k, bool withSrc)
+    {
+        const auto& s = ed.proc.slots[(size_t) k]; const auto r = rAll.withHeight(kRowH); const auto p = parts(r, withSrc); const float al = s.b ? .45f : 1.f; paintBox(g, r, juce::Colour(0xff17181c), cLine, 6);
+        g.setColour((s.b ? cLine : cAcc)); g.fillEllipse(p.led); g.setColour(cLine); g.drawEllipse(p.led, 1);
+        if (withSrc) { box(g, p.src, srcLabel(s.s), srcColour(s.s), al); paintText(g, ">", rc(p.src.getRight(), r.getY(), 12, r.getHeight()), cDim, font(11)); }
+        box(g, p.dst, ed.destName(s.d), juce::Colour(), al);
+        g.setColour(cDisp); g.fillRoundedRectangle(p.bar, 4); g.setColour(cLine); g.fillRect(p.bar.getCentreX(), p.bar.getY() - 3, 1.f, 14.f);
+        const float ax = p.bar.getCentreX() + (float) s.a * p.bar.getWidth() / 2; g.setColour(srcColour(s.s).withMultipliedAlpha(al)); g.fillRect(juce::Rectangle<float>(std::min(ax, p.bar.getCentreX()), p.bar.getY() + 1, std::abs(ax - p.bar.getCentreX()), p.bar.getHeight() - 2)); g.setColour(cAcc.withMultipliedAlpha(al)); g.fillEllipse(ax - 6, p.bar.getCentreY() - 6, 12, 12);
+        hits.push_back({ Hit::Amt, k, p.bar.expanded(0, 8), {} });
+        paintText(g, (s.a > 0 ? "+" : "") + juce::String((int) std::lround(s.a * 100)) + "%", p.val, cGold.withMultipliedAlpha(al), font(11, 400, true), juce::Justification::centredRight);
+        static const char* dn[3] = { "Both ways", "Up only", "Down only" }; box(g, p.dir, dn[juce::jlimit(0, 2, s.u)], juce::Colour(), al);
+        const bool op = open.count(k) > 0; paintBox(g, p.more, op ? cSelBg : cBtn, op ? cLilac : cLine); paintText(g, op ? "Less" : "More", p.more, op ? cMist : cText, font(11));
+        paintBox(g, p.x, cBtn, cLine); paintText(g, "x", p.x, cDim, font(11, 400, true));
+        if (op) paintDetails(g, rc(rAll.getX() + 8, r.getBottom() - 2, rAll.getWidth() - 8, kDetH - 2), k, s);
+    }
+    // ---- grid geometry
+    juce::Rectangle<float> gridR() const { return rc(14, 38, getWidth() - 28.f, 15 * 20.f + 18); }
+    juce::Rectangle<float> cellR(int row, int col, int nc) const { const auto G = gridR(); const float cw = (G.getWidth() - 96) / nc; return rc(G.getX() + 96 + col * cw + 1, G.getY() + 18 + row * 20.f + 1, cw - 2, 18); }
+    juce::Rectangle<float> cellEdR() const { const auto G = gridR(); return rc(14, G.getBottom() + 10, getWidth() - 28.f, getHeight() - G.getBottom() - 24); }
+    juce::Rectangle<float> cellAddR() const { const auto c = cellEdR(); return rc(c.getRight() - 140, c.getY() + 6, 132, 20); }
     void paint(juce::Graphics& g) override
     {
-        paintBox(g, getLocalBounds().toFloat(), cPanel, cLine, 7); paintText(g, "MODULATION MATRIX", rc(14, 10, 240, 18), cMist, font(13, 700, false, 1.f), juce::Justification::centredLeft);
-        auto& sl = ed.proc.slots; paintText(g, juce::String((int) sl.size()) + " / 64 routes. Right click any knob to modulate it, or add a route here.", rc(200, 10, 500, 18), cDim, font(11), juce::Justification::centredLeft);
-        { const auto sr = segRect(); paintBox(g, sr, cBtn, cLine); paintText(g, "Grid", sr.withWidth(38), cDim, font(11, 600)); g.setColour(cSelBg); g.fillRect(sr.withTrimmedLeft(38).reduced(1)); paintText(g, "List", sr.withTrimmedLeft(38), cMist, font(11, 600)); }
-        paintBox(g, rc(PW() - 146, 8, 70, 20), cSelBg, cLilac); paintText(g, "+ Add route", rc(PW() - 146, 8, 70, 20), cMist, font(11)); paintBox(g, rc(PW() - 72, 8, 60, 20), cBtn, cLine); paintText(g, "Clear all", rc(PW() - 72, 8, 60, 20), cText, font(11));
-        for (int i = 0; i < kRows; ++i) { const int k = first + i; if (k >= (int) sl.size()) break; const auto r = row(i); const auto& s = sl[(size_t) k]; paintBox(g, r, cBtn, cLine);
-            const int si = juce::StringArray::fromTokens("e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 l1 l2 l3 l4 m1 m2 m3 m4 m5 m6 m7 m8 vel key wheel bend at rnd", " ", "").indexOf(s.s);
-            g.setColour(srcColour(s.s)); g.fillEllipse(r.getX() + 8, r.getCentreY() - 5, 10, 10); paintText(g, si >= 0 ? srcName(si) : s.s, rc(r.getX() + 26, r.getY(), 150, r.getHeight()), cText, font(12, 600), juce::Justification::centredLeft);
-            paintText(g, "to", rc(r.getX() + 180, r.getY(), 20, r.getHeight()), cDim, font(11)); paintText(g, destName(s.d), rc(r.getX() + 206, r.getY(), 190, r.getHeight()), cText, font(12), juce::Justification::centredLeft);
-            const auto bar = rc(r.getX() + 400, r.getCentreY() - 4, 210, 8); g.setColour(cDisp); g.fillRoundedRectangle(bar, 4); g.setColour(cLine); g.fillRect(bar.getCentreX(), bar.getY() - 3, 1.f, 14.f); const float ax = bar.getCentreX() + (float) s.a * bar.getWidth() / 2; g.setColour(s.b ? cLine : srcColour(s.s)); g.fillRect(std::min(ax, bar.getCentreX()), bar.getY(), std::abs(ax - bar.getCentreX()), 8.f); g.setColour(cText); g.fillEllipse(ax - 5, bar.getCentreY() - 5, 10, 10);
-            paintText(g, juce::String((int) std::lround(s.a * 100)) + "%", rc(r.getX() + 616, r.getY(), 46, r.getHeight()), cGold, font(10, 400, true));
-            const auto ub = rc(r.getRight() - 236, r.getY() + 4, 70, 20); paintBox(g, ub, s.u ? cSelBg : cPanel, s.u ? cLilac : cLine); paintText(g, s.u ? "One way" : "Two way", ub, s.u ? cMist : cDim, font(10));
-            const auto bb = rc(r.getRight() - 160, r.getY() + 4, 60, 20); paintBox(g, bb, s.b ? cSelBg : cPanel, s.b ? cLilac : cLine); paintText(g, s.b ? "Bypassed" : "Active", bb, s.b ? cMist : cDim, font(10));
-            const auto xb = rc(r.getRight() - 30, r.getY() + 4, 20, 20); paintBox(g, xb, cPanel, cLine); paintText(g, "x", xb, cDim, font(10, 400, true)); }
-        if ((int) sl.size() > kRows) { paintBox(g, rc(14, getHeight() - 30.f, 60, 20), cBtn, cLine); paintText(g, "< Prev", rc(14, getHeight() - 30.f, 60, 20), cText, font(11)); paintBox(g, rc(80, getHeight() - 30.f, 60, 20), cBtn, cLine); paintText(g, "Next >", rc(80, getHeight() - 30.f, 60, 20), cText, font(11)); }
-        if (sl.empty()) paintText(g, "No modulation yet.", row(0), cDim, font(12));
+        hits.clear(); paintBox(g, getLocalBounds().toFloat().withTrimmedTop(4), cPanel, cLine, 7); paintText(g, "MATRIX", rc(14, 8, 120, 20), cMist, font(13, 700, false, 1.f), juce::Justification::centredLeft);
+        auto& sl = ed.proc.slots; const char* sn[2] = { "Routes", "Grid" }; for (int k = 0; k < 2; ++k) { const bool on = (k == 0) == list(); paintBox(g, segR(k), on ? cSelBg : cBtn, on ? cLilac : cLine); paintText(g, sn[k], segR(k), on ? cMist : cDim, font(11, 600)); }
+        paintText(g, juce::String((int) sl.size()) + " / 64", rc(getWidth() - 400.f, 8, 64, 20), cDim, font(11, 400, true)); paintBox(g, addR(), cSelBg, cLilac); paintText(g, "+ Add route", addR(), cMist, font(11)); paintBox(g, clrR(), cBtn, cLine); paintText(g, "Clear all", clrR(), cText, font(11));
+        if (list())
+        {
+            if (sl.empty()) { shown.clear(); paintText(g, "No routes yet. Press Add route, or drag a modulator circle onto any knob.", rc(14, 40, 700, 20), cDim, font(12), juce::Justification::centredLeft); return; }
+            std::vector<int> ks; for (int k = first; k < (int) sl.size(); ++k) ks.push_back(k); layoutRows(ks, rc(14, 40, getWidth() - 28.f, getHeight() - 66.f), 2);
+            for (auto& [k, r] : shown) paintRoute(g, r, k, true);
+            if (first > 0 || (int) shown.size() < (int) sl.size() - first) paintText(g, "Scroll for more routes (" + juce::String(first + 1) + " to " + juce::String(first + (int) shown.size()) + " of " + juce::String((int) sl.size()) + ")", rc(14, getHeight() - 22.f, 400, 16), cDim, font(10), juce::Justification::centredLeft);
+            return;
+        }
+        const auto S = srcs(); const int nc = S.size(); const auto G = gridR();
+        for (int c = 0; c < nc; ++c) { const auto cr = cellR(0, c, nc); juce::String t = S[c].toUpperCase(); if (t == "WHEEL") t = "WHL"; else if (t == "BEND") t = "BND"; paintText(g, t, rc(cr.getX(), G.getY(), cr.getWidth(), 16), srcColour(S[c]), font(9, 600)); }
+        for (int r = 0; r < 15; ++r)
+        {
+            paintText(g, groupName(r), rc(G.getX(), G.getY() + 18 + r * 20.f, 92, 20), cDim, font(10), juce::Justification::centredLeft);
+            for (int c = 0; c < nc; ++c)
+            {
+                float amt = 0; int cnt = 0; bool allB = true; double one = 0; for (auto& s : sl) if (s.s == S[c] && Ed::rowOf(s.d) == r) { amt = std::max(amt, (float) std::abs(s.a)); ++cnt; one = s.a; if (!s.b) allB = false; }
+                const auto cr = cellR(r, c, nc); const bool sel = r == selR && c == selC, hot = r == hotR && c == hotC;
+                if (cnt > 0) { g.setColour(srcColour(S[c]).withAlpha(allB ? .15f : .35f + .65f * amt)); g.fillRoundedRectangle(cr, 3); paintText(g, cnt > 1 ? juce::String(cnt) + "x" : juce::String((one > 0 ? "+" : "") + juce::String((int) std::lround(one * 100))), cr, juce::Colour(0xff0b0b0d), font(9, 600, true)); }
+                else { g.setColour(hot ? cSelBg : cBtn); g.fillRoundedRectangle(cr, 3); }
+                g.setColour(sel ? cText : hot ? cLilac : cLine); g.drawRoundedRectangle(cr.reduced(.5f), 3, sel ? 1.6f : 1.f);
+            }
+        }
+        const auto ce = cellEdR(); paintBox(g, ce, juce::Colour(0xff141518), cLine, 6); shown.clear();
+        if (selR < 0 || selC < 0 || selC >= nc) { paintText(g, "Click a cell to edit its routes here. Scroll a coloured cell to change its amount (Shift = fine).", rc(ce.getX() + 10, ce.getY() + 6, ce.getWidth() - 20, 20), cDim, font(11), juce::Justification::centredLeft); return; }
+        paintText(g, srcLabel(S[selC]) + "  >  " + groupName(selR), rc(ce.getX() + 10, ce.getY() + 6, 400, 20), srcColour(S[selC]), font(12, 700), juce::Justification::centredLeft); paintBox(g, cellAddR(), cSelBg, cLilac); paintText(g, "+ Add route here", cellAddR(), cMist, font(11));
+        std::vector<int> ks; for (int k = 0; k < (int) sl.size(); ++k) if (sl[(size_t) k].s == S[selC] && Ed::rowOf(sl[(size_t) k].d) == selR) ks.push_back(k);
+        layoutRows(ks, rc(ce.getX() + 8, ce.getY() + 32, ce.getWidth() - 16, ce.getHeight() - 36), 1); for (auto& [k, r] : shown) paintRoute(g, r, k, false);
+        if (ks.empty()) paintText(g, "No route yet: press Add route here.", rc(ce.getX() + 8, ce.getY() + 32, 400, kRowH), cDim, font(11), juce::Justification::centredLeft);
     }
-    juce::PopupMenu destMenu() { return ed.destMenu(fxIds); }
-    juce::StringArray fxIds;
-    void pickDest(int k) { auto m = destMenu(); juce::Component::SafePointer<MatrixPage> self(this); m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this), [self, k](int r) { if (self == nullptr || r <= 0) return; auto& sl = self->ed.proc.slots; if (k >= (int) sl.size()) return; if (r >= 50000) sl[(size_t) k].d = self->fxIds[r - 50000]; else sl[(size_t) k].d = kParams[r - 10000].key; self->ed.proc.commitSlots(); self->repaint(); }); }
-    void pickSrc(int k) { juce::PopupMenu m; for (int i = 0; i < kNumSrc; ++i) m.addItem(i + 1, srcName(i)); juce::Component::SafePointer<MatrixPage> self(this); m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this), [self, k](int r) { if (self == nullptr || r <= 0) return; auto& sl = self->ed.proc.slots; if (k >= (int) sl.size()) return; sl[(size_t) k].s = srcId(r - 1); self->ed.proc.commitSlots(); self->repaint(); }); }
+    int hitRoute(juce::Point<float> p, juce::Rectangle<float>& r) const { for (auto& [k, rr] : shown) if (rr.withHeight(kRowH).contains(p)) { r = rr.withHeight(kRowH); return k; } return -1; }
+    void commit() { ed.proc.commitSlots(); repaint(); if (auto* pr = getParentComponent()) pr->repaint(); }
+    void setAmt(int k, juce::Rectangle<float> bar, float x) { auto& sl = ed.proc.slots; if (k < 0 || k >= (int) sl.size()) return; double a = juce::jlimit(-1.0, 1.0, (double) ((x - bar.getCentreX()) / (bar.getWidth() / 2))); if (std::abs(a) < .02) a = 0; sl[(size_t) k].a = std::round(a * 100) / 100; commit(); }
+    void menu(juce::PopupMenu& m, std::function<void(int)> fn) { juce::Component::SafePointer<MatrixPage> self(this); m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withMousePosition(), [self, fn](int r) { if (self != nullptr && r > 0) fn(r); }); }
+    void pickDest(int k, int onlyRow)
+    {
+        auto m = ed.destMenu(fxIds, onlyRow); menu(m, [this, k](int r) { auto& sl = ed.proc.slots; if (k >= (int) sl.size()) return; if (r >= 50000) sl[(size_t) k].d = fxIds[r - 50000]; else sl[(size_t) k].d = kParams[r - 10000].key; commit(); });
+    }
+    void pickSrc(int k)
+    {
+        juce::PopupMenu m, sub[4]; const char* gn[4] = { "Modulators", "Macros", "Playing", "Old global LFOs" }; const auto S = srcs(); for (int i = 0; i < S.size(); ++i) { const auto id = S[i]; const int gi = id.startsWithChar('e') ? 0 : (id.startsWithChar('m') && id.length() == 2) ? 1 : (id.startsWithChar('l') && id.length() == 2) ? 3 : 2; sub[gi].addItem(i + 1, srcLabel(id), true, k < (int) ed.proc.slots.size() && ed.proc.slots[(size_t) k].s == id); }
+        for (int i = 0; i < 4; ++i) if (sub[i].getNumItems() > 0) m.addSubMenu(gn[i], sub[i]); menu(m, [this, k, S](int r) { auto& sl = ed.proc.slots; if (k >= (int) sl.size()) return; sl[(size_t) k].s = S[r - 1]; commit(); });
+    }
+    void pickParam(const juce::String& key)
+    {
+        auto* p = prm(key); if (p == nullptr) return; const auto items = p->getAllValueStrings(); juce::PopupMenu m; const int cur = (int) std::lround(pv(key)); const double mn = p->getNormalisableRange().start;
+        for (int i = 0; i < items.size(); ++i) m.addItem(i + 1, items[i], true, i == cur - (int) mn); menu(m, [this, key, mn](int r) { if (auto* q = prm(key)) q->setValueNotifyingHost(q->convertTo0to1((float) (mn + r - 1))); repaint(); });
+    }
+    // hits in the details strip of an open route: the boxes are found by position (curve, mode, loop, shape, sync)
+    bool detailsClick(juce::Point<float> p)
+    {
+        for (auto& [k, rr] : shown)
+        {
+            if (!open.count(k)) continue; const auto d = rc(rr.getX() + 8, rr.getY() + kRowH - 2, rr.getWidth() - 8, kDetH - 2); if (!d.contains(p)) continue; const auto& s = ed.proc.slots[(size_t) k];
+            const float y1 = d.getY() + 6, y2 = y1 + 30; float x = d.getX() + 22 + 44;
+            if (rc(x, y1, 104, 22).contains(p)) { juce::PopupMenu m; const char* cn[4] = { "Linear", "Exponential", "Logarithmic", "S-curve" }; for (int i = 0; i < 4; ++i) m.addItem(i + 1, cn[i], true, s.c == i); menu(m, [this, k](int r) { if (k < (int) ed.proc.slots.size()) { ed.proc.slots[(size_t) k].c = r - 1; commit(); } }); return true; }
+            if (s.s.startsWithChar('e') && s.s.length() >= 2 && s.s.substring(1).containsOnly("0123456789"))
+            {
+                const juce::String k0 = s.s + "."; x = d.getX() + 22 + 52; if (rc(x, y2, 80, 22).contains(p)) { pickParam(k0 + "mode"); return true; } x += 86; const int md = (int) pv(k0 + "mode");
+                if (md == 1) { if (rc(x, y2, 110, 22).contains(p)) { pickParam(k0 + "loop"); return true; } x += 116 + 50; if (rc(x, y2, 80, 22).contains(p)) { pickParam(k0 + "sync"); return true; } }
+                else if (md >= 2) { if (rc(x, y2, 100, 22).contains(p)) { pickParam(k0 + (md == 2 ? "lsh" : "rsh")); return true; } x += 106; if (rc(x, y2, 70, 22).contains(p)) { pickParam(k0 + "lsy"); return true; } }
+            }
+            return true;
+        }
+        return false;
+    }
+    int hitAt(juce::Point<float> p) const { for (int i = 0; i < (int) hits.size(); ++i) if (hits[(size_t) i].r.contains(p)) return i; return -1; }
+    void applyHit(const Hit& h, const juce::MouseEvent& e)
+    {
+        auto& sl = ed.proc.slots; if (h.k >= (int) sl.size()) return;
+        if (h.kind == Hit::Amt) setAmt(h.k, h.r.reduced(0, 8), e.position.x);
+        else if (h.kind == Hit::Smooth) { const auto b = h.r.reduced(4, 6); sl[(size_t) h.k].sm = std::round(juce::jlimit(0.0, 1.0, (double) ((e.position.x - b.getX()) / b.getWidth())) * 200) * 5; commit(); }
+        else if (auto* p = prm(h.key)) { p->setValueNotifyingHost(juce::jlimit(0.f, 1.f, dragV0 + (dragY0 - e.position.y) / 200.f)); repaint(); }
+    }
     void mouseDown(const juce::MouseEvent& e) override
     {
-        const auto p = e.position; auto& sl = ed.proc.slots; dragRow = -1;
-        if (segRect().contains(p)) { if (p.x < segRect().getX() + 38) { ed.matrixList = false; ed.setPage(ed.page); } return; }
-        if (rc(PW() - 146, 8, 70, 20).contains(p)) { if (sl.size() < 64) { SlotDesc s; s.s = "l1"; s.d = "f1.cut"; s.a = .25; sl.push_back(s); ed.proc.commitSlots(); first = juce::jmax(0, (int) sl.size() - kRows); repaint(); } return; }
-        if (rc(PW() - 72, 8, 60, 20).contains(p)) { sl.clear(); first = 0; ed.proc.commitSlots(); repaint(); return; }
-        if ((int) sl.size() > kRows) { if (rc(14, getHeight() - 30.f, 60, 20).contains(p)) { first = juce::jmax(0, first - kRows); repaint(); return; } if (rc(80, getHeight() - 30.f, 60, 20).contains(p)) { if (first + kRows < (int) sl.size()) first += kRows; repaint(); return; } }
-        for (int i = 0; i < kRows; ++i) { const int k = first + i; if (k >= (int) sl.size()) break; const auto r = row(i); if (!r.contains(p)) continue; const float x = p.x - r.getX();
-            if (x < 180) pickSrc(k); else if (x < 395) pickDest(k); else if (x < 616) { dragRow = k; mouseDrag(e); }
-            else if (p.x > r.getRight() - 32) { sl.erase(sl.begin() + k); ed.proc.commitSlots(); } else if (p.x > r.getRight() - 162 && p.x < r.getRight() - 98) { sl[(size_t) k].b = !sl[(size_t) k].b; ed.proc.commitSlots(); } else if (p.x > r.getRight() - 238 && p.x < r.getRight() - 164) { sl[(size_t) k].u = !sl[(size_t) k].u; ed.proc.commitSlots(); }
-            repaint(); return; }
+        const auto p = e.position; auto& sl = ed.proc.slots; dragHit = -1;
+        for (int k = 0; k < 2; ++k) if (segR(k).contains(p)) { ed.matrixList = k == 0; repaint(); return; }
+        if (addR().contains(p)) { if (sl.size() < 64) { SlotDesc s; s.s = "e2"; s.d = "f1.cut"; s.a = .5; sl.push_back(s); ed.matrixList = true; first = juce::jmax(0, (int) sl.size() - 16); commit(); } return; }
+        if (clrR().contains(p)) { sl.clear(); open.clear(); first = 0; selR = selC = -1; commit(); return; }
+        const int hi = hitAt(p); if (hi >= 0) { dragHit = hi; dragY0 = p.y; const auto& h = hits[(size_t) hi]; if (h.kind == Hit::Knob) { if (auto* q = prm(h.key)) dragV0 = q->getValue(); if (auto* q = prm(h.key)) q->beginChangeGesture(); } else applyHit(h, e); return; }
+        if (!list())
+        {
+            const auto S = srcs(); for (int r = 0; r < 15; ++r) for (int c = 0; c < S.size(); ++c) if (cellR(r, c, S.size()).contains(p)) { selR = r; selC = c; repaint(); return; }
+            if (selR >= 0 && cellAddR().contains(p) && sl.size() < 64) { const auto src = S[selC]; juce::StringArray used; for (auto& s : sl) if (s.s == src && Ed::rowOf(s.d) == selR) used.add(s.d); juce::String d;
+                for (int i = 0; i < kNumParams && d.isEmpty(); ++i) if (kParams[i].kind != PK::List && Ed::rowOf(kParams[i].key) == selR && !used.contains(kParams[i].key)) d = kParams[i].key;
+                if (d.isNotEmpty()) { SlotDesc s; s.s = src; s.d = d; s.a = .5; sl.push_back(s); commit(); } else if (selR == 12) { SlotDesc s; s.s = src; s.d = "f1.cut"; s.a = .5; sl.push_back(s); commit(); pickDest((int) sl.size() - 1, 12); } return; }
+        }
+        if (detailsClick(p)) return;
+        juce::Rectangle<float> r; const int k = hitRoute(p, r); if (k < 0) return; const bool ws = list(); const auto P = parts(r, ws);
+        if (P.led.expanded(4).contains(p)) { sl[(size_t) k].b = !sl[(size_t) k].b; commit(); }
+        else if (ws && P.src.contains(p)) pickSrc(k);
+        else if (P.dst.contains(p)) pickDest(k, list() ? -1 : selR);
+        else if (P.dir.contains(p)) { juce::PopupMenu m; const char* dn[3] = { "Both ways", "Up only", "Down only" }; for (int i = 0; i < 3; ++i) m.addItem(i + 1, dn[i], true, sl[(size_t) k].u == i); menu(m, [this, k](int rr) { if (k < (int) ed.proc.slots.size()) { ed.proc.slots[(size_t) k].u = rr - 1; commit(); } }); }
+        else if (P.more.contains(p)) { if (open.count(k)) open.erase(k); else open.insert(k); repaint(); }
+        else if (P.x.contains(p)) { sl.erase(sl.begin() + k); open.clear(); first = juce::jlimit(0, juce::jmax(0, (int) sl.size() - 1), first); commit(); }
     }
-    void mouseDrag(const juce::MouseEvent& e) override { auto& sl = ed.proc.slots; if (dragRow < 0 || dragRow >= (int) sl.size()) return; const auto r = row(dragRow - first); const auto bar = rc(r.getX() + 400, r.getCentreY() - 4, 210, 8); sl[(size_t) dragRow].a = juce::jlimit(-1.0, 1.0, (double) ((e.position.x - bar.getCentreX()) / (bar.getWidth() / 2))); if (std::abs(sl[(size_t) dragRow].a) < .02) sl[(size_t) dragRow].a = 0; ed.proc.commitSlots(); repaint(); }
+    void mouseDrag(const juce::MouseEvent& e) override { if (dragHit >= 0 && dragHit < (int) hits.size()) { const Hit h = hits[(size_t) dragHit]; applyHit(h, e); } }
+    void mouseUp(const juce::MouseEvent&) override { if (dragHit >= 0 && dragHit < (int) hits.size() && hits[(size_t) dragHit].kind == Hit::Knob) if (auto* q = prm(hits[(size_t) dragHit].key)) q->endChangeGesture(); dragHit = -1; }
+    void mouseDoubleClick(const juce::MouseEvent& e) override
+    {
+        const int hi = hitAt(e.position); if (hi < 0) return; const auto& h = hits[(size_t) hi]; auto& sl = ed.proc.slots; if (h.k >= (int) sl.size()) return;
+        if (h.kind == Hit::Amt) { sl[(size_t) h.k].a = 0; commit(); } else if (h.kind == Hit::Smooth) { sl[(size_t) h.k].sm = 0; commit(); } else if (auto* p = prm(h.key)) { p->setValueNotifyingHost(p->getDefaultValue()); repaint(); }
+    }
+    void mouseMove(const juce::MouseEvent& e) override { if (list()) return; const auto S = srcs(); int hr = -1, hc = -1; for (int r = 0; r < 15; ++r) for (int c = 0; c < S.size(); ++c) if (cellR(r, c, S.size()).contains(e.position)) { hr = r; hc = c; } if (hr != hotR || hc != hotC) { hotR = hr; hotC = hc; repaint(); } }
+    void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override
+    {
+        auto& sl = ed.proc.slots; const double st = (e.mods.isShiftDown() ? .01 : .02) * (w.deltaY > 0 ? 1 : -1);
+        const int hi = hitAt(e.position); if (hi >= 0 && hits[(size_t) hi].kind == Hit::Knob) { if (auto* p = prm(hits[(size_t) hi].key)) p->setValueNotifyingHost(juce::jlimit(0.f, 1.f, p->getValue() + (float) st)); repaint(); return; }
+        juce::Rectangle<float> r; const int k = hitRoute(e.position, r); if (k >= 0) { sl[(size_t) k].a = juce::jlimit(-1.0, 1.0, std::round((sl[(size_t) k].a + st) * 100) / 100); commit(); return; }
+        if (!list()) { const auto S = srcs(); for (int rr = 0; rr < 15; ++rr) for (int c = 0; c < S.size(); ++c) if (cellR(rr, c, S.size()).contains(e.position)) { bool any = false; for (auto& s : sl) if (s.s == S[c] && Ed::rowOf(s.d) == rr) { s.a = juce::jlimit(-1.0, 1.0, std::round((s.a + st * 2.5) * 100) / 100); any = true; } if (any) commit(); return; } return; }
+        first = juce::jlimit(0, juce::jmax(0, (int) sl.size() - 1), first + (w.deltaY < 0 ? 2 : -2)); repaint();
+    }
 };
 
 // ================================================================= presets page
@@ -462,6 +652,22 @@ struct Ed::PresetPage : public juce::Component
 // ================================================================= the stage: static look of the mockup plus the live controls
 struct Ed::Stage : public juce::Component
 {
+    // the voice counter: click to pick the polyphony, scroll on it to step it
+    static juce::Rectangle<float> polyArea() { for (int i = 0; i < kNumTexts; ++i) if (kTexts[i].dyn == 3) return rc(kTexts[i].x - 20, kTexts[i].y - 4, kTexts[i].w + 40, 58); return {}; }
+    static const std::vector<int>& polys() { static const std::vector<int> v { 1, 2, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256 }; return v; }
+    void setPoly(int v) { if (auto* p = ed.proc.apvts.getParameter("poly")) { p->beginChangeGesture(); p->setValueNotifyingHost(p->convertTo0to1((float) v)); p->endChangeGesture(); } repaint(); }
+    void mouseDown(const juce::MouseEvent& e) override
+    {
+        if (!polyArea().contains(e.position)) return; juce::PopupMenu m; m.addSectionHeader("Polyphony"); const int cur = (int) ed.proc.paramValue(idx().poly);
+        for (int v : polys()) m.addItem(v, juce::String(v) + (v == 1 ? " voice" : " voices"), true, v == cur);
+        juce::Component::SafePointer<Stage> self(this); m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withTargetScreenArea(localAreaToGlobal(polyArea().toNearestInt())), [self](int r) { if (self != nullptr && r > 0) self->setPoly(r); });
+    }
+    void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override
+    {
+        if (!polyArea().contains(e.position) || w.deltaY == 0) return; const auto& L = polys(); const int cur = (int) ed.proc.paramValue(idx().poly); int i = 0; while (i + 1 < (int) L.size() && L[(size_t) i] < cur) ++i;
+        if (w.deltaY > 0) i = (L[(size_t) i] > cur ? i : i + 1); else i = i - 1; setPoly(L[(size_t) juce::jlimit(0, (int) L.size() - 1, i)]);
+    }
+    void mouseMove(const juce::MouseEvent& e) override { setMouseCursor(polyArea().contains(e.position) ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor); }
     Ed& ed; juce::OwnedArray<Widget> widgets; std::unique_ptr<juce::Drawable> logo; std::unique_ptr<Keyboard> kb; std::unique_ptr<FxPage> fx; std::unique_ptr<MatrixPage> matrix; std::unique_ptr<PresetPage> presets; std::unique_ptr<WavePage> wave; std::unique_ptr<Overlay> over;
     explicit Stage(Ed& e) : ed(e)
     {
@@ -471,7 +677,7 @@ struct Ed::Stage : public juce::Component
         showPage();
     }
     void syncVars() { for (auto* w : widgets) w->setVisible((w->c->page < 0 || w->c->page == ed.page) && ed.varOn(w->c->var, w->c->grp)); repaint(); }
-    void showPage() { for (auto* w : widgets) w->setVisible((w->c->page < 0 || w->c->page == ed.page) && ed.varOn(w->c->var, w->c->grp)); fx->setVisible(ed.page == 3); matrix->setVisible(ed.page == 2 && ed.matrixList); matrix->toFront(false); presets->setVisible(ed.page == 7); wave->setVisible(ed.page == 6); if (ed.page == 3) fx->rebuild(); if (ed.page == 7) presets->refreshUser(); repaint(); }
+    void showPage() { for (auto* w : widgets) w->setVisible((w->c->page < 0 || w->c->page == ed.page) && ed.varOn(w->c->var, w->c->grp)); fx->setVisible(ed.page == 3); matrix->setVisible(ed.page == 2); matrix->toFront(false); presets->setVisible(ed.page == 7); wave->setVisible(ed.page == 6); if (ed.page == 3) fx->rebuild(); if (ed.page == 7) presets->refreshUser(); repaint(); }
     bool dimmed(int grp) const { return grp >= 1 && grp <= 3 && ed.proc.paramValue(pidx(std::string(1, "abcdef"[ed.oscOf(grp)]) + ".on")) < .5f; }
     void paint(juce::Graphics& g) override
     {
@@ -482,8 +688,9 @@ struct Ed::Stage : public juce::Component
         {
             const auto& t = kTexts[i]; if ((t.page >= 0 && t.page != ed.page) || !ed.varOn(t.var, t.grp)) continue; juce::String s = juce::String::fromUTF8(t.s);
             if (t.dyn == 7) { g.setColour(juce::Colour(th.themed(t.col))); g.setFont(font(t.fs, t.fw, t.mono != 0, t.ls)); g.drawText(juce::String(juce::roundToInt(ed.getHeight() / kH * 100)) + "%  " + juce::String(ed.getWidth()) + " x " + juce::String(ed.getHeight()), juce::Rectangle<float>(t.x - 60, t.y - 2, t.w + 60, t.h + 4), juce::Justification::centredRight, false); continue; }
+            if (t.page < 0 && (s == "WhiskerWave" || s == "Whisker" || s == "Wave" || s == "STUDIO 87")) { if (s == "WhiskerWave" || s == "Whisker") paintWordmark(g, t.x, t.y); continue; }
             if (t.dyn == 4) s = juce::String((int) ed.proc.slots.size()) + " / 64"; else if (t.dyn == 5 || t.dyn == 6) s = kFilterTips[juce::jlimit(0, kNumFilterTypes - 1, (int) ed.proc.paramValue(pidx(t.dyn == 5 ? "f1.type" : "f2.type")))];
-            if (t.dyn == 2) s = "LIM " + juce::String(-std::abs(ed.proc.limGr.load()), 1) + " dB"; else if (t.dyn == 3) s = juce::String(ed.proc.voicesOn.load()); else if (t.dyn >= 10) { const int bi = t.dyn - 10; static const char* bn[8] = {"t0", "t1", "t2", "t3", "x1", "x2", "fx", "mst"}; const int pi = pidx(std::string("bus.") + bn[bi] + ".vol"); const float v = pi >= 0 ? ed.proc.paramValue(pi) : 0.f; s = v <= -59.9f ? juce::String("-inf dB") : juce::String(v, 1) + " dB"; }
+            if (t.dyn == 2) s = "LIM " + juce::String(-std::abs(ed.proc.limGr.load()), 1) + " dB"; else if (t.dyn == 3) s = juce::String(ed.proc.voicesOn.load()); else if (t.dyn == 8) s = "of " + juce::String((int) ed.proc.paramValue(idx().poly)); else if (t.dyn >= 10) { const int bi = t.dyn - 10; static const char* bn[8] = {"t0", "t1", "t2", "t3", "x1", "x2", "fx", "mst"}; const int pi = pidx(std::string("bus.") + bn[bi] + ".vol"); const float v = pi >= 0 ? ed.proc.paramValue(pi) : 0.f; s = v <= -59.9f ? juce::String("-inf dB") : juce::String(v, 1) + " dB"; }
             if (t.page < 0 && s.startsWith("Macro ") && s.length() == 7) { const int mi = s.getLastCharacter() - '1'; if (mi >= 0 && mi < ed.proc.macroNames.size()) s = ed.proc.macroNames[mi]; }
             if (t.up) s = s.toUpperCase();
             const float a = t.op * (dimmed(t.grp) ? .45f : 1.f); const auto f = font(t.fs, t.fw, t.mono != 0, t.ls); g.setColour(juce::Colour(th.themed(t.col)).withMultipliedAlpha(a)); g.setFont(f);

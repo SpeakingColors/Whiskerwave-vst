@@ -11,7 +11,8 @@ function fx(type,name,cat,tip,ps,ctor,mixDef){
   const add=p=>{const o=p[5]||{};const s={key:p[0],l:p[1],min:p[2],max:p[3],d:p[4],k:o.k||'lin',u:o.u||'',tip:o.tip||'',list:o.list||null};
     if(s.list){s.k='list';s.min=0;s.max=s.list.length-1;}spec[s.key]=s;arr.push(s);};
   for(const p of ps)add(p);
-  if(mixDef!==-1)add(['mix','Mix',0,1,mixDef===undefined?1:mixDef,{tip:'Dry/wet balance of this effect. 100% is fully processed.'}]);
+  if(mixDef!==-1){add(['mix','Mix',0,1,mixDef===undefined?1:mixDef,{tip:'Dry/wet balance of this effect. 100% is fully processed.'}]);
+    add(['wmid','Mid amount',0,1,1,{tip:'How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.'}]);add(['wside','Side amount',0,1,1,{tip:'How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.'}]);}
   FXDEF[type]={type,name,cat,tip,ps:spec,order:arr,ctor};FXORDER.push(type);}
 G.fx=fx;
 

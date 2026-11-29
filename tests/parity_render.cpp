@@ -19,7 +19,7 @@ int main(int argc, char** argv) {
     if (k == "note") note = (int)v;
     else if (k == "slot") { const auto gt = it.find('>'), co = it.find(':'); const std::string s = it.substr(5, gt - 5), d = it.substr(gt + 1, co - gt - 1); const double a = std::atof(it.c_str() + co + 1);
       static const char* NM[] = {"e1","e2","e3","e4","e5","e6","e7","e8","e9","e10","e11","e12","e13","e14","e15","e16","l1","l2","l3","l4","m1","m2","m3","m4","m5","m6","m7","m8","vel","key","wheel","bend","at","rnd"};
-      int si = -1; for (int i = 0; i < 34; i++) if (s == NM[i]) si = i; Slot sl; sl.src = si; sl.dst = pidx(d); sl.amt = a; slots.push_back(sl); }
+      int si = -1; for (int i = 0; i < 34; i++) if (s == NM[i]) si = i; Slot sl; sl.src = si; sl.dst = pidx(d); sl.amt = a; { int u = 0, c = 0; double sm = 0; const auto rest = it.substr(co + 1); if (std::sscanf(rest.c_str(), "%*[^:]:%d:%d:%lf", &u, &c, &sm) >= 1) { sl.uni = u; sl.curve = c; sl.sm = sm; } } slots.push_back(sl); }
     else { const int p = pidx(k); if (p < 0) { std::printf("unknown param %s\n", k.c_str()); return 1; } e.setParam(p, v); }
   }
   for (size_t i = 0; i < slots.size() && i < 64; i++) e.S.slots[i] = slots[i]; e.S.nSlots = (int)std::min<size_t>(64, slots.size());

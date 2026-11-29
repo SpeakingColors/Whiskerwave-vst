@@ -20,7 +20,7 @@ inline std::unique_ptr<FxInst> makeFxInst(int type, FxEnv* env) {
     case FX_subx: p.reset(new FxSubxI()); break; case FX_exciter: p.reset(new FxExcI()); break; case FX_stutter: p.reset(new FxStutterI()); break; case FX_split: p.reset(new FxSplitI()); break;
     case FX_gate: p.reset(new FxGateI()); break; case FX_deq: p.reset(new FxDeqI()); break; case FX_tape: p.reset(new FxTapeI()); break; case FX_gran: p.reset(new FxGranI()); break; case FX_freeze: p.reset(new FxFreezeI()); break;
     case FX_envf: p.reset(new FxEnvFI()); break; case FX_voc: p.reset(new FxVocI()); break; case FX_talk: p.reset(new FxTalkI()); break; case FX_tune: p.reset(new FxTuneI()); break; case FX_fatcat: p.reset(new FxFatCatI()); break;
-    case FX_dmaster: p.reset(new FxDMasterI()); break; case FX_mbc: p.reset(new FxMbcI()); break; case FX_mbdist: p.reset(new FxMbDistI()); break; case FX_wider: p.reset(new FxWiderI()); break; case FX_mbw: p.reset(new FxMbwI()); break; case FX_purr: p.reset(new FxPurrI()); break;
+    case FX_dmaster: p.reset(new FxDMasterI()); break; case FX_mbc: p.reset(new FxMbcI()); break; case FX_mbdist: p.reset(new FxMbDistI()); break; case FX_wider: p.reset(new FxWiderI()); break; case FX_mbw: p.reset(new FxMbwI()); break; case FX_purr: p.reset(new FxPurrI()); break; case FX_sdelay: p.reset(new FxStepDelayI()); break; case FX_thick: p.reset(new FxThickI()); break;
     default: break;
   }
   if (p) p->E = env;

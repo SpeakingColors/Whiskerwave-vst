@@ -53,3 +53,47 @@ Object.assign(FXG,{purr:[['Space','type decay size pre'],['Tone','damp mod color
 FXCHAINS['Mix ready']['Send reverb: Purrrverb hall']={d:'Purrrverb on FX 1 as a shared hall, fully wet, low cut so it stays out of the bass. Turn up To FX 1 on the tracks.',x1:[['purr',{type:1,decay:.7,size:1.2,pre:30,lc:250,hc:9000,mix:1}]],p:SEND('t0',.25)};
 FXCHAINS['Mix ready']['Send reverb: shimmer']={d:'Purrrverb shimmer on FX 1, fully wet.',x1:[['purr',{type:1,decay:.85,shim:.45,spit:12,shim2:.2,spit2:7,lc:300,hc:9000,mix:1}]],p:SEND('t0',.3)};
 })();
+(function(){const add=(t,l)=>{FXMOD[t]=FXMOD[t]||[];for(const e of l)if(!FXMOD[t].some(x=>x[0]===e[0]))FXMOD[t].push(e);};const st=(k,a)=>{const o={};a.forEach((v,i)=>o[k+(i+1)]=v);return o;};
+add('sdelay',[['Filter climb',Object.assign({time:3,fb:.55,at:5,asp:3,amd:0,agl:.2,bt:0},st('a',[0,.14,.28,.42,.57,.71,.85,1])),'Each echo sits higher in the band pass than the one before.'],
+ ['Dub darkening',Object.assign({time:2,fb:.65,at:3,apre:1,aamt:.8,asp:2,agl:.5,bt:0},st('a',[.9,.8,.7,.6,.5,.4,.3,.2])),'Low pass inside the loop: every repeat gets darker.'],
+ ['Gated echoes',Object.assign({time:4,fb:.6,at:1,asp:4,agl:0,bt:0},st('a',[1,0,1,1,0,1,0,1])),'The steps switch the echoes on and off as a rhythm.'],
+ ['Ping-pong pan dance',Object.assign({time:3,fb:.5,pp:0,at:2,asp:3,amd:2,agl:.3,bt:0},st('a',[0,.3,.6,1,.8,.5,.2,.1])),'The steps throw the echoes around the stereo field.'],
+ ['Crushed tail',Object.assign({time:3,fb:.6,at:7,apre:1,aamt:.6,asp:3,bt:4,bamt:.5,bsp:2},st('a',[0,.1,.2,.4,.6,.8,.9,1]),st('b',[0,.2,.4,.6,.8,1,.6,.3])),'Crusher inside the loop: the repeats fall apart. High pass steps thin them out.'],
+ ['Robot ring echoes',Object.assign({time:4,fb:.5,at:6,aamt:.8,asp:4,amd:3,agl:0,bt:1,bsp:4},st('a',[.2,.5,.3,.8,.4,.9,.1,.6]),st('b',[1,.6,1,.4,1,.7,1,.3])),'Ring mod pitch jumps at random from echo to echo.'],
+ ['Flanged throws',Object.assign({time:2,fb:.55,at:9,aamt:.8,asp:1,agl:.8,bt:0},st('a',[0,.2,.5,.8,1,.7,.4,.1])),'A slow flanger sweep over the echoes.'],
+ ['Drive swell',Object.assign({time:3,fb:.5,at:8,aamt:.7,asp:2,agl:.6,bt:3,bsp:2,bgl:.6},st('a',[0,.2,.4,.6,.8,1,.5,.2]),st('b',[.3,.5,.7,.9,1,.8,.6,.4])),'Drive and a low pass rise and fall together.'],
+ ['Sixteenth chopper',Object.assign({time:4,fb:.35,at:1,asp:4,agl:0,amd:2,bt:5,bsp:4,bmd:1},st('a',[1,.2,.8,0,1,.4,.7,0]),st('b',[.1,.3,.5,.7,.9,.7,.5,.3])),'Fast gate plus a band pass moving the other way.'],
+ ['Plain eighth ping-pong',{time:3,fb:.45,pp:1,at:0,bt:0},'Both slots off: a normal ping-pong delay.']]);
+Object.assign(FXG,{sdelay:[['Delay','time fb pp'],['Tone','lc hc'],['Slot A','at aamt asp amd agl apre'],['Slot B','bt bamt bsp bmd bgl bpre']]});
+FXCHAINS['Creative']=FXCHAINS['Creative']||{};
+FXCHAINS['Creative']['Step Delay layers']={d:'Two Step Delays one after the other: filtered eighths into gated sixteenths. Stack more for more layers.',t0:[FXM('sdelay','Filter climb'),FXM('sdelay','Gated echoes')]};
+FXCHAINS['Creative']['Step Delay per band']={d:'Band Split with a different Step Delay in the mids and in the highs, the lows stay dry.',mst:[['split',{x1:250,x2:3000},{n:3,b:[[],[FXM('sdelay','Dub darkening')],[FXM('sdelay','Ping-pong pan dance')]]}]]};
+})();
+/* Mid / Side starting points, written from the M/S notes in the shared repo (mixing/mid-side-and-stereo-processing.md). AI-written ideas, level checked only, not heard. */
+(function(){const add=(t,l)=>{FXMOD[t]=FXMOD[t]||[];for(const e of l)if(!FXMOD[t].some(x=>x[0]===e[0]))FXMOD[t].push(e);};
+add('split',[['Mid / Side',{mode:1},'Part 1 is the centre, part 2 the stereo edges. Each gets its own chain.'],['Mid / Side, sides down 3 dB',{mode:1,g2:-3},'Narrower: the sides 3 dB quieter.'],['Mid / Side, sides up 3 dB',{mode:1,g2:3},'Wider: the sides 3 dB louder.']]);
+add('chorus',[['Sides only',{wmid:0,wside:1,mix:.7},'Chorus on the stereo edges only: wide, the centre pitch stays solid.']]);
+add('phaser',[['Sides only, slow',{rate:.25,wmid:0,wside:1,mix:.7},'Slow sweep on the edges only, the centre never thins out.']]);
+add('verb',[['Sides only hall',{type:2,decay:3.8,lc:300,wmid:.15,wside:1,mix:.55},'The hall washes out to the edges, the lead stays in front.']]);
+add('purr',[['Sides only shimmer',{type:1,decay:.8,shim:.4,spit:12,lc:300,wmid:.1,wside:1,mix:.6},'A shimmer hall on the edges, almost none in the centre.']]);
+add('delay',[['Sides only dotted',{mode:1,syncl:11,syncr:11,fb:.35,lc:450,wmid:0,wside:1,mix:.4},'Echoes bounce on the edges only: fast melodies stay clear in the centre.']]);
+add('crush',[['Side sparkle',{bits:12,rate:3,wmid:0,wside:1,mix:.45},'Crunch only on the edges; the centre stays clean.']]);
+add('fat',[['Centre punch',{wmid:1,wside:0},'Saturation on the centre only.']]);
+const M=(b)=>['split',{mode:1},{n:2,b}];
+FXCHAINS['Mid / Side']={
+ 'Wide chorus, solid centre':{d:'Chorus and a hall only on the sides; the centre stays dry and in front.',t0:[M([[],[FXM('chorus','Wide classic'),['verb',{type:2,decay:3.5,lc:300,mix:.5}]]])]},
+ 'Stadium supersaw':{d:'Mid: warm drive. Side: harder drive, OTT style squeeze and dotted echoes.',t0:[M([[['fat',{mix:.4}]],[['dist',{drive:14,mix:.6}],FXM('squeeze','Lead glue 25%'),['delay',{mode:1,syncl:11,syncr:11,fb:.35,lc:500,mix:.35}]]])]},
+ 'Dream stage':{d:'Mid: a short room. Side: chorus, a long shimmer hall and air.',t0:[M([[['verb',{type:0,decay:.8,mix:.1}]],[FXM('chorus','Wide classic'),['purr',{type:1,decay:.8,shim:.35,spit:12,lc:300,mix:.55}],['eq',{hg:2.5}]]])]},
+ 'Boss bass edges':{d:'Below the split the bass stays mono; the sides get a talking vowel, phaser and crunch.',t0:[['mbw',{x1:130,wl:0,wm:1,wh:1}],M([[],[['vowel',{}],['phaser',{mix:.6}],['crush',{bits:10,rate:3,mix:.45}]]])]},
+ 'Clean centre, sparkly edges':{d:'Mid untouched. Side: high shelf and crunch for console sparkle.',t0:[M([[],[['eq',{hg:3}],['crush',{bits:12,rate:3,mix:.4}]]])]},
+ 'Narrow for the mix':{d:'Sides 3 dB down and a low cut on the sides only.',t0:[['split',{mode:1,g2:-3},{n:2,b:[[],[['eq',{hp:300}]]]}]]}};
+})();
+(function(){const add=(t,l)=>{FXMOD[t]=FXMOD[t]||[];for(const e of l)if(!FXMOD[t].some(x=>x[0]===e[0]))FXMOD[t].push(e);};
+add('thick',[['Transparent',{amount:.3,rel:1.4,char:0,weight:0,density:.2,body:0,silk:.1,out:0},'Only the opto leveller and a little density: steadier and fuller, no colour.'],
+ ['Thick lead',{amount:.5,rel:1.2,char:1,weight:.35,density:.35,body:1.5,silk:.25,out:0},'Warm tube weight and density for leads and supersaws that must sit in front.'],
+ ['Silky pad',{amount:.4,rel:2.4,char:1,weight:.2,density:.45,body:1,silk:.45,out:0},'Slow release and silk: pads get dense and smooth, the top stays soft.'],
+ ['Solid bass',{amount:.45,rel:.8,char:2,weight:.3,density:.25,body:0,silk:.1,out:0},'Transformer weight with no body lift, so the low end gets firm, not boomy.'],
+ ['Vocal glue',{amount:.55,rel:1.6,char:1,weight:.15,density:.3,body:.8,silk:.3,out:0},'Evens out vocoder, talkbox and tune voices so every word sits at the same level.'],
+ ['Heavy and dark',{amount:.7,rel:2,char:2,weight:.6,density:.5,body:2.5,silk:.5,out:-1},'A lot of everything: heavy, dense and dark. Use the Mix knob to blend it in.']]);
+Object.assign(FXG,{thick:[['Leveller','amount rel'],['Colour','char weight'],['Fill','density body silk'],['Out','out']]});
+FXCHAINS['Mix ready']['Thick and silky lead']={d:'The Thickener on the lead: full and solid, the silk keeps the top soft.',t0:[FXM('thick','Thick lead')]};})();

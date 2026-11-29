@@ -47,11 +47,11 @@ struct FxNode {
   std::string id; int type = 0; std::shared_ptr<FxState> st; std::vector<NodeP> bands[4];
 };
 
-struct FxRoute { int src; const FxNode* node; int pi; float amt; bool uni; };
+struct FxRoute { int src; const FxNode* node; int pi; float amt; int uni; int curve; double sm; mutable double y = 0; mutable bool init = false; };
 struct ChainSet {
   std::vector<NodeP> chains[7]; std::vector<const FxNode*> all; std::vector<FxRoute> routes; uint64_t gen = 0;
 };
-struct FxRouteDesc { int src; std::string id; std::string key; float amt; bool uni; };
+struct FxRouteDesc { int src; std::string id; std::string key; float amt; int uni; int curve = 0; double sm = 0; };
 
 class FxHost {
 public:
@@ -69,7 +69,7 @@ public:
   void publish(const std::vector<NodeP> chains[7], const std::vector<FxRouteDesc>& routes) {
     auto cs = std::make_unique<ChainSet>(); for (int c = 0; c < 7; c++) cs->chains[c] = chains[c];
     for (int c = 0; c < 7; c++) collect(cs->chains[c], cs->all);
-    for (const auto& r : routes) for (const FxNode* nd : cs->all) if (nd->id == r.id) { const FxSpec& sp = kFx[nd->type]; for (int i = 0; i < sp.np; i++) if (r.key == sp.ps[i].key) cs->routes.push_back({r.src, nd, i, r.amt, r.uni}); }
+    for (const auto& r : routes) for (const FxNode* nd : cs->all) if (nd->id == r.id) { const FxSpec& sp = kFx[nd->type]; for (int i = 0; i < sp.np; i++) if (r.key == sp.ps[i].key) cs->routes.push_back({r.src, nd, i, r.amt, r.uni, r.curve, r.sm}); }
     cs->gen = ++generation; ChainSet* raw = cs.get(); sets.push_back(std::move(cs)); pending.store(raw);
     // free snapshots the audio thread has moved past
     const uint64_t seen = adopted.load(); for (size_t i = 0; i < sets.size();) { if (sets[i]->gen < seen) sets.erase(sets.begin() + (long)i); else ++i; }
@@ -105,7 +105,7 @@ private:
 
 inline double FxHost::srcValue(int s) const {
   const Idx& ix = idx();
-  if (s >= S_E1 && s < S_E1 + 16) { double mx = 0; for (auto& v : eng.voices) if (v->active && v->sv[s] > mx) mx = v->sv[s]; return mx; }
+  if (s >= S_E1 && s < S_E1 + 16) { double mx = 0; for (auto& v : eng.vs()) if (v->active && v->sv[s] > mx) mx = v->sv[s]; return mx; }
   if (s >= S_L1 && s < S_L1 + 4) return eng.S.gl[s - S_L1];
   if (s >= S_M1 && s < S_M1 + 8) return eng.pv(ix.m[s - S_M1]);
   switch (s) { case S_VEL: return eng.lastVel; case S_KEY: return eng.lastKey; case S_WHEEL: return eng.S.wheel; case S_BEND: return eng.S.bend; case S_AT: return eng.S.at; case S_RND: return eng.lastRnd; }
@@ -114,18 +114,20 @@ inline double FxHost::srcValue(int s) const {
 inline void FxHost::applyMod() {
   if (cur->routes.empty()) { return; }
   for (const FxNode* n : cur->all) for (int i = 0; i < kMaxFxParams; i++) n->st->m[i] = 0.f;
-  for (const FxRoute& r : cur->routes) { double v = srcValue(r.src); if (r.uni) v = (v + 1) * .5; r.node->st->m[r.pi] += (float)(v * r.amt); }
+  const double dt = eng.curM / eng.S.sr; for (const FxRoute& r : cur->routes) { double v = mshapeV(r.uni, r.curve, r.sm, srcValue(r.src), r.y, r.init, dt); r.node->st->m[r.pi] += (float)(v * r.amt); }
 }
 inline void FxHost::runList(const std::vector<NodeP>& list, float* L, float* R, int n, int depth) {
   if (depth > 7) return;
   for (const NodeP& np : list) {
     const FxNode& node = *np; FxState& st = *node.st; if (!st.on.load(std::memory_order_relaxed)) continue; FxInst* inst = st.inst.get(); if (!inst) continue;
     const FxSpec& sp = kFx[node.type]; FxPar P{&sp, st.p, st.m};
-    const double mix = sp.mixIdx >= 0 ? P(sp.mixIdx) : 1.0, pm = inst->pm < 0 ? mix : inst->pm; const bool wet = mix < .999 || pm < .999;
+    const double mix = sp.mixIdx >= 0 ? P(sp.mixIdx) : 1.0, pm = inst->pm < 0 ? mix : inst->pm, wm = sp.mixIdx >= 0 ? P(sp.mixIdx + 1) : 1.0, ws = sp.mixIdx >= 0 ? P(sp.mixIdx + 2) : 1.0; const bool msx = wm < .999 || ws < .999, wet = mix < .999 || pm < .999 || msx;
     float* dl = dryL[depth]; float* dr = dryR[depth];
     if (wet) { std::memcpy(dl, L, sizeof(float) * (size_t)n); std::memcpy(dr, R, sizeof(float) * (size_t)n); }
     inst->proc(L, R, n, P, node, depth);
-    if (wet) { inst->alignDry(dl, dr, n); for (int i = 0; i < n; i++) { const double a = pm + (mix - pm) * (i + 1) / n; L[i] = (float)(dl[i] * (1 - a) + L[i] * a); R[i] = (float)(dr[i] * (1 - a) + R[i] * a); } }
+    if (wet) { inst->alignDry(dl, dr, n);
+      if (!msx) for (int i = 0; i < n; i++) { const double a = pm + (mix - pm) * (i + 1) / n; L[i] = (float)(dl[i] * (1 - a) + L[i] * a); R[i] = (float)(dr[i] * (1 - a) + R[i] * a); }
+      else for (int i = 0; i < n; i++) { const double a = pm + (mix - pm) * (i + 1) / n, am = a * wm, as = a * ws, dm = ((double)dl[i] + dr[i]) * .5, ds = ((double)dl[i] - dr[i]) * .5, m = dm + (((double)L[i] + R[i]) * .5 - dm) * am, s = ds + (((double)L[i] - R[i]) * .5 - ds) * as; L[i] = (float)(m + s); R[i] = (float)(m - s); } } // the effect on the mid and the sides at their own amounts
     inst->pm = mix;
     if (inst->hasGr) st.meter.store((float)inst->gr, std::memory_order_relaxed);
     for (int k = 0; k < inst->nvb; k++) st.vis[k].store(inst->vb[k], std::memory_order_relaxed);

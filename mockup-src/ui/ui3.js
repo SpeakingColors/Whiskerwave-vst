@@ -18,13 +18,15 @@ function nodeCard(n,list,i){const d=FXDEF[n.type];const el=h('div',{class:'node'
   el.append(led,h('b',{text:d.name}),h('button',{class:'mini',text:'<','data-tip':'Move earlier in the chain.',onclick:()=>moveFx(n.id,-1)}),h('button',{class:'mini',text:'>','data-tip':'Move later in the chain.',onclick:()=>moveFx(n.id,1)}),h('button',{class:'mini',text:'x','data-tip':'Remove this effect.',onclick:()=>removeFx(n.id)}),gr);return el;}
 function laneBlock(n){const d=FXDEF.split;const blk=h('div',{class:'node split'+(S.sel.node===n.id?' sel':'')+(n.on?'':' off'),onclick:e=>{if(e.target.closest('button,.lane'))return;S.sel.node=n.id;renderFx();}});
   const list=findList(n.id);
-  const head=h('div',{class:'row',style:'align-items:center;gap:6px'},[h('i',{class:'led'+(n.on?' on':''),onclick:e=>{e.stopPropagation();n.on=n.on?0:1;chainChanged();}}),h('b',{text:'Band Split'}),h('span',{class:'cap',text:n.n+' bands'}),
-    h('div',{class:'seg','data-tip':'Number of bands. Each band has its own effect chain, and bands can contain more splitters.'},[2,3,4].map(k=>h('b',{class:n.n===k?'on':'',text:k,onclick:()=>{n.n=k;chainChanged();}}))),h('span',{class:'sp'}),
+  const head=h('div',{class:'row',style:'align-items:center;gap:6px'},[h('i',{class:'led'+(n.on?' on':''),onclick:e=>{e.stopPropagation();n.on=n.on?0:1;chainChanged();}}),h('b',{text:'Band Split'}),
+    h('div',{class:'seg','data-tip':'Split by frequency (2 to 4 bands) or into mid (centre) and side (the stereo edges). Each part has its own effect chain and level.'},['Frequency','Mid / Side'].map((t,k)=>h('b',{class:(n.p.mode||0)===k?'on':'',text:t,onclick:()=>{n.p.mode=k;chainChanged();renderFx();}}))),
+    (n.p.mode||0)===1?null:h('div',{class:'seg','data-tip':'Number of bands. Each band has its own effect chain, and bands can contain more splitters.'},[2,3,4].map(k=>h('b',{class:n.n===k?'on':'',text:k,onclick:()=>{n.n=k;chainChanged();}}))),h('span',{class:'sp'}),
     h('button',{class:'mini',text:'<',onclick:()=>moveFx(n.id,-1)}),h('button',{class:'mini',text:'>',onclick:()=>moveFx(n.id,1)}),h('button',{class:'mini',text:'x','data-tip':'Remove the split and everything inside it.',onclick:()=>removeFx(n.id)})]);
   blk.appendChild(head);
   const edges=[20,n.p.x1,n.p.x2,n.p.x3,20000];
-  for(let j=0;j<n.n;j++){const lo=j===0?20:n.p['x'+j],hi=j===n.n-1?20000:n.p['x'+(j+1)];
-    const lane=h('div',{class:'lane'},[h('div',{class:'lh'},[h('b',{text:'Band '+(j+1)}),h('span',{class:'cap',text:fmtHz(lo)+' to '+fmtHz(hi)+' Hz'}),h('div',{class:'bm'},[h('div',{id:'bm_'+n.id+'_'+j})]),
+  const msm=(n.p.mode||0)===1,nl=msm?2:n.n;
+  for(let j=0;j<nl;j++){const lo=j===0?20:n.p['x'+j],hi=j===nl-1?20000:n.p['x'+(j+1)];
+    const lane=h('div',{class:'lane'},[h('div',{class:'lh'},[h('b',{text:msm?['Mid','Side'][j]:'Band '+(j+1)}),h('span',{class:'cap',text:msm?['the centre of the sound','the stereo edges'][j]:fmtHz(lo)+' to '+fmtHz(hi)+' Hz'}),h('div',{class:'bm'},[h('div',{id:'bm_'+n.id+'_'+j})]),
         h('button',{class:'mini'+(n.so[j]?' on':''),text:'S','data-tip':'Solo this band.',onclick:()=>{n.so[j]=n.so[j]?0:1;chainChanged();}}),h('button',{class:'mini'+(n.ms[j]?' on':''),text:'M','data-tip':'Mute this band.',onclick:()=>{n.ms[j]=n.ms[j]?0:1;chainChanged();}})]),renderChain(n.bands[j],true)]);
     blk.appendChild(lane);}
   return blk;}
@@ -36,7 +38,7 @@ function fxDisplay0(n){const t=n.type,c=cv(320,150);c.dataset.fx=n.id;c.dataset.
   const g=c.g,W=c.W,H=c.H,P=k=>n.p[k]===undefined?FXDEF[t].ps[k].d:n.p[k];
   const grid=()=>{g.clearRect(0,0,W,H);g.fillStyle=cssv('--disp');g.fillRect(0,0,W,H);g.strokeStyle=cssv('--grid');g.lineWidth=1;g.fillStyle=cssv('--dim');g.font='9px JetBrains Mono,monospace';};
   const fx=f=>30+Math.log(f/20)/Math.log(1000)*(W-36);
-  const logGrid=(dbs,toY)=>{for(const f of [50,100,200,500,1000,2000,5000,10000]){const x=fx(f);g.beginPath();g.moveTo(x,0);g.lineTo(x,H-10);g.stroke();g.fillText(fmtHz(f),x-8,H-1);}for(const db of dbs){const y=toY(db);g.beginPath();g.moveTo(30,y);g.lineTo(W,y);g.stroke();g.fillText(db,2,y+3);}};
+  const logGrid=(dbs,toY)=>{freqHover(c,px=>20*Math.pow(1000,(px-30)/(W-36)));for(const f of [50,100,200,500,1000,2000,5000,10000]){const x=fx(f);g.beginPath();g.moveTo(x,0);g.lineTo(x,H-10);g.stroke();g.fillText(fmtHz(f),x-8,H-1);}for(const db of dbs){const y=toY(db);g.beginPath();g.moveTo(30,y);g.lineTo(W,y);g.stroke();g.fillText(db,2,y+3);}};
   if(t==='eq'||t==='filt'||t==='disp'||t==='vowel'){
     c.draw=()=>{grid();
       if(t==='eq'){const sr=44100,N=2048;const bq=new D.BiS(),res=[];const bands=[['hs',P('hf'),P('hg'),.7],['peak',P('m2f'),P('m2g'),P('m2q')],['peak',P('m1f'),P('m1g'),P('m1q')],['ls',P('lf'),P('lg'),.7]];

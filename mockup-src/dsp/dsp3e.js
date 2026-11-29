@@ -205,7 +205,7 @@ function fcPurr(x,drive,xs,fuzz){const dn=fcSs((drive-.8)*5),xn=fcSs((xs-.8)*5),
 function fcMake(drive,xs,fuzz,ref){let a=0,b=0;for(let i=0;i<64;i++){const x=ref*Math.sin(TAU*i/64),y=fcPurr(x,drive,xs,fuzz);a+=x*x;b+=y*y;}return clamp(b>1e-9?Math.sqrt(a/b):1,.25,4);}
 const fcClip=v=>{const m=Math.abs(v);return m<=.7?v:(v<0?-1:1)*(.7+.27*Math.tanh((m-.7)/.27));};
 class FxFatCat{constructor(E){this.E=E;this.os=[new OS16(),new OS16()];this.of=[new OS16(),new OS16()];this.oc=[new OS2(),new OS2()];this.band=new BiS();this.fhp=new BiS();this.nlp=new BiS();this.env=0;this.er=new Float32Array(8);this.ew=0;this.dc=[0,0];
-    this.tr=new Float32Array(4096);this.tp=0;this.sh={pur:false,st2:false,g:1,p:1.6,nm:1,d:0,x:0,z:0,x1:0,z1:0,mk:1};this.key='';this.tab=new ShTab();this.ss=[{v:0,F:0},{v:0,F:0}];this.sf=[{v:0,F:0},{v:0,F:0}];this.tt=tanhTab();this.sfn=[v=>this.tab.p(this.ss[0],v),v=>this.tab.p(this.ss[1],v)];this.ffn=[v=>this.tt.p(this.sf[0],v),v=>this.tt.p(this.sf[1],v)];}
+    this.tr=new Float32Array(4096);this.tp=0;this.sh={pur:false,st2:false,g:1,p:1.6,nm:1,d:0,x:0,z:0,x1:0,z1:0,mk:1};this.key='';this.tab=new ShTab();this.ss=[{v:0,F:0},{v:0,F:0}];this.sf=[{v:0,F:0},{v:0,F:0}];this.tt=tanhTab();this.sfn=[v=>this.tab.p(this.ss[0],v),v=>this.tab.p(this.ss[1],v)];this.ffn=[v=>this.tt.p(this.sf[0],v),v=>this.tt.p(this.sf[1],v)];this.hs=new BiS();this.shp=new BiS();const k=Math.max(1,E.sr/44100);this.ap=[0,1,2,3,4,5].map(()=>new AP1(Math.floor(1024*k)));}
   proc(L,R,n,P){const sr=this.E.sr,drive=P('drive')*.01,xs=P('xs')*.01,gz=P('grit')*.01,fuzz=P('fuzz')*.01,color=P('color'),pur=P('char')===1,og=dbv(P('out')),S=this.sh;
     const shape=v=>{v=v>8?8:v<-8?-8:v;if(S.pur)return fcPurr(v,S.d,S.x,S.z)*S.mk;const u=v*S.g,b=u/Math.pow(1+Math.pow(Math.abs(u),S.p),1/S.p)*S.nm;return S.st2?fcPurr(b,0,S.x1,S.z1)*S.mk:b;};
     const key=drive.toFixed(4)+'|'+xs.toFixed(4)+'|'+gz.toFixed(4)+'|'+pur;
@@ -216,7 +216,7 @@ class FxFatCat{constructor(E){this.E=E;this.os=[new OS16(),new OS16()];this.of=[
     const nast=pur?Math.max(fcSs((drive-.8)*5),fcSs((xs-.8)*5),fcSs((gz-.8)*5)):0,ck=color*.01*1.6*1.4;
     this.band.set('bp',150*Math.pow(40,color*.01),1.4,0,sr);this.fhp.set('hp',1500,.7071,0,sr);if(nast>0)this.nlp.set('lp',Math.max(3000,14000-10000*nast),.7071,0,sr);
     const aA=Math.exp(-1/(.001*sr)),aR=Math.exp(-1/(.05*sr)),fzg=4+24*fuzz,dl=Math.min(4094,P('turbo')*.01*.012*sr),th=x=>Math.tanh(x);
-    for(const o of this.oc)o.prep(sr);
+    for(const o of this.oc)o.prep(sr);const sm=P('smooth')*.01,tb=P('turbo')*.01,AD=[113,167,229,307,401,521],kk=sr/44100;if(sm>0)this.hs.set('hs',4500,.7,-9*sm,sr);this.shp.set('hp',200,.7071,0,sr);
     for(let i=0;i<n;i++){let yl=L[i],yr=R[i];
       if(ck>0){yl+=ck*this.band.p(0,yl);yr+=ck*this.band.p(1,yr);}
       const pk=Math.max(Math.abs(yl),Math.abs(yr));this.env=(pk>this.env?aA:aR)*this.env+(1-(pk>this.env?aA:aR))*pk;
@@ -225,8 +225,9 @@ class FxFatCat{constructor(E){this.E=E;this.os=[new OS16(),new OS16()];this.of=[
         if(nast>0)w=this.nlp.p(c,w);
         w*=ev;this.dc[c]+=.0005*(w-this.dc[c]);w-=this.dc[c];
         if(fuzz>0){const a=this.fhp.p(c,w)/(ev+1e-5)*fzg;w+=fuzz*.5*this.of[c].p(c,a,this.ffn[c])*ev;}
-        w=this.oc[c].p(c,w,fcClip)*og;
-        if(c){this.tr[this.tp]=w;let rp=this.tp-dl;if(rp<0)rp+=4096;const i0=Math.floor(rp),fr=rp-i0;w=this.tr[i0&4095]*(1-fr)+this.tr[(i0+1)&4095]*fr;this.tp=(this.tp+1)&4095;R[i]=w;}else L[i]=w;}}}
+        w=this.oc[c].p(c,w,fcClip)*og;if(sm>0)w=this.hs.p(c,w); // Smooth: softens the top the saturation adds
+        if(c){this.tr[this.tp]=w;let rp=this.tp-dl;if(rp<0)rp+=4096;const i0=Math.floor(rp),fr=rp-i0;w=this.tr[i0&4095]*(1-fr)+this.tr[(i0+1)&4095]*fr;this.tp=(this.tp+1)&4095;R[i]=w;}else L[i]=w;}
+      if(tb>0){const m=(L[i]+R[i])*.5;let y=m;for(let q=0;q<6;q++)y=this.ap[q].p(y,Math.floor(AD[q]*kk),.55);const s=tb*.7*this.shp.p(0,y);L[i]+=s;R[i]-=s;}}} // Turbo also adds new sides from the centre, which cancel in mono
   alignDry(L,R,n){for(let i=0;i<n;i++){L[i]=this.oc[0].lin(0,this.os[0].lin(0,L[i]));R[i]=this.oc[1].lin(1,this.os[1].lin(1,R[i]));}}}
 // The Fat Cat curve for one setting, for displays (same maths as FxFatCat.proc).
 G.fatcatCurve=(drive,xs,gz,pur)=>{const S={};if(pur){const mk=fcMake(drive,xs,gz,.7);return v=>fcPurr(v>8?8:v<-8?-8:v,drive,xs,gz)*mk;}
@@ -236,8 +237,9 @@ fx('fatcat','Fat Cat','Distort','The Studio 87 Fat Cat saturator: thick, smooth 
  ['drive','Drive',0,100,40,{u:' %',tip:'How hard the sound is saturated. Smooth and thick up to about 75%, harsher only at the very end. Dynamics are kept at any input level.'}],
  ['xs','Transistor',0,100,0,{u:' %',tip:'Asymmetric soft clip with even harmonics: warm and thick, not buzzy.'}],['grit','Grit',0,100,0,{u:' %',tip:'Lopsided fuzz-style clip. Above 80% it adds a smooth octave-up growl.'}],
  ['fuzz','Fuzz',0,100,0,{u:' %',tip:'Adds clipped highs above about 1.5 kHz for a buzzy, raw top end.'}],['color','Color',0,100,0,{u:' %',tip:'Emphasises one band before the saturation. Low is bass and warmth, high is bite and air.'}],
- ['turbo','Stereo Turbo',0,100,0,{u:' %',tip:'Delays the right side by a few milliseconds for width. Check it in mono.'}],
- ['char','Character',0,0,0,{list:['Shipped','PurrOne stack'],tip:'Shipped is the plain saturation with Transistor and Grit on top. PurrOne stack is the three stage colour shaper of the PurrOne synth.'}],['out','Output',-24,12,0,{u:' dB',tip:'Output level.'}]
+ ['turbo','Stereo Turbo',0,100,0,{u:' %',tip:'Width: delays the right side by up to 12 ms and adds new sides from the centre (those cancel in mono). Wide even on sounds that are already stereo.'}],
+ ['char','Character',0,0,0,{list:['Shipped','PurrOne stack'],tip:'Shipped is the plain saturation with Transistor and Grit on top. PurrOne stack is the three stage colour shaper of the PurrOne synth.'}],['out','Output',-24,12,0,{u:' dB',tip:'Output level.'}],
+ ['smooth','Smooth',0,100,35,{u:' %',tip:'Softens the top end the saturation adds (a shelf at 4.5 kHz, down to -9 dB). Raise it if the sound gets harsh.'}]
 ],FxFatCat,1);
 /* ================= Dance Master (3 band glue compressor, clipper, parallel mix; the SupurrSaw master chain) ================= */
 const mbBufs=n=>{const a=[];for(let i=0;i<n;i++)a.push({l:new Float32Array(64),r:new Float32Array(64)});return a;};

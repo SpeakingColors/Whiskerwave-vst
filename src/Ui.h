@@ -73,6 +73,7 @@ inline Bind bindParam(WhiskerwaveProcessor& p, const juce::String& key)
     Bind b; const int i = whisker::pidx(key.toStdString()); if (i < 0) return b;
     const auto& ps = whisker::kParams[i]; auto* rp = p.apvts.getParameter(ps.id); if (rp == nullptr) return b;
     auto* pp = &p; b.key = key; b.mn = ps.mn; b.mx = ps.mx; b.def = ps.def; b.kind = ps.kind; b.unit = ps.unit; b.label = ps.label; b.tip = ps.tip;
+    if (ps.kind == whisker::PK::Int && ps.mx - ps.mn <= 64) for (int k = (int) ps.mn; k <= (int) ps.mx; ++k) b.items.add(juce::String(k) + ps.unit); // whole numbers can be picked from a menu too
     if (ps.kind == whisker::PK::List) { int n = 0; auto* it = whisker::listItems(ps.list, n); for (int k = 0; k <= (int) ps.mx; ++k) b.items.add(it && k < n ? juce::String(it[k]) : juce::String(k)); }
     b.get = [pp, i] { return (double) pp->paramValue(i); };
     b.set = [rp](double v) { rp->setValueNotifyingHost(rp->convertTo0to1((float) v)); };
@@ -113,4 +114,14 @@ inline void paintText(juce::Graphics& g, const juce::String& s, juce::Rectangle<
 inline const char* srcName(int i) { static const char* n[whisker::kNumSrc] = {"Env 1 (Amp)", "Env 2 (Filter)", "Env 3", "Env 4", "Env 5", "Env 6", "Env 7", "Env 8", "Env 9", "Env 10", "Env 11", "Env 12", "Env 13", "Env 14", "Env 15", "Env 16", "LFO 1", "LFO 2", "LFO 3", "LFO 4", "Macro 1", "Macro 2", "Macro 3", "Macro 4", "Macro 5", "Macro 6", "Macro 7", "Macro 8", "Velocity", "Key", "Mod Wheel", "Pitch Bend", "Aftertouch", "Random"}; return n[i]; }
 inline const char* srcId(int i) { static const char* n[whisker::kNumSrc] = {"e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8", "e9", "e10", "e11", "e12", "e13", "e14", "e15", "e16", "l1", "l2", "l3", "l4", "m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8", "vel", "key", "wheel", "bend", "at", "rnd"}; return n[i]; }
 inline juce::Colour srcColour(const juce::String& s) { return s.startsWithChar('e') ? cGold : s.startsWithChar('l') ? juce::Colour(0xff6CC9F5) : s.startsWithChar('m') ? cPink : cDim; }
+
+// hover readout on a frequency display: thin line plus "1.23 kHz  E4 +12c" (scientific names, C4 = MIDI 60); shown only while the mouse is there
+inline void paintFreqHover(juce::Graphics& g, juce::Rectangle<float> r, float x, double f)
+{
+    if (!(f >= 10 && f <= 24000) || x < r.getX() || x > r.getRight()) return;
+    const double mn = 69 + 12 * std::log2(f / 440.0); const int m = (int) std::lround(mn), ct = (int) std::lround((mn - m) * 100); static const char* nn[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+    const juce::String t = (f >= 1000 ? juce::String(f / 1000, f >= 10000 ? 1 : 2) + " kHz" : juce::String(f, f < 100 ? 1 : 0) + " Hz") + "  " + nn[((m % 12) + 12) % 12] + juce::String(m / 12 - 1) + (ct != 0 ? (ct > 0 ? " +" : " ") + juce::String(ct) + "c" : juce::String());
+    g.setColour(cText.withAlpha(.45f)); g.fillRect(x, r.getY(), 1.f, r.getHeight()); const auto fo = font(9, 400, true); g.setFont(fo); const float tw = juce::GlyphArrangement::getStringWidth(fo, t) + 8;
+    const juce::Rectangle<float> box(x + 6 + tw > r.getRight() ? x - 6 - tw : x + 6, r.getY() + 2, tw, 13); g.setColour(cDisp.withAlpha(.85f)); g.fillRoundedRectangle(box, 3); g.setColour(cLine); g.drawRoundedRectangle(box, 3, 1); g.setColour(cText); g.drawText(t, box, juce::Justification::centred, false);
+}
 } // namespace wwui

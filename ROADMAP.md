@@ -20,15 +20,18 @@
 - [x] Audit: half the CPU per voice, no allocation on the audio thread, bounded wavetable cache, sleeping effect chains, 16 times oversampling for hard curves, sustain pedal
 - [x] Window: filter curves, pad and tools, sources panel, drag a source onto a knob, matrix grid and list, mockup logo and wavetable display
 
+## Done (v0.3.0)
+- [x] Whole window ported (Wave Lab, shape editors, FX rack with displays, undo and history, favourites, themes, Guide, Settings, mute and solo, demo player)
+- [x] Matrix page with inline routes: direction, curve, smoothing, source settings; parity tested
+- [x] Purrrverb, Step Delay, Widener, Multiband Widener, Thickener, Mid/Side split; module and chain presets; drag and drop
+- [x] 256 voices, voice stack, polyphony from the voice counter
+- [x] Oscilloscope and hover Hz and note readout; new wordmark
+
 ## Next
 - [ ] Listening pass: nothing has been judged by ear yet. Test in real DAWs on Linux, Windows and macOS
-- [ ] Wave Lab page and user wavetables in the plugin
-- [ ] Sample loading for the Sample and Granular oscillator modes
-- [ ] Drawing editor for Draw and LFO modulators
-- [ ] Displays inside the effects, effect chain presets
-- [ ] Undo and history, favourites, themes, mixer mute and solo, Guide and Settings windows, demo player
-- [ ] Fat Cat effect: cheaper shaper (it is the heaviest effect since it runs at 16 times)
 - [ ] Hardware capture tool: sends MIDI notes to a synth, records audio, trims, loops, pitch-detects and exports wavetables and multisamples
+- [ ] Fat Cat effect: cheaper shaper (it is the heaviest effect since it runs at 16 times)
+- [ ] Iridium ideas to discuss with the user first (travel modes, envelope loops, resonator, kernel FM, Komplex style modulator)
 - [ ] Import CC0 packs (AKWF) with credit in the browser
 
 ## Rules for every cat plugin

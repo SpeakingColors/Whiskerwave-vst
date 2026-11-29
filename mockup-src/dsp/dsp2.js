@@ -134,11 +134,11 @@ const FIR4=(()=>{const k=new Float64Array(31);let sm=0;for(let j=0;j<31;j++){con
   for(let j=0;j<31;j++)k[j]/=sm;return k;})();
 class Voice{
   constructor(E,idx){
-    this.E=E;this.idx=idx;this.s1=new Float64Array(8);this.s2=new Float64Array(8);this.ks=1-Math.exp(-1/(E.sr*.00035));this.active=false;this.gate=false;this.note=60;this.noteCur=60;this.vel=1;this.age=0;this.serial=0;
+    this.E=E;this.idx=idx;this.s1=new Float64Array(8);this.s2=new Float64Array(8);this.ks=1-Math.exp(-1/(E.sr*.00035));this.active=false;this.gate=false;this.note=60;this.noteCur=60;this.stkOff=0;this.pgL=1;this.pgR=1;this.vel=1;this.age=0;this.serial=0;
     this.env=[];this.elfo=[];for(let i=0;i<16;i++){this.env.push(new Env());this.elfo.push(new Lfo());}this.lfo=[new Lfo(),new Lfo(),new Lfo(),new Lfo()];
     this.sen=[0,1,2,3,4,5,6,7].map(()=>new Env());this.senV=new Float64Array(8);this.senP=new Float64Array(8);
     this.sv={};for(const s of SRCS)this.sv[s]=0;
-    this.acc={};
+    this.acc={};this.msm=[];
     const S6=[0,1,2,3,4,5];this.ph=S6.map(()=>new Float64Array(16));this.inc=S6.map(()=>new Float64Array(16));
     this.gl=S6.map(()=>new Float64Array(16));this.gr=S6.map(()=>new Float64Array(16));
     this.nU=[1,1,1,1,1,1];this.last=new Float64Array(8);this.fbs=new Float64Array(6);this.oh=[];this.ow=[];for(let o=0;o<6;o++){this.oh.push(new Float64Array(16*32));this.ow.push(new Int32Array(16));}
@@ -152,7 +152,7 @@ class Voice{
     this.rnd=0;this.fade=1;
   }
   start(note,vel,retrig){
-    const E=this.E;this.active=true;this.gate=true;this.note=note;this.vel=vel;this.age=0;this.serial=++E.serial;
+    const E=this.E;this.active=true;this.gate=true;this.note=note;this.vel=vel;this.age=0;this.serial=++E.serial;if(retrig)this.msm.length=0;
     if(retrig){
       this.noteCur=E.glideFrom!==null&&E.pv.glide>0?E.glideFrom:note;
       if(this.env[0].st===0){this.s1.fill(0);this.s2.fill(0);}
@@ -191,7 +191,7 @@ class Voice{
     const sl=E.slots;
     for(let i=0;i<sl.length;i++){const s=sl[i];if(!s.d||s.d.charCodeAt(0)===102&&s.d.charCodeAt(1)===120&&s.d.charCodeAt(2)===58)continue;if(!PR[s.d])continue;
       let v=SRCGLOBAL[s.s]&&s.s[0]==='l'&&pv[s.s+'.mode']===1?E.gl[+s.s[1]-1]:SRCGLOBAL[s.s]&&s.s[0]!=='l'?E.gsrc(s.s,this):this.sv[s.s];
-      if(s.u)v=(v+1)*.5;
+      v=mshape(s,v,this.msm,i,dt);
       acc[s.d]=(acc[s.d]||0)+v*s.a;}
     const R=k=>{const a=acc[k];return a===undefined?pv[k]:fromN(k,bn[k]+a);};
     this.R=R;
@@ -227,7 +227,7 @@ class Voice{
       if(pv[x+'.eo']){if(this.sen[i].st!==0)alive=true;}else if(this.env[pv[x+'.env']|0].st!==0)alive=true;}
     if(!alive){this.kill();return false;}
     // oscillator control
-    const bend=E.bend*pv.bendr;
+    const bend=E.bend*pv.bendr+this.stkOff; // stacked voices sit a little off the note
     for(let o=0;o<6;o++){const k=OSK[o];if(!pv[k+'.on']){this.nU[o]=0;continue;}
       const dv=R(k+'.dv'),dtm=R(k+'.dt');this.diveT[o]+=dt*1000;
       const diveSt=dv*Math.exp(-this.diveT[o]/dtm*3);
@@ -409,7 +409,7 @@ class Voice{
           else if(serial){f1.proc(l,r,out);f2.proc(out[0],out[1],o2);l=o2[0];r=o2[1];}
           else{f1.proc(l,r,out);const a=out[0],b=out[1];f2.proc(l,r,out);l=(a+out[0])*.707;r=(b+out[1])*.707;}
         }
-        const T=E.tk[TKOF[s]];T.l[i]+=l*kg;T.r[i]+=r*kg;
+        const T=E.tk[TKOF[s]];T.l[i]+=l*kg*this.pgL;T.r[i]+=r*kg*this.pgR;
       }
     }
   }
@@ -432,4 +432,8 @@ function wamp(id,a,s,p){
     case 11:{const q=Math.pow(2,1+(1-a)*10);return Math.round(s*q)/q;}
     case 12:return p<.5?s:s*(1-2*a);
   }return s;}
-G.Voice=Voice;
+/* one matrix route: direction (0 both ways, 1 up only, 2 down only), curve (0 linear, 1 exponential, 2 logarithmic, 3 S-curve), smoothing in ms (state per route in st) */
+function mcurve(c,x){return c===1?x*x:c===2?1-(1-x)*(1-x):c===3?x*x*(3-2*x):x;}
+function mshape(s,v,st,i,dt){const u=s.u|0,c=s.c|0;if(u)v=(v+1)*.5;if(c){const a=Math.min(1,Math.abs(v));v=Math.sign(v)*mcurve(c,a);}if(u===2)v=-v;
+  const sm=s.sm||0;if(sm>0){const y=st[i]===undefined?v:st[i];st[i]=y+(v-y)*(1-Math.exp(-dt*1000/sm));return st[i];}st[i]=v;return v;}
+G.Voice=Voice;G.wph=wph;G.wamp=wamp;G.mcurve=mcurve;G.mshape=mshape; // the warps, also used by the wave display

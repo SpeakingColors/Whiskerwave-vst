@@ -217,9 +217,10 @@ struct FxStutterI : FxInst {
 struct FxSplitI : FxInst {
   XSplit xs { 3 }; int nb = 0; float bf[4][2][kBlock]; double pk[4] = {0, 0, 0, 0};
   void proc(float* L, float* R, int n, const FxPar& P, const FxNode& node, int depth) override {
-    namespace q = fxp::split; const int want = std::clamp(node.st->nb.load(std::memory_order_relaxed), 2, 4);
+    namespace q = fxp::split; const bool ms2 = P.ix(q::p_mode) == 1; const int want = ms2 ? 2 : std::clamp(node.st->nb.load(std::memory_order_relaxed), 2, 4);
     if (nb != want) { nb = want; xs = XSplit(nb); }
-    const double f[3] = {P(q::p_x1), P(q::p_x2), P(q::p_x3)}; xs.set(f, E->sr); xs.split(L, R, n, bf);
+    if (ms2) { for (int i = 0; i < n; i++) { const float m = (L[i] + R[i]) * .5f, s = (L[i] - R[i]) * .5f; bf[0][0][i] = m; bf[0][1][i] = m; bf[1][0][i] = s; bf[1][1][i] = -s; } } // mid branch hears the centre, side branch the sides
+    else { const double f[3] = {P(q::p_x1), P(q::p_x2), P(q::p_x3)}; xs.set(f, E->sr); xs.split(L, R, n, bf); }
     bool solo = false; for (int j = 0; j < 4; j++) if (node.st->so[j].load(std::memory_order_relaxed)) solo = true;
     FxHost* host = hostPtr; if (host) for (int j = 0; j < nb; j++) if (!node.bands[j].empty()) host->runList(node.bands[j], bf[j][0], bf[j][1], n, depth + 1);
     std::fill(L, L + n, 0.f); std::fill(R, R + n, 0.f);

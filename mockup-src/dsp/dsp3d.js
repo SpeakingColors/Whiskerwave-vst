@@ -3,9 +3,10 @@
 /* ================= Band splitter node ================= */
 class SplitInst{
   constructor(E){this.E=E;this.xs=null;this.nb=0;this.bf=[];this.pk=[0,0,0,0];this.pm=undefined;}
-  proc(L,R,n,P,node,depth){const E=this.E,nb=node.n||3;
+  proc(L,R,n,P,node,depth){const E=this.E,ms2=P('mode')===1,nb=ms2?2:(node.n||3);
     if(this.nb!==nb){this.nb=nb;this.xs=new XSplit(nb);this.bf=[];for(let j=0;j<nb;j++)this.bf.push({l:new Float32Array(64),r:new Float32Array(64)});}
-    const f=[P('x1'),P('x2'),P('x3')].slice(0,nb-1);this.xs.set(f,E.sr);this.xs.split(L,R,n,this.bf);
+    if(ms2){const a=this.bf[0],b=this.bf[1];for(let i=0;i<n;i++){const m=(L[i]+R[i])*.5,s=(L[i]-R[i])*.5;a.l[i]=m;a.r[i]=m;b.l[i]=s;b.r[i]=-s;}} // mid branch hears the centre, side branch the sides; they add back to the original
+    else{const f=[P('x1'),P('x2'),P('x3')].slice(0,nb-1);this.xs.set(f,E.sr);this.xs.split(L,R,n,this.bf);}
     const so=node.so||[],ms=node.ms||[],solo=so.some(Boolean);
     for(let j=0;j<nb;j++){const b=this.bf[j];const ch=node.bands&&node.bands[j];if(ch&&ch.length)E.runChain(ch,b.l,b.r,n,depth+1);}
     for(let i=0;i<n;i++){L[i]=0;R[i]=0;}
@@ -14,9 +15,10 @@ class SplitInst{
       for(let i=0;i<n;i++){const l=b.l[i]*g,r=b.r[i]*g;L[i]+=l;R[i]+=r;const a=Math.abs(l)>Math.abs(r)?Math.abs(l):Math.abs(r);if(a>pk)pk=a;}
       this.pk[j]=Math.max(this.pk[j]*.9,pk);}
     E.bandMeter[node.id]=this.pk;}}
-fx('split','Band Split','Routing','Splits the sound into 2 to 4 bands. Each band gets its own effect chain. Bands can hold more band splitters.',[
+fx('split','Band Split','Routing','Splits the sound into 2 to 4 frequency bands, or into mid and side. Each part gets its own effect chain and level. Parts can hold more splitters.',[
  ['x1','Split 1',40,1000,150,{k:'exp',u:' Hz',tip:'First crossover. Modulate it to sweep the band edge.'}],['x2','Split 2',200,8000,1800,{k:'exp',u:' Hz',tip:'Second crossover.'}],['x3','Split 3',1000,16000,6000,{k:'exp',u:' Hz',tip:'Third crossover.'}],
- ['g1','Band 1 level',-60,12,0,{u:' dB',tip:'Level of band 1 after its chain.'}],['g2','Band 2 level',-60,12,0,{u:' dB',tip:'Level of band 2 after its chain.'}],['g3','Band 3 level',-60,12,0,{u:' dB',tip:'Level of band 3 after its chain.'}],['g4','Band 4 level',-60,12,0,{u:' dB',tip:'Level of band 4 after its chain.'}]
+ ['g1','Band 1 level',-60,12,0,{u:' dB',tip:'Level of band 1 after its chain.'}],['g2','Band 2 level',-60,12,0,{u:' dB',tip:'Level of band 2 after its chain.'}],['g3','Band 3 level',-60,12,0,{u:' dB',tip:'Level of band 3 after its chain.'}],['g4','Band 4 level',-60,12,0,{u:' dB',tip:'Level of band 4 after its chain.'}],
+ ['mode','Split by',0,0,0,{list:['Frequency','Mid / Side'],tip:'Frequency: 2 to 4 bands by pitch range. Mid / Side: part 1 is the centre of the sound, part 2 the sides. Put an EQ, a reverb or a drive on only one of them, and set each level.'}]
 ],SplitInst,1);
 FXORDER.pop();FXDEF.split.special=true;
 
@@ -72,15 +74,16 @@ class Engine{
       const def=FXDEF[node.type];if(!def)continue;
       let inst=this.rt[node.id];if(!inst||inst.type!==node.type){inst=new def.ctor(this);inst.type=node.type;this.rt[node.id]=inst;}
       const P=node._P||(Object.defineProperty(node,'_P',{value:this.mkP(node),enumerable:false,writable:true}),node._P);
-      const mix=P('mix'),pm=inst.pm===undefined?mix:inst.pm,wet=mix<.999||pm<.999,dry=this.dry[depth];
+      const mix=P('mix'),pm=inst.pm===undefined?mix:inst.pm,wm=def.ps.wmid?P('wmid'):1,ws=def.ps.wside?P('wside'):1,msx=wm<.999||ws<.999,wet=mix<.999||pm<.999||msx,dry=this.dry[depth];
       if(wet){for(let i=0;i<n;i++){dry.l[i]=L[i];dry.r[i]=R[i];}}
       inst.proc(L,R,n,P,node,depth);
       if(wet&&inst.alignDry)inst.alignDry(dry.l,dry.r,n);
-      if(wet){for(let i=0;i<n;i++){const a=pm+(mix-pm)*(i+1)/n;L[i]=dry.l[i]*(1-a)+L[i]*a;R[i]=dry.r[i]*(1-a)+R[i]*a;}}
+      if(wet&&!msx){for(let i=0;i<n;i++){const a=pm+(mix-pm)*(i+1)/n;L[i]=dry.l[i]*(1-a)+L[i]*a;R[i]=dry.r[i]*(1-a)+R[i]*a;}}
+      else if(wet){for(let i=0;i<n;i++){const a=pm+(mix-pm)*(i+1)/n,am=a*wm,as=a*ws,dm=(dry.l[i]+dry.r[i])*.5,ds=(dry.l[i]-dry.r[i])*.5,m=dm+((L[i]+R[i])*.5-dm)*am,s=ds+((L[i]-R[i])*.5-ds)*as;L[i]=m+s;R[i]=m-s;}} // the effect on the mid and the sides at their own amounts
       inst.pm=mix;
       if(inst.gr!==undefined)this.nodeMeter[node.id]=inst.gr;if(inst.vb)this.nodeVis[node.id]=inst.vb;
       for(let i=0;i<n;i++){const l=L[i],r=R[i];if(!(l>-8&&l<8)||!(r>-8&&r<8)){for(let j=0;j<n;j++){L[j]=0;R[j]=0;}if(inst.reset)inst.reset();break;}}}}
-  applyFxMod(){
+  applyFxMod(dt){dt=dt||128/this.sr;
     for(const id in this.nodeById){const m=this.nodeById[id].m;if(m)for(const k in m)m[k]=0;}
     for(const f of this.fxSlots){const nd=this.nodeById[f.id];if(!nd||!FXDEF[nd.type]||!FXDEF[nd.type].ps[f.key])continue;
       const s=f.s;let v=0;
@@ -88,7 +91,7 @@ class Engine{
         case 'm1':case 'm2':case 'm3':case 'm4':case 'm5':case 'm6':case 'm7':case 'm8':v=this.pv[s.s];break;case 'wheel':v=this.wheel;break;case 'bend':v=this.bend;break;case 'at':v=this.at;break;
         case 'vel':v=this.lastVel;break;case 'key':v=this.lastKey;break;case 'rnd':v=this.lastRnd;break;
         case 'e1':case 'e2':case 'e3':case 'e4':case 'e5':case 'e6':case 'e7':case 'e8':case 'e9':case 'e10':case 'e11':case 'e12':case 'e13':case 'e14':case 'e15':case 'e16':{let mx=0;for(const vo of this.voices)if(vo.active&&vo.sv[s.s]>mx)mx=vo.sv[s.s];v=mx;break;}}
-      if(s.u)v=(v+1)*.5;
+      v=G.mshape(s,v,this.fxsm||(this.fxsm=[]),this.fxSlots.indexOf(f),dt);
       nd.m=nd.m||{};nd.m[f.key]=(nd.m[f.key]||0)+v*s.a;}}
   /* ---- notes, voices, arp ---- */
   alloc(poly){const vs=this.voices;let live=0;for(const v of vs)if(v.active&&!v.kfd)live++;
@@ -104,8 +107,10 @@ class Engine{
     this.lastVel=vel;this.lastKey=clamp((note-36)/60,0,1);this.lastNote=note;this.lastRnd=Math.random()*2-1;
     if(mode===0){for(const x of this.voices)if(x.active&&!x.kfd&&x.note===note){x.fadeKill(x.gate?6:40);x.gate=false;} // same note again: new voice, the old one (held or still ringing out) fades, so repeated notes do not pile up
       while(this.voices.length<pv.poly)this.voices.push(new Voice(this,this.voices.length)); // more voices are made when the limit is raised
-      const v=this.alloc(Math.min(pv.poly,this.polyCap||256));if(v.active)v.kill();this.glideFrom=null;v.start(note,vel,true);}
-    else{const v=this.voices[0];const leg=mode===2&&v.active&&v.gate;this.glideFrom=v.active?v.noteCur:null;
+      const k=Math.max(1,Math.round(pv.stk||1)),IV=[[0],[0,12],[0,7],[0,12,7,19],[0,-12]][pv.stki|0];
+      for(let j=0;j<k;j++){const v=this.alloc(Math.min(pv.poly,this.polyCap||256));if(v.active)v.kill();this.glideFrom=null; // a stack of whole voices per note
+        const u=k>1?j/(k-1)*2-1:0,iv=IV[j%IV.length],p=u*pv.stkw*(j%2?-1:1),g=1/Math.sqrt(k);v.stkOff=u*pv.stkd/100+iv;v.pgL=g*(p>0?1-p:1);v.pgR=g*(p<0?1+p:1);v.start(note,vel,true);}}
+    else{const v=this.voices[0];v.stkOff=0;v.pgL=1;v.pgR=1;const leg=mode===2&&v.active&&v.gate;this.glideFrom=v.active?v.noteCur:null;
       this.mstack=this.mstack.filter(x=>x.n!==note);this.mstack.push({n:note,v:vel});v.start(note,vel,!leg);}}
   untrigger(note){const pv=this.pv;
     if(pv.vmode===0){for(const v of this.voices)if(v.active&&v.gate&&v.note===note)v.release();}
@@ -150,7 +155,7 @@ class Engine{
     for(let i=0;i<4;i++){const k='l'+(i+1)+'.',sy=pv[k+'sync'];const rate=sy>0?pv.bpm/60/SYNCDIV[sy]:pv[k+'rate'];
       this.gl[i]=this.glfo[i].tick(dt,rate,pv[k+'shape'],pv[k+'sm'],pv[k+'fade'],this.custom[i]);}
     {let b=null;for(const v of this.voices)if(v.active&&!v.kfd&&(!b||v.serial>b.serial))b=v;this.curPitch=(b?b.noteCur:this.lastNote)+this.bend*pv.bendr;} // pitch of the newest voice, for the Autotune and Vocoder FX
-    this.applyFxMod();
+    this.applyFxMod(dt);
     for(let t=0;t<4;t++){this.tk[t].l.fill(0,0,m);this.tk[t].r.fill(0,0,m);}
     for(let i=0;i<this.voices.length;i++){const v=this.voices[i];if(v.active){if(v.control(m))v.render(m);}}
     this.mixdown(m);this.beat+=bb;}

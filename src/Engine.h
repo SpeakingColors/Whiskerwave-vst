@@ -27,10 +27,10 @@ public:
   struct Sm { int k = -1; double n = 0, d = 0, v = 0; int left = 0; }; Sm psm[64];
   float ml[kBlock], mr[kBlock]; Track aux[2], mst, fxo;
   struct Meter { double l = 0, r = 0; }; Meter meter[11]; double limGR = 0;
-  float scope[2048] = {}; int sp = 0;
+  float scope[2048] = {}, scL[2048] = {}, scR[2048] = {}; int sp = 0; // scope = mid for the spectrum; scL and scR for the oscilloscope
   double bgL[8] = {}, bgR[8] = {}; bool bgInit[8] = {};
   std::unique_ptr<LookLim> mlim; std::unique_ptr<ClickBank> clickBank;
-  ChainFn chainFn = nullptr; void* chainCtx = nullptr; void (*preFn)(void*) = nullptr;
+  ChainFn chainFn = nullptr; void* chainCtx = nullptr; void (*preFn)(void*) = nullptr; int curM = 32; // samples in the block being processed
   double wheelT = 0, bendT = 0, atT = 0;
 
   explicit Engine(double sr) { S.sr = sr; for (int i = 0; i < kStartVoices; i++) voices[i] = std::make_unique<Voice>(S, i); mlim = std::make_unique<LookLim>(sr); clickBank = makeClicks(sr); S.clicks = clickBank.get(); }
@@ -67,9 +67,12 @@ public:
     lastVel = vel; lastKey = clampd((note - 36) / 60.0, 0, 1); lastNote = note; lastRnd = gRng.bi();
     if (mode == 0) {
       for (auto& x : vs()) if (x->active && !x->kfd && x->note == note) { x->fadeKill(x->gate ? 6 : 40); x->gate = false; } // same note again: the old one (held or ringing out) fades, so repeated notes do not pile up
-      Voice* v = alloc((int)pv(ix.poly)); if (v->active) v->kill(); S.hasGlide = false; v->start(note, vel, true);
+      static const int IV[5][4] = {{0}, {0, 12}, {0, 7}, {0, 12, 7, 19}, {0, -12}}; static const int IN[5] = {1, 2, 2, 4, 2};
+      const int k = std::max(1, (int)std::lround(pv(ix.stk))), si = std::clamp((int)pv(ix.stki), 0, 4); const double sd = pv(ix.stkd), sw = pv(ix.stkw);
+      for (int j = 0; j < k; j++) { Voice* v = alloc((int)pv(ix.poly)); if (v->active) v->kill(); S.hasGlide = false; // a stack of whole voices per note
+        const double u = k > 1 ? (double)j / (k - 1) * 2 - 1 : 0, p = u * sw * (j % 2 ? -1 : 1), g = 1 / std::sqrt((double)k); v->stkOff = u * sd / 100 + IV[si][j % IN[si]]; v->pgL = g * (p > 0 ? 1 - p : 1); v->pgR = g * (p < 0 ? 1 + p : 1); v->start(note, vel, true); }
     } else {
-      Voice* v = voices[0].get(); const bool leg = mode == 2 && v->active && v->gate;
+      Voice* v = voices[0].get(); v->stkOff = 0; v->pgL = v->pgR = 1; const bool leg = mode == 2 && v->active && v->gate;
       S.hasGlide = v->active; S.glideFrom = v->noteCur;
       int j = 0; for (int i = 0; i < nMstack; i++) if (mstack[i].n != note) mstack[j++] = mstack[i]; nMstack = j; if (nMstack < 64) mstack[nMstack++] = {note, vel};
       v->start(note, vel, !leg);
@@ -137,7 +140,7 @@ public:
     for (int i = 0; i < 4; i++) { const LfoIdx& x = ix.lfo[i]; const int sy = (int)pv(x.sync); const double rate = sy > 0 ? bpm / 60 / kSyncDiv[sy] : pv(x.rate);
       S.gl[i] = glfo[i].tick(dt, rate, (int)pv(x.shape), pv(x.sm), pv(x.fade), S.custom[i], S.customN[i]); }
     { const Voice* b = nullptr; for (auto& v : vs()) if (v->active && !v->kfd && (!b || v->serial > b->serial)) b = v.get(); curPitch = (b ? b->noteCur : lastNote) + S.bend * pv(ix.bendr); } // pitch of the newest voice, for the Autotune and Vocoder FX
-    if (preFn) preFn(chainCtx);
+    curM = m; if (preFn) preFn(chainCtx);
     for (int t = 0; t < 4; t++) { std::fill(S.tk[t].l, S.tk[t].l + m, 0.f); std::fill(S.tk[t].r, S.tk[t].r + m, 0.f); }
     for (auto& v : vs()) if (v->active) { if (v->control(m)) v->render(m); }
     mixdown(m); beat += bb;
@@ -180,7 +183,7 @@ public:
       if (lim) mlim->proc(mst.l, mst.r, m, ce, 140); limGR = mlim->gr;
       for (int i = 0; i < m; i++) { double l = mst.l[i], r = mst.r[i]; if (l > ce) l = ce; else if (l < -ce) l = -ce; if (r > ce) r = ce; else if (r < -ce) r = -ce;
         if (!lim) { if (l > 1) l = 1; else if (l < -1) l = -1; if (r > 1) r = 1; else if (r < -1) r = -1; }
-        mst.l[i] = (float)l; mst.r[i] = (float)r; ml[i] = (float)l; mr[i] = (float)r; scope[sp] = (float)((l + r) * .5); sp = (sp + 1) & 2047; }
+        mst.l[i] = (float)l; mst.r[i] = (float)r; ml[i] = (float)l; mr[i] = (float)r; scope[sp] = (float)((l + r) * .5); scL[sp] = (float)l; scR[sp] = (float)r; sp = (sp + 1) & 2047; }
       peak(7, mst.l, mst.r, m); }
   }
   void process(float* oL, float* oR, int n) { int pos = 0; while (pos < n) { const int m = std::min(kBlock, n - pos); block(m); for (int i = 0; i < m; i++) { oL[pos + i] = ml[i]; oR[pos + i] = mr[i]; } pos += m; } }

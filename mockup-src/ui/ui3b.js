@@ -4,8 +4,8 @@ const fxMapT=[2,4,0,8,6,3,1,9];
 function fxDisplay(n){const f=FXDISP[n.type];if(!f)return fxDisplay0(n);const c=cv(320,150);c.dataset.fx=n.id;c.dataset.tip='Live display of this effect.';
   const t=n.type,g=c.g,W=c.W,H=c.H,x={n,c,g,W,H,P:k=>n.p[k]===undefined?FXDEF[t].ps[k].d:n.p[k],set:(k,v)=>setV('fx:'+n.id+':'+k,v),
     col:k=>cssv(k),clear:()=>{g.clearRect(0,0,W,H);g.fillStyle=cssv('--disp');g.fillRect(0,0,W,H);g.strokeStyle=cssv('--grid');g.lineWidth=1;g.fillStyle=cssv('--dim');g.font='9px JetBrains Mono,monospace';g.globalAlpha=1;g.setLineDash([]);},
-    fx:f=>30+Math.log(f/20)/Math.log(1000)*(W-36),xf:px=>20*Math.pow(1000,clamp((px-30)/(W-36),0,1)),
-    fgrid:()=>{for(const f of [50,100,200,500,1000,2000,5000,10000]){const X=x.fx(f);g.strokeStyle=cssv('--grid');g.beginPath();g.moveTo(X,0);g.lineTo(X,H-11);g.stroke();g.fillStyle=cssv('--dim');g.fillText(fmtHz(f),X-8,H-2);}},
+    fx:f=>(c._fh||freqHover(c,px=>20*Math.pow(1000,(px-30)/(W-36))),30+Math.log(f/20)/Math.log(1000)*(W-36)),xf:px=>20*Math.pow(1000,clamp((px-30)/(W-36),0,1)),
+    fgrid:()=>{freqHover(c,px=>20*Math.pow(1000,(px-30)/(W-36)));for(const f of [50,100,200,500,1000,2000,5000,10000]){const X=x.fx(f);g.strokeStyle=cssv('--grid');g.beginPath();g.moveTo(X,0);g.lineTo(X,H-11);g.stroke();g.fillStyle=cssv('--dim');g.fillText(fmtHz(f),X-8,H-2);}},
     vis:()=>S.V&&S.V.fxv&&S.V.fxv[n.id]||null,gr:()=>S.V&&S.V.nodes?S.V.nodes[n.id]||0:0,cap:(s,col)=>{g.fillStyle=cssv(col||'--acc4');g.fillText(s,34,11);}};
   f(x);return c;}
 /* biquad magnitude in dB (RBJ peak and shelves) */
@@ -128,8 +128,8 @@ function fxStrip(n){const d=FXDEF[n.type];const el=h('div',{class:'fxstrip'+(n.o
   const disp=fxDisplay(n);disp.style.flex='none';
   const groups=h('div',{class:'fxgroups'});const used=new Set();
   for(const [lab,ks] of (FXG[n.type]||[])){const box=h('div',{class:'fxg'},[h('span',{class:'cap',text:lab})]);const row=h('div',{class:'row',style:'gap:4px 2px;align-items:flex-end'});for(const k of ks.split(' ')){const sp=d.ps[k];if(!sp)continue;used.add(k);row.appendChild(fxCtl(n,sp,lab));}box.appendChild(row);groups.appendChild(box);}
-  const rest=d.order.filter(sp=>sp.key!=='mix'&&!used.has(sp.key));if(rest.length){const box=h('div',{class:'fxg'},[h('span',{class:'cap',text:'More'})]);const row=h('div',{class:'row',style:'gap:4px 2px'});rest.forEach(sp=>row.appendChild(fxCtl(n,sp)));box.appendChild(row);groups.appendChild(box);}
-  el.append(nm,disp,groups);if(d.order.some(s=>s.key==='mix'))el.append(h('div',{class:'fxmix'},[knob('fx:'+n.id+':mix',{label:'MIX'})]));return el;}
+  const rest=d.order.filter(sp=>sp.key!=='mix'&&sp.key!=='wmid'&&sp.key!=='wside'&&!used.has(sp.key));if(rest.length){const box=h('div',{class:'fxg'},[h('span',{class:'cap',text:'More'})]);const row=h('div',{class:'row',style:'gap:4px 2px'});rest.forEach(sp=>row.appendChild(fxCtl(n,sp)));box.appendChild(row);groups.appendChild(box);}
+  el.append(nm,disp,groups);if(d.order.some(s=>s.key==='mix'))el.append(h('div',{class:'fxmix'},[knob('fx:'+n.id+':mix',{label:'MIX'}),d.ps.wmid?h('div',{class:'row',style:'gap:0'},[knob('fx:'+n.id+':wmid',{sm:true,label:'MID'}),knob('fx:'+n.id+':wside',{sm:true,label:'SIDE'})]):null]));return el;}
 function fxListRow(n,list,i){const d=FXDEF[n.type];const row=h('div',{class:'fxrow'+(S.sel.node===n.id||(topOf([n],S.sel.node))?' sel':'')+(n.on?'':' off'),'data-node':n.id,'data-tip':d.tip+' Click to jump to it in the rack.',onclick:e=>{if(e.target.closest('button,i'))return;S.sel.node=n.id;renderFx();const s=$('.fxstrip[data-node="'+n.id+'"],.node.split',fxPanelEl);if(s)s.scrollIntoView({block:'nearest'});}});
   const gr=h('div',{class:'grbar'});nodeEls[n.id]=gr;
   row.append(h('i',{class:'led'+(n.on?' on':''),'data-tip':n.on?'On. Click to bypass.':'Bypassed. Click to turn on.',onclick:e=>{e.stopPropagation();n.on=n.on?0:1;chainChanged();}}),h('b',{text:(i+1)+'. '+d.name}),h('span',{class:'sp'}),

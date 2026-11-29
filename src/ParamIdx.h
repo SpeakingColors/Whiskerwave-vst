@@ -16,7 +16,7 @@ struct Idx {
   OscIdx osc[6]; EnvIdx env[16]; LfoIdx lfo[4]; FiltIdx filt[2];
   int srcEnv[8][6];            // ea ed es er env eo for a b c sub nz d e f order
   int sub, sw, so, sl, nz, nt, nl, pk, sfn, spn, sph, spw, sth, sfm, sdr, skt, sfh, srs, srt_, srtn, npn, nw, nhp, nlp, ntn, nd, nr;
-  int master, poly, vmode, glide, bendr, bpm, vel, lim, ceil, frt, m[8];
+  int master, poly, vmode, glide, bendr, stk, stkd, stkw, stki, bpm, vel, lim, ceil, frt, m[8];
   int arpOn, arpMode, arpRate, arpOct, arpGate, arpSwing, arpHold;
   int busVol[7], busPan[7], busS1[4], busS2[4], busDest[4]; // t0..t3, x1, x2, fx, mst
 };
@@ -42,7 +42,7 @@ inline const Idx& idx() {
     S(sub) S(sw) S(so) S(sl) S(nz) S(nt) S(nl) S(pk) S(sfn) S(spn) S(sph) S(spw) S(sth) S(sfm) S(sdr) S(skt) S(sfh) S(srs) S(npn) S(nw) S(nhp) S(nlp) S(ntn) S(nd) S(nr)
     #undef S
     r.srt_ = pidx("s.srt"); r.srtn = pidx("s.rt");
-    r.master = pidx("master"); r.poly = pidx("poly"); r.vmode = pidx("vmode"); r.glide = pidx("glide"); r.bendr = pidx("bendr"); r.bpm = pidx("bpm"); r.vel = pidx("vel"); r.lim = pidx("lim"); r.ceil = pidx("ceil"); r.frt = pidx("frt");
+    r.master = pidx("master"); r.poly = pidx("poly"); r.vmode = pidx("vmode"); r.glide = pidx("glide"); r.bendr = pidx("bendr"); r.stk = pidx("stk"); r.stkd = pidx("stkd"); r.stkw = pidx("stkw"); r.stki = pidx("stki"); r.bpm = pidx("bpm"); r.vel = pidx("vel"); r.lim = pidx("lim"); r.ceil = pidx("ceil"); r.frt = pidx("frt");
     for (int i = 0; i < 8; i++) r.m[i] = pidx("m" + std::to_string(i + 1));
     r.arpOn = pidx("arp.on"); r.arpMode = pidx("arp.mode"); r.arpRate = pidx("arp.rate"); r.arpOct = pidx("arp.oct"); r.arpGate = pidx("arp.gate"); r.arpSwing = pidx("arp.swing"); r.arpHold = pidx("arp.hold");
     const char* B[7] = {"t0", "t1", "t2", "t3", "x1", "x2", "fx"};
