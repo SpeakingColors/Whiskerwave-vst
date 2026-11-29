@@ -69,8 +69,8 @@ a.btn{text-decoration:none;display:inline-block}
 .wheel{--ro:0px;width:32px;background:linear-gradient(180deg,rgba(0,0,0,.92) 0,rgba(0,0,0,.35) 14%,rgba(255,255,255,.20) 46%,rgba(255,255,255,.28) 52%,rgba(0,0,0,.3) 84%,rgba(0,0,0,.92) 100%),repeating-linear-gradient(180deg,#2a2b31 0,#3c3e46 3px,#15161a 5px,#0b0b0e 7px);background-position:0 0,0 var(--ro);border:2px solid #050506;border-radius:9px;box-shadow:inset 0 0 0 1px #3a3c44,inset 5px 0 7px -3px rgba(0,0,0,.8),inset -5px 0 7px -3px rgba(0,0,0,.8),0 1px 0 rgba(255,255,255,.08);overflow:hidden}
 .wheel i{left:0;right:0;height:3px;border-radius:0;background:var(--acc);opacity:1;box-shadow:0 0 6px var(--acc),0 1px 0 #0008}
 
-.pside{width:196px;flex:none;gap:4px;overflow:hidden}
-.pside h3{margin-top:6px!important;font-size:11px!important}
+.pside{width:240px;flex:none;gap:4px;overflow:hidden}
+.pside h3{margin-top:4px!important;font-size:11px!important}
 .pli{display:flex;justify-content:space-between;padding:3px 7px;border-radius:5px;font-size:12px;cursor:pointer;color:var(--text)}
 .pli b{color:var(--dim);font-weight:500}.pli:hover{background:var(--panel2)}.pli.on{background:var(--selbg);color:var(--seltx)}
 .chip.sm{padding:1px 7px;font-size:10.5px}
@@ -208,7 +208,7 @@ select.sel:focus,select.sel:focus-visible{outline:none;box-shadow:none}
 .pbhint{font-size:12px;color:var(--dim);line-height:1.5}
 .pbf{display:flex;align-items:center;gap:8px;padding:12px 24px;border-top:1px solid var(--line)}
 
-.pside .pbchip{padding:3px 10px;font-size:11px;margin:0 4px 4px 0}
+.pside .pbchip{padding:2px 8px;font-size:11px;margin:0 3px 3px 0}
 .pside .pbchip.on{color:var(--acc4)}
 .plist .prow{padding:8px 10px;border-radius:8px;background:var(--panel2);margin-bottom:4px;border:1px solid transparent}
 .plist .prow:hover{border-color:var(--line)}

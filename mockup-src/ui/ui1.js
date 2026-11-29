@@ -186,8 +186,8 @@ function drawMeter(c,l,r,vertical,pk){const g=c.g,W=c.W,H=c.H;g.clearRect(0,0,W,
       if(pkk.v>DBMIN+1){g.fillStyle=peakCol(pkk.v);g.fillRect(Math.min(W-2,pp*W),by,2,bh);}}}
   g.fillStyle=cssv('--dim');g.font='8px JetBrains Mono,monospace';g.textAlign='left';
   for(const t of [-48,-36,-24,-12,-6,0]){const p=dbpos(t);if(vertical){g.fillRect(10,H-p*H,3,1);g.fillText(t,0,H-p*H+3);}else{g.fillRect(p*W,H-5,1,3);if(t!==-6||W>260)g.fillText(t,Math.min(W-g.measureText(String(t)).width-1,p*W-g.measureText(String(t)).width/2),H-1);}}}
-/* ---------- view scale and handles: the default size is the design size (1440 x 960); a smaller browser window shrinks it to fit, it never opens bigger ---------- */
-const VIEW={zoom:1,base:1,W:1440,H:960};
+/* ---------- view scale and handles: the default size is the design size (1520 x 960); a smaller browser window shrinks it to fit, it never opens bigger ---------- */
+const VIEW={zoom:1,base:1,W:1520,H:960};
 function fit(){const vw=innerWidth,vh=innerHeight;VIEW.base=Math.min(1,vw/VIEW.W,vh/VIEW.H);const s=VIEW.base*VIEW.zoom;const st=$('#stage');st.style.transform='translate('+(-VIEW.W*s/2)+'px,'+(-VIEW.H*s/2)+'px) scale('+s+')';
   const z=$('#zoomread');if(z){z.textContent=Math.round(s*100)+'%  '+Math.round(VIEW.W*s)+' x '+Math.round(VIEW.H*s);z.dataset.tip='Window size. 100% is the default size, '+VIEW.W+' x '+VIEW.H+'. Drag an edge or corner of the page to resize, double click a wood side to go back to the default.';}}
 function makeHandles(){const defs=[['l',0,0,10,100,'ew-resize'],['r',0,0,10,100,'ew-resize'],['t',0,0,100,10,'ns-resize'],['b',0,0,100,10,'ns-resize'],['tl',0,0,14,14,'nwse-resize'],['tr',0,0,14,14,'nesw-resize'],['bl',0,0,14,14,'nesw-resize'],['br',0,0,14,14,'nwse-resize']];
