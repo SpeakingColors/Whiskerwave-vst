@@ -56,7 +56,7 @@ const LISTS={
  arpm:['Up','Down','Up/Down','Random','As Played','Chord'],
  arpr:['1/4','1/8','1/16','1/32','1/8T','1/16T'],
  dest:['Master','Aux 1','Aux 2'],
- tdest:['Master','FX 1','FX 2','Track B','Track C','Sub/Noise'],xdest:['FX Out','Into FX 2','Main'],x2dest:['FX Out','Main'],
+ tdest:['Master','FX 1','FX 2','OSC B','OSC C','Sub','OSC D','OSC E','OSC F','Noise'],fxdest:['Master','Direct out'],xdest:['FX Out','Into FX 2','Main'],x2dest:['FX Out','Main'],
 };
 G.LISTS=LISTS;
 const SYNCDIV=[0,4,2,1,.5,.25,.125,4/3,2/3,1/3,6,3,1.5]; // beats per cycle for sync list (index 1 = 4 beats)
@@ -68,10 +68,11 @@ def('master','Master',-60,18,-6,{u:' dB',tip:'Master output level before the lim
 def('poly','Voices',1,256,32,{k:'int',tip:'Maximum number of notes playing at once, up to 256. Releasing notes are stolen first. More voices use more CPU only while they are playing, and memory only once you set the limit that high.'});
 def('vmode','Voice mode',0,2,0,{k:'list',list:'vmode',tip:'Poly plays chords. Mono plays one note with retrigger. Legato glides without retriggering envelopes.'});
 def('glide','Glide',0,2000,0,{u:' ms',tip:'Portamento time between notes.',vo:true});
-def('stk','Stack',1,16,1,{k:'int',tip:'Plays every note with this many whole voices at once (all oscillators), detuned and spread: a much thicker sound. Each stacked voice counts towards the polyphony.'});
-def('stkd','Stack detune',0,100,12,{u:' ct',tip:'How far the stacked voices are detuned from each other, in cents.'});
+def('stk','Stack',1,16,1,{k:'int',tip:'Plays every note with this many whole voices at once (all oscillators, filters and envelopes), detuned, spread and drifting: a much thicker sound. Polyphony still counts notes, so stacking never cuts it.'});
+def('stkd','Stack detune',0,100,20,{u:' ct',tip:'How far the stacked voices are detuned from each other, in cents.'});
 def('stkw','Stack width',0,1,.6,{tip:'How far the stacked voices are spread across the stereo field.'});
 def('stki','Stack notes',0,10,0,{k:'list',list:'stki',tip:'Which note each stacked voice plays. Unison: all on the same note. The others spread the stacked voices over octaves, fifths and fourths for a huge chord-like sound from one key.'});
+def('stkdr','Stack drift',0,1,.4,{tip:'Each stacked voice slowly wanders around its pitch on its own, like the oscillators of an analog poly: the stack moves and breathes instead of standing still.'});
 def('stkv','Stack vintage',0,1,.3,{tip:'Gives every stacked voice its own small differences in pitch, level and position, new for every note, like the voices of an old analog poly. 0 is perfectly even.'});
 def('bendr','Bend range',0,24,2,{k:'int',u:' st',tip:'Pitch wheel range in semitones.'});
 def('bpm','Tempo',40,220,140,{k:'int',u:' BPM',tip:'Tempo for synced LFOs, arp and delays. In the plugin it follows the host.'});
@@ -192,16 +193,18 @@ def('arp.gate','Gate',0.05,1,.6,{tip:'Note length inside the step.'});
 def('arp.swing','Swing',0,.5,0,{tip:'Delays every second step.'});
 def('arp.hold','Hold',0,1,0,{k:'int',tip:'Keep playing after keys are released.'});
 // mixer buses
-for(const b of ['t0','t1','t2','t3','x1','x2','fx','mst']){
-  const nm={t0:'OSC A',t1:'OSC B',t2:'OSC C',t3:'Sub/Noise',x1:'FX 1',x2:'FX 2',fx:'FX Out',mst:'Master'}[b];
+for(const b of ['t0','t1','t2','t3','t4','t5','t6','t7','x1','x2','fx','mst']){ // one channel per oscillator, sub and noise (t3 is the sub, t7 the noise), the two FX buses, FX out and master
+  const nm={t0:'OSC A',t1:'OSC B',t2:'OSC C',t3:'Sub',t4:'OSC D',t5:'OSC E',t6:'OSC F',t7:'Noise',x1:'FX 1',x2:'FX 2',fx:'FX Out',mst:'Master'}[b];
+  def('bus.'+b+'.wid',nm+' width',0,2,1,{tip:'Stereo width of '+nm+': 0 is mono, 100% is as it is, 200% is extra wide.'});
   def('bus.'+b+'.vol',nm+' vol',-60,6,0,{u:' dB',tip:'Level of '+nm+'.'});
   def('bus.'+b+'.pan',nm+' pan',-1,1,0,{tip:'Pan of '+nm+'.'});
   if(b[0]==='t'){
     def('bus.'+b+'.s1','To FX 1',0,1,0,{tip:'How much of this track is also sent to the FX 1 bus (for example a shared reverb).'});
     def('bus.'+b+'.s2','To FX 2',0,1,0,{tip:'How much of this track is also sent to the FX 2 bus (for example a shared delay).'});
-    def('bus.'+b+'.dest','Output',0,5,0,{k:'list',list:'tdest',tip:'Where this track goes: master, an FX bus, or into a later track.'});
+    def('bus.'+b+'.dest','Output',0,9,0,{k:'list',list:'tdest',tip:'Where this channel goes: master, an FX bus, or into a later channel (channels run A, B, C, Sub, D, E, F, Noise).'});
   }
   if(b==='x1')def('bus.x1.dest','Output',0,2,0,{k:'list',list:'xdest',tip:'Where FX 1 goes: FX Out (the shared return fader, then Main), into FX 2 so FX 2 can process FX 1, or straight to Main, past the FX Out fader.'});
+  if(b==='fx')def('bus.fx.dest','Output',0,1,0,{k:'list',list:'fxdest',tip:'Master: the FX return goes through the master effects and fader. Direct out: it skips them and goes straight to the output (the limiter still protects it).'});
   if(b==='x2')def('bus.x2.dest','Output',0,1,0,{k:'list',list:'x2dest',tip:'Where FX 2 goes: FX Out (the shared return fader, then Main), or straight to Main, past the FX Out fader.'});
 }
 G.SYNCDIV=SYNCDIV;

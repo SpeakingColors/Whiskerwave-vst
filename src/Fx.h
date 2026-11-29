@@ -49,7 +49,7 @@ struct FxNode {
 
 struct FxRoute { int src; const FxNode* node; int pi; float amt; int uni; int curve; double sm; mutable double y = 0; mutable bool init = false; };
 struct ChainSet {
-  std::vector<NodeP> chains[7]; std::vector<const FxNode*> all; std::vector<FxRoute> routes, groutes; uint64_t gen = 0; // groutes: mixer and master targets (node null, pi = parameter index)
+  std::vector<NodeP> chains[kNChain]; std::vector<const FxNode*> all; std::vector<FxRoute> routes, groutes; uint64_t gen = 0; // groutes: mixer and master targets (node null, pi = parameter index)
 };
 struct FxRouteDesc { int src; std::string id; std::string key; float amt; int uni; int curve = 0; double sm = 0; };
 
@@ -66,9 +66,9 @@ public:
     return n;
   }
   // Publish a new set of chains with the route table (node id + param key). Safe to call while audio runs.
-  void publish(const std::vector<NodeP> chains[7], const std::vector<FxRouteDesc>& routes) {
-    auto cs = std::make_unique<ChainSet>(); for (int c = 0; c < 7; c++) cs->chains[c] = chains[c];
-    for (int c = 0; c < 7; c++) collect(cs->chains[c], cs->all);
+  void publish(const std::vector<NodeP> chains[kNChain], const std::vector<FxRouteDesc>& routes) {
+    auto cs = std::make_unique<ChainSet>(); for (int c = 0; c < kNChain; c++) cs->chains[c] = chains[c];
+    for (int c = 0; c < kNChain; c++) collect(cs->chains[c], cs->all);
     for (const auto& r : routes) { if (r.id == "#mix") { const int pi = pidx(r.key); if (pi >= 0) cs->groutes.push_back({r.src, nullptr, pi, r.amt, r.uni, r.curve, r.sm}); continue; } for (const FxNode* nd : cs->all) if (nd->id == r.id) { const FxSpec& sp = kFx[nd->type]; for (int i = 0; i < sp.np; i++) if (r.key == sp.ps[i].key) cs->routes.push_back({r.src, nd, i, r.amt, r.uni, r.curve, r.sm}); } }
     cs->gen = ++generation; ChainSet* raw = cs.get(); sets.push_back(std::move(cs)); pending.store(raw);
     // free snapshots the audio thread has moved past
@@ -86,14 +86,14 @@ public:
   }
   // A chain goes to sleep when its input and its output have both been silent (below -120 dB) for a quarter of a second, and wakes with the first input.
   void run(int chain, float* L, float* R, int n, int depth) {
-    if (!cur || chain < 0 || chain > 6) return; const auto& list = cur->chains[chain]; if (list.empty()) return;
+    if (!cur || chain < 0 || chain >= kNChain) return; const auto& list = cur->chains[chain]; if (list.empty()) return;
     float pi = 0; for (int i = 0; i < n; i++) { const float a = std::fabs(L[i]) + std::fabs(R[i]); if (a > pi) pi = a; }
     if (pi < 1e-6f && quiet[chain] >= quietBlocks) return;
     runList(list, L, R, n, depth);
     float po = 0; for (int i = 0; i < n; i++) { const float a = std::fabs(L[i]) + std::fabs(R[i]); if (a > po) po = a; }
     if (pi < 1e-6f && po < 1e-6f) { if (quiet[chain] < quietBlocks) quiet[chain]++; } else quiet[chain] = 0;
   }
-  int quiet[7] = {}; int quietBlocks = 345;
+  int quiet[kNChain] = {}; int quietBlocks = 345;
   void runList(const std::vector<NodeP>& list, float* L, float* R, int n, int depth);
   double srcValue(int s) const;
   void applyMod();

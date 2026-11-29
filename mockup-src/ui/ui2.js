@@ -202,7 +202,7 @@ function destOptions(sel0){const opts=[];const add=(grp,list)=>{if(list.length)o
   add('Sub and Noise',gr(/^(s|sub|nz)\./).filter(x=>!/^(sub|nz)\.(ea|ed|es|er)$/.test(x[0])));add('Source envelopes',gr(/^(a|b|c|d|e|f|sub|nz)\.(ea|ed|es|er)$/));
   add('Filter 1',gr(/^f1\./));add('Filter 2',gr(/^f2\./));for(let i=1;i<=16;i++)add('Envelope '+i,gr(new RegExp('^e'+i+'\\.')));for(let i=1;i<=4;i++)add('LFO '+i,gr(new RegExp('^l'+i+'\\.')));add('Macros',gr(/^m[1-4]$/));add('Voice, Arp, Master',gr(/^(glide|vel|master|ceil|arp\.(gate|swing|rate))$/));add('Mixer',gr(/^bus\./));
   const fxo=[];const walk=(l,pfx)=>{for(const n of l){const d=FXDEF[n.type];for(const s of d.order)if(s.k!=='list')fxo.push(['fx:'+n.id+':'+s.key,pfx+d.name+': '+s.l]);if(n.bands)n.bands.forEach((b,j)=>walk(b,pfx+d.name+' band '+(j+1)+' > '));}};
-  const BN={t0:'OSC A',t1:'OSC B',t2:'OSC C',t3:'Sub/Noise',x1:'FX 1',x2:'FX 2',mst:'Master'};for(const b in BN)walk(S.chains[b],BN[b]+' > ');add('Effects',fxo);return opts;}
+  const BN={t0:'OSC A',t1:'OSC B',t2:'OSC C',t4:'OSC D',t5:'OSC E',t6:'OSC F',t3:'Sub',t7:'Noise',x1:'FX 1',x2:'FX 2',mst:'Master'};for(const b in BN)walk(S.chains[b],BN[b]+' > ');add('Effects',fxo);return opts;}
 function matrixRow(s){const row=h('div',{class:'row',style:'align-items:center;gap:4px;width:100%'});
   const ss=h('select',{class:'sel',style:'width:84px'});for(const id of D.SRCS)ss.appendChild(h('option',{value:id,text:SRCNAME[id]}));ss.value=s.s;ss.onchange=()=>{s.s=ss.value;sendSlots();refreshAll();};
   const ds=h('select',{class:'sel',style:'width:190px'});for(const g of destOptions()){const og=h('optgroup',{label:g[0]});for(const o of g[1])og.appendChild(h('option',{value:o[0],text:o[1]}));ds.appendChild(og);}

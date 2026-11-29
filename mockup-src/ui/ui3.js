@@ -1,5 +1,5 @@
 /* ===== pages 2: FX, Mixer, Arp ===== */
-const BUSES=[['t0','OSC A + D'],['t1','OSC B + E'],['t2','OSC C + F'],['t3','Sub + Noise'],['x1','FX 1'],['x2','FX 2'],['mst','Master']];
+const BUSES=[['t0','OSC A'],['t1','OSC B'],['t2','OSC C'],['t4','OSC D'],['t5','OSC E'],['t6','OSC F'],['t3','Sub'],['t7','Noise'],['x1','FX 1'],['x2','FX 2'],['mst','Master']];
 const nodeEls={};
 function findList(id,list){list=list||null;const lists=list?[list]:Object.values(S.chains);
   const walk=l=>{if(l.some(n=>n.id===id))return l;for(const n of l)if(n.bands)for(const b of n.bands){const r=walk(b);if(r)return r;}return null;};
@@ -100,7 +100,7 @@ function mkNode(spec){const n=D.newNode(spec[0],spec[1]);if(spec[2]&&n.type==='s
 function applyFxPreset(name){const p=FXPRESETS[name];S.chains=D.defaultChains();if(name==='Clear all'){S.chains.x1=[];S.chains.x2=[];}
   for(const b in p){S.chains[b]=p[b].map(mkNode);}S.sel.node=null;S.slots=S.slots.filter(s=>!s.d.startsWith('fx:'));sendSlots();chainChanged();rebuildMatrix&&rebuildMatrix();toast('FX preset: '+name);}
 const FXHINT={mst:'Main: the whole sound. Effects here hear everything after all tracks and both FX buses.',x1:'FX 1: only the sound you send here with the To FX 1 knobs on the Mixer. Good for a reverb you share.',x2:'FX 2: only the sound you send here with the To FX 2 knobs on the Mixer. Good for a delay you share.',t0:'OSC A + D: only these two oscillators.',t1:'OSC B + E: only these two oscillators.',t2:'OSC C + F: only these two oscillators.',t3:'Sub and Noise only.'};
-const BUSTABS=[['mst','Main'],['x1','FX 1'],['x2','FX 2'],['t0','A + D'],['t1','B + E'],['t2','C + F'],['t3','Sub + Noise']];
+const BUSTABS=[['mst','Main'],['x1','FX 1'],['x2','FX 2'],['t0','A'],['t1','B'],['t2','C'],['t4','D'],['t5','E'],['t6','F'],['t3','Sub'],['t7','Noise']];
 function topOf(list,id){for(const n of list){if(n.id===id)return n;if(n.bands){const w=l=>l.some(m=>m.id===id||(m.bands&&m.bands.some(w)));if(n.bands.some(w))return n;}}return null;}
 function fxListRow(n,list,i){const d=FXDEF[n.type];const row=h('div',{class:'fxrow'+(S.sel.node===n.id||(topOf([n],S.sel.node))?' sel':'')+(n.on?'':' off'),'data-tip':d.tip,onclick:e=>{if(e.target.closest('button,i'))return;S.sel.node=n.id;renderFx();}});
   const gr=h('div',{class:'grbar'});nodeEls[n.id]=gr;
@@ -136,7 +136,8 @@ function fxPage(){const pg=h('div',{class:'page','data-page':'fx'});
       if(S.V.bands)for(const id in S.V.bands){const b=S.V.bands[id];for(let j=0;j<b.length;j++){const e=document.getElementById('bm_'+id+'_'+j);if(e)e.style.width=clamp((toDb(b[j])+60)/60,0,1)*100+'%';}}}}});
   return pg;}
 /* ---------- mixer ---------- */
-const STRIPS=[['t0','A + D'],['t1','B + E'],['t2','C + F'],['t3','Sub+Noise'],['x1','FX 1'],['x2','FX 2'],['fx','FX Out'],['mst','Master']];
+const MIXW=1; // strips are narrow so all twelve channels fit
+const STRIPS=[['t0','OSC A'],['t1','OSC B'],['t2','OSC C'],['t4','OSC D'],['t5','OSC E'],['t6','OSC F'],['t3','Sub'],['t7','Noise'],['x1','FX 1'],['x2','FX 2'],['fx','FX Out'],['mst','Master']];
 const meterEls={};
 function faderEl(key){const sp=specOf(key),el=h('div',{class:'fader','data-p':key,'data-tip':sp.tip+' Double click to reset.'});const tr=h('div',{class:'ft'}),th=h('div',{class:'fh'});
   for(const db of [6,0,-6,-12,-24,-36,-48,-60]){const y=(1-(db-sp.min)/(sp.max-sp.min))*100;tr.appendChild(h('i',{style:'top:'+y+'%'},[h('s',{text:db})]));}
@@ -145,7 +146,7 @@ function faderEl(key){const sp=specOf(key),el=h('div',{class:'fader','data-p':ke
   el.addEventListener('pointerdown',e=>{d=true;el.setPointerCapture(e.pointerId);ed(e);});el.addEventListener('pointermove',e=>{if(d)ed(e);});el.addEventListener('pointerup',()=>d=false);el.addEventListener('dblclick',()=>setV(key,0));return el;}
 function anySolo(){return Object.values(S.solo).some(Boolean);}
 function busSilent(b){return !!S.muted[b]||(anySolo()&&b[0]==='t'&&!S.solo[b]);}
-function applyMix(){for(const b of ['t0','t1','t2','t3','x1','x2','fx'])send({t:'set',k:'bus.'+b+'.vol',v:busSilent(b)?-60:S.p['bus.'+b+'.vol']});
+function applyMix(){for(const b of ['t0','t1','t2','t3','t4','t5','t6','t7','x1','x2','fx'])send({t:'set',k:'bus.'+b+'.vol',v:busSilent(b)?-60:S.p['bus.'+b+'.vol']});
   document.querySelectorAll('[data-mute]').forEach(e=>e.classList.toggle('on',!!S.muted[e.dataset.mute]));document.querySelectorAll('[data-solo]').forEach(e=>e.classList.toggle('on',!!S.solo[e.dataset.solo]));
   document.querySelectorAll('.strip[data-bus]').forEach(e=>e.classList.toggle('dim',busSilent(e.dataset.bus)&&e.dataset.bus!=='mst'));}
 function muteBtn(b,tip){return h('button',{class:'btn sm'+(S.muted[b]?' on':''),text:'Mute','data-mute':b,'data-tip':tip,onclick:()=>{S.muted[b]=!S.muted[b];applyMix();}});}
@@ -154,14 +155,14 @@ function mixerPage(){const pg=h('div',{class:'page','data-page':'mixer'});
   for(const [b,nm] of STRIPS){const strip=h('div',{class:'strip'+(b==='mst'?' mst':''),'data-bus':b});const mc=cv(36,300,'meter');meterEls[b]=mc;
     strip.append(h('h3',{text:nm}));
     if(b[0]==='t'){strip.append(h('div',{class:'row'},[knob('bus.'+b+'.s1',{sm:true,label:'To FX 1'}),knob('bus.'+b+'.s2',{sm:true,label:'To FX 2'})]));}else strip.append(h('div',{style:'height:62px'}));
-    strip.append(knob('bus.'+b+'.pan',{sm:true,label:'Pan'}));
+    strip.append(h('div',{class:'row'},[knob('bus.'+b+'.pan',{sm:true,label:'Pan'}),knob('bus.'+b+'.wid',{sm:true,label:'Width'})]));
     strip.append(h('div',{class:'row',style:'gap:6px;flex:1'},[faderEl('bus.'+b+'.vol'),mc]));
     strip.append(h('div',{class:'mono vol',id:'vol_'+b,text:'0.0 dB'}));
     if(b[0]==='t'){const dest=h('select',{class:'sel','data-tip':sp0('bus.'+b+'.dest').tip});const sp=specOf('bus.'+b+'.dest');const l=listOf(sp);const idx=+b[1];
       l.forEach((t,i)=>{if(i>=3&&(i-3)<=idx-0&&false)return;dest.appendChild(h('option',{value:i,text:t}));});dest.value=getV('bus.'+b+'.dest');dest.onchange=()=>setV('bus.'+b+'.dest',+dest.value);bind('bus.'+b+'.dest',()=>{if(!alive(dest))return false;dest.value=getV('bus.'+b+'.dest');});strip.append(h('span',{class:'cap',text:'Output'}),dest);
       strip.append(h('div',{class:'row',style:'gap:4px'},[muteBtn(b,'Silence this track.'),soloBtn(b)]));}
     else if(b==='x1'||b==='x2'||b==='fx'){let top=null;
-      if(b==='x1'||b==='x2'){const dk='bus.'+b+'.dest';const dest=h('select',{class:'sel','data-tip':specOf(dk).tip});listOf(specOf(dk)).forEach((t,i)=>dest.appendChild(h('option',{value:i,text:t})));dest.value=getV(dk);dest.onchange=()=>setV(dk,+dest.value);bind(dk,()=>{if(!alive(dest))return false;dest.value=getV(dk);});top=[h('span',{class:'cap',text:'Output'}),dest];}
+      if(b==='x1'||b==='x2'||b==='fx'){const dk='bus.'+b+'.dest';const dest=h('select',{class:'sel','data-tip':specOf(dk).tip});listOf(specOf(dk)).forEach((t,i)=>dest.appendChild(h('option',{value:i,text:t})));dest.value=getV(dk);dest.onchange=()=>setV(dk,+dest.value);bind(dk,()=>{if(!alive(dest))return false;dest.value=getV(dk);});top=[h('span',{class:'cap',text:'Output'}),dest];}
       else strip.append(h('span',{class:'cap',text:b==='fx'?'Output':'Output'}),h('div',{class:'mono',style:'font-size:11px;height:24px;line-height:24px',text:b==='fx'?'Master':'FX Out'}));
       if(top)strip.append(...top);
       strip.append(h('div',{class:'row'},[muteBtn(b,b==='fx'?'Silence every effect return at once.':'Silence this FX bus.')]));}
@@ -169,7 +170,7 @@ function mixerPage(){const pg=h('div',{class:'page','data-page':'mixer'});
     pg.append(strip);bind('bus.'+b+'.vol',()=>{const e=document.getElementById('vol_'+b);if(!e)return false;e.textContent=S.p['bus.'+b+'.vol'].toFixed(1)+' dB';if(b!=='mst'&&busSilent(b))send({t:'set',k:'bus.'+b+'.vol',v:-60});});refresh('bus.'+b+'.vol');}
   const info=panel('ROUTING',[h('span',{class:'cap',style:'white-space:normal;text-transform:none',text:'Each track can go to Master, to an FX bus, or into a later track (B, C or Sub+Noise), so you can build chains of tracks. Sends feed FX 1 and FX 2, which each have their own effect chain on the FX page. FX 1 can also feed FX 2. FX Out is one fader for all effect returns together, then it goes to Master. Send levels are post-fader.'}),
     h('span',{class:'cap',style:'white-space:normal;text-transform:none',text:'Oscillators go to a track with the To menu on the Sound page, and to filters with Route.'}),
-    h('span',{class:'cap',style:'white-space:normal;text-transform:none',text:'Meters show level in dB with a peak marker: blue is low, purple is hot, pink from -1 dB up is close to clipping.'})],'width:200px');pg.append(info);
+    h('span',{class:'cap',style:'white-space:normal;text-transform:none',text:'Meters show level in dB with a peak marker: blue is low, purple is hot, pink from -1 dB up is close to clipping.'})],'width:200px'); // the routing notes live in the info bubbles now: twelve channels fill the page
   animators.push({draw:()=>{if(S.page!=='mixer'||!S.V)return;for(const b in meterEls){const m=S.V.meter[b]||{l:0,r:0};drawMeter(meterEls[b],m.l,m.r,true);}}});return pg;}
 function sp0(key){return specOf(key);}
 /* ---------- arp ---------- */

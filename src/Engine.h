@@ -26,9 +26,9 @@ public:
   double lastVel = .6, lastKey = .5, lastRnd = 0, lastNote = 60, curPitch = 60;
   struct Sm { int k = -1; double n = 0, d = 0, v = 0; int left = 0; }; Sm psm[64];
   float ml[kBlock], mr[kBlock]; Track aux[2], mst, fxo;
-  struct Meter { double l = 0, r = 0; }; Meter meter[11]; double limGR = 0;
+  struct Meter { double l = 0, r = 0; }; Meter meter[12]; double limGR = 0; // meters: t0..t7 (A, B, C, Sub, D, E, F, Noise), x1, x2, fx, mst
   float scope[2048] = {}, scL[2048] = {}, scR[2048] = {}; int sp = 0; // scope = mid for the spectrum; scL and scR for the oscilloscope
-  double bgL[8] = {}, bgR[8] = {}; bool bgInit[8] = {};
+  double bgL[12] = {}, bgR[12] = {}; bool bgInit[12] = {}; double wdP[12] = {}; bool wdInit[12] = {};
   std::unique_ptr<LookLim> mlim; std::unique_ptr<ClickBank> clickBank;
   ChainFn chainFn = nullptr; void* chainCtx = nullptr; void (*preFn)(void*) = nullptr; int curM = 32; // samples in the block being processed
   double wheelT = 0, bendT = 0, atT = 0;
@@ -70,7 +70,7 @@ public:
     if (mode == 0) {
       for (auto& x : vs()) if (x->active && !x->kfd && x->note == note) { x->fadeKill(x->gate ? 6 : 40); x->gate = false; } // same note again: the old one (held or ringing out) fades, so repeated notes do not pile up
       const int k = std::max(1, std::min(16, (int)std::lround(pv(ix.stk)))); const int ser = S.serial;
-      for (int j = 0; j < k; j++) { Voice* v = alloc((int)pv(ix.poly)); if (v->active) v->kill(); S.hasGlide = false; // a stack of whole voices per note
+      for (int j = 0; j < k; j++) { Voice* v = alloc(std::min(256, (int)pv(ix.poly) * k)); if (v->active) v->kill(); S.hasGlide = false; // a stack of whole voices per note
         stackSet(*v, j, k, ser); v->start(note, vel, true); }
     } else {
       const int k = std::max(1, std::min({16, (int)std::lround(pv(ix.stk)), nv.load()})); Voice* v = voices[0].get(); const bool leg = mode == 2 && v->active && v->gate;
@@ -89,8 +89,9 @@ public:
     const Idx& ix = I(); const int si = std::clamp((int)pv(ix.stki), 0, 10); const double sd = pv(ix.stkd), sw = pv(ix.stkw), vin = pv(ix.stkv);
     const double u = k > 1 ? (double)j / (k - 1) * 2 - 1 : 0, cu = (u > 0 ? 1 : u < 0 ? -1 : 0) * std::pow(std::fabs(u), .8);
     const double r1 = shash(j + 1, ser) * 2 - 1, r2 = shash(j + 7, ser) * 2 - 1, r3 = shash(j + 13, ser) * 2 - 1;
-    const double p = clampd(cu * sw * (j % 2 ? -1 : 1) + r3 * vin * .25, -1, 1), g = 1 / std::sqrt((double)k) * std::pow(10.0, r2 * vin * 1.5 / 20);
+    const double p = clampd(cu * sw * (j % 2 ? -1 : 1) + r3 * vin * .25, -1, 1), g = std::pow((double)k, -.35) * std::pow(10.0, r2 * vin * 1.5 / 20); // more voices = louder and thicker, not quieter
     v.stkOff = cu * sd / 100 + IV[si][j % IN[si]] + r1 * vin * .15; v.pgL = g * (p > 0 ? 1 - p : 1); v.pgR = g * (p < 0 ? 1 + p : 1);
+    const double dr = k > 1 ? pv(ix.stkdr) : 0; v.drA = dr * .12; v.drR = .12 + .55 * shash(j + 19, ser); v.drP = shash(j + 23, ser); v.stkT = 0; // drift per stacked voice
   }
   void untrigger(int note) {
     const Idx& ix = I();
@@ -156,10 +157,12 @@ public:
       S.gl[i] = glfo[i].tick(dt, rate, (int)pv(x.shape), pv(x.sm), pv(x.fade), S.custom[i], S.customN[i]); }
     { const Voice* b = nullptr; for (auto& v : vs()) if (v->active && !v->kfd && (!b || v->serial > b->serial)) b = v.get(); curPitch = (b ? b->noteCur : lastNote) + S.bend * pv(ix.bendr); } // pitch of the newest voice, for the Autotune and Vocoder FX
     curM = m; if (preFn) preFn(chainCtx);
-    for (int t = 0; t < 4; t++) { std::fill(S.tk[t].l, S.tk[t].l + m, 0.f); std::fill(S.tk[t].r, S.tk[t].r + m, 0.f); }
+    for (int t = 0; t < kNTk; t++) { std::fill(S.tk[t].l, S.tk[t].l + m, 0.f); std::fill(S.tk[t].r, S.tk[t].r + m, 0.f); }
     for (auto& v : vs()) if (v->active) { if (v->control(m)) v->render(m); }
     mixdown(m); beat += bb;
   }
+  void swapW(int b, double v, double& p) { if (!wdInit[b]) { wdP[b] = v; wdInit[b] = true; } p = wdP[b]; wdP[b] = v; } // width of a channel, ramped over the block
+  static void widen(double& l, double& r, double wd) { if (wd != 1) { const double md = (l + r) * .5, sd = (l - r) * .5 * wd; l = md + sd; r = md - sd; } }
   void swapG(int b, double tl, double tr, double& pl, double& pr) { if (!bgInit[b]) { bgL[b] = tl; bgR[b] = tr; bgInit[b] = true; } pl = bgL[b]; pr = bgR[b]; bgL[b] = tl; bgR[b] = tr; }
   void peak(int b, const float* L, const float* R, int m) { double pl = 0, pr = 0; for (int i = 0; i < m; i++) { pl = std::max(pl, (double)std::fabs(L[i])); pr = std::max(pr, (double)std::fabs(R[i])); } meter[b].l = std::max(meter[b].l * .92, pl); meter[b].r = std::max(meter[b].r * .92, pr); }
   void runChain(int c, float* L, float* R, int m) { if (chainFn) chainFn(chainCtx, c, L, R, m, 0); }
@@ -168,38 +171,39 @@ public:
     std::fill(mst.l, mst.l + m, 0.f); std::fill(mst.r, mst.r + m, 0.f); std::fill(fxo.l, fxo.l + m, 0.f); std::fill(fxo.r, fxo.r + m, 0.f);
     for (auto& a : aux) { std::fill(a.l, a.l + m, 0.f); std::fill(a.r, a.r + m, 0.f); }
     auto gains = [&](int vi, int pi, double& tl, double& tr) { const double v = pvm(vi), pn = pvm(pi), tv = v <= -59.9 ? 0 : dbv(v); tl = tv * std::cos((pn * .5 + .5) * kPi / 2) * 1.414; tr = tv * std::sin((pn * .5 + .5) * kPi / 2) * 1.414; };
-    for (int t = 0; t < 4; t++) {
-      Track& tk = S.tk[t]; runChain(t, tk.l, tk.r, m);
+    for (int t = 0; t < kNTk; t++) {
+      Track& tk = S.tk[t]; runChain(t, tk.l, tk.r, m); double w0; const double w1 = pvm(ix.busWid[t]); swapW(t, w1, w0);
       const double s1 = pvm(ix.busS1[t]), s2 = pvm(ix.busS2[t]); double tl, tr, pl, pr; gains(ix.busVol[t], ix.busPan[t], tl, tr); swapG(t, tl, tr, pl, pr);
       int dest = (int)pv(ix.busDest[t]); Track* target = nullptr; if (dest >= 3) { const int tt = dest - 2; if (tt > t) target = &S.tk[tt]; else dest = 0; }
       Track& a1 = aux[0]; Track& a2 = aux[1];
       for (int i = 0; i < m; i++) {
-        const double w = (i + 1.0) / m, gl_ = pl + (tl - pl) * w, gr_ = pr + (tr - pr) * w, l = tk.l[i] * gl_, r = tk.r[i] * gr_; tk.l[i] = (float)l; tk.r[i] = (float)r;
+        const double w = (i + 1.0) / m, gl_ = pl + (tl - pl) * w, gr_ = pr + (tr - pr) * w; double l = tk.l[i] * gl_, r = tk.r[i] * gr_; widen(l, r, w0 + (w1 - w0) * w); tk.l[i] = (float)l; tk.r[i] = (float)r;
         if (s1 > 0) { a1.l[i] += (float)(l * s1); a1.r[i] += (float)(r * s1); } if (s2 > 0) { a2.l[i] += (float)(l * s2); a2.r[i] += (float)(r * s2); }
         if (target) { target->l[i] += (float)l; target->r[i] += (float)r; } else if (dest == 1) { a1.l[i] += (float)l; a1.r[i] += (float)r; } else if (dest == 2) { a2.l[i] += (float)l; a2.r[i] += (float)r; } else { mst.l[i] += (float)l; mst.r[i] += (float)r; }
       }
       peak(t, tk.l, tk.r, m);
     }
     for (int x = 0; x < 2; x++) {
-      Track& a = aux[x]; runChain(4 + x, a.l, a.r, m); double tl, tr, pl, pr; gains(ix.busVol[4 + x], ix.busPan[4 + x], tl, tr); swapG(4 + x, tl, tr, pl, pr);
+      Track& a = aux[x]; runChain(kNTk + x, a.l, a.r, m); double tl, tr, pl, pr; gains(ix.busVol[kNTk + x], ix.busPan[kNTk + x], tl, tr); swapG(kNTk + x, tl, tr, pl, pr); double w0; const double w1 = pvm(ix.busWid[kNTk + x]); swapW(kNTk + x, w1, w0);
       static const int x1dest = pidx("bus.x1.dest"), x2dest = pidx("bus.x2.dest"); const int xd = x == 0 ? (int)pv(x1dest) : ((int)pv(x2dest) == 1 ? 2 : 0);
-      for (int i = 0; i < m; i++) { const double w = (i + 1.0) / m, l = a.l[i] * (pl + (tl - pl) * w), r = a.r[i] * (pr + (tr - pr) * w); a.l[i] = (float)l; a.r[i] = (float)r;
+      for (int i = 0; i < m; i++) { const double w = (i + 1.0) / m; double l = a.l[i] * (pl + (tl - pl) * w), r = a.r[i] * (pr + (tr - pr) * w); widen(l, r, w0 + (w1 - w0) * w); a.l[i] = (float)l; a.r[i] = (float)r;
         if (xd == 1) { aux[1].l[i] += (float)l; aux[1].r[i] += (float)r; } else if (xd == 2) { mst.l[i] += (float)l; mst.r[i] += (float)r; } else { fxo.l[i] += (float)l; fxo.r[i] += (float)r; } }
-      peak(4 + x, a.l, a.r, m);
+      peak(kNTk + x, a.l, a.r, m);
     }
-    { double tl, tr, pl, pr; gains(ix.busVol[6], ix.busPan[6], tl, tr); swapG(6, tl, tr, pl, pr);
-      for (int i = 0; i < m; i++) { const double w = (i + 1.0) / m, l = fxo.l[i] * (pl + (tl - pl) * w), r = fxo.r[i] * (pr + (tr - pr) * w); fxo.l[i] = (float)l; fxo.r[i] = (float)r; mst.l[i] += (float)l; mst.r[i] += (float)r; }
-      peak(6, fxo.l, fxo.r, m); }
-    runChain(6, mst.l, mst.r, m);
+    const bool fxDirect = (int)pv(ix.fxDest) == 1; // FX out on Direct: joins after the master chain and fader
+    { double tl, tr, pl, pr; gains(ix.busVol[10], ix.busPan[10], tl, tr); swapG(10, tl, tr, pl, pr); double w0; const double w1 = pvm(ix.busWid[10]); swapW(10, w1, w0);
+      for (int i = 0; i < m; i++) { const double w = (i + 1.0) / m; double l = fxo.l[i] * (pl + (tl - pl) * w), r = fxo.r[i] * (pr + (tr - pr) * w); widen(l, r, w0 + (w1 - w0) * w); fxo.l[i] = (float)l; fxo.r[i] = (float)r; if (!fxDirect) { mst.l[i] += (float)l; mst.r[i] += (float)r; } }
+      peak(10, fxo.l, fxo.r, m); }
+    runChain(kNTk + 2, mst.l, mst.r, m);
     { static const int mv = pidx("bus.mst.vol"), mp = pidx("bus.mst.pan"); double tv = pvm(mv) + pvm(ix.master), pn = pvm(mp); tv = tv <= -59.9 ? 0 : dbv(tv);
-      const double tl = tv * std::cos((pn * .5 + .5) * kPi / 2) * 1.414, tr = tv * std::sin((pn * .5 + .5) * kPi / 2) * 1.414; double pl, pr; swapG(7, tl, tr, pl, pr);
+      const double tl = tv * std::cos((pn * .5 + .5) * kPi / 2) * 1.414, tr = tv * std::sin((pn * .5 + .5) * kPi / 2) * 1.414; double pl, pr; swapG(11, tl, tr, pl, pr); double w0; const double w1 = pvm(ix.busWid[11]); swapW(11, w1, w0);
       const bool lim = pv(ix.lim) != 0; const double ce = dbv(pv(ix.ceil));
-      for (int i = 0; i < m; i++) { const double w = (i + 1.0) / m; double l = mst.l[i] * (pl + (tl - pl) * w), r = mst.r[i] * (pr + (tr - pr) * w); if (!(l > -40 && l < 40)) l = 0; if (!(r > -40 && r < 40)) r = 0; mst.l[i] = (float)l; mst.r[i] = (float)r; }
+      for (int i = 0; i < m; i++) { const double w = (i + 1.0) / m; double l = mst.l[i] * (pl + (tl - pl) * w), r = mst.r[i] * (pr + (tr - pr) * w); widen(l, r, w0 + (w1 - w0) * w); if (fxDirect) { l += fxo.l[i]; r += fxo.r[i]; } if (!(l > -40 && l < 40)) l = 0; if (!(r > -40 && r < 40)) r = 0; mst.l[i] = (float)l; mst.r[i] = (float)r; }
       if (lim) mlim->proc(mst.l, mst.r, m, ce, 140); limGR = mlim->gr;
       for (int i = 0; i < m; i++) { double l = mst.l[i], r = mst.r[i]; if (l > ce) l = ce; else if (l < -ce) l = -ce; if (r > ce) r = ce; else if (r < -ce) r = -ce;
         if (!lim) { if (l > 1) l = 1; else if (l < -1) l = -1; if (r > 1) r = 1; else if (r < -1) r = -1; }
         mst.l[i] = (float)l; mst.r[i] = (float)r; ml[i] = (float)l; mr[i] = (float)r; scope[sp] = (float)((l + r) * .5); scL[sp] = (float)l; scR[sp] = (float)r; sp = (sp + 1) & 2047; }
-      peak(7, mst.l, mst.r, m); }
+      peak(11, mst.l, mst.r, m); }
   }
   void process(float* oL, float* oR, int n) { int pos = 0; while (pos < n) { const int m = std::min(kBlock, n - pos); block(m); for (int i = 0; i < m; i++) { oL[pos + i] = ml[i]; oR[pos + i] = mr[i]; } pos += m; } }
 };

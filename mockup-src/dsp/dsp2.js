@@ -7,7 +7,7 @@ const SQ2=Math.SQRT2;
 const BLK=32;
 G.BLK=BLK;
 // extra params: pitch mod, attack curve, per-source envelopes, draw envelopes
-const OSK='abcdef',SLOT=[0,1,2,5,6,7],MSL=[0,1,2,3,5,6,7,4],TKOF=[0,1,2,3,3,0,1,2];
+const OSK='abcdef',SLOT=[0,1,2,5,6,7],MSL=[0,1,2,3,5,6,7,4],TKOF=[0,1,2,3,7,4,5,6]; // mixer channel of each source slot: A B C Sub Noise D E F
 for(const o of OSK)def(o+'.pit','Pitch',-48,48,0,{u:' st',vo:true,tip:'Pitch offset in semitones. Modulate it with an envelope for pitch drops and bends.'});
 for(const x of ['a','b','c','sub','nz','d','e','f']){
   const nm={a:'OSC A',b:'OSC B',c:'OSC C',sub:'Sub',nz:'Noise',d:'OSC D',e:'OSC E',f:'OSC F'}[x];
@@ -227,7 +227,7 @@ class Voice{
       if(pv[x+'.eo']){if(this.sen[i].st!==0)alive=true;}else if(this.env[pv[x+'.env']|0].st!==0)alive=true;}
     if(!alive){this.kill();return false;}
     // oscillator control
-    const bend=E.bend*pv.bendr+this.stkOff; // stacked voices sit a little off the note
+    this.stkT=(this.stkT||0)+dt;const bend=E.bend*pv.bendr+this.stkOff+(this.drA?this.drA*Math.sin(TAU*(this.drP+this.drR*this.stkT)):0); // stacked voices sit a little off the note and drift on their own
     for(let o=0;o<6;o++){const k=OSK[o];if(!pv[k+'.on']){this.nU[o]=0;continue;}
       const dv=R(k+'.dv'),dtm=R(k+'.dt');this.diveT[o]+=dt*1000;
       const diveSt=dv*Math.exp(-this.diveT[o]/dtm*3);
@@ -372,12 +372,12 @@ class Voice{
         if(c.jp){const S=this.jps||(this.jps=new Float64Array(24)),b=o*4,g=c.jg,dn=1/(1+SQ2*g+g*g);
           let hp=(sumL-(SQ2+g)*S[b]-S[b+1])*dn,bp=g*hp+S[b];S[b]=g*hp+bp;S[b+1]+=2*g*bp;sumL=hp; // 2-pole high-pass at the note (JP-8000 style)
           hp=(sumR-(SQ2+g)*S[b+2]-S[b+3])*dn;bp=g*hp+S[b+2];S[b+2]=g*hp+bp;S[b+3]+=2*g*bp;sumR=hp;}
-        if(this.ckp[o]>=0){const d=this.ckb[o],p=this.ckp[o],i0=p|0;if(i0<d.length-1){const fq=p-i0;this.ckz[o]+=c.ckk*((d[i0]*(1-fq)+d[i0+1]*fq)*c.ckl-this.ckz[o]);this.ckp[o]=p+this.ckr[o];}else{this.ckz[o]*=1-c.ckk;if(Math.abs(this.ckz[o])<1e-6)this.ckp[o]=-1;}sumL+=this.ckz[o];sumR+=this.ckz[o];}
+        let ckv=0;if(this.ckp[o]>=0){const d=this.ckb[o],p=this.ckp[o],i0=p|0;if(i0<d.length-1){const fq=p-i0;this.ckz[o]+=c.ckk*((d[i0]*(1-fq)+d[i0+1]*fq)*c.ckl-this.ckz[o]);this.ckp[o]=p+this.ckr[o];}else{this.ckz[o]*=1-c.ckk;if(Math.abs(this.ckz[o])<1e-6)this.ckp[o]=-1;}ckv=this.ckz[o];}
         const lv=c.lvi*.5;let amp=lv;
         const own=sA[sl_]+(sB[sl_]-sA[sl_])*t;
         amp*=this.sg(sl_,eo[sl_]?own:own*evS[sl_]);
         if(eo[sl_])amp*=velg;
-        outL[sl_]=sumL*amp;outR[sl_]=sumR*amp;
+        outL[sl_]=sumL*amp+ckv*lv;outR[sl_]=sumR*amp+ckv*lv; // the attack click starts with the note: level only, not shaped by the amp envelope's attack
         this.last[sl_]=(sumL+sumR)*.5;
       }
       // sub

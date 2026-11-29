@@ -3,7 +3,9 @@ import json, re
 L = json.load(open('data/layout_raw.json'))
 PAGES = ['sound', 'filter', 'mod', 'fx', 'mixer', 'arp', 'wave', 'presets']
 TABLES = re.findall(r'"([^"]+)"', open('src/TableNames.h').read().split('kTableNames[kNumTables] = {')[1].split('};')[0])
-BUS = ['t0', 't1', 't2', 't3', 'x1', 'x2', 'fx', 'mst']
+BUS = ['t0', 't1', 't2', 't4', 't5', 't6', 't3', 't7', 'x1', 'x2', 'fx', 'mst']  # mixer strips left to right, as on the page
+ENGBUS = ['t0', 't1', 't2', 't3', 't4', 't5', 't6', 't7', 'x1', 'x2', 'fx', 'mst']  # engine order of channels, meters and mute flags
+def ebus(k): return ENGBUS.index(BUS[k]) if k >= 0 else -1
 SKIP_BTN_ID = {'audiobtn'}
 SKIP_BTN_TXT = set()
 BTN_ID_ACT = {'favbtn': 20, 'undobtn': 21, 'redobtn': 22, 'demobtn': 27}
@@ -61,7 +63,7 @@ def emit(page, items, glob):
             if c in ('wk', 'bk', 'fh', 'fill'): continue
             if i.get('src'): ctl(pidx, 'h', i['src'], r, a=1 if ' hd' in c else 0, tip='Drag this onto any knob to modulate it.')
             if c == 'wheel': ctl(pidx, 'w', '', r, a=sum(1 for x in ctls if "'w'" in x)); continue
-            if c == 'ft': ctl(pidx, 'f', 'bus.%s.vol' % BUS[bus(r)], [r[0] - 14, r[1], r[2] + 28, r[3]], a=bus(r)); continue
+            if c == 'ft': ctl(pidx, 'f', 'bus.%s.vol' % BUS[bus(r)], [r[0] - 14, r[1], r[2] + 28, r[3]], a=ebus(bus(r))); continue
             if c.startswith('scell'):
                 row = ['on', 'vel', 'semi', 'rat'].index(c.split(' ')[1]); nq[row] = nq.get(row, 0) + 1; ctl(pidx, 'q', '', r, a=row, b=nq[row] - 1); continue
             if i.get('id') == 'pname': ctl(pidx, 'n', '', r); continue
@@ -76,7 +78,7 @@ def emit(page, items, glob):
             if 'limgr' in i['cls']: dyn = 2
             elif i.get('eid') == 'nvoices' and i['mono']: dyn = 3
             elif i.get('eid') == 'polymax': dyn = 8
-            elif i.get('eid', '').startswith('vol_'): dyn = 10 + BUS.index(i['eid'][4:])
+            elif i.get('eid', '').startswith('vol_'): dyn = 10 + ENGBUS.index(i['eid'][4:])
             if s.startswith('Studio 87') and 'mockup' in s: s = 'Studio 87 · WhiskerWave'
             if re.fullmatch(r'C\d', s) and i['fs'] <= 9 and glob: continue
             texts.append('{%d, %.1ff, %.1ff, %.1ff, %.1ff, %s, %.1ff, %d, %s, %d, %d, %.1ff, %.2ff, %d, %d, %d}' % (pidx, r[0], r[1], r[2], r[3], esc(s), i['fs'], i['fw'], col(i['col']), i['mono'], i['up'], i['ls'], i['op'], g, dyn, CURVAR))
@@ -99,7 +101,7 @@ def emit(page, items, glob):
             if i.get('id') in SKIP_BTN_ID or tx in SKIP_BTN_TXT: continue
             if i['k']: ctl(pidx, 't', i['k'], r, label=tx, tip=i['tip'], grp=g); continue
             act = BTN_ID_ACT.get(i.get('id'), 0) or BTN_TXT_ACT.get(tx, 0)
-            if tx in ('Mute', 'Solo') and page == 'mixer': ctl(pidx, 'a', '', r, label=tx, tip=i['tip'], a=28 if tx == 'Mute' else 29, b=bus(r)); continue
+            if tx in ('Mute', 'Solo') and page == 'mixer': ctl(pidx, 'a', '', r, label=tx, tip=i['tip'], a=28 if tx == 'Mute' else 29, b=ebus(bus(r))); continue
             if act: ctl(pidx, 'a', '', r, label=tx, tip=i['tip'], grp=g, a=act); continue
             if tx == '' and r[2] < 14 and g: ctl(pidx, 'l', 'abc'[g - 1] + '.on', r, tip='Switches this oscillator on or off.', grp=g); continue
             if tx in ('<', '>'):
@@ -125,7 +127,7 @@ def emit(page, items, glob):
             if glob: kind = [1, 2, 3][min(ncanvas, 2)]
             elif page == 'sound': kind = 4 if g in (1, 2, 3) else 5
             elif page == 'filter': idx = 1 if r[0] < 600 else 2; kind = 8 if r[3] > 195 else 6 if r[3] > 165 else 9 if r[3] > 100 else 10
-            elif page == 'mixer': kind = 7; idx = bus(r)
+            elif page == 'mixer': kind = 7; idx = ebus(bus(r))
             ncanvas += 1
             ctl(pidx, 'c', '', r, grp=g, a=kind, b=idx)
 

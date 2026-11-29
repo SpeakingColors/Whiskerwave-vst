@@ -21,7 +21,7 @@ WhiskerwaveProcessor::WhiskerwaveProcessor()
     for (int o = 0; o < 6; ++o) rawTab[o] = apvts.getRawParameterValue(juce::String("abcdef").substring(o, o + 1) + "_tab");
     factory = juce::JSON::parse(juce::String::fromUTF8(WhiskerBinary::presets_json, WhiskerBinary::presets_jsonSize));
     for (auto& m : muted) m = false; for (auto& s : solo) s = false; for (auto& b : busOfParam) b = -1;
-    for (int b = 0; b < 7; ++b) { const int pi = idx().busVol[b]; if (pi >= 0) busOfParam[pi] = b; }
+    for (int b = 0; b < 11; ++b) { const int pi = idx().busVol[b]; if (pi >= 0) busOfParam[pi] = b; }
     formats.registerBasicFormats(); blockMidi.ensureSize(8192);
     { const auto dv = juce::JSON::parse(juce::String::fromUTF8(WhiskerBinary::demos_json, WhiskerBinary::demos_jsonSize));
       if (auto* a = dv.getArray()) for (auto& d : *a) { Demo dm; dm.name = d["n"].toString(); dm.bpm = juce::jlimit(40.0, 300.0, (double) d["bpm"]); dm.len = juce::jmax(1, (int) d["len"]);
@@ -50,7 +50,7 @@ void WhiskerwaveProcessor::refreshTables()
 }
 void WhiskerwaveProcessor::timerCallback()
 {
-    refreshTables(); if (engine) engine->ensureVoices((int) rawP[(size_t) idx().poly]->load()); // more voices are made here, never on the audio thread
+    refreshTables(); if (engine) engine->ensureVoices((int) rawP[(size_t) idx().poly]->load() * juce::jmax(1, (int) rawP[(size_t) idx().stk]->load())); // more voices are made here, never on the audio thread
     // the master limiter looks 5 ms ahead: tell the host, from here and not from the audio thread
     const int lat = rawP[(size_t) idx().lim]->load() != 0.f ? engine->mlim->latency() : 0;
     if (lat != lastLatency) { lastLatency = lat; setLatencySamples(lat); }
@@ -209,8 +209,16 @@ void WhiskerwaveProcessor::applyPatch(const juce::var& st, const juce::String& n
     slots.clear();
     if (auto* a = st["slots"].getArray()) for (auto& s : *a) { SlotDesc d; d.s = s["s"].toString(); d.d = s["d"].toString(); d.a = (double) s["a"]; d.u = juce::jlimit(0, 2, (int) s["u"]); d.c = s.hasProperty("c") ? juce::jlimit(0, 3, (int) s["c"]) : 0; d.sm = s.hasProperty("sm") ? juce::jlimit(0.0, 2000.0, (double) s["sm"]) : 0.0; d.b = s.hasProperty("b") && (int) s["b"] != 0; slots.push_back(d); }
     // FX chains
-    for (int c = 0; c < 7; ++c) { chains[c].clear(); if (auto* l = st["chains"][busName(c)].getArray()) for (auto& nv : *l) if (auto n = nodeFromVar(nv)) chains[c].push_back(n); }
-    if (!st["chains"].isObject()) { if (auto n = makeNode("verb")) { n->st->p[kFx[FX_verb].mixIdx] = 1.f; chains[4].push_back(n); } if (auto n = makeNode("delay")) { n->st->p[kFx[FX_delay].mixIdx] = 1.f; chains[5].push_back(n); } }
+    for (int c = 0; c < kNChain; ++c) { chains[c].clear(); if (auto* l = st["chains"][busName(c)].getArray()) for (auto& nv : *l) if (auto n = nodeFromVar(nv)) chains[c].push_back(n); }
+    if ((int) st.getProperty("v", 0) < 6) // older saves had 4 tracks (A+D, B+E, C+F, Sub+Noise): D, E, F and the noise get copies of the old track's effects and settings
+        for (int a = 0; a < 4; ++a)
+        {
+            const int b = a + 4; chains[b].clear(); int k = 0;
+            for (auto& n : chains[a]) { auto v = nodeToVar(n); std::function<void(juce::var&)> reid = [&](juce::var& x) { if (auto* o2 = x.getDynamicObject()) { o2->setProperty("id", juce::String(n->id) + "c" + juce::String(++k)); if (auto* bl = o2->getProperty("bands").getArray()) for (auto& band : *bl) if (auto* nl = band.getArray()) for (auto& nn : *nl) reid(nn); } }; reid(v); if (auto c2 = nodeFromVar(v)) chains[b].push_back(c2); }
+            for (const char* k2 : { "vol", "pan", "s1", "s2", "wid", "dest" }) { const int pa = pidx(std::string("bus.t") + std::to_string(a) + "." + k2), pb = pidx(std::string("bus.t") + std::to_string(b) + "." + k2); if (pa >= 0 && pb >= 0) setParamValue(kParams[pb].id, paramValue(pa)); }
+            const int pd = pidx(std::string("bus.t") + std::to_string(b) + ".dest"); if (pd >= 0 && paramValue(pd) >= 3) setParamValue(kParams[pd].id, 0.f);
+        }
+    if (!st["chains"].isObject()) { if (auto n = makeNode("verb")) { n->st->p[kFx[FX_verb].mixIdx] = 1.f; chains[8].push_back(n); } if (auto n = makeNode("delay")) { n->st->p[kFx[FX_delay].mixIdx] = 1.f; chains[9].push_back(n); } }
     // shapes, drawn envelopes, arp steps, macro names
     for (int j = 0; j < 20; ++j) { custom[j].clear(); for (int i = 0; i < 32; ++i) custom[j].push_back((float) std::sin(i / 32.0 * kTau)); }
     if (auto* a = st["custom"].getArray()) for (int j = 0; j < juce::jmin(20, a->size()); ++j) if (auto* r = (*a)[j].getArray()) if (r->size() >= 2) { custom[j].clear(); for (int i = 0; i < juce::jmin(1024, r->size()); ++i) custom[j].push_back((float) (double) (*r)[i]); }
@@ -234,13 +242,13 @@ void WhiskerwaveProcessor::applyPatch(const juce::var& st, const juce::String& n
 }
 juce::var WhiskerwaveProcessor::capturePatch() const
 {
-    auto* o = new juce::DynamicObject(); juce::var v(o); o->setProperty("v", 5);
+    auto* o = new juce::DynamicObject(); juce::var v(o); o->setProperty("v", 6);
     auto* p = new juce::DynamicObject();
     for (int i = 0; i < kNumParams; ++i) { const float val = rawP[(size_t) i]->load(); if (std::fabs(val - kParams[i].def) > 1.0e-7f) p->setProperty(kParams[i].key, (double) val); }
     o->setProperty("p", juce::var(p));
     auto* tb = new juce::DynamicObject(); for (int k = 0; k < 6; ++k) tb->setProperty(juce::Identifier(juce::String("abcdef").substring(k, k + 1)), kTableNames[juce::jlimit(0, kNumTables - 1, (int) rawTab[k]->load())]); o->setProperty("tabs", juce::var(tb));
     juce::Array<juce::var> sl; for (auto& s : slots) { auto* so = new juce::DynamicObject(); so->setProperty("s", s.s); so->setProperty("d", s.d); so->setProperty("a", s.a); so->setProperty("u", s.u); if (s.c) so->setProperty("c", s.c); if (s.sm > 0) so->setProperty("sm", s.sm); if (s.b) so->setProperty("b", 1); sl.add(juce::var(so)); } o->setProperty("slots", sl);
-    auto* ch = new juce::DynamicObject(); for (int c = 0; c < 7; ++c) { juce::Array<juce::var> l; for (auto& n : chains[c]) l.add(nodeToVar(n)); ch->setProperty(busName(c), l); } o->setProperty("chains", juce::var(ch));
+    auto* ch = new juce::DynamicObject(); for (int c = 0; c < kNChain; ++c) { juce::Array<juce::var> l; for (auto& n : chains[c]) l.add(nodeToVar(n)); ch->setProperty(busName(c), l); } o->setProperty("chains", juce::var(ch));
     juce::Array<juce::var> cu; for (int j = 0; j < 20; ++j) { juce::Array<juce::var> r; for (float x : custom[j]) r.add((double) x); cu.add(r); } o->setProperty("custom", cu);
     juce::Array<juce::var> dr; for (int j = 0; j < 16; ++j) { juce::Array<juce::var> r; for (float x : draw[j]) r.add((double) x); dr.add(r); } o->setProperty("draw", dr);
     auto* sq = new juce::DynamicObject(); sq->setProperty("len", seq.len); auto wr = [&](const char* k, const double* src) { juce::Array<juce::var> a; for (int i = 0; i < 16; ++i) a.add(src[i]); sq->setProperty(k, a); }; wr("on", seq.on); wr("vel", seq.vel); wr("semi", seq.semi); wr("rat", seq.rat); o->setProperty("seq", juce::var(sq));

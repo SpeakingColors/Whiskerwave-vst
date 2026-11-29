@@ -9,7 +9,7 @@ let flat = ''; for (const k in pv) flat += `P ${k} ${pv[k]}\n`;
 'abcdef'.split('').forEach((o, i) => { e.setTable(i, P.tabs[o], pv[o + '.sw'], pv[o + '.sk']); flat += `T ${i} ${TN.indexOf(P.tabs[o])}\n`; });
 for (const s of P.slots) flat += `S ${s.s} ${s.d} ${s.a} ${s.u | 0}\n`;
 const walk = (l, where) => { for (const n of l) { flat += `N ${where} ${n.type} ${n.id} ${n.on ? 1 : 0} ${n.n || 3} ${Object.keys(n.p).map(k => k + '=' + n.p[k]).join(',')}\n`; if (n.bands) n.bands.forEach((b, j) => walk(b, n.id + ':' + j)); } };
-for (const b of ['t0', 't1', 't2', 't3', 'x1', 'x2', 'mst']) walk(P.chains[b] || [], b);
+for (const b of ['t0', 't1', 't2', 't3', 't4', 't5', 't6', 't7', 'x1', 'x2', 'mst']) walk(P.chains[b] || [], b);
 fs.writeFileSync(process.argv[5], flat);
 e.msg({ t: 'chains', c: JSON.parse(JSON.stringify(P.chains)) }); e.msg({ t: 'slots', s: P.slots });
 const B = 2048, N = Math.floor(3 * 44100 / B) * B, bl = new Float32Array(B), br = new Float32Array(B); let pk = 0, ss = 0, bad = 0;

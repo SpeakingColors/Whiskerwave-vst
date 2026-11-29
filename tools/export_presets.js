@@ -18,10 +18,14 @@ for (const f of FACT) {
   let chains = G.defaultChains(); const spec = f.chains || {};
   if (Object.keys(spec).length) for (const bus in spec) chains[bus] = spec[bus].map(mkNode);
   const tabs = Object.assign({ a: 'Sine to Saw', b: 'Sine to Saw', c: 'Sine to Saw', d: 'Sine to Saw', e: 'Sine to Saw', f: 'Sine to Saw' }, f.tabs || {});
+  // one mixer channel per oscillator, sub and noise (v6): D, E, F and the noise get copies of the old pair tracks, same as splitOldTracks() in ui4.js
+  for (const [a, b] of [['t0', 't4'], ['t1', 't5'], ['t2', 't6'], ['t3', 't7']]) { chains[b] = JSON.parse(JSON.stringify(chains[a] || []));
+    for (const k of ['vol', 'pan', 's1', 's2', 'wid', 'dest']) if (PR['bus.' + a + '.' + k] && PR['bus.' + b + '.' + k]) p['bus.' + b + '.' + k] = p['bus.' + a + '.' + k];
+    if (p['bus.' + b + '.dest'] >= 3) p['bus.' + b + '.dest'] = 0; }
   const pd = {}; for (const k in p) if (p[k] !== PR[k].d) pd[k] = p[k];
   // stable node ids so presets are the same on every export
   let nid = 0; const walk = l => { for (const n of l) { n.id = 'p' + (++nid); if (n.bands) n.bands.forEach(walk); } }; for (const bus in chains) walk(chains[bus]);
-  out.push({ name: f.name, type: f.type, genre: f.genre, start: !!f.start, v: 5, p: pd, slots: (f.slots || []).map(s => ({ s: s.s, d: s.d, a: s.a, u: s.u || 0 })), chains, tabs });
+  out.push({ name: f.name, type: f.type, genre: f.genre, start: !!f.start, v: 6, p: pd, slots: (f.slots || []).map(s => ({ s: s.s, d: s.d, a: s.a, u: s.u || 0 })), chains, tabs });
 }
 fs.mkdirSync('data', { recursive: true });
 fs.writeFileSync('data/presets.json', JSON.stringify(out));

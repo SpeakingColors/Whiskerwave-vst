@@ -43,7 +43,7 @@ public:
     juce::String patchName { "Init" };
 
     // ---- modulation and FX model (message thread). Call commitSlots()/commitChains() after editing.
-    std::vector<SlotDesc> slots; std::vector<whisker::NodeP> chains[7]; juce::StringArray macroNames;
+    std::vector<SlotDesc> slots; std::vector<whisker::NodeP> chains[whisker::kNChain]; juce::StringArray macroNames;
     std::vector<float> custom[20]; std::vector<float> draw[16]; whisker::ArpSeq seq; juce::var envpts;
     // ---- Wave Lab: a table the user made for an oscillator (32 frames of 2048 samples, empty = the factory table), and a sample for the Sample and Granular modes
     std::vector<int16_t> userTab[6]; juce::String userTabName[6]; int userTabVer[6] {};
@@ -52,7 +52,7 @@ public:
     std::shared_ptr<whisker::Sample> smp[6]; juce::String smpPath[6];
     bool loadSample(int osc, const juce::File& f); void clearSample(int osc);
     // ---- mixer mute and solo (not part of a preset, like on a mixing desk)
-    std::atomic<bool> muted[7], solo[4]; bool busSilent(int b) const { bool any = false; for (auto& s : solo) any = any || s.load(); return muted[b].load() || (any && b < 4 && !solo[b].load()); }
+    std::atomic<bool> muted[11], solo[whisker::kNTk]; bool busSilent(int b) const { bool any = false; for (auto& s : solo) any = any || s.load(); return muted[b].load() || (any && b < whisker::kNTk && !solo[b].load()); } // b: t0..t7, x1, x2, fx
     // ---- demo player: plays a pattern on the sound that is loaded. It never touches the preset.
     struct Demo { juce::String name; double bpm = 120; int len = 64; struct Ev { int step, dur, n; float vel; int notes[8]; }; std::vector<Ev> ev; };
     std::vector<Demo> demos; std::atomic<int> demoSel { 0 }; std::atomic<bool> demoOn { false };
@@ -83,7 +83,7 @@ public:
     std::atomic<uint64_t> blockCounter { 0 };
     std::atomic<float> outL { 0.f }, outR { 0.f }, limGr { 0.f }; std::atomic<int> voicesOn { 0 };
     juce::ChangeBroadcaster patchChanged;
-    static const char* busName(int c) { static const char* n[7] = {"t0", "t1", "t2", "t3", "x1", "x2", "mst"}; return n[c]; }
+    static const char* busName(int c) { static const char* n[whisker::kNChain] = {"t0", "t1", "t2", "t3", "t4", "t5", "t6", "t7", "x1", "x2", "mst"}; return n[c]; }
 private:
     void timerCallback() override;
     void refreshTables();

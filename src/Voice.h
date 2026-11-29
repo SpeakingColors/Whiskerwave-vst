@@ -20,6 +20,8 @@ inline double toNorm(int k, double v) {
 }
 // sources: e1..e16, l1..l4, m1..m8, vel, key, wheel, bend, at, rnd
 enum Src { S_E1 = 0, S_L1 = 16, S_M1 = 20, S_VEL = 28, S_KEY, S_WHEEL, S_BEND, S_AT, S_RND, kNumSrc };
+// mixer: kNTk channels t0..t7 (A, B, C, Sub, D, E, F, Noise); FX chains 0..7 = channels, 8 = FX 1, 9 = FX 2, 10 = master
+constexpr int kNTk = 8, kNChain = 11;
 struct Slot { int src = 0, dst = -1; double amt = 0; int uni = 0, curve = 0; double sm = 0; }; // uni: 0 both ways, 1 up only, 2 down only
 // one matrix route, same maths as mshape() in the mockup: direction, curve (0 linear, 1 exponential, 2 logarithmic, 3 S-curve), smoothing in ms with state y
 inline double mcurveV(int c, double x) { return c == 1 ? x * x : c == 2 ? 1 - (1 - x) * (1 - x) : c == 3 ? x * x * (3 - 2 * x) : x; }
@@ -39,7 +41,7 @@ struct Shared {
   float custom[20][256] = {}; int customN[20] = {}; float draw[16][512] = {}; int drawN[16] = {};
   const Table* tab[6] = {}; const Sample* smp[6] = {}; const ClickBank* clicks = nullptr;
   double wheel = 0, bend = 0, at = 0, gl[4] = {0, 0, 0, 0};
-  Track tk[4]; int serial = 0; bool hasGlide = false; double glideFrom = 0;
+  Track tk[kNTk]; int serial = 0; bool hasGlide = false; double glideFrom = 0;
   Shared() {
     for (int k = 0; k < kNumParams; k++) { pv[k] = kParams[k].def; bn[k] = toNorm(k, pv[k]); }
     for (int j = 0; j < 20; j++) { customN[j] = 32; for (int i = 0; i < 32; i++) custom[j][i] = (float)std::sin(i / 32.0 * kTau); }
@@ -111,7 +113,7 @@ public:
 
   Voice(Shared& e, int i) : E(e), vindex(i) { ks = 1 - std::exp(-1 / (e.sr * .00035)); std::memset(acc, 0, sizeof acc); std::memset(accSet, 0, sizeof accSet); }
 
-  double stkOff = 0, pgL = 1, pgR = 1; // voice stack: pitch offset in semitones and left / right gain
+  double stkOff = 0, pgL = 1, pgR = 1, drA = 0, drR = 0, drP = 0, stkT = 0; // voice stack: pitch offset in semitones and left / right gain
   void start(int n, double v, bool retrig) {
     const Idx& I = idx_(); active = true; gate = true; note = n; vel = v; age = 0; serial = ++E.serial; if (retrig) std::fill(std::begin(msmInit), std::end(msmInit), false);
     if (retrig) {
@@ -239,7 +241,7 @@ inline bool Voice::control(int n) {
   }
   if (!alive) { kill(); return false; }
   // oscillator control
-  const double bend = E.bend * pv[I.bendr] + stkOff; // stacked voices sit a little off the note
+  stkT += dt; const double bend = E.bend * pv[I.bendr] + stkOff + (drA != 0 ? drA * std::sin(kTau * (drP + drR * stkT)) : 0); // stacked voices sit a little off the note and drift on their own
   for (int o = 0; o < 6; o++) {
     const OscIdx& x = I.osc[o]; if (!pv[x.on]) { nU[o] = 0; continue; }
     const double dv = R(x.dv), dtm = R(x.dt); diveT[o] += dt * 1000;
@@ -308,7 +310,7 @@ inline void Voice::render(int n) {
   pfresh = false; if (kfd && kf <= 0) { kill(); return; }
   const Idx& I = idx(); const double* pv = E.pv; const double sr = E.sr; const SubNzCache& P = pcs;
   const double velg = (1 - pv[I.vel]) + pv[I.vel] * vel;
-  static const int SLOT[6] = {0, 1, 2, 5, 6, 7}, MSL[8] = {0, 1, 2, 3, 5, 6, 7, 4}, TKOF[8] = {0, 1, 2, 3, 3, 0, 1, 2};
+  static const int SLOT[6] = {0, 1, 2, 5, 6, 7}, MSL[8] = {0, 1, 2, 3, 5, 6, 7, 4}, TKOF[8] = {0, 1, 2, 3, 7, 4, 5, 6}; // mixer channel of each source slot: A B C Sub Noise D E F
   int rt[8] = {(int)pv[I.osc[0].rt], (int)pv[I.osc[1].rt], (int)pv[I.osc[2].rt], (int)pv[I.srt_], (int)pv[I.srtn], (int)pv[I.osc[3].rt], (int)pv[I.osc[4].rt], (int)pv[I.osc[5].rt]};
   bool eo[8]; int eIdx[8];
   for (int q = 0; q < 8; q++) { eo[q] = pv[I.srcEnv[q][5]] != 0; eIdx[q] = (int)pv[I.srcEnv[q][4]] & 15; }
@@ -382,11 +384,11 @@ inline void Voice::render(int n) {
         double hp = (sumL - (kSqrt2 + g) * S[b] - S[b + 1]) * dn, bp = g * hp + S[b]; S[b] = g * hp + bp; S[b + 1] += 2 * g * bp; sumL = hp;
         hp = (sumR - (kSqrt2 + g) * S[b + 2] - S[b + 3]) * dn; bp = g * hp + S[b + 2]; S[b + 2] = g * hp + bp; S[b + 3] += 2 * g * bp; sumR = hp;
       }
-      if (ckp[o] >= 0) { const std::vector<float>& d = *ckb[o]; const double p = ckp[o]; const int i0 = (int)p; if (i0 < (int)d.size() - 1) { const double fq = p - i0; ckz[o] += c.ckk * ((d[(size_t)i0] * (1 - fq) + d[(size_t)i0 + 1] * fq) * c.ckl - ckz[o]); ckp[o] = p + ckr[o]; } else { ckz[o] *= 1 - c.ckk; if (std::fabs(ckz[o]) < 1e-6) ckp[o] = -1; } sumL += ckz[o]; sumR += ckz[o]; }
+      double ckv = 0; if (ckp[o] >= 0) { const std::vector<float>& d = *ckb[o]; const double p = ckp[o]; const int i0 = (int)p; if (i0 < (int)d.size() - 1) { const double fq = p - i0; ckz[o] += c.ckk * ((d[(size_t)i0] * (1 - fq) + d[(size_t)i0 + 1] * fq) * c.ckl - ckz[o]); ckp[o] = p + ckr[o]; } else { ckz[o] *= 1 - c.ckk; if (std::fabs(ckz[o]) < 1e-6) ckp[o] = -1; } ckv = ckz[o]; }
       double amp = c.lvi * .5; const double own = senP[sl_] + (senV[sl_] - senP[sl_]) * t;
       amp *= sg(sl_, eo[sl_] ? own : own * evS[sl_]);
       if (eo[sl_]) amp *= velg;
-      outL[sl_] = sumL * amp; outR[sl_] = sumR * amp; last[sl_] = (sumL + sumR) * .5;
+      outL[sl_] = sumL * amp + ckv * c.lvi * .5; outR[sl_] = sumR * amp + ckv * c.lvi * .5; last[sl_] = (sumL + sumR) * .5; // the attack click starts with the note: level only, not shaped by the amp envelope's attack
     }
     // sub
     if (pv[I.sub]) {

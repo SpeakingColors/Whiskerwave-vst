@@ -379,7 +379,7 @@ struct Ed::FxPage : public juce::Component
     };
     struct Rack : public juce::Component { void paint(juce::Graphics&) override {} };
 
-    Ed& ed; int bus = 6; std::vector<std::pair<std::string, int>> path; std::string sel; juce::OwnedArray<Strip> strips; juce::Viewport vp; Rack rack;
+    Ed& ed; int bus = 10; std::vector<std::pair<std::string, int>> path; std::string sel; juce::OwnedArray<Strip> strips; juce::Viewport vp; Rack rack;
     explicit FxPage(Ed& e) : ed(e)
     {
         setBounds((int) kPageX, (int) kPageY, (int) kPageW, (int) kPageH); addAndMakeVisible(vp); vp.setViewedComponent(&rack, false); vp.setScrollBarsShown(true, false); vp.setScrollBarThickness(8);
@@ -390,9 +390,9 @@ struct Ed::FxPage : public juce::Component
     { if (d == p.size()) return nl; auto out = root; for (auto& n : out) if (n->id == p[d].first) { auto cp = std::make_shared<FxNode>(*n); cp->bands[p[d].second] = withList(n->bands[p[d].second], p, d + 1, nl); n = cp; } return out; }
     std::vector<NodeP> list() const { return listAt(ed.proc.chains[bus], path, 0); }
     void setList(const std::vector<NodeP>& l) { ed.proc.chains[bus] = withList(ed.proc.chains[bus], path, 0, l); ed.proc.commitChains(); rebuild(); }
-    juce::Rectangle<float> busRect(int i) const { static const float w[7] = {44, 40, 40, 44, 44, 44, 78}; float x = 110; for (int k = 0; k < i; ++k) x += w[k] + 2; return rc(x, 12, w[i], 22); }
+    juce::Rectangle<float> busRect(int i) const { static const float w[11] = {44, 40, 40, 28, 28, 28, 28, 28, 28, 36, 46}; float x = 110; for (int k = 0; k < i; ++k) x += w[k] + 2; return rc(x, 12, w[i], 22); }
     juce::Rectangle<float> chainPreR() const { return rc(kPageW - 96, 11, 86, 24); }
-    static int busOf(int i) { static const int m[7] = {6, 4, 5, 0, 1, 2, 3}; return m[i]; }
+    static constexpr int kTabs = 11; static int busOf(int i) { static const int m[kTabs] = {10, 8, 9, 0, 1, 2, 4, 5, 6, 3, 7}; return m[i]; } // tab order: Main, FX 1, FX 2, A to F, Sub, Noise
     juce::Rectangle<float> rowRect(int i) const { return rc(10, 100 + i * 32.f, 212, 27); }
     juce::Rectangle<float> addRect() const { return rc(10, 100 + (float) list().size() * 32.f + 2, 212, 22); }
     void moveNode(const std::string& id, int k, bool) { auto l = list(); for (int i = 0; i < (int) l.size(); ++i) if (l[(size_t) i]->id == id) { if (k == 0 && i > 0) std::swap(l[(size_t) i], l[(size_t) i - 1]); else if (k == 1 && i + 1 < (int) l.size()) std::swap(l[(size_t) i], l[(size_t) i + 1]); else if (k == 2) { l.erase(l.begin() + i); if (sel == id) sel.clear(); } else return; setList(l); return; } }
@@ -403,7 +403,7 @@ struct Ed::FxPage : public juce::Component
         const auto l = list(); if (p.x < 236) return juce::jlimit(0, (int) l.size(), (int) std::lround((p.y - 100) / 32.f));
         const float y = p.y - (float) vp.getY() + (float) vp.getViewPositionY(); int i = 0; for (auto* s : strips) { if (y < s->getY() + s->getHeight() / 2) return i; ++i; } return i;
     }
-    int dropBus(juce::Point<float> p) const { if (!path.empty()) return -1; for (int i = 0; i < 7; ++i) if (busRect(i).expanded(2, 6).contains(p)) return busOf(i); return -1; }
+    int dropBus(juce::Point<float> p) const { if (!path.empty()) return -1; for (int i = 0; i < kTabs; ++i) if (busRect(i).expanded(2, 6).contains(p)) return busOf(i); return -1; }
     void dragMove(const std::string& id, juce::Point<float> p) { dragId = id; dragPos = p; repaint(); }
     void dragEnd(juce::Point<float> p)
     {
@@ -416,7 +416,7 @@ struct Ed::FxPage : public juce::Component
     void paintOverChildren(juce::Graphics& g) override
     {
         if (dragId.empty()) return; const auto l = list(); juce::String nm; for (auto& n : l) if (n->id == dragId) nm = kFx[n->type].name; const int nb = dropBus(dragPos);
-        if (path.empty()) for (int i = 0; i < 7; ++i) { g.setColour(busOf(i) == nb ? cAcc : cAcc.withAlpha(.35f)); g.drawRoundedRectangle(busRect(i).expanded(1), 5, busOf(i) == nb ? 2.f : 1.f); }
+        if (path.empty()) for (int i = 0; i < kTabs; ++i) { g.setColour(busOf(i) == nb ? cAcc : cAcc.withAlpha(.35f)); g.drawRoundedRectangle(busRect(i).expanded(1), 5, busOf(i) == nb ? 2.f : 1.f); }
         if (nb < 0 && dragPos.y > 60) { const int di = dropIndex(dragPos); g.setColour(cAcc); g.fillRect(10.f, 100 + di * 32.f - 3, 212.f, 2.f); float ry = (float) vp.getY() - (float) vp.getViewPositionY(); if (di < strips.size()) ry += strips[di]->getY() - 4; else if (strips.size() > 0) ry += strips.getLast()->getBottom() + 3; if (ry > vp.getY() - 2 && ry < vp.getBottom()) g.fillRect((float) vp.getX(), ry, (float) vp.getWidth() - 12, 3.f); }
         const auto lab = rc(dragPos.x + 12, dragPos.y - 10, 170, 20); paintBox(g, lab, cSelBg, cAcc, 4); paintText(g, nm + (nb >= 0 ? "  > move to this chain" : "  > drop to place"), lab, cMist, font(11));
     }
@@ -432,8 +432,8 @@ struct Ed::FxPage : public juce::Component
     void paint(juce::Graphics& g) override
     {
         paintBox(g, rc(0, 4, kPageW, 38), cPanel, cLine, 7); paintText(g, "APPLY EFFECTS TO", rc(10, 12, 96, 22), cDim, font(10, 400, false, .8f), juce::Justification::centredLeft);
-        static const char* bn[7] = {"Main", "FX 1", "FX 2", "A + D", "B + E", "C + F", "Sub + Noise"};
-        for (int i = 0; i < 7; ++i) { const bool on = busOf(i) == bus; paintBox(g, busRect(i), on ? cSelBg : cBtn, on ? cLilac : cLine); paintText(g, bn[i], busRect(i), on ? cMist : cDim, font(11, 600)); }
+        static const char* bn[kTabs] = {"Main", "FX 1", "FX 2", "A", "B", "C", "D", "E", "F", "Sub", "Noise"};
+        for (int i = 0; i < kTabs; ++i) { const bool on = busOf(i) == bus; paintBox(g, busRect(i), on ? cSelBg : cBtn, on ? cLilac : cLine); paintText(g, bn[i], busRect(i), on ? cMist : cDim, font(11, 600)); }
         paintBox(g, chainPreR(), cSelBg, cLilac); paintText(g, "FX presets", chainPreR(), cMist, font(12));
         paintBox(g, rc(0, 50, 232, kPageH - 54), cPanel, cLine, 7); paintText(g, "EFFECTS", rc(10, 58, 200, 16), cMist, font(13, 700, false, 1.f), juce::Justification::centredLeft);
         const juce::String where = path.empty() ? juce::String("Top to bottom. Drag one to reorder it, or drop it on a tab above to move it to that chain.") : [&] { const FxNode* sn = nullptr; std::function<void(const std::vector<NodeP>&)> f = [&](const std::vector<NodeP>& l) { for (auto& x : l) { if (x->id == path.back().first) sn = x.get(); for (int b = 0; b < 4; ++b) f(x->bands[b]); } }; f(ed.proc.chains[bus]);
@@ -480,7 +480,7 @@ struct Ed::FxPage : public juce::Component
         juce::Component::SafePointer<FxPage> self(this);
         m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withTargetScreenArea(localAreaToGlobal(chainPreR().toNearestInt())), [self](int r) {
             if (self == nullptr || r <= 0) return; auto& P = self->ed.proc; for (auto& c : P.chains) c.clear();
-            if (r != 9000) if (auto* a = FxUi::get().chains.getArray()) { const auto& c = (*a)[r - 1]; for (int b = 0; b < 7; ++b) if (auto* nl = c["buses"][juce::Identifier(WhiskerwaveProcessor::busName(b))].getArray()) for (auto& nv : *nl) if (auto nn = P.nodeFromVar(nv)) P.chains[b].push_back(nn);
+            if (r != 9000) if (auto* a = FxUi::get().chains.getArray()) { const auto& c = (*a)[r - 1]; for (int b = 0; b < kNChain; ++b) if (auto* nl = c["buses"][juce::Identifier(WhiskerwaveProcessor::busName(b))].getArray()) for (auto& nv : *nl) if (auto nn = P.nodeFromVar(nv)) P.chains[b].push_back(nn);
                 if (auto* so = c["sends"].getDynamicObject()) for (auto& kv : so->getProperties()) { const int pi = pidx(kv.name.toString().toStdString()); if (pi >= 0) if (auto* rp = P.apvts.getParameter(kParams[pi].id)) rp->setValueNotifyingHost(rp->convertTo0to1((float) (double) kv.value)); } }
             for (auto it = P.slots.begin(); it != P.slots.end();) { if (it->d.startsWith("fx:")) it = P.slots.erase(it); else ++it; } P.commitSlots(); P.commitChains(); self->path.clear(); self->sel.clear(); self->rebuild();
         });
@@ -488,7 +488,7 @@ struct Ed::FxPage : public juce::Component
     void mouseDown(const juce::MouseEvent& e) override
     {
         const auto p = e.position;
-        for (int i = 0; i < 7; ++i) if (busRect(i).contains(p)) { bus = busOf(i); path.clear(); sel.clear(); vp.setViewPosition(0, 0); rebuild(); return; }
+        for (int i = 0; i < kTabs; ++i) if (busRect(i).contains(p)) { bus = busOf(i); path.clear(); sel.clear(); vp.setViewPosition(0, 0); rebuild(); return; }
         if (chainPreR().contains(p)) { chainPresetMenu(); return; }
         if (!path.empty() && rc(10, 74, 212, 24).contains(p)) { sel = path.back().first; path.pop_back(); rebuild(); scrollTo(sel); return; }
         auto l = list();

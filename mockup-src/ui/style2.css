@@ -258,3 +258,20 @@ select.sel:focus,select.sel:focus-visible{outline:none;box-shadow:none}
 .stkgrp{display:flex;flex-direction:column;align-items:center;gap:1px;padding:0 6px;border:1px solid var(--line);border-radius:6px;background:rgba(255,255,255,.015)}
 .stkgrp .stkh{font-size:9px;letter-spacing:1.5px;color:var(--acc4)}
 .stkgrp .stksel{width:104px;height:22px;font-size:11px}
+/* mixer: twelve channels (A to F, Sub, Noise, FX 1, FX 2, FX Out, Master) */
+.page[data-page=mixer]{gap:4px!important}
+.page[data-page=mixer] .strip{width:96px;padding:5px 3px;gap:4px}
+.page[data-page=mixer] .strip .sel{width:90px}
+.page[data-page=mixer] .strip .row{gap:0}
+.polyarr{font-size:9px;line-height:10px;color:var(--dim);cursor:pointer;padding:0 8px;user-select:none}.polyarr:hover{color:var(--acc)}
+/* mixer colour code: oscillators green, sub and noise amber, FX sends blue, FX out purple, master pink */
+.strip[data-bus=t0],.strip[data-bus=t1],.strip[data-bus=t2],.strip[data-bus=t4],.strip[data-bus=t5],.strip[data-bus=t6]{background:#14201b;border-color:#2c5a44}
+.strip[data-bus=t3],.strip[data-bus=t7]{background:#221d13;border-color:#5f4a22}
+.strip[data-bus=x1],.strip[data-bus=x2]{background:#141b26;border-color:#2b4a6e}
+.strip[data-bus=fx]{background:#1b1626;border-color:#4b3a72}
+.strip.mst{background:#24141d;border-color:#7a2f57}
+.strip[data-bus=t0] h3,.strip[data-bus=t1] h3,.strip[data-bus=t2] h3,.strip[data-bus=t4] h3,.strip[data-bus=t5] h3,.strip[data-bus=t6] h3{color:#5fe3b0}
+.strip[data-bus=t3] h3,.strip[data-bus=t7] h3{color:#ffc24a}
+.strip[data-bus=x1] h3,.strip[data-bus=x2] h3{color:#6cc9f5}
+.strip[data-bus=fx] h3{color:#b493ff}
+.strip.mst h3{color:#ff6fb0}
