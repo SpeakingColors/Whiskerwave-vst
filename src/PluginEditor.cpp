@@ -658,16 +658,19 @@ struct Ed::Stage : public juce::Component
     static juce::Rectangle<float> polyArea() { for (int i = 0; i < kNumTexts; ++i) if (kTexts[i].dyn == 3) return rc(kTexts[i].x - 20, kTexts[i].y - 4, kTexts[i].w + 40, 58); return {}; }
     static const std::vector<int>& polys() { static const std::vector<int> v { 1, 2, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256 }; return v; }
     void setPoly(int v) { if (auto* p = ed.proc.apvts.getParameter("poly")) { p->beginChangeGesture(); p->setValueNotifyingHost(p->convertTo0to1((float) v)); p->endChangeGesture(); } repaint(); }
+    static juce::Rectangle<float> arrowArea(bool up) { const char* want = up ? "\xe2\x96\xb2" : "\xe2\x96\xbc"; for (int i = 0; i < kNumTexts; ++i) if (kTexts[i].page < 0 && std::strcmp(kTexts[i].s, want) == 0) return rc(kTexts[i].x - 8, kTexts[i].y - 3, kTexts[i].w + 16, kTexts[i].h + 6); return {}; }
+    void stepPoly(int d) { const auto& L = polys(); const int cur = (int) ed.proc.paramValue(idx().poly); int i = 0; while (i + 1 < (int) L.size() && L[(size_t) i] < cur) ++i; if (L[(size_t) i] > cur && d < 0) --i; i += d > 0 ? 1 : -1; if (i >= 0 && L[(size_t) juce::jlimit(0, (int) L.size() - 1, i)] == cur) i += d > 0 ? 1 : -1; setPoly(L[(size_t) juce::jlimit(0, (int) L.size() - 1, i)]); }
+    float wheelAcc = 0;
     void mouseDown(const juce::MouseEvent& e) override
     {
+        if (arrowArea(true).contains(e.position)) { stepPoly(1); return; } if (arrowArea(false).contains(e.position)) { stepPoly(-1); return; } // the arrows over and under the voice count
         if (!polyArea().contains(e.position)) return; juce::PopupMenu m; m.addSectionHeader("Polyphony"); const int cur = (int) ed.proc.paramValue(idx().poly);
         for (int v : polys()) m.addItem(v, juce::String(v) + (v == 1 ? " voice" : " voices"), true, v == cur);
         juce::Component::SafePointer<Stage> self(this); m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withTargetScreenArea(localAreaToGlobal(polyArea().toNearestInt())), [self](int r) { if (self != nullptr && r > 0) self->setPoly(r); });
     }
     void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override
     {
-        if (!polyArea().contains(e.position) || w.deltaY == 0) return; const auto& L = polys(); const int cur = (int) ed.proc.paramValue(idx().poly); int i = 0; while (i + 1 < (int) L.size() && L[(size_t) i] < cur) ++i;
-        if (w.deltaY > 0) i = (L[(size_t) i] > cur ? i : i + 1); else i = i - 1; setPoly(L[(size_t) juce::jlimit(0, (int) L.size() - 1, i)]);
+        if (!polyArea().contains(e.position) || w.deltaY == 0) return; wheelAcc += w.deltaY; if (std::abs(wheelAcc) < .12f) return; stepPoly(wheelAcc > 0 ? 1 : -1); wheelAcc = 0; // trackpads send many small steps: add them up
     }
     void mouseMove(const juce::MouseEvent& e) override { setMouseCursor(polyArea().contains(e.position) ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor); }
     Ed& ed; juce::OwnedArray<Widget> widgets; std::unique_ptr<juce::Drawable> logo; std::unique_ptr<Keyboard> kb; std::unique_ptr<FxPage> fx; std::unique_ptr<MatrixPage> matrix; std::unique_ptr<PresetPage> presets; std::unique_ptr<WavePage> wave; std::unique_ptr<Overlay> over;
