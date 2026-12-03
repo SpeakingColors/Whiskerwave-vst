@@ -1,0 +1,9 @@
+// test map
+#define $VOL -6
+<control> default_path=samples/
+<global> volume=$VOL
+<group> lovel=0 hivel=127
+<region> sample=C3.wav key=c3 /* own loop from the file */
+<region> sample=sub\G4.aiff lokey=g3 hikey=c5 pitch_keycenter=g4 tune=-20 transpose=1 loop_mode=no_loop offset=100 end=20000
+<group> volume=0 lovel=100
+<region> sample=C3.wav lokey=0 hikey=47 pitch_keycenter=48 loop_mode=loop_continuous loop_start=1000 loop_end=2999

@@ -95,3 +95,6 @@ run "sampler own loop xfade" "smp=1;a.eng=1;a.sloop=1;a.sxf=.3;a.rnd=0;a.anl=0;n
 run "sampler ping-pong" "smp=2;a.eng=1;a.sloop=2;a.sst=.1;a.sen=.8;a.sls=.2;a.sle=.5;a.rnd=0;a.anl=0;note=55"
 run "sampler key track off" "smp=1;a.eng=1;a.skt=0;a.sloop=1;a.rnd=0;a.anl=0;note=72"
 run "sampler root shift" "smp=3;a.eng=1;a.sroot=55;a.rnd=0;a.anl=0;note=60"
+run "sync warp saw high" "a.pos=1;a.uv=1;a.w1=1;a.w1a=.7;note=84"
+run "sync warp moving" "a.pos=1;a.uv=3;a.w1=1;a.w1a=.3;slot=l1>a.w1a:.5;l1.rate=2;note=60"
+run "formant warp" "a.pos=1;a.uv=1;a.w1=19;a.w1a=.6;note=72"

@@ -32,13 +32,13 @@ inline double mshapeV(int u, int c, double sm, double v, double& y, bool& init, 
   if (u) v = (v + 1) * .5; if (c) { const double a = std::min(1.0, std::fabs(v)); v = (v < 0 ? -1.0 : v > 0 ? 1.0 : 0.0) * mcurveV(c, a); } if (u == 2) v = -v;
   if (sm > 0) { if (!init) { y = v; init = true; } y += (v - y) * (1 - std::exp(-dt * 1000 / sm)); return y; } y = v; init = true; return v;
 }
-struct SZone { std::vector<float> d; double sr = 44100, tune = 0, ls = 0, le = 0; int root = 60, lo = 0, hi = 127, vlo = 0, vhi = 127; };
+struct SZone { std::vector<float> d; double sr = 44100, tune = 0, ls = 0, le = 0, g = 1; int root = 60, lo = 0, hi = 127, vlo = 0, vhi = 127; bool nl = false; }; // nl: a SoundFont or SFZ zone set not to loop; g: its gain
 struct Sample { std::vector<SZone> z; std::string name; }; // one or more key zones (a multi-sample instrument or one dropped file)
 struct SmpRegion { double st, en, ls, le; bool lp; };
 inline SmpRegion smpRegion(const SZone& Z, double sst, double sen, double sls, double sle) { // the playing part (Start to End) and its loop part; a zone with its own loop points uses them while Loop start and Loop end sit at 0 and 1
   const double bl = (double)Z.d.size(), st = clampd(sst, 0, 1) * (bl - 1), en = std::max(st + 16, clampd(sen, 0, 1) * (bl - 1)); double ls, le;
   if (Z.le > Z.ls + 16 && sls <= 0 && sle >= 1) { ls = std::max(st, Z.ls); le = std::min(en, Z.le); } else { ls = st + clampd(sls, 0, 1) * (en - st); le = st + clampd(sle, 0, 1) * (en - st); }
-  return {st, std::min(bl - 1, en), ls, le, le - ls >= 16}; }
+  return {st, std::min(bl - 1, en), ls, le, !Z.nl && le - ls >= 16}; }
 inline double smpRead(const std::vector<float>& d, double p) { const int i0 = (int)p; const double fq = p - i0; return d[(size_t)i0] * (1 - fq) + d[(size_t)std::min((int)d.size() - 1, i0 + 1)] * fq; }
 // pitch of a sound (YIN, 40 ms after the attack); same steps as smpDetect in the mockup. Returns a MIDI note with cents, or -1
 inline double smpDetect(const float* d, int n, double sr)
@@ -176,7 +176,7 @@ public:
   double sv[kNumSrc] = {};
   double ph[6][16] = {}, inc[6][16] = {}, gl[6][16] = {}, gr[6][16] = {}, spos[6][16] = {}, sdir[6][16] = {}; int sz[6] = {}; int nU[6] = {1, 1, 1, 1, 1, 1};
   AlgState alg[6]; SpVoice sp[6]; double ckp[6] = {-1, -1, -1, -1, -1, -1}, ckr[6] = {1, 1, 1, 1, 1, 1}, ckz[6] = {}, ckh[6] = {}, trp[6] = {}, kph[16] = {}; const std::vector<float>* ckb[6] = {};
-  double last[8] = {}, fbs[6] = {}, oh[6][512] = {}; int ow[6][16] = {};
+  double last[8] = {}, fbs[6] = {}, oh[6][512] = {}, olp[6][16] = {}; int ow[6][16] = {};
   double diveT[6] = {};
   Grain grains[6][24]; int ngr[6] = {}; double gacc[6] = {};
   double subph = 0, subph2 = .31, subph3 = .67, punch = 0, rnd = 0;
@@ -392,6 +392,7 @@ inline bool Voice::control(int n) {
     c.os = eng == 0 && ((c.w1 > 0 && c.w1a > 0) || (c.w2 > 0 && c.w2a > 0) || (c.mm > 0 && c.ma > 0) || c.fb > 0);
     if (!c.init || pfresh) { c.posP = c.pos; c.w1aP = c.w1a; c.w2aP = c.w2a; c.maP = c.ma; c.fbP = c.fb; c.lvlP = c.lvl; c.init = true; }
     double fm = 0; for (int u = 0; u < nu; u++) fm = std::max(fm, inc[o][u] * sr); c.fmax = fm; if (eng == 3) { c.alg = (int) pv[x.alg]; c.ash = R(x.ash); c.amd = R(x.amd); alg[o].ctl(c.alg, c.ash, c.amd, c.fmax, E.sr); }
+    if (eng == 0) { auto sy = [](int w, double a, double b) { return w == 1 || w == 19 ? 1 + std::max(a, b) * 7 : 1.0; }; fm *= sy(c.w1, c.w1a, c.w1aP) * sy(c.w2, c.w2a, c.w2aP); c.fmax = fm; } // Sync and Formant read the wave up to 8 times faster: pick the table level for that speed so its top harmonics stay under Nyquist
     { const int maxH = std::max(1, (int)std::floor(sr * .5 / fm)); c.mip = maxH < 1024 ? std::min(10, (int)std::ceil(std::log2(1024.0 / maxH))) : 0; }
     c.jp = eng == 0 && us == 2 && nu > 1; if (c.jp) { const double fh = std::min(.45 * sr, mtof(base)); c.jg = std::tan(kPi * fh / sr); }
     c.gp = R(x.gp); c.gs = R(x.gs); c.gd = R(x.gd); c.gj = pv[x.gj]; c.root = pv[x.sroot]; c.loop = (int)pv[x.sloop]; c.sst = pv[x.sst]; c.sen = pv[x.sen]; c.sls = pv[x.sls]; c.sle = pv[x.sle]; c.sxf = pv[x.sxf]; c.skt = (int)pv[x.skt]; c.pr = std::pow(2.0, (base - c.root) / 12);
@@ -441,12 +442,14 @@ inline void Voice::render(int n) {
       double sumL = 0, sumR = 0; double* phh = ph[o]; double* inc_ = inc[o]; double* gL = gl[o]; double* gR = gr[o];
       const double msrc = c.mm > 0 ? last[MSL[c.ms]] : 0;
       if (c.eng == 0 && c.os) {
-        double* H = oh[o]; int* W = ow[o];
+        double* H = oh[o]; int* W = ow[o]; double* LP = olp[o]; const bool sy = c.w1 == 1 || c.w2 == 1;
         for (int u = 0; u < nu; u++) {
           double p = phh[u] + inc_[u]; if (p >= 1) p -= 1; phh[u] = p;
-          const int b = u * 32; int w = W[u];
-          for (int k = 3; k >= 0; k--) { double pk = p - inc_[u] * k * .25; if (pk < 0) pk += 1; H[b + w] = oscS(o, c, pk, msrc); w = (w + 1) & 31; }
-          W[u] = w; double sm = 0; for (int j = 0; j < 31; j++) sm += FIR[j] * H[b + ((w - 1 - j) & 31)];
+          const int b = u * 32; int w = W[u]; double lp = LP[u];
+          for (int k = 3; k >= 0; k--) { double pk = p - inc_[u] * k * .25; if (pk < 0) pk += 1; double s = oscS(o, c, pk, msrc);
+            if (sy && pk < lp && inc_[u] > 0) { const double t = pk / (inc_[u] * .25); if (t < 1) { const double J = oscS(o, c, 0, msrc) - oscS(o, c, .999999999, msrc); s -= J * (1 - t) * (1 - t) * .5; H[b + ((w - 1) & 31)] += J * t * t * .5; } } // Sync: smooth the restart jump over two samples (polyBLEP)
+            H[b + w] = s; w = (w + 1) & 31; lp = pk; }
+          LP[u] = lp; W[u] = w; double sm = 0; for (int j = 0; j < 31; j++) sm += FIR[j] * H[b + ((w - 2 - j) & 31)]; // one sub-sample behind, so the correction is always in time
           sumL += sm * gL[u]; sumR += sm * gR[u];
         }
         fbs[o] = (sumL + sumR) * .5;
@@ -477,7 +480,7 @@ inline void Voice::render(int n) {
             else if (c.loop == 1 && L.lp) { pos += step; if (pos >= L.le) pos = L.ls + std::fmod(pos - L.ls, L.le - L.ls); s = smpRead(d, pos); const double xl = c.sxf * .5 * (L.le - L.ls);
               if (xl > 1 && pos > L.le - xl) { const double w = (pos - (L.le - xl)) / xl; s = s * (1 - w) + smpRead(d, pos - (L.le - L.ls)) * w; } }
             else { pos += step; if (pos < L.en) s = smpRead(d, pos); else pos = L.en; }
-            spos[o][u] = pos; sumL += s * gL[u]; sumR += s * gR[u];
+            spos[o][u] = pos; s *= Z.g; sumL += s * gL[u]; sumR += s * gR[u];
           }
         }
       } else if (c.eng == 3) {

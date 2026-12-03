@@ -19,7 +19,8 @@ public:
     int qOct = 4; float qVel = .8f; int qDown[128]; // computer keys as a keyboard, same map as the mockup: A W S E D F T G Y H U J K O L P ; '
     int shapeVer = 0, varSig = -1, histTick = 0;
     bool varOn(int var, int grp) const; // is this variant of a panel showing right now (see Ctl::var in Layout.h)
-    void setTheme(const juce::String& id); void defaultSize(); void showGuide(); void showShapeEditor(const juce::String& key); void historyMenu(juce::Component* at); void settingsMenu(juce::Component* at); void shapesMenu(juce::Component* at, const juce::String& key);
+    void setTheme(const juce::String& id); void defaultSize(); void showGuide(); void showShapeEditor(const juce::String& key); void historyMenu(juce::Component* at); void loadIntoOsc(int o, const juce::Array<juce::File>& fs, bool choice); void soundFontMenu(int o, const juce::File& f); void engOn(int o, int eng);
+    void settingsMenu(juce::Component* at); void shapesMenu(juce::Component* at, const juce::String& key);
     int envMode() const;
     WhiskerwaveProcessor& proc;
     int page = 0, oscSel[3] = {0, 0, 0}, envSel = 1, padSel = 0, fSel = 1; bool fLink = false, matrixList = true; // fSel: filter edited in the FILTER module; fLink: ALL moves all three filters; matrixList: Matrix page shows route rows (else the grid)

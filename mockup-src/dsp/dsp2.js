@@ -193,7 +193,7 @@ const FIR4=(()=>{const k=new Float64Array(31);let sm=0;for(let j=0;j<31;j++){con
 /* sampler: the playing part of a zone (Start to End) and its loop part; a zone with its own loop points uses them while Loop start and Loop end are left at 0 and 1 */
 function smpRegion(Z,c){const bl=Z.d.length,st=clamp(c.sst,0,1)*(bl-1),en=Math.max(st+16,clamp(c.sen,0,1)*(bl-1));let ls,le;
   if(Z.le>Z.ls+16&&c.sls<=0&&c.sle>=1){ls=Math.max(st,Z.ls);le=Math.min(en,Z.le);}else{ls=st+clamp(c.sls,0,1)*(en-st);le=st+clamp(c.sle,0,1)*(en-st);}
-  return {st,en:Math.min(bl-1,en),ls,le,lp:le-ls>=16};}
+  return {st,en:Math.min(bl-1,en),ls,le,lp:!Z.nl&&le-ls>=16};} /* nl: a SoundFont or SFZ zone that is set not to loop */
 function smpRead(d,p){const i0=p|0,fq=p-i0;return d[i0]*(1-fq)+d[Math.min(d.length-1,i0+1)]*fq;}
 /* which zone plays a note: the one whose key and velocity ranges hold it, else the nearest root */
 function smpZone(b,note,vel){if(!b||!b.z||b.z.length<2)return 0;const v=Math.round(vel*127);let best=0,bd=1e9;
@@ -207,7 +207,7 @@ class Voice{
     this.acc={};this.msm=[];
     const S6=[0,1,2,3,4,5];this.ph=S6.map(()=>new Float64Array(16));this.inc=S6.map(()=>new Float64Array(16));
     this.gl=S6.map(()=>new Float64Array(16));this.gr=S6.map(()=>new Float64Array(16));
-    this.nU=[1,1,1,1,1,1];this.last=new Float64Array(8);this.fbs=new Float64Array(6);this.oh=[];this.ow=[];for(let o=0;o<6;o++){this.oh.push(new Float64Array(16*32));this.ow.push(new Int32Array(16));}
+    this.nU=[1,1,1,1,1,1];this.last=new Float64Array(8);this.fbs=new Float64Array(6);this.oh=[];this.ow=[];this.olp=[];for(let o=0;o<6;o++){this.olp.push(new Float64Array(16));this.oh.push(new Float64Array(16*32));this.ow.push(new Int32Array(16));}
     this.diveT=[0,0,0,0,0,0];this.dive=[0,0,0,0,0,0];
     this.spos=S6.map(()=>new Float64Array(16));this.sdir=S6.map(()=>new Float64Array(16).fill(1));this.sz=new Int32Array(6);this.ckp=new Float64Array(6).fill(-1);this.ckr=new Float64Array(6).fill(1);this.ckz=new Float64Array(6);this.ckb=[null,null,null,null,null,null];
     this.grains=S6.map(()=>[]);this.gacc=[0,0,0,0,0,0];
@@ -341,7 +341,7 @@ class Voice{
         const q=tp[o],u=tr>=4?wenv(pv,k,q,tr===5):tr===1?q-Math.floor(q):tr===2?Math.min(1,q):(q%2<1?q%2:2-q%2);c.pos=tr===1?(c.pos+u)%1:c.pos+u*(1-c.pos);}}c.w1=pv[k+'.w1'];c.w1a=R(k+'.w1a');c.w2=pv[k+'.w2'];c.w2a=R(k+'.w2a');c.lvl=R(k+'.lvl');
       c.ckl=pv[k+'.ckl'];c.ckk=1-Math.exp(-TAU*pv[k+'.ckt']/E.sr);c.ckhk=1-Math.exp(-TAU*(pv[k+'.ckh']||20)/E.sr);c.mm=pv[k+'.mm'];c.ms=pv[k+'.ms'];c.ma=R(k+'.ma');c.fb=R(k+'.fb');c.eng=eng;c.os=eng===0&&((c.w1>0&&c.w1a>0)||(c.w2>0&&c.w2a>0)||(c.mm>0&&c.ma>0)||c.fb>0);c.fmax=this.inc[o][0]*E.sr;if(eng===3){c.alg=pv[k+'.alg']|0;c.ash=R(k+'.ash');c.amd=R(k+'.amd');if(this.alg&&this.alg[o])algCtl(this.alg[o],c.alg,c.ash,c.amd,c.fmax,E.sr);}
       if(c.posP===undefined||this.pfresh){c.posP=c.pos;c.w1aP=c.w1a;c.w2aP=c.w2a;c.maP=c.ma;c.fbP=c.fb;c.lvlP=c.lvl;}
-      let fm=0;for(let u=0;u<nU;u++)fm=Math.max(fm,this.inc[o][u]*E.sr);c.fmax=fm;
+      let fm=0;for(let u=0;u<nU;u++)fm=Math.max(fm,this.inc[o][u]*E.sr);c.fmax=fm;if(eng===0){const sy=(w,a,b)=>w===1||w===19?1+Math.max(a,b)*7:1;c.fmax*=sy(c.w1,c.w1a,c.w1aP)*sy(c.w2,c.w2a,c.w2aP);} /* Sync and Formant read the wave up to 8 times faster: band-limit for that speed */
       c.jp=eng===0&&us===2&&nU>1;if(c.jp){const fh=Math.min(.45*E.sr,mtof(base));c.jg=Math.tan(PI*fh/E.sr);}
       c.gp=R(k+'.gp');c.gs=R(k+'.gs');c.gd=R(k+'.gd');c.gj=pv[k+'.gj'];c.root=pv[k+'.sroot'];c.loop=pv[k+'.sloop']|0;c.sst=pv[k+'.sst']||0;c.sen=pv[k+'.sen']===undefined?1:pv[k+'.sen'];c.sls=pv[k+'.sls']||0;c.sle=pv[k+'.sle']===undefined?1:pv[k+'.sle'];c.sxf=pv[k+'.sxf']||0;c.skt=pv[k+'.skt']===undefined?1:pv[k+'.skt'];c.pr=Math.pow(2,(base-c.root)/12);
     }
@@ -417,12 +417,14 @@ class Voice{
         const msrc=c.mm>0?this.last[MSL[c.ms]]:0;
         if(c.eng===0&&c.os){
           // warp, FM, AM, ring or feedback make harmonics above Nyquist: render at 4x and decimate with a 31-tap windowed-sinc low-pass
-          const H=this.oh[o],W=this.ow[o];
+          const H=this.oh[o],W=this.ow[o],LP=this.olp[o],sy=c.w1===1||c.w2===1;
           for(let u=0;u<nU;u++){
             let p=ph[u]+inc[u];if(p>=1)p-=1;ph[u]=p;
-            const b=u*32;let w=W[u];
-            for(let k=3;k>=0;k--){let pk=p-inc[u]*k*.25;if(pk<0)pk+=1;H[b+w]=this.oscS(o,c,pk,msrc);w=(w+1)&31;}
-            W[u]=w;let sm=0;for(let j=0;j<31;j++)sm+=FIR4[j]*H[b+((w-1-j)&31)];
+            const b=u*32;let w=W[u],lp=LP[u];
+            for(let k=3;k>=0;k--){let pk=p-inc[u]*k*.25;if(pk<0)pk+=1;let s=this.oscS(o,c,pk,msrc);
+              if(sy&&pk<lp&&inc[u]>0){const t=pk/(inc[u]*.25);if(t<1){const J=this.oscS(o,c,0,msrc)-this.oscS(o,c,.999999999,msrc);s-=J*(1-t)*(1-t)*.5;H[b+((w-1)&31)]+=J*t*t*.5;}} // Sync: the wave restarts when the main cycle does; smooth that jump over two samples (polyBLEP) so it does not alias
+              H[b+w]=s;w=(w+1)&31;lp=pk;}
+            LP[u]=lp;W[u]=w;let sm=0;for(let j=0;j<31;j++)sm+=FIR4[j]*H[b+((w-2-j)&31)]; // one sub-sample behind, so the correction of the previous sub-sample is always in time
             sumL+=sm*gL[u];sumR+=sm*gR[u];}
           this.fbs[o]=(sumL+sumR)*.5;
         }else if(c.eng===0){
@@ -443,12 +445,12 @@ class Voice{
           this.fbs[o]=(sumL+sumR)*.5;
         }else if(c.eng===1){
           const buf=E.smp[o],Z=buf&&buf.z?buf.z[this.sz[o]|0]:null;
-          if(Z){const d=Z.d,bl=d.length,L=smpRegion(Z,c),rate=Z.sr/sr*Math.pow(2,-(Z.tune||0)/1200),root=Z.root+c.root-60,dir=this.sdir[o];
+          if(Z){const d=Z.d,bl=d.length,L=smpRegion(Z,c),zg=Z.g===undefined?1:Z.g,rate=Z.sr/sr*Math.pow(2,-(Z.tune||0)/1200),root=Z.root+c.root-60,dir=this.sdir[o];
             for(let u=0;u<nU;u++){const step=(c.skt?inc[u]*sr/mtof(root):1)*rate;let pos=this.spos[o][u],s=0;
               if(c.loop===2&&L.lp){pos+=step*dir[u];if(pos>=L.le){pos=L.le-(pos-L.le);dir[u]=-1;}if(pos<L.ls&&dir[u]<0){pos=L.ls+(L.ls-pos);dir[u]=1;}pos=clamp(pos,0,bl-1);s=smpRead(d,pos);}
               else if(c.loop===1&&L.lp){pos+=step;if(pos>=L.le)pos=L.ls+((pos-L.ls)%(L.le-L.ls));s=smpRead(d,pos);const xl=c.sxf*.5*(L.le-L.ls);if(xl>1&&pos>L.le-xl){const w=(pos-(L.le-xl))/xl;s=s*(1-w)+smpRead(d,pos-(L.le-L.ls))*w;}}
               else{pos+=step;if(pos<L.en)s=smpRead(d,pos);else pos=L.en;}
-              this.spos[o][u]=pos;sumL+=s*gL[u];sumR+=s*gR[u];}}
+              this.spos[o][u]=pos;s*=zg;sumL+=s*gL[u];sumR+=s*gR[u];}}
         }else if(c.eng===3){
           if(c.alg===7){if(this.sp&&this.sp[o]&&E.spProg){const s=spTick(this.sp[o],E.spProg[o],c.ash,c.amd,inc[0],sr,this.gate);sumL+=s*gL[0];sumR+=s*gR[0];this.fbs[o]=s;}}
           else if(this.alg&&this.alg[o]){const s=algTick(this.alg[o],c.alg,c.ash,c.amd,inc[0],sr);sumL+=s*gL[0];sumR+=s*gR[0];this.fbs[o]=s;}

@@ -1,5 +1,8 @@
 ## Next (on main, not released)
 - **Sound quality** in the gear menu: Normal (same as the mockup), High (the synth runs at twice the rate inside: measured 5 to 17 dB less aliasing on Fold, Clip, Bend, PWM, Sine Fold and Sync warps on high notes; plain wavetables, FM and the filter were already clean; about twice the CPU, 12 samples latency), or High only when the DAW renders.
+- **SoundFont and SFZ**: the sampler loads .sf2 and .sf3 SoundFonts (pick the instrument; key and velocity zones, tuning, volume and loops come along; stereo pairs are mixed to mono) and .sfz maps with their samples. MP3 now opens in the plugin too (WAV, AIFF, FLAC, OGG, MP3).
+- **Drop menu**: drop a sound on an oscillator and choose: sample, granular, or a wavetable (Auto, whole file = 1 frame, one cycle = 1 frame, 32 cycles found by pitch, cut every 2048 samples). Drop an SFZ folder or a SoundFont and it loads as an instrument.
+- **Cleaner Sync warp**: the restart of each cycle is smoothed (polyBLEP) and the wave is band-limited for the sync speed: measured about 30 dB less aliasing on high notes, in Normal quality too.
 - **Wave Lab import choice**: Auto, Whole file = 1 frame, One cycle = 1 frame, or samples per frame, for Load WAV, Audio to wavetable and Sample to wavetable. Single-cycle files stay one wave; the mockup reads WAV at its own sample rate.
 
 ## WhiskerWave VST3 test build

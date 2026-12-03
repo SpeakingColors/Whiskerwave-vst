@@ -23,6 +23,6 @@ set_target_properties(WhiskerBinary PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 target_sources(Whiskerwave PRIVATE src/PluginProcessor.cpp src/PluginEditor.cpp src/melody_gen.cpp)
 target_include_directories(Whiskerwave PRIVATE src)
-target_compile_definitions(Whiskerwave PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
+target_compile_definitions(Whiskerwave PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_USE_MP3AUDIOFORMAT=1)
 target_link_libraries(Whiskerwave PRIVATE WhiskerBinary cat_ui juce::juce_audio_utils juce::juce_dsp
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)

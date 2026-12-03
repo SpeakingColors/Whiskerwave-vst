@@ -25,7 +25,7 @@ function smpDetect(d,sr){let pk=0;for(let i=0;i<d.length;i++)pk=Math.max(pk,Math
   return 69+12*Math.log2(sr/tt/440);}
 /* zones from decoded files: root from the file name, else from the pitch; files on the same root become velocity layers */
 function smpZonesFrom(list){const zs=list.map(f=>{const nm=smpNoteFromName(f.name);let root=60,tune=0;if(nm>=0)root=nm;else{const p=smpDetect(f.d,f.sr);if(p>=0){root=Math.round(p);tune=Math.round((p-root)*100);}}
-    return {d:f.d,sr:f.sr,root:clamp(root,0,127),tune,lo:0,hi:127,vlo:0,vhi:127,ls:0,le:0,name:f.name};});
+    return {d:f.d,sr:f.sr,root:clamp(root,0,127),tune,lo:0,hi:127,vlo:0,vhi:127,ls:f.lp?f.lp[0]:0,le:f.lp?f.lp[1]:0,name:f.name};}); // a WAV with its own loop (smpl chunk) keeps it
   zs.sort((a,b)=>a.root-b.root||(a.name<b.name?-1:1));const roots=[...new Set(zs.map(z=>z.root))];
   roots.forEach((r,i)=>{const lo=i?Math.floor((roots[i-1]+r)/2)+1:0,hi=i<roots.length-1?Math.floor((r+roots[i+1])/2):127,L=zs.filter(z=>z.root===r);
     L.forEach((z,j)=>{z.lo=lo;z.hi=hi;z.vlo=Math.round(j*128/L.length);z.vhi=Math.round((j+1)*128/L.length)-1;});});
@@ -34,9 +34,10 @@ function smpSend(o){const b=S.samples&&S.samples[o];send(b?{t:'sample',o,name:b.
 function smpEngOn(o){const k='abcdef'[o];const e=S.p[k+'.eng'];if(e!==1&&e!==2)setV(k+'.eng',1);}
 async function smpLoadBuiltin(o,name,quiet){const zs=await smpBuiltinZones(name);if(!zs){if(!quiet)toast('That built-in sample is missing');return false;}
   S.samples=S.samples||{};S.samples[o]={name,builtin:name,z:zs};smpSend(o);if(!quiet){smpEngOn(o);toast(name+' loaded into '+OSCN['abcdef'[o]]);}return true;}
-async function smpLoadFiles(o,files){files=[...files].filter(f=>/^audio\/|\.(wav|aiff?|flac|ogg|mp3)$/i.test(f.type+' '+f.name)).slice(0,64);if(!files.length){toast('Drop audio files (WAV, AIFF, FLAC, OGG or MP3)');return;}
-  const list=[];for(const f of files){const a=await new Promise(ok=>decodeFile(f,(d,sr)=>ok({d:d.slice(0,Math.min(d.length,sr*20)),sr}))).catch(()=>null);if(a)list.push({name:f.name,d:a.d,sr:a.sr});}
-  if(!list.length)return;const zs=smpZonesFrom(list);S.samples=S.samples||{};
+async function smpLoadFiles(o,files){files=[...files];const sf=files.find(f=>SF_EXT.test(f.name)),sz=files.find(f=>SFZ_EXT.test(f.name));if(sf){sfontPick(o,sf);return;}if(sz){sfzOpen(o,sz,files);return;}
+  files=files.filter(f=>AUDIO_EXT.test(f.name)).slice(0,64);if(!files.length){toast('Pick audio files (WAV, AIFF, FLAC, OGG, MP3), a SoundFont (.sf2, .sf3) or an .sfz');return;}
+  const list=[];for(const f of files){const ab=await readAB(f).catch(()=>null);if(!ab)continue;const a=await decodeBytes(ab).catch(()=>null);if(!a)continue;const n=Math.min(a.d.length,a.sr*20),lp=wavLoop(ab);list.push({name:f.name,d:a.d.slice(0,n),sr:a.sr,lp:lp&&lp[1]<=n?lp:null});}
+  if(!list.length){toast('Could not read those files');return;}const zs=smpZonesFrom(list);S.samples=S.samples||{};
   S.samples[o]={name:list.length>1?list.length+' samples':list[0].name.replace(/\.[^.]+$/,''),z:zs};smpSend(o);smpEngOn(o);
   toast(list.length>1?list.length+' samples mapped across the keys of '+OSCN['abcdef'[o]]:'Sample loaded into '+OSCN['abcdef'[o]]+', root '+noteName(zs[0].root)+(zs[0].tune?' '+(zs[0].tune>0?'+':'')+zs[0].tune+' ct':''));}
 function smpClear(o){if(S.samples)delete S.samples[o];smpSend(o);}
@@ -44,15 +45,16 @@ const smpSels=[];
 function smpUpd(){for(const s of smpSels)smpFill(s);}
 function smpFill(s){const o=+s.dataset.o,b=S.samples&&S.samples[o];s.innerHTML='';
   const add=(v,t)=>s.appendChild(h('option',{value:v,text:t}));add('','No sample');for(const n of SMP_BUILTIN)add('b:'+n,n);
-  if(b&&!b.builtin)add('u','File: '+b.name);add('load','Load file...');add('map','Load key map (several files)...');if(b){add('wt','Turn into a wavetable');add('clear','Clear');}
+  if(b&&!b.builtin)add('u','File: '+b.name);add('load','Load file (audio, .sf2, .sf3)...');add('map','Load key map (several files)...');add('dir','Load SFZ folder...');if(b){add('wt','Turn into a wavetable');add('clear','Clear');}
   s.value=b?(b.builtin?'b:'+b.builtin:'u'):'';}
 function smpSel(o,w){const s=h('select',{class:'sel',id:'smpsel-'+'abcdef'[o]+'-'+smpSels.length,'data-o':o,'data-tip':'Sample: pick a built-in instrument (Dance Piano, Synth Pizz, Aah Stab), load your own file, or several files as a key map. You can also drop files on the oscillator. File names with a note (C4 = MIDI 60) set the root key; without one the pitch is detected.',style:'width:'+w+'px'});
   smpFill(s);smpSels.push(s);
-  s.onchange=()=>{const v=s.value;if(v.startsWith('b:'))smpLoadBuiltin(o,v.slice(2));else if(v==='load'||v==='map'){const inp=h('input',{type:'file',accept:'audio/*',style:'display:none'});inp.multiple=v==='map';inp.onchange=()=>smpLoadFiles(o,inp.files);inp.click();smpFill(s);}
+  s.onchange=()=>{const v=s.value;if(v.startsWith('b:'))smpLoadBuiltin(o,v.slice(2));else if(v==='load'||v==='map'){const inp=h('input',{type:'file',accept:'audio/*,.sf2,.sf3,.sfz,.aif,.aiff',style:'display:none'});inp.multiple=v==='map';inp.onchange=()=>smpLoadFiles(o,inp.files);inp.click();smpFill(s);}
+    else if(v==='dir'){const inp=h('input',{type:'file',style:'display:none'});inp.webkitdirectory=true;inp.onchange=()=>{const fs=[...inp.files],sz=fs.filter(f=>SFZ_EXT.test(f.name)).sort((a,b)=>a.webkitRelativePath<b.webkitRelativePath?-1:1);if(!sz.length){toast('No .sfz file in that folder');return;}if(sz.length===1){sfzOpen(o,sz[0],fs);return;}dialog('Pick an SFZ',h('div',{class:'col',style:'gap:6px'},sz.map(f=>h('button',{class:'btn',text:f.webkitRelativePath,onclick:()=>{sfzOpen(o,f,fs);$('#dlg').classList.remove('on');}}))),[['Cancel']]);};inp.click();smpFill(s);}
     else if(v==='wt'){smpToTable(o);smpFill(s);}
     else if(v==='clear'||v==='')smpClear(o);};return s;}
 function smpDropTarget(el,o){el.addEventListener('dragover',e=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes('Files')){e.preventDefault();el.classList.add('drop');}});
-  el.addEventListener('dragleave',()=>el.classList.remove('drop'));el.addEventListener('drop',e=>{el.classList.remove('drop');if(!e.dataTransfer||!e.dataTransfer.files.length)return;e.preventDefault();smpLoadFiles(o,e.dataTransfer.files);});}
+  el.addEventListener('dragleave',()=>el.classList.remove('drop'));el.addEventListener('drop',e=>{el.classList.remove('drop');if(!e.dataTransfer||!e.dataTransfer.files.length)return;e.preventDefault();dropFiles(e.dataTransfer).then(fs=>smpDropChoice(o,fs));});}
 /* the sample display: waveform of the zone that C4 plays, the Start and End markers, the loop part */
 function smpShownZone(b){if(!b||!b.z||!b.z.length)return null;let best=0,bd=1e9;b.z.forEach((z,i)=>{const dd=(60>=z.lo&&60<=z.hi?0:Math.abs(60-z.root)*4)+(z.vlo>100?1:0);if(dd<bd){bd=dd;best=i;}});return b.z[best];}
 function smpMarks(Z,k){const bl=Z.d.length,c={sst:S.p[k+'.sst'],sen:S.p[k+'.sen'],sls:S.p[k+'.sls'],sle:S.p[k+'.sle']};const st=clamp(c.sst,0,1)*(bl-1),en=Math.max(st+16,clamp(c.sen,0,1)*(bl-1));let ls,le;

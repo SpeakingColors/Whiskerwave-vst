@@ -828,13 +828,15 @@ struct Ed::MatrixPage : public juce::Component
 struct Ed::Stage : public juce::Component, public juce::FileDragAndDropTarget
 {
     // audio files dropped on an oscillator panel of the Sound page load into that oscillator (several files make a key map)
-    bool isInterestedInFileDrag(const juce::StringArray& f) override { for (auto& s : f) if (juce::File(s).hasFileExtension("wav;aiff;aif;flac;ogg;mp3")) return true; return false; }
+    static constexpr const char* kDropExt = "wav;wave;aiff;aif;aifc;flac;ogg;oga;mp3;sf2;sf3;sfz";
+    bool isInterestedInFileDrag(const juce::StringArray& f) override { for (auto& s : f) if (juce::File(s).hasFileExtension(kDropExt) || juce::File(s).isDirectory()) return true; return false; }
     void filesDropped(const juce::StringArray& f, int x, int y) override
     {
         if (ed.page != 0) return; Widget* best = nullptr;
         for (auto* ch : getChildren()) if (auto* w = dynamic_cast<Widget*>(ch)) if (w->isVisible() && w->type == 'c' && w->c != nullptr && w->c->a == 4) { const auto b = w->getBounds(); if (x >= b.getX() - 12 && x <= b.getX() + b.getWidth() * 1.14f && y >= b.getY() - 30 && y <= b.getY() + 380) best = w; }
-        if (best == nullptr) return; const int o = ed.oscOf(best->c->grp); juce::Array<juce::File> fs; for (auto& s : f) if (juce::File(s).hasFileExtension("wav;aiff;aif;flac;ogg;mp3")) fs.add(juce::File(s));
-        if (ed.proc.loadSampleFiles(o, fs)) { const int e2 = (int) ed.proc.paramValue(idx().osc[o].eng); if (e2 != 1 && e2 != 2) if (auto* p = ed.proc.apvts.getParameter(juce::String("abcdef").substring(o, o + 1) + "_eng")) p->setValueNotifyingHost(p->convertTo0to1(1.f)); }
+        if (best == nullptr) return; const int o = ed.oscOf(best->c->grp); juce::Array<juce::File> fs;
+        for (auto& s : f) { const juce::File fl(s); if (fl.isDirectory()) { for (auto& c : fl.findChildFiles(juce::File::findFiles, true, "*.sfz;*.sf2;*.sf3")) fs.add(c); } else if (fl.hasFileExtension(kDropExt)) fs.add(fl); } // a dropped folder: its .sfz or SoundFont
+        ed.loadIntoOsc(o, fs, true);
     }
     // the voice counter: click to pick the polyphony, scroll on it to step it
     static juce::Rectangle<float> polyArea() { for (int i = 0; i < kNumTexts; ++i) if (kTexts[i].dyn == 3) return rc(kTexts[i].x - 20, kTexts[i].y - 4, kTexts[i].w + 40, 58); return {}; }
@@ -918,6 +920,7 @@ Ed::WhiskerwaveEditor(WhiskerwaveProcessor& p) : juce::AudioProcessorEditor(&p),
         std::cout << out << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); });
     }
     if (juce::SystemStats::getEnvironmentVariable("WW_HQTEST", {}).isNotEmpty()) { const auto r = proc.hqSelfTest(juce::SystemStats::getEnvironmentVariable("WW_HQTEST", {})); std::cout << r << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
+    if (juce::SystemStats::getEnvironmentVariable("WW_SFTEST", {}).isNotEmpty()) { const auto r = proc.sfSelfTest(juce::SystemStats::getEnvironmentVariable("WW_SFTEST", {})); std::cout << r << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
     if (juce::SystemStats::getEnvironmentVariable("WW_SMPTEST", {}).isNotEmpty()) { const auto r = proc.smpSelfTest(); std::cout << r << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
     if (juce::SystemStats::getEnvironmentVariable("WW_ROLLTEST", {}).isNotEmpty()) { const auto r = proc.rollSelfTest(); std::cout << r << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
     const auto snapDir = juce::SystemStats::getEnvironmentVariable("WW_SNAPSHOT_DIR", {});
@@ -1175,7 +1178,7 @@ void Ed::Widget::smpMenu()
 {
     const int o = ed.oscOf(c->grp); juce::PopupMenu m; const auto names = ed.proc.builtinSampleNames(); const juce::String cur = ed.proc.smpPath[o];
     m.addItem(1, "No sample", true, ed.proc.smp[o] == nullptr); for (int i = 0; i < names.size(); ++i) m.addItem(10 + i, names[i], true, cur == "builtin:" + names[i]);
-    m.addSeparator(); m.addItem(2, "Load file..."); m.addItem(3, "Load key map (several files)..."); if (ed.proc.smp[o]) { m.addItem(5, "Turn into a wavetable"); m.addItem(4, "Clear"); }
+    m.addSeparator(); m.addItem(2, "Load file (audio, .sf2, .sf3, .sfz)..."); m.addItem(3, "Load key map (several files)..."); if (ed.proc.smp[o]) { m.addItem(5, "Turn into a wavetable"); m.addItem(4, "Clear"); }
     juce::Component::SafePointer<Widget> self(this);
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this), [self, o, names](int r) {
         if (self == nullptr || r <= 0) return; auto& P = self->ed.proc; const juce::String k = juce::String("abcdef").substring(o, o + 1);
@@ -1183,8 +1186,40 @@ void Ed::Widget::smpMenu()
         if (r == 1 || r == 4) { P.clearSample(o); return; }
         if (r >= 10) { if (P.loadBuiltinSample(o, names[r - 10])) engOn(); return; }
         if (r == 5) { self->ed.stage->wave->smpWtFor(o); return; }
-        auto fc = std::make_shared<juce::FileChooser>(r == 3 ? "Load several samples (a key map)" : "Load a sample", juce::File(), "*.wav;*.aiff;*.aif;*.flac;*.ogg;*.mp3");
+        auto fc = std::make_shared<juce::FileChooser>(r == 3 ? "Load several samples (a key map)" : "Load a sample, a SoundFont or an SFZ", juce::File(), "*.wav;*.wave;*.aiff;*.aif;*.aifc;*.flac;*.ogg;*.oga;*.mp3;*.sf2;*.sf3;*.sfz");
         fc->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles | (r == 3 ? juce::FileBrowserComponent::canSelectMultipleItems : 0), [fc, self, o, engOn](const juce::FileChooser& ch) {
-            if (self == nullptr || ch.getResults().isEmpty()) return; if (self->ed.proc.loadSampleFiles(o, ch.getResults())) engOn(); });
+            if (self == nullptr || ch.getResults().isEmpty()) return; self->ed.loadIntoOsc(o, ch.getResults(), false); });
     });
+}
+
+// ---- loading files into an oscillator: SoundFont and SFZ load as instruments; audio files load as a sample, or (dropped) get the choice
+void Ed::engOn(int o, int eng) { const int e2 = (int) proc.paramValue(idx().osc[o].eng); if (eng == 1 && (e2 == 1 || e2 == 2)) return; if (auto* p = proc.apvts.getParameter(juce::String("abcdef").substring(o, o + 1) + "_eng")) p->setValueNotifyingHost(p->convertTo0to1((float) eng)); }
+void Ed::soundFontMenu(int o, const juce::File& f)
+{
+    juce::Array<int> ix; const auto names = proc.soundFontPresets(f, ix); if (names.isEmpty()) return;
+    if (names.size() == 1) { if (proc.loadSoundFont(o, f, ix[0])) engOn(o, 1); return; }
+    juce::PopupMenu m; m.addSectionHeader(f.getFileName() + ": pick an instrument (bank:program)");
+    if (names.size() <= 48) { for (int i = 0; i < names.size(); ++i) m.addItem(i + 1, names[i]); }
+    else // one submenu per bank, in pages of 32
+        for (int i = 0; i < names.size();)
+        {
+            const auto b = names[i].substring(0, 3); int page = 1;
+            while (i < names.size() && names[i].substring(0, 3) == b) { juce::PopupMenu sub; int c = 0; while (i < names.size() && names[i].substring(0, 3) == b && c < 32) { sub.addItem(i + 1, names[i]); ++i; ++c; } m.addSubMenu("Bank " + b + (page > 1 || (i < names.size() && names[i].substring(0, 3) == b) ? " (" + juce::String(page) + ")" : juce::String()), sub); ++page; }
+        }
+    juce::Component::SafePointer<Ed> self(this); const juce::File file(f);
+    m.showMenuAsync(juce::PopupMenu::Options().withMousePosition(), [self, o, ix, file](int r) { if (self == nullptr || r <= 0) return; if (self->proc.loadSoundFont(o, file, ix[r - 1])) self->engOn(o, 1); });
+}
+void Ed::loadIntoOsc(int o, const juce::Array<juce::File>& fs, bool choice)
+{
+    for (auto& f : fs) if (f.hasFileExtension("sf2;sf3")) { soundFontMenu(o, f); return; }
+    for (auto& f : fs) if (f.hasFileExtension("sfz")) { if (proc.loadSfz(o, f)) engOn(o, 1); return; }
+    juce::Array<juce::File> au; for (auto& f : fs) if (f.existsAsFile()) au.add(f); if (au.isEmpty()) return;
+    if (!choice) { if (proc.loadSampleFiles(o, au)) engOn(o, 1); return; }
+    const bool one = au.size() == 1; juce::PopupMenu m; m.addSectionHeader((one ? au[0].getFileName() : juce::String(au.size()) + " files") + " on oscillator " + juce::String("ABCDEF").substring(o, o + 1));
+    m.addItem(1, one ? "Sample: play it across the keys" : "Sample: key map of the " + juce::String(au.size()) + " files"); m.addItem(2, "Granular");
+    if (one) { m.addSectionHeader("Wavetable"); m.addItem(10, "Auto (short = 1 frame)"); m.addItem(11, "Whole file = 1 frame"); m.addItem(12, "One cycle = 1 frame"); m.addItem(13, "32 cycles found by pitch"); m.addItem(14, "Cut every 2048 samples"); }
+    juce::Component::SafePointer<Ed> self(this);
+    m.showMenuAsync(juce::PopupMenu::Options().withMousePosition(), [self, o, au](int r) { if (self == nullptr || r <= 0) return; auto& e = *self;
+        if (r == 1 || r == 2) { if (e.proc.loadSampleFiles(o, au)) e.engOn(o, r == 1 ? 1 : 2); return; }
+        static const int modes[5] = { 0, 1, 2, -1, 2048 }; e.stage->wave->fileToWt(o, au[0], modes[r - 10]); });
 }

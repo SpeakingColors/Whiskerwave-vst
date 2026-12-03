@@ -53,6 +53,8 @@ jobs:
           diff <(grep " | " /tmp/wave.txt) tests/wave_formula_ref.txt
           WW_SMPTEST=1 timeout 60 xvfb-run -a "$app" > /tmp/smp.txt 2>/dev/null || true; cat /tmp/smp.txt
           diff <(grep -E "^name |^audio to wavetable" /tmp/smp.txt) tests/sampler_ref.txt
+          WW_SFTEST=$PWD/tests/fixtures timeout 60 xvfb-run -a "$app" 2>/dev/null | grep -v ALSA > /tmp/sf.txt || true; cat /tmp/sf.txt
+          diff /tmp/sf.txt tests/sf_ref.txt
           mkdir -p /tmp/hq; WW_HQTEST=/tmp/hq timeout 60 xvfb-run -a "$app" > /tmp/hq.txt 2>/dev/null || true; cat /tmp/hq.txt
           grep -q "quality 0: latency 0" /tmp/hq.txt && grep -q "quality 1: latency 12" /tmp/hq.txt && grep -q "quality 3: latency 12" /tmp/hq.txt
           grep -q "Dance Piano key 60: zone 6 (root 60, 58..63)" /tmp/smp.txt && grep -q "Synth Pizz key 69: zone 7" /tmp/smp.txt && grep -q "Aah Stab key 66: zone 0" /tmp/smp.txt

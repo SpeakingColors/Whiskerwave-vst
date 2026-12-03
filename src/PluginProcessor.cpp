@@ -2,6 +2,7 @@
 #include <regex>
 #include "PluginEditor.h"
 #include "WhiskerBinary.h"
+#include "SampleFormats.h"
 
 using namespace whisker;
 namespace {
@@ -332,15 +333,17 @@ bool WhiskerwaveProcessor::loadSample(int o, const juce::File& f) { juce::Array<
 bool WhiskerwaveProcessor::loadSampleFiles(int o, const juce::Array<juce::File>& files)
 {
     if (o < 0 || o > 5) return false;
+    for (const auto& f : files) if (f.hasFileExtension("sfz")) return loadSfz(o, f); // an SFZ map wins; a SoundFont needs a preset, picked in the editor
     struct Z { whisker::SZone z; juce::String name; }; std::vector<Z> zs; juce::StringArray paths;
     for (const auto& f : files)
     {
-        if (zs.size() >= 64 || !f.existsAsFile()) continue;
+        if (zs.size() >= 64 || !f.existsAsFile() || f.hasFileExtension("sf2;sf3")) continue;
         std::unique_ptr<juce::AudioFormatReader> rd(formats.createReaderFor(f)); if (rd == nullptr || rd->lengthInSamples < 16) continue;
         const int n = (int) juce::jmin<juce::int64>(rd->lengthInSamples, (juce::int64) (rd->sampleRate * 20)); // at most 20 seconds
         juce::AudioBuffer<float> b((int) juce::jmax<unsigned>(1, rd->numChannels), n); rd->read(&b, 0, n, 0, true, true);
         Z z; z.name = f.getFileName(); z.z.sr = rd->sampleRate; z.z.d.resize((size_t) n);
         for (int i = 0; i < n; ++i) { float v = 0; for (int c = 0; c < b.getNumChannels(); ++c) v += b.getSample(c, i); z.z.d[(size_t) i] = b.getNumChannels() > 1 ? (b.getNumChannels() == 2 ? v * .5f : v / (float) b.getNumChannels()) : v; }
+        { double a, b; if (sfmt::wavLoop(*rd, a, b) && b <= n) { z.z.ls = a; z.z.le = b; } } // a WAV with its own loop (smpl chunk) keeps it
         const int nm = smpNoteFromName(z.name); if (nm >= 0) z.z.root = nm; else { const double p = whisker::smpDetect(z.z.d.data(), n, z.z.sr); if (p >= 0) { z.z.root = (int) std::lround(p); z.z.tune = (double) std::lround((p - z.z.root) * 100); } }
         z.z.root = juce::jlimit(0, 127, z.z.root); zs.push_back(std::move(z)); paths.add(f.getFullPathName());
     }
@@ -388,9 +391,33 @@ bool WhiskerwaveProcessor::loadBuiltinSample(int o, const juce::String& name)
         }
     return false;
 }
+juce::StringArray WhiskerwaveProcessor::soundFontPresets(const juce::File& f, juce::Array<int>& index) const
+{
+    juce::StringArray names; sfmt::SF2 F; if (!F.load(f)) return names;
+    for (auto& p : F.presets) { names.add(juce::String(p.bank).paddedLeft('0', 3) + ":" + juce::String(p.prog).paddedLeft('0', 3) + "  " + p.name); index.add(p.i); }
+    return names;
+}
+void WhiskerwaveProcessor::loopOnIfNeeded(int o, const whisker::Sample& s) // a SoundFont or SFZ with loops turns the oscillator Loop on, as the mockup does
+{
+    bool any = false; for (auto& z : s.z) any = any || !z.nl; const auto k = juce::String("abcdef").substring(o, o + 1);
+    if (any && (int) paramValue(idx().osc[o].sloop) == 0 && juce::MessageManager::getInstance()->isThisTheMessageThread()) setParamValue(k + "_sloop", 1.f);
+}
+bool WhiskerwaveProcessor::loadSoundFont(int o, const juce::File& f, int preset)
+{
+    if (o < 0 || o > 5) return false; sfmt::SF2 F; if (!F.load(f)) return false; auto zs = F.load(preset); if (zs.empty()) return false;
+    auto s = std::make_shared<whisker::Sample>(); s->z = std::move(zs); s->name = F.phdr[(size_t) preset].name.toStdString(); loopOnIfNeeded(o, *s);
+    installSample(o, s, "sf2:" + juce::String(preset) + ":" + f.getFullPathName()); return true;
+}
+bool WhiskerwaveProcessor::loadSfz(int o, const juce::File& f)
+{
+    if (o < 0 || o > 5) return false; auto zs = sfmt::sfzLoad(f, formats); if (zs.empty()) return false;
+    auto s = std::make_shared<whisker::Sample>(); s->z = std::move(zs); s->name = f.getFileNameWithoutExtension().toStdString(); loopOnIfNeeded(o, *s);
+    installSample(o, s, f.getFullPathName()); return true;
+}
 bool WhiskerwaveProcessor::loadSamplePath(int o, const juce::String& spec)
 {
     if (spec.startsWith("builtin:")) return loadBuiltinSample(o, spec.substring(8));
+    if (spec.startsWith("sf2:")) { const auto r = spec.substring(4); return loadSoundFont(o, juce::File(r.fromFirstOccurrenceOf(":", false, false)), r.upToFirstOccurrenceOf(":", false, false).getIntValue()); }
     juce::Array<juce::File> fs; for (auto& p : juce::StringArray::fromLines(spec)) if (p.isNotEmpty()) fs.add(juce::File(p)); return loadSampleFiles(o, fs);
 }
 void WhiskerwaveProcessor::clearSample(int o) { if (o < 0 || o > 5) return; smpPtr[o].store(nullptr); if (smp[o]) smpGrave.push_back({ smp[o], blockCounter.load() }); smp[o].reset(); smpPath[o].clear(); ++smpVer; }
@@ -560,6 +587,28 @@ juce::String WhiskerwaveProcessor::hqSelfTest(const juce::String& dir)
         out << "quality " << q << ": latency " << P.getLatencySamples() << ", first sound at sample " << first << ", rms " << juce::String(10 * std::log10(e / (all.size() - 24000) + 1e-30), 2) << " dB\n";
         juce::File(dir).getChildFile("hq" + juce::String(q) + ".f32").replaceWithData(all.data(), all.size() * sizeof(float));
     }
+    return out;
+}
+// Development aid (WW_SFTEST=<tests/fixtures>): the zones the loaders make, in the same form as smpZoneSummary in the mockup
+juce::String WhiskerwaveProcessor::sfSelfTest(const juce::String& dir)
+{
+    juce::String out; const juce::File d(dir); sfmt::SF2 F;
+    if (!F.load(d.getChildFile("test.sf2"))) return "test.sf2 not read\n";
+    out << "presets "; for (size_t i = 0; i < F.presets.size(); ++i) out << (i ? ", " : "") << F.presets[i].bank << ":" << F.presets[i].prog << " " << F.presets[i].name << " #" << F.presets[i].i; out << "\n";
+    for (auto& p : F.presets) out << "preset " << p.name << "\n" << sfmt::zoneSummary(F.load(p.i));
+    out << "sfz\n" << sfmt::zoneSummary(sfmt::sfzLoad(d.getChildFile("sfz/test.sfz"), formats));
+    { // play them: the pitch heard
+        struct T { int src; int note; double vel; }; WhiskerwaveProcessor P;
+        for (auto t : { T { 0, 69, .5 }, T { 0, 69, .95 }, T { 0, 40, .5 }, T { 1, 48, .5 }, T { 1, 60, .5 } })
+        {
+            const bool ok = t.src == 0 ? P.loadSoundFont(0, d.getChildFile("test.sf2"), 0) : P.loadSfz(0, d.getChildFile("sfz/test.sfz")); if (!ok) { out << "load failed\n"; continue; }
+            whisker::Engine e(48000); auto sp = [&](const char* k, double v) { const int i = pidx(k); if (i >= 0) e.setParam(i, v); };
+            sp("a.eng", 1); sp("a.uv", 1); sp("a.anl", 0); sp("a.rnd", 0); sp("a.sloop", 1); sp("b.on", 0); sp("c.on", 0); sp("lim", 0); e.S.smp[0] = P.smp[0].get();
+            e.noteOn(t.note, t.vel); const int N = 24000; std::vector<float> L((size_t) N), R((size_t) N); for (int b = 0; b + 480 <= N; b += 480) e.process(&L[(size_t) b], &R[(size_t) b], 480);
+            out << (t.src == 0 ? "sf2" : "sfz") << " key " << t.note << " vel " << t.vel << ": heard " << juce::String(whisker::smpDetect(L.data(), N, 48000), 2) << "\n";
+        }
+    }
+    for (auto ext : { "wav", "aiff", "flac", "ogg", "mp3" }) { std::unique_ptr<juce::AudioFormatReader> rd(formats.createReaderFor(d.getChildFile("formats/t." + juce::String(ext)))); out << "format " << ext << ": " << (rd ? "ok" : "no") << "\n"; }
     return out;
 }
 juce::String WhiskerwaveProcessor::smpSelfTest()

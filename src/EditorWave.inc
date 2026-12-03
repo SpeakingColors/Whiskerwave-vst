@@ -271,6 +271,15 @@ struct Ed::WavePage : public juce::Component, public juce::TooltipClient
         note = msg; setAll(wlTo32(w), f.getFileNameWithoutExtension().substring(0, 18));
     }
     bool smpWt() { return smpWtFor(osc); }
+    bool fileToWt(int o, const juce::File& f, int mode) // a dropped file becomes the wavetable of an oscillator; mode as wlFrames, or -1 for 32 cycles found by pitch
+    {
+        double sr = 44100; const auto d = readMono(f, sr, (juce::int64) (48000 * 20)); if (d.empty()) { note = "Could not read that audio file."; return false; }
+        juce::String msg; WlFrames w;
+        if (mode == -1) { auto v = whisker::wlFromAudio(d.data(), (int) d.size(), sr); for (auto& x : v) w.push_back(x); msg = "32 cycles from the attack to the end."; } else w = wlFrames(d, sr, mode, mode >= 256, msg);
+        if (w.empty()) { note = "No clear pitch found in that file."; return false; }
+        if (osc != o) { osc = o; reload(); } note = msg; setAll(wlTo32(w), f.getFileNameWithoutExtension().substring(0, 18));
+        if (auto* p = ed.proc.apvts.getParameter(juce::String("abcdef").substring(o, o + 1) + "_eng")) p->setValueNotifyingHost(p->convertTo0to1(0.f)); return true;
+    }
     bool smpWtFor(int o) // the sample of an oscillator becomes its wavetable (the zone that C4 plays), using the import setting
     {
         const whisker::Sample* sb = ed.proc.smp[o].get(); if (sb == nullptr || sb->z.empty()) { note = "Load a sample first."; repaint(); return false; }

@@ -55,7 +55,8 @@ public:
     const int16_t* tableData(int osc) const; juce::String tableName(int osc) const;
     std::shared_ptr<whisker::Sample> smp[6]; juce::String smpPath[6];
     bool loadSample(int osc, const juce::File& f); void clearSample(int osc); bool loadSampleFiles(int osc, const juce::Array<juce::File>& files); bool loadBuiltinSample(int osc, const juce::String& name);
-    bool loadSamplePath(int osc, const juce::String& spec); juce::StringArray builtinSampleNames() const; void installSample(int osc, std::shared_ptr<whisker::Sample> s, const juce::String& path); std::atomic<int> smpVer { 0 };
+    bool loadSamplePath(int osc, const juce::String& spec); bool loadSoundFont(int osc, const juce::File& f, int preset); bool loadSfz(int osc, const juce::File& f);
+    juce::StringArray soundFontPresets(const juce::File& f, juce::Array<int>& index) const; void loopOnIfNeeded(int osc, const whisker::Sample& s); juce::String sfSelfTest(const juce::String& dir); juce::StringArray builtinSampleNames() const; void installSample(int osc, std::shared_ptr<whisker::Sample> s, const juce::String& path); std::atomic<int> smpVer { 0 };
     // ---- mixer mute and solo (not part of a preset, like on a mixing desk)
     std::atomic<bool> muted[11], solo[whisker::kNTk]; bool busSilent(int b) const { bool any = false; for (auto& s : solo) any = any || s.load(); return muted[b].load() || (any && b < whisker::kNTk && !solo[b].load()); } // b: t0..t7, x1, x2, fx
     // ---- demo player: plays a pattern on the sound that is loaded. It never touches the preset.

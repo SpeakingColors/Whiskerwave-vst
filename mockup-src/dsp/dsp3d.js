@@ -263,7 +263,7 @@ class Engine{
     case 'slots':this.setSlots(m.s);break;case 'chains':this.setChains(m.c);break;
     case 'wheel':this.wheelT=m.v;break;case 'rlane':this.rvT[m.k]=m.v;break;case 'bend':this.bendT=m.v;break;case 'at':this.atT=m.v;break;
     case 'table':this.setTable(m.o,m.name,m.sw,m.sk);break;case 'frames':this.setFrames(m.o,m.name,m.frames,m.sw,m.sk);break;case 'say':this.setSay(m.o,m.text);break;
-    case 'sample':this.smp[m.o]=m.z?{z:m.z.map(z=>({d:z.d instanceof Float32Array?z.d:Float32Array.from(z.d),sr:z.sr||44100,root:z.root===undefined?60:z.root,tune:z.tune||0,lo:z.lo===undefined?0:z.lo,hi:z.hi===undefined?127:z.hi,vlo:z.vlo||0,vhi:z.vhi===undefined?127:z.vhi,ls:z.ls||0,le:z.le||0})),name:m.name||''}:m.d?{z:[{d:m.d instanceof Float32Array?m.d:Float32Array.from(m.d),sr:m.sr,root:60,tune:0,lo:0,hi:127,vlo:0,vhi:127,ls:0,le:0}]}:null;break;
+    case 'sample':this.smp[m.o]=m.z?{z:m.z.map(z=>({d:z.d instanceof Float32Array?z.d:Float32Array.from(z.d),sr:z.sr||44100,root:z.root===undefined?60:z.root,tune:z.tune||0,lo:z.lo===undefined?0:z.lo,hi:z.hi===undefined?127:z.hi,vlo:z.vlo||0,vhi:z.vhi===undefined?127:z.vhi,ls:z.ls||0,le:z.le||0,nl:!!z.nl,g:z.g===undefined?1:z.g})),name:m.name||''}:m.d?{z:[{d:m.d instanceof Float32Array?m.d:Float32Array.from(m.d),sr:m.sr,root:60,tune:0,lo:0,hi:127,vlo:0,vhi:127,ls:0,le:0}]}:null;break;
     case 'draw':this.draw[m.i]=m.pts;break;case 'custom':this.custom[m.i]=m.pts;break;case 'seq':this.seq=G.seqFix(m.seq);break;
     case 'beat':this.beat=m.v;break;}}
 }

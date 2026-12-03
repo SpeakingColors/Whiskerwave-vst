@@ -8,8 +8,7 @@ function normFrame(f){let m=0;for(const v of f)m=Math.max(m,Math.abs(v));if(m>1e
 /* the sample rate written in a WAV file, 0 when unknown: decoding at that rate keeps cycle lengths exact */
 function wavRate(b){try{const v=new DataView(b);if(v.getUint32(0)!==0x52494646||v.getUint32(8)!==0x57415645)return 0;let p=12;while(p+8<=v.byteLength){const id=v.getUint32(p),n=v.getUint32(p+4,true);if(id===0x666d7420)return v.getUint32(p+12,true);p+=8+n+(n&1);}}catch(e){}return 0;}
 function oneCycle(d){const f=D.splitFrames(d,d.length)[0];return Array.from({length:32},()=>Float64Array.from(f));}
-function decodeFile(file,cb){const r=new FileReader();r.onload=()=>{const C=window.OfflineAudioContext||window.webkitOfflineAudioContext;let ctx;const wr=wavRate(r.result);try{ctx=new C(1,44100,wr>=8000&&wr<=384000?wr:44100);}catch(e){toast('Cannot decode audio here');return;}
-  ctx.decodeAudioData(r.result,buf=>{const d=buf.getChannelData(0);let m=new Float32Array(d.length);if(buf.numberOfChannels>1){const e=buf.getChannelData(1);for(let i=0;i<d.length;i++)m[i]=(d[i]+e[i])*.5;}else m.set(d);cb(m,buf.sampleRate);},()=>toast('Could not read that audio file'));};r.readAsArrayBuffer(file);}
+function decodeFile(file,cb){readAB(file).then(decodeBytes).then(a=>cb(a.d,a.sr)).catch(()=>toast('Could not read that audio file'));} // AIFF by our own reader, the rest by the browser, at the file's own rate
 function waveLabPage(){const pg=h('div',{class:'page','data-page':'wave'});let showSec=null;
   const k=()=>'abcdef'[wlOsc];
   const big=cv(622,236),fr=cv(622,228),hm=cv(376,196),strip=cv(622,44),tmap=cv(356,128);let drawMode=0,drawSnap=null,drawStart=null;const NH=64;const keysOf=()=>(wlKeys[k()]=wlKeys[k()]||new Set());

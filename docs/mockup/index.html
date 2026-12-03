@@ -1475,7 +1475,7 @@ const FIR4=(()=>{const k=new Float64Array(31);let sm=0;for(let j=0;j<31;j++){con
 /* sampler: the playing part of a zone (Start to End) and its loop part; a zone with its own loop points uses them while Loop start and Loop end are left at 0 and 1 */
 function smpRegion(Z,c){const bl=Z.d.length,st=clamp(c.sst,0,1)*(bl-1),en=Math.max(st+16,clamp(c.sen,0,1)*(bl-1));let ls,le;
   if(Z.le>Z.ls+16&&c.sls<=0&&c.sle>=1){ls=Math.max(st,Z.ls);le=Math.min(en,Z.le);}else{ls=st+clamp(c.sls,0,1)*(en-st);le=st+clamp(c.sle,0,1)*(en-st);}
-  return {st,en:Math.min(bl-1,en),ls,le,lp:le-ls>=16};}
+  return {st,en:Math.min(bl-1,en),ls,le,lp:!Z.nl&&le-ls>=16};} /* nl: a SoundFont or SFZ zone that is set not to loop */
 function smpRead(d,p){const i0=p|0,fq=p-i0;return d[i0]*(1-fq)+d[Math.min(d.length-1,i0+1)]*fq;}
 /* which zone plays a note: the one whose key and velocity ranges hold it, else the nearest root */
 function smpZone(b,note,vel){if(!b||!b.z||b.z.length<2)return 0;const v=Math.round(vel*127);let best=0,bd=1e9;
@@ -1489,7 +1489,7 @@ class Voice{
     this.acc={};this.msm=[];
     const S6=[0,1,2,3,4,5];this.ph=S6.map(()=>new Float64Array(16));this.inc=S6.map(()=>new Float64Array(16));
     this.gl=S6.map(()=>new Float64Array(16));this.gr=S6.map(()=>new Float64Array(16));
-    this.nU=[1,1,1,1,1,1];this.last=new Float64Array(8);this.fbs=new Float64Array(6);this.oh=[];this.ow=[];for(let o=0;o<6;o++){this.oh.push(new Float64Array(16*32));this.ow.push(new Int32Array(16));}
+    this.nU=[1,1,1,1,1,1];this.last=new Float64Array(8);this.fbs=new Float64Array(6);this.oh=[];this.ow=[];this.olp=[];for(let o=0;o<6;o++){this.olp.push(new Float64Array(16));this.oh.push(new Float64Array(16*32));this.ow.push(new Int32Array(16));}
     this.diveT=[0,0,0,0,0,0];this.dive=[0,0,0,0,0,0];
     this.spos=S6.map(()=>new Float64Array(16));this.sdir=S6.map(()=>new Float64Array(16).fill(1));this.sz=new Int32Array(6);this.ckp=new Float64Array(6).fill(-1);this.ckr=new Float64Array(6).fill(1);this.ckz=new Float64Array(6);this.ckb=[null,null,null,null,null,null];
     this.grains=S6.map(()=>[]);this.gacc=[0,0,0,0,0,0];
@@ -1623,7 +1623,7 @@ class Voice{
         const q=tp[o],u=tr>=4?wenv(pv,k,q,tr===5):tr===1?q-Math.floor(q):tr===2?Math.min(1,q):(q%2<1?q%2:2-q%2);c.pos=tr===1?(c.pos+u)%1:c.pos+u*(1-c.pos);}}c.w1=pv[k+'.w1'];c.w1a=R(k+'.w1a');c.w2=pv[k+'.w2'];c.w2a=R(k+'.w2a');c.lvl=R(k+'.lvl');
       c.ckl=pv[k+'.ckl'];c.ckk=1-Math.exp(-TAU*pv[k+'.ckt']/E.sr);c.ckhk=1-Math.exp(-TAU*(pv[k+'.ckh']||20)/E.sr);c.mm=pv[k+'.mm'];c.ms=pv[k+'.ms'];c.ma=R(k+'.ma');c.fb=R(k+'.fb');c.eng=eng;c.os=eng===0&&((c.w1>0&&c.w1a>0)||(c.w2>0&&c.w2a>0)||(c.mm>0&&c.ma>0)||c.fb>0);c.fmax=this.inc[o][0]*E.sr;if(eng===3){c.alg=pv[k+'.alg']|0;c.ash=R(k+'.ash');c.amd=R(k+'.amd');if(this.alg&&this.alg[o])algCtl(this.alg[o],c.alg,c.ash,c.amd,c.fmax,E.sr);}
       if(c.posP===undefined||this.pfresh){c.posP=c.pos;c.w1aP=c.w1a;c.w2aP=c.w2a;c.maP=c.ma;c.fbP=c.fb;c.lvlP=c.lvl;}
-      let fm=0;for(let u=0;u<nU;u++)fm=Math.max(fm,this.inc[o][u]*E.sr);c.fmax=fm;
+      let fm=0;for(let u=0;u<nU;u++)fm=Math.max(fm,this.inc[o][u]*E.sr);c.fmax=fm;if(eng===0){const sy=(w,a,b)=>w===1||w===19?1+Math.max(a,b)*7:1;c.fmax*=sy(c.w1,c.w1a,c.w1aP)*sy(c.w2,c.w2a,c.w2aP);} /* Sync and Formant read the wave up to 8 times faster: band-limit for that speed */
       c.jp=eng===0&&us===2&&nU>1;if(c.jp){const fh=Math.min(.45*E.sr,mtof(base));c.jg=Math.tan(PI*fh/E.sr);}
       c.gp=R(k+'.gp');c.gs=R(k+'.gs');c.gd=R(k+'.gd');c.gj=pv[k+'.gj'];c.root=pv[k+'.sroot'];c.loop=pv[k+'.sloop']|0;c.sst=pv[k+'.sst']||0;c.sen=pv[k+'.sen']===undefined?1:pv[k+'.sen'];c.sls=pv[k+'.sls']||0;c.sle=pv[k+'.sle']===undefined?1:pv[k+'.sle'];c.sxf=pv[k+'.sxf']||0;c.skt=pv[k+'.skt']===undefined?1:pv[k+'.skt'];c.pr=Math.pow(2,(base-c.root)/12);
     }
@@ -1699,12 +1699,14 @@ class Voice{
         const msrc=c.mm>0?this.last[MSL[c.ms]]:0;
         if(c.eng===0&&c.os){
           // warp, FM, AM, ring or feedback make harmonics above Nyquist: render at 4x and decimate with a 31-tap windowed-sinc low-pass
-          const H=this.oh[o],W=this.ow[o];
+          const H=this.oh[o],W=this.ow[o],LP=this.olp[o],sy=c.w1===1||c.w2===1;
           for(let u=0;u<nU;u++){
             let p=ph[u]+inc[u];if(p>=1)p-=1;ph[u]=p;
-            const b=u*32;let w=W[u];
-            for(let k=3;k>=0;k--){let pk=p-inc[u]*k*.25;if(pk<0)pk+=1;H[b+w]=this.oscS(o,c,pk,msrc);w=(w+1)&31;}
-            W[u]=w;let sm=0;for(let j=0;j<31;j++)sm+=FIR4[j]*H[b+((w-1-j)&31)];
+            const b=u*32;let w=W[u],lp=LP[u];
+            for(let k=3;k>=0;k--){let pk=p-inc[u]*k*.25;if(pk<0)pk+=1;let s=this.oscS(o,c,pk,msrc);
+              if(sy&&pk<lp&&inc[u]>0){const t=pk/(inc[u]*.25);if(t<1){const J=this.oscS(o,c,0,msrc)-this.oscS(o,c,.999999999,msrc);s-=J*(1-t)*(1-t)*.5;H[b+((w-1)&31)]+=J*t*t*.5;}} // Sync: the wave restarts when the main cycle does; smooth that jump over two samples (polyBLEP) so it does not alias
+              H[b+w]=s;w=(w+1)&31;lp=pk;}
+            LP[u]=lp;W[u]=w;let sm=0;for(let j=0;j<31;j++)sm+=FIR4[j]*H[b+((w-2-j)&31)]; // one sub-sample behind, so the correction of the previous sub-sample is always in time
             sumL+=sm*gL[u];sumR+=sm*gR[u];}
           this.fbs[o]=(sumL+sumR)*.5;
         }else if(c.eng===0){
@@ -1725,12 +1727,12 @@ class Voice{
           this.fbs[o]=(sumL+sumR)*.5;
         }else if(c.eng===1){
           const buf=E.smp[o],Z=buf&&buf.z?buf.z[this.sz[o]|0]:null;
-          if(Z){const d=Z.d,bl=d.length,L=smpRegion(Z,c),rate=Z.sr/sr*Math.pow(2,-(Z.tune||0)/1200),root=Z.root+c.root-60,dir=this.sdir[o];
+          if(Z){const d=Z.d,bl=d.length,L=smpRegion(Z,c),zg=Z.g===undefined?1:Z.g,rate=Z.sr/sr*Math.pow(2,-(Z.tune||0)/1200),root=Z.root+c.root-60,dir=this.sdir[o];
             for(let u=0;u<nU;u++){const step=(c.skt?inc[u]*sr/mtof(root):1)*rate;let pos=this.spos[o][u],s=0;
               if(c.loop===2&&L.lp){pos+=step*dir[u];if(pos>=L.le){pos=L.le-(pos-L.le);dir[u]=-1;}if(pos<L.ls&&dir[u]<0){pos=L.ls+(L.ls-pos);dir[u]=1;}pos=clamp(pos,0,bl-1);s=smpRead(d,pos);}
               else if(c.loop===1&&L.lp){pos+=step;if(pos>=L.le)pos=L.ls+((pos-L.ls)%(L.le-L.ls));s=smpRead(d,pos);const xl=c.sxf*.5*(L.le-L.ls);if(xl>1&&pos>L.le-xl){const w=(pos-(L.le-xl))/xl;s=s*(1-w)+smpRead(d,pos-(L.le-L.ls))*w;}}
               else{pos+=step;if(pos<L.en)s=smpRead(d,pos);else pos=L.en;}
-              this.spos[o][u]=pos;sumL+=s*gL[u];sumR+=s*gR[u];}}
+              this.spos[o][u]=pos;s*=zg;sumL+=s*gL[u];sumR+=s*gR[u];}}
         }else if(c.eng===3){
           if(c.alg===7){if(this.sp&&this.sp[o]&&E.spProg){const s=spTick(this.sp[o],E.spProg[o],c.ash,c.amd,inc[0],sr,this.gate);sumL+=s*gL[0];sumR+=s*gR[0];this.fbs[o]=s;}}
           else if(this.alg&&this.alg[o]){const s=algTick(this.alg[o],c.alg,c.ash,c.amd,inc[0],sr);sumL+=s*gL[0];sumR+=s*gR[0];this.fbs[o]=s;}
@@ -3874,7 +3876,7 @@ class Engine{
     case 'slots':this.setSlots(m.s);break;case 'chains':this.setChains(m.c);break;
     case 'wheel':this.wheelT=m.v;break;case 'rlane':this.rvT[m.k]=m.v;break;case 'bend':this.bendT=m.v;break;case 'at':this.atT=m.v;break;
     case 'table':this.setTable(m.o,m.name,m.sw,m.sk);break;case 'frames':this.setFrames(m.o,m.name,m.frames,m.sw,m.sk);break;case 'say':this.setSay(m.o,m.text);break;
-    case 'sample':this.smp[m.o]=m.z?{z:m.z.map(z=>({d:z.d instanceof Float32Array?z.d:Float32Array.from(z.d),sr:z.sr||44100,root:z.root===undefined?60:z.root,tune:z.tune||0,lo:z.lo===undefined?0:z.lo,hi:z.hi===undefined?127:z.hi,vlo:z.vlo||0,vhi:z.vhi===undefined?127:z.vhi,ls:z.ls||0,le:z.le||0})),name:m.name||''}:m.d?{z:[{d:m.d instanceof Float32Array?m.d:Float32Array.from(m.d),sr:m.sr,root:60,tune:0,lo:0,hi:127,vlo:0,vhi:127,ls:0,le:0}]}:null;break;
+    case 'sample':this.smp[m.o]=m.z?{z:m.z.map(z=>({d:z.d instanceof Float32Array?z.d:Float32Array.from(z.d),sr:z.sr||44100,root:z.root===undefined?60:z.root,tune:z.tune||0,lo:z.lo===undefined?0:z.lo,hi:z.hi===undefined?127:z.hi,vlo:z.vlo||0,vhi:z.vhi===undefined?127:z.vhi,ls:z.ls||0,le:z.le||0,nl:!!z.nl,g:z.g===undefined?1:z.g})),name:m.name||''}:m.d?{z:[{d:m.d instanceof Float32Array?m.d:Float32Array.from(m.d),sr:m.sr,root:60,tune:0,lo:0,hi:127,vlo:0,vhi:127,ls:0,le:0}]}:null;break;
     case 'draw':this.draw[m.i]=m.pts;break;case 'custom':this.custom[m.i]=m.pts;break;case 'seq':this.seq=G.seqFix(m.seq);break;
     case 'beat':this.beat=m.v;break;}}
 }
@@ -6404,7 +6406,7 @@ function smpDetect(d,sr){let pk=0;for(let i=0;i<d.length;i++)pk=Math.max(pk,Math
   return 69+12*Math.log2(sr/tt/440);}
 /* zones from decoded files: root from the file name, else from the pitch; files on the same root become velocity layers */
 function smpZonesFrom(list){const zs=list.map(f=>{const nm=smpNoteFromName(f.name);let root=60,tune=0;if(nm>=0)root=nm;else{const p=smpDetect(f.d,f.sr);if(p>=0){root=Math.round(p);tune=Math.round((p-root)*100);}}
-    return {d:f.d,sr:f.sr,root:clamp(root,0,127),tune,lo:0,hi:127,vlo:0,vhi:127,ls:0,le:0,name:f.name};});
+    return {d:f.d,sr:f.sr,root:clamp(root,0,127),tune,lo:0,hi:127,vlo:0,vhi:127,ls:f.lp?f.lp[0]:0,le:f.lp?f.lp[1]:0,name:f.name};}); // a WAV with its own loop (smpl chunk) keeps it
   zs.sort((a,b)=>a.root-b.root||(a.name<b.name?-1:1));const roots=[...new Set(zs.map(z=>z.root))];
   roots.forEach((r,i)=>{const lo=i?Math.floor((roots[i-1]+r)/2)+1:0,hi=i<roots.length-1?Math.floor((r+roots[i+1])/2):127,L=zs.filter(z=>z.root===r);
     L.forEach((z,j)=>{z.lo=lo;z.hi=hi;z.vlo=Math.round(j*128/L.length);z.vhi=Math.round((j+1)*128/L.length)-1;});});
@@ -6413,9 +6415,10 @@ function smpSend(o){const b=S.samples&&S.samples[o];send(b?{t:'sample',o,name:b.
 function smpEngOn(o){const k='abcdef'[o];const e=S.p[k+'.eng'];if(e!==1&&e!==2)setV(k+'.eng',1);}
 async function smpLoadBuiltin(o,name,quiet){const zs=await smpBuiltinZones(name);if(!zs){if(!quiet)toast('That built-in sample is missing');return false;}
   S.samples=S.samples||{};S.samples[o]={name,builtin:name,z:zs};smpSend(o);if(!quiet){smpEngOn(o);toast(name+' loaded into '+OSCN['abcdef'[o]]);}return true;}
-async function smpLoadFiles(o,files){files=[...files].filter(f=>/^audio\/|\.(wav|aiff?|flac|ogg|mp3)$/i.test(f.type+' '+f.name)).slice(0,64);if(!files.length){toast('Drop audio files (WAV, AIFF, FLAC, OGG or MP3)');return;}
-  const list=[];for(const f of files){const a=await new Promise(ok=>decodeFile(f,(d,sr)=>ok({d:d.slice(0,Math.min(d.length,sr*20)),sr}))).catch(()=>null);if(a)list.push({name:f.name,d:a.d,sr:a.sr});}
-  if(!list.length)return;const zs=smpZonesFrom(list);S.samples=S.samples||{};
+async function smpLoadFiles(o,files){files=[...files];const sf=files.find(f=>SF_EXT.test(f.name)),sz=files.find(f=>SFZ_EXT.test(f.name));if(sf){sfontPick(o,sf);return;}if(sz){sfzOpen(o,sz,files);return;}
+  files=files.filter(f=>AUDIO_EXT.test(f.name)).slice(0,64);if(!files.length){toast('Pick audio files (WAV, AIFF, FLAC, OGG, MP3), a SoundFont (.sf2, .sf3) or an .sfz');return;}
+  const list=[];for(const f of files){const ab=await readAB(f).catch(()=>null);if(!ab)continue;const a=await decodeBytes(ab).catch(()=>null);if(!a)continue;const n=Math.min(a.d.length,a.sr*20),lp=wavLoop(ab);list.push({name:f.name,d:a.d.slice(0,n),sr:a.sr,lp:lp&&lp[1]<=n?lp:null});}
+  if(!list.length){toast('Could not read those files');return;}const zs=smpZonesFrom(list);S.samples=S.samples||{};
   S.samples[o]={name:list.length>1?list.length+' samples':list[0].name.replace(/\.[^.]+$/,''),z:zs};smpSend(o);smpEngOn(o);
   toast(list.length>1?list.length+' samples mapped across the keys of '+OSCN['abcdef'[o]]:'Sample loaded into '+OSCN['abcdef'[o]]+', root '+noteName(zs[0].root)+(zs[0].tune?' '+(zs[0].tune>0?'+':'')+zs[0].tune+' ct':''));}
 function smpClear(o){if(S.samples)delete S.samples[o];smpSend(o);}
@@ -6423,15 +6426,16 @@ const smpSels=[];
 function smpUpd(){for(const s of smpSels)smpFill(s);}
 function smpFill(s){const o=+s.dataset.o,b=S.samples&&S.samples[o];s.innerHTML='';
   const add=(v,t)=>s.appendChild(h('option',{value:v,text:t}));add('','No sample');for(const n of SMP_BUILTIN)add('b:'+n,n);
-  if(b&&!b.builtin)add('u','File: '+b.name);add('load','Load file...');add('map','Load key map (several files)...');if(b){add('wt','Turn into a wavetable');add('clear','Clear');}
+  if(b&&!b.builtin)add('u','File: '+b.name);add('load','Load file (audio, .sf2, .sf3)...');add('map','Load key map (several files)...');add('dir','Load SFZ folder...');if(b){add('wt','Turn into a wavetable');add('clear','Clear');}
   s.value=b?(b.builtin?'b:'+b.builtin:'u'):'';}
 function smpSel(o,w){const s=h('select',{class:'sel',id:'smpsel-'+'abcdef'[o]+'-'+smpSels.length,'data-o':o,'data-tip':'Sample: pick a built-in instrument (Dance Piano, Synth Pizz, Aah Stab), load your own file, or several files as a key map. You can also drop files on the oscillator. File names with a note (C4 = MIDI 60) set the root key; without one the pitch is detected.',style:'width:'+w+'px'});
   smpFill(s);smpSels.push(s);
-  s.onchange=()=>{const v=s.value;if(v.startsWith('b:'))smpLoadBuiltin(o,v.slice(2));else if(v==='load'||v==='map'){const inp=h('input',{type:'file',accept:'audio/*',style:'display:none'});inp.multiple=v==='map';inp.onchange=()=>smpLoadFiles(o,inp.files);inp.click();smpFill(s);}
+  s.onchange=()=>{const v=s.value;if(v.startsWith('b:'))smpLoadBuiltin(o,v.slice(2));else if(v==='load'||v==='map'){const inp=h('input',{type:'file',accept:'audio/*,.sf2,.sf3,.sfz,.aif,.aiff',style:'display:none'});inp.multiple=v==='map';inp.onchange=()=>smpLoadFiles(o,inp.files);inp.click();smpFill(s);}
+    else if(v==='dir'){const inp=h('input',{type:'file',style:'display:none'});inp.webkitdirectory=true;inp.onchange=()=>{const fs=[...inp.files],sz=fs.filter(f=>SFZ_EXT.test(f.name)).sort((a,b)=>a.webkitRelativePath<b.webkitRelativePath?-1:1);if(!sz.length){toast('No .sfz file in that folder');return;}if(sz.length===1){sfzOpen(o,sz[0],fs);return;}dialog('Pick an SFZ',h('div',{class:'col',style:'gap:6px'},sz.map(f=>h('button',{class:'btn',text:f.webkitRelativePath,onclick:()=>{sfzOpen(o,f,fs);$('#dlg').classList.remove('on');}}))),[['Cancel']]);};inp.click();smpFill(s);}
     else if(v==='wt'){smpToTable(o);smpFill(s);}
     else if(v==='clear'||v==='')smpClear(o);};return s;}
 function smpDropTarget(el,o){el.addEventListener('dragover',e=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes('Files')){e.preventDefault();el.classList.add('drop');}});
-  el.addEventListener('dragleave',()=>el.classList.remove('drop'));el.addEventListener('drop',e=>{el.classList.remove('drop');if(!e.dataTransfer||!e.dataTransfer.files.length)return;e.preventDefault();smpLoadFiles(o,e.dataTransfer.files);});}
+  el.addEventListener('dragleave',()=>el.classList.remove('drop'));el.addEventListener('drop',e=>{el.classList.remove('drop');if(!e.dataTransfer||!e.dataTransfer.files.length)return;e.preventDefault();dropFiles(e.dataTransfer).then(fs=>smpDropChoice(o,fs));});}
 /* the sample display: waveform of the zone that C4 plays, the Start and End markers, the loop part */
 function smpShownZone(b){if(!b||!b.z||!b.z.length)return null;let best=0,bd=1e9;b.z.forEach((z,i)=>{const dd=(60>=z.lo&&60<=z.hi?0:Math.abs(60-z.root)*4)+(z.vlo>100?1:0);if(dd<bd){bd=dd;best=i;}});return b.z[best];}
 function smpMarks(Z,k){const bl=Z.d.length,c={sst:S.p[k+'.sst'],sen:S.p[k+'.sen'],sls:S.p[k+'.sls'],sle:S.p[k+'.sle']};const st=clamp(c.sst,0,1)*(bl-1),en=Math.max(st+16,clamp(c.sen,0,1)*(bl-1));let ls,le;
@@ -6474,6 +6478,126 @@ function framesFromAudio(d,sr,mode,wav){const one=f=>Array.from({length:32},()=>
   const r=audioToTable(d,sr);return r?{frames:r.frames,msg:'32 cycles from the attack to the end'}:null;}
 function smpToTable(o){const b=S.samples&&S.samples[o];if(!b){toast('Load a sample first');return false;}const Z=smpShownZone(b),r=framesFromAudio(Z.d,Z.sr,wlImport,false);if(!r){toast('No clear pitch found in this sample');return false;}
   applyFrames(o,r.frames,(b.name+'').slice(0,18));setV('abcdef'[o]+'.eng',0);return true;}
+
+/* ---------- audio formats, SoundFont (.sf2, .sf3) and SFZ for the sampler, and the drop choice ----------
+   Same rules as src/SampleFormats.h in the plugin. Zones: {d, sr, root, tune (cents the sample is sharp), lo, hi, vlo, vhi, ls, le, nl (no loop), g (gain)} */
+const AUDIO_EXT=/\.(wav|wave|aif|aiff|aifc|flac|ogg|oga|mp3|m4a|opus)$/i,SF_EXT=/\.(sf2|sf3)$/i,SFZ_EXT=/\.sfz$/i;
+/* AIFF and AIFF-C (browsers do not read them): 8, 16, 24, 32 bit integer, 32 and 64 bit float, big or little endian (sowt) */
+function aiffDecode(ab){const v=new DataView(ab);if(v.byteLength<12)return null;const id=String.fromCharCode(v.getUint8(0),v.getUint8(1),v.getUint8(2),v.getUint8(3)),ty=String.fromCharCode(v.getUint8(8),v.getUint8(9),v.getUint8(10),v.getUint8(11));
+  if(id!=='FORM'||(ty!=='AIFF'&&ty!=='AIFC'))return null;let p=12,ch=1,nf=0,bits=16,sr=44100,comp='NONE',data=-1;
+  const f80=o=>{const e=v.getUint16(o)&0x7fff,hi=v.getUint32(o+2),lo=v.getUint32(o+6);if(!e&&!hi&&!lo)return 0;return (hi*4294967296+lo)*Math.pow(2,e-16383-63);};
+  while(p+8<=v.byteLength){const cid=String.fromCharCode(v.getUint8(p),v.getUint8(p+1),v.getUint8(p+2),v.getUint8(p+3)),n=v.getUint32(p+4);
+    if(cid==='COMM'){ch=v.getUint16(p+8);nf=v.getUint32(p+10);bits=v.getUint16(p+14);sr=f80(p+16);if(ty==='AIFC'&&n>=22)comp=String.fromCharCode(v.getUint8(p+26),v.getUint8(p+27),v.getUint8(p+28),v.getUint8(p+29));}
+    else if(cid==='SSND')data=p+16+v.getUint32(p+8);p+=8+n+(n&1);}
+  if(data<0||!nf)return null;const le=comp==='sowt',fl=comp==='fl32'||comp==='FL32'||comp==='fl64'||comp==='FL64';if(fl)bits=comp.toLowerCase()==='fl64'?64:32;else if(comp!=='NONE'&&comp!=='sowt')return null;
+  const B=bits>>3,d=new Float32Array(nf);
+  for(let i=0;i<nf;i++){let s=0;for(let c=0;c<ch;c++){const o=data+(i*ch+c)*B;if(o+B>v.byteLength)break;let x;
+      if(fl)x=B===8?v.getFloat64(o,le):v.getFloat32(o,le);else if(B===1)x=v.getInt8(o)/128;else if(B===2)x=v.getInt16(o,le)/32768;else if(B===3){const a=v.getUint8(o),b=v.getUint8(o+1),c2=v.getUint8(o+2);let y=le?(c2<<16|b<<8|a):(a<<16|b<<8|c2);if(y&0x800000)y-=0x1000000;x=y/8388608;}else x=v.getInt32(o,le)/2147483648;s+=x;}d[i]=s/ch;}
+  return {d,sr};}
+/* the loop a WAV file carries (smpl chunk), as [start, end) in frames; null when it has none */
+function wavLoop(ab){try{const v=new DataView(ab);if(v.getUint32(0)!==0x52494646||v.getUint32(8)!==0x57415645)return null;let p=12;
+  while(p+8<=v.byteLength){const id=v.getUint32(p),n=v.getUint32(p+4,true);if(id===0x736d706c&&n>=60&&v.getUint32(p+8+28,true)>0){const a=v.getUint32(p+8+36+8,true),b=v.getUint32(p+8+36+12,true);return b>a?[a,b+1]:null;}p+=8+n+(n&1);}}catch(e){}return null;}
+/* any audio file to mono at its own rate (WAV rate read from the header; AIFF by our own reader) */
+function decodeBytes(ab){const a=aiffDecode(ab);if(a)return Promise.resolve(a);return new Promise((ok,no)=>{const C=window.OfflineAudioContext||window.webkitOfflineAudioContext;const wr=wavRate(ab);let ctx;try{ctx=new C(1,1,wr>=8000&&wr<=384000?wr:48000);}catch(e){no(e);return;}
+  ctx.decodeAudioData(ab.slice(0),b=>{const d=b.getChannelData(0),m=new Float32Array(d.length);if(b.numberOfChannels>1){const e=b.getChannelData(1);for(let i=0;i<d.length;i++)m[i]=(d[i]+e[i])*.5;}else m.set(d);ok({d:m,sr:b.sampleRate});},no);});}
+const readAB=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsArrayBuffer(f);});
+
+/* ---- SoundFont 2 and 3 ---- */
+function sf2Parse(ab){const v=new DataView(ab),u8=new Uint8Array(ab);const str=(o,n)=>{let s='';for(let i=0;i<n;i++){const c=u8[o+i];if(!c)break;s+=String.fromCharCode(c);}return s.trim();};const four=o=>String.fromCharCode(u8[o],u8[o+1],u8[o+2],u8[o+3]);
+  if(four(0)!=='RIFF'||four(8)!=='sfbk')return null;const ck={};
+  const walk=(a,b)=>{let p=a;while(p+8<=b){const id=four(p),n=v.getUint32(p+4,true);if(id==='LIST')walk(p+12,p+8+n);else ck[id]={o:p+8,n};p+=8+n+(n&1);}};walk(12,v.byteLength);
+  if(!ck.phdr||!ck.pbag||!ck.pgen||!ck.inst||!ck.ibag||!ck.igen||!ck.shdr||!ck.smpl)return null;
+  const rec=(c,sz)=>Math.floor(ck[c].n/sz);
+  const phdr=[];for(let i=0;i<rec('phdr',38);i++){const o=ck.phdr.o+i*38;phdr.push({name:str(o,20),prog:v.getUint16(o+20,true),bank:v.getUint16(o+22,true),bag:v.getUint16(o+24,true)});}
+  const bags=(c)=>{const r=[];for(let i=0;i<rec(c,4);i++)r.push(v.getUint16(ck[c].o+i*4,true));return r;};const pbag=bags('pbag'),ibag=bags('ibag');
+  const gens=(c)=>{const r=[];for(let i=0;i<rec(c,4);i++){const o=ck[c].o+i*4;r.push([v.getUint16(o,true),v.getInt16(o+2,true),v.getUint8(o+2),v.getUint8(o+3)]);}return r;};const pgen=gens('pgen'),igen=gens('igen');
+  const inst=[];for(let i=0;i<rec('inst',22);i++){const o=ck.inst.o+i*22;inst.push({name:str(o,20),bag:v.getUint16(o+20,true)});}
+  const shdr=[];for(let i=0;i<rec('shdr',46);i++){const o=ck.shdr.o+i*46;shdr.push({name:str(o,20),start:v.getUint32(o+20,true),end:v.getUint32(o+24,true),sl:v.getUint32(o+28,true),el:v.getUint32(o+32,true),sr:v.getUint32(o+36,true),pitch:v.getUint8(o+40),corr:v.getInt8(o+41),link:v.getUint16(o+42,true),type:v.getUint16(o+44,true)});}
+  const presets=phdr.slice(0,-1).map((p,i)=>({i,name:p.name,bank:p.bank,prog:p.prog})).sort((a,b)=>a.bank-b.bank||a.prog-b.prog);
+  return {ab,v,ck,phdr,pbag,ibag,pgen,igen,inst,shdr,presets};}
+/* generators of one zone: oper -> [signed amount, low byte, high byte] */
+function sfZone(G,a,b){const z={};for(let i=a;i<b&&i<G.length;i++)z[G[i][0]]=G[i];return z;}
+/* the zones of one preset (index into phdr), before the sample data is read */
+function sf2Zones(F,pi){const out=[],P=F.phdr[pi];if(!P||pi+1>=F.phdr.length)return out;const pb0=P.bag,pb1=F.phdr[pi+1].bag;let pglob={};
+  const rng=(z,k)=>z[k]?[z[k][2],z[k][3]]:[0,127],val=(z,k,d)=>z[k]?z[k][1]:d;
+  for(let b=pb0;b<pb1;b++){const pz=Object.assign({},pglob,sfZone(F.pgen,F.pbag[b],F.pbag[b+1]));if(!pz[41]){if(b===pb0)pglob=sfZone(F.pgen,F.pbag[b],F.pbag[b+1]);continue;}
+    const ii=pz[41][1]&0xffff,I=F.inst[ii],I2=F.inst[ii+1];if(!I||!I2)continue;let iglob={};
+    for(let c=I.bag;c<I2.bag;c++){const iz=Object.assign({},iglob,sfZone(F.igen,F.ibag[c],F.ibag[c+1]));if(!iz[53]){if(c===I.bag)iglob=sfZone(F.igen,F.ibag[c],F.ibag[c+1]);continue;}
+      const kr=rng(iz,43),kp=rng(pz,43),vr=rng(iz,44),vp=rng(pz,44),lo=Math.max(kr[0],kp[0]),hi=Math.min(kr[1],kp[1]),vlo=Math.max(vr[0],vp[0]),vhi=Math.min(vr[1],vp[1]);if(lo>hi||vlo>vhi)continue;
+      const si=iz[53][1]&0xffff,S=F.shdr[si];if(!S||(S.type&0x8000))continue;if((S.type&7)===2&&S.link<F.shdr.length&&(F.shdr[S.link].type&7)===4)continue; // the right half of a stereo pair: mixed into its left half
+      const ov=val(iz,58,-1),root=ov>=0?ov:(S.pitch<=127?S.pitch:60),tune=-((val(iz,51,0)+val(pz,51,0))*100+val(iz,52,0)+val(pz,52,0)+S.corr),att=Math.max(0,val(iz,48,0)+val(pz,48,0)),lm=val(iz,54,0)&3;
+      const off=(k,kc)=>val(iz,k,0)+32768*val(iz,kc,0);
+      out.push({si,lo,hi,vlo,vhi,root,tune,g:Math.pow(10,-att/200),nl:!(lm===1||lm===3),os:off(0,4),oe:off(1,12),ols:off(2,45),ole:off(3,50)});}}
+  return out;}
+/* one sample of the font as mono floats: 16 bit (plus 24 bit sm24), or Ogg Vorbis in .sf3; a stereo left sample gets its right half mixed in */
+async function sf2Sample(F,si,cache){if(cache[si])return cache[si];const S=F.shdr[si],v=F.v,o=F.ck.smpl.o;let d;
+  const one=async(s)=>{if(s.type&0x10){const bytes=F.ab.slice(o+s.start,o+s.end);const a=await decodeBytes(bytes);return {d:a.d,sr:a.sr,rel:true};}
+    const n=Math.max(0,s.end-s.start),x=new Float32Array(n),sm=F.ck.sm24;for(let i=0;i<n;i++){const k=s.start+i;if(o+k*2+1>=v.byteLength)break;let y=v.getInt16(o+k*2,true)*256;if(sm&&sm.o+k<v.byteLength)y+=v.getUint8(sm.o+k);x[i]=y/8388608;}return {d:x,sr:s.sr,rel:false};};
+  const a=await one(S);if((S.type&7)===4&&S.link<F.shdr.length&&(F.shdr[S.link].type&7)===2){const b=await one(F.shdr[S.link]);const n=Math.min(a.d.length,b.d.length);d=new Float32Array(n);for(let i=0;i<n;i++)d[i]=(a.d[i]+b.d[i])*.5;}else d=a.d;
+  return cache[si]={d,sr:a.sr,rel:a.rel};}
+async function sf2Load(F,pi){const zs=sf2Zones(F,pi),cache={},out=[];
+  for(const z of zs){const S=F.shdr[z.si],A=await sf2Sample(F,z.si,cache);const n=A.d.length;
+    // in .sf2 the sample start and loop points count from the start of the whole sample data; in .sf3 (compressed) the loop points count from the start of this sample
+    const ls0=A.rel?S.sl:S.sl-S.start,le0=A.rel?S.el:S.el-S.start;const a=clamp(z.os,0,n-1),b=clamp(n+z.oe,a+1,n);const d=A.d.subarray(a,b);
+    const ls=clamp(ls0+z.ols-a,0,d.length),le=clamp(le0+z.ole-a,0,d.length);
+    out.push({d,sr:A.sr,root:z.root,tune:z.tune,lo:z.lo,hi:z.hi,vlo:z.vlo,vhi:z.vhi,ls:z.nl?0:ls,le:z.nl?0:le,nl:z.nl||le-ls<16,g:z.g});}
+  return out;}
+
+/* ---- SFZ: a text map of sample files ---- */
+const SFZ_NOTE={c:0,d:2,e:4,f:5,g:7,a:9,b:11};
+function sfzNote(s){s=String(s).trim().toLowerCase();if(/^-?\d+$/.test(s))return +s;const m=s.match(/^([a-g])(#|b)?(-?\d+)$/);if(!m)return NaN;return (+m[3]+1)*12+SFZ_NOTE[m[1]]+(m[2]==='#'?1:m[2]==='b'?-1:0);}
+/* regions with their opcodes merged from control, global, master and group; sample paths as written */
+function sfzParse(text){text=text.replace(/\/\*[\s\S]*?\*\//g,' ').replace(/\/\/[^\n]*/g,' ');const defs={};
+  text=text.replace(/^[ \t]*#define[ \t]+(\$\w+)[ \t]+([^\r\n]+)/gm,(m,k,v)=>{defs[k]=v.trim();return ' ';});for(const k of Object.keys(defs).sort((a,b)=>b.length-a.length))text=text.split(k).join(defs[k]);
+  const L={control:{},global:{},master:{},group:{}},out=[];let cur=null,head='';
+  const re=/<(\w+)>|(\w+)=/g;let m,last=null;const toks=[];while((m=re.exec(text))){if(last)last.end=m.index;if(m[1])toks.push(last={h:m[1].toLowerCase(),end:text.length});else toks.push(last={k:m[2].toLowerCase(),at:re.lastIndex,end:text.length});}
+  for(const t of toks){if(t.h){head=t.h;if(head==='region'){cur=Object.assign({},L.control,L.global,L.master,L.group);out.push(cur);}else if(L[head]){if(head==='global'){L.global={};L.master={};L.group={};}else if(head==='master'){L.master={};L.group={};}else if(head==='group')L.group={};else if(head==='control')L.control={};cur=null;}else cur=null;continue;}
+    let val=text.slice(t.at,t.end);val=t.k==='sample'?val.replace(/[\r\n].*$/s,'').trim():val.trim().split(/\s+/)[0]||'';
+    if(head==='region'&&cur)cur[t.k]=val;else if(L[head])L[head][t.k]=val;}
+  return out;}
+/* zones from parsed regions; files: Map of lower-case relative path (and bare name) -> File */
+async function sfzLoad(regs,files,base){const out=[],cache={};
+  const find=p=>{p=(base+p).replace(/\\/g,'/').replace(/\/\.\//g,'/');let q=p;while(/[^/]+\/\.\.\//.test(q))q=q.replace(/[^/]+\/\.\.\//,'');q=q.replace(/^\.\//,'').toLowerCase();return files.get(q)||files.get(q.split('/').pop());};
+  for(const r of regs){if(!r.sample||r.sample.startsWith('*'))continue;const path=(r.default_path||'')+r.sample,f=find(path);if(!f)continue;
+    if(!cache[path]){const ab=await readAB(f);const a=await decodeBytes(ab).catch(()=>null);if(!a)continue;cache[path]={d:a.d,sr:a.sr,lp:wavLoop(ab)};}
+    const A=cache[path],num=(k,d)=>{const x=parseFloat(r[k]);return isFinite(x)?x:d;},note=(k,d)=>{if(r[k]===undefined)return d;const x=sfzNote(r[k]);return isFinite(x)?x:d;};
+    let lo=note('lokey',0),hi=note('hikey',127),pc=note('pitch_keycenter',60);if(r.key!==undefined){const k=sfzNote(r.key);if(isFinite(k)){lo=hi=pc=k;if(r.pitch_keycenter!==undefined)pc=note('pitch_keycenter',k);}}
+    const n=A.d.length,a=clamp(Math.round(num('offset',0)),0,n-1),b=clamp(r.end!==undefined?Math.round(num('end',n-1))+1:n,a+1,n),d=A.d.subarray(a,b);
+    const lm=(r.loop_mode||r.loopmode||'').toLowerCase();let ls=-1,le=-1;
+    if(r.loop_start!==undefined||r.loopstart!==undefined){ls=num('loop_start',num('loopstart',0));le=num('loop_end',num('loopend',n-1))+1;}else if(A.lp){ls=A.lp[0];le=A.lp[1];}
+    const loops=lm==='loop_continuous'||lm==='loop_sustain'||(lm===''&&ls>=0);ls-=a;le-=a;
+    const ok=loops&&ls>=0&&le-ls>=16&&le<=d.length;
+    out.push({d,sr:A.sr,root:clamp(pc,0,127),tune:-(num('tune',0)+num('transpose',0)*100),lo:clamp(lo,0,127),hi:clamp(hi,0,127),vlo:clamp(num('lovel',0),0,127),vhi:clamp(num('hivel',127),0,127),ls:ok?ls:0,le:ok?le:0,nl:!ok,g:Math.pow(10,num('volume',0)/20)});}
+  return out;}
+
+/* ---- loading into an oscillator ---- */
+function smpZoneSummary(zs){return zs.map(z=>{let a=0;for(const x of z.d)a+=Math.abs(x);return [a.toFixed(2),z.root,z.lo,z.hi,z.vlo,z.vhi,z.d.length,Math.round(z.ls),Math.round(z.le),z.nl?1:0,Math.round(z.tune),z.g.toFixed(3)].join(' ');}).join('\n');}
+function smpSetZones(o,zs,name){if(!zs.length){toast('Nothing playable found in '+name);return false;}S.samples=S.samples||{};S.samples[o]={name,z:zs};smpSend(o);smpEngOn(o);
+  const k='abcdef'[o];if(zs.some(z=>!z.nl)&&!(S.p[k+'.sloop']>0))setV(k+'.sloop',1);toast(name+': '+zs.length+(zs.length>1?' zones':' zone')+' in '+OSCN[k]);return true;}
+async function sfontPick(o,file){const ab=await readAB(file);const F=sf2Parse(ab);if(!F||!F.presets.length){toast('That SoundFont could not be read');return;}
+  if(F.presets.length===1){smpSetZones(o,await sf2Load(F,F.presets[0].i),F.presets[0].name);return;}
+  const sel=h('select',{class:'sel',size:12,style:'width:340px'},F.presets.map(p=>h('option',{value:p.i,text:String(p.bank).padStart(3,'0')+':'+String(p.prog).padStart(3,'0')+'  '+p.name})));sel.selectedIndex=0;
+  const go=async()=>{const p=F.presets.find(x=>x.i===+sel.value);if(p)smpSetZones(o,await sf2Load(F,p.i),p.name);};sel.ondblclick=()=>{go();$('#dlg').classList.remove('on');};
+  dialog(file.name+': pick an instrument',h('div',{class:'col',style:'gap:6px'},[h('span',{class:'cap',text:F.presets.length+' presets (bank:program)'}),sel]),[['Cancel'],['Load',()=>{go();},1]]);}
+async function sfzOpen(o,sfz,all){const text=await sfz.text();const regs=sfzParse(text);const map=new Map();
+  const rel=f=>(f.relPath||f.webkitRelativePath||f.name).replace(/\\/g,'/');const sd=rel(sfz).split('/').slice(0,-1).join('/');
+  for(const f of all){let r=rel(f);if(sd&&r.toLowerCase().startsWith(sd.toLowerCase()+'/'))r=r.slice(sd.length+1);map.set(r.toLowerCase(),f);if(!map.has(f.name.toLowerCase()))map.set(f.name.toLowerCase(),f);}
+  const zs=await sfzLoad(regs,map,'');if(!zs.length&&regs.length){toast('Drop the .sfz together with its sample files (or its whole folder)');return;}smpSetZones(o,zs,sfz.name.replace(/\.sfz$/i,''));}
+/* files from a drop, folders included (each File gets relPath) */
+async function dropFiles(dt){const out=[],items=[...(dt.items||[])].map(i=>i.webkitGetAsEntry&&i.webkitGetAsEntry()).filter(Boolean);
+  if(!items.length)return [...dt.files];
+  const walk=(e,p)=>new Promise(ok=>{if(e.isFile)e.file(f=>{f.relPath=p+f.name;out.push(f);ok();},()=>ok());else if(e.isDirectory){const r=e.createReader(),all=[];const next=()=>r.readEntries(async es=>{if(!es.length){for(const c of all)await walk(c,p+e.name+'/');ok();}else{all.push(...es);next();}},()=>ok());next();}else ok();});
+  for(const e of items)await walk(e,'');return out;}
+/* what to do with dropped files: SoundFont and SFZ load as instruments; audio files get the choice */
+async function smpDropChoice(o,files){const sf=files.find(f=>SF_EXT.test(f.name)),sz=files.find(f=>SFZ_EXT.test(f.name)),au=files.filter(f=>AUDIO_EXT.test(f.name));
+  if(sf){sfontPick(o,sf);return;}if(sz){sfzOpen(o,sz,files);return;}if(!au.length){toast('Drop audio files (WAV, AIFF, FLAC, OGG, MP3), a SoundFont (.sf2, .sf3) or an .sfz');return;}
+  const k='abcdef'[o],one=au.length===1,wt=(mode)=>async()=>{const ab=await readAB(au[0]);const a=await decodeBytes(ab).catch(()=>null);if(!a){toast('Could not read that audio file');return;}
+    const r=framesFromAudio(a.d.slice(0,Math.min(a.d.length,a.sr*20)),a.sr,mode,mode>=256);if(!r){toast('No clear pitch found in that file');return;}applyFrames(o,r.frames,au[0].name.replace(/\.[^.]+$/,'').slice(0,18));setV(k+'.eng',0);if(r.msg)toast(r.msg);};
+  const B=(t,tip,fn)=>h('button',{class:'btn',text:t,'data-tip':tip,style:'text-align:left',onclick:()=>{fn();$('#dlg').classList.remove('on');}});
+  dialog((one?au[0].name:au.length+' files')+' on '+OSCN[k],h('div',{class:'col',style:'gap:6px;min-width:330px'},[
+    B(one?'Sample: play it across the keys':'Sample: key map of the '+au.length+' files','Plays the sound on every key (several files: each on its own keys, from the note in the name or the pitch).',()=>smpLoadFiles(o,au)),
+    B('Granular','The same sound in the Granular engine.',async()=>{await smpLoadFiles(o,au);setV(k+'.eng',2);}),
+    ...(one?[h('span',{class:'cap',text:'Wavetable'}),B('Auto (short = 1 frame)','A short file is one frame, a longer one becomes 32 cycles found by pitch.',wt(0)),B('Whole file = 1 frame','The whole file squeezed into one wave.',wt(1)),B('One cycle = 1 frame','One cycle about a quarter into the sound.',wt(2)),B('32 cycles found by pitch','From the attack to the end.',async()=>{const ab=await readAB(au[0]);const a=await decodeBytes(ab).catch(()=>null);if(!a)return;const r=audioToTable(a.d.slice(0,Math.min(a.d.length,a.sr*20)),a.sr);if(!r){toast('No clear pitch found in that file');return;}applyFrames(o,r.frames,au[0].name.replace(/\.[^.]+$/,'').slice(0,18));setV(k+'.eng',0);}),B('Cut every 2048 samples','Each 2048 samples of the file is one frame.',wt(2048))]:[])]),[['Cancel']]);}
 
 /* ---------- shared popup browser (search, chips, favorites, history) used by the preset and FX browsers ---------- */
 function browserPopup(c){
@@ -6741,8 +6865,7 @@ function normFrame(f){let m=0;for(const v of f)m=Math.max(m,Math.abs(v));if(m>1e
 /* the sample rate written in a WAV file, 0 when unknown: decoding at that rate keeps cycle lengths exact */
 function wavRate(b){try{const v=new DataView(b);if(v.getUint32(0)!==0x52494646||v.getUint32(8)!==0x57415645)return 0;let p=12;while(p+8<=v.byteLength){const id=v.getUint32(p),n=v.getUint32(p+4,true);if(id===0x666d7420)return v.getUint32(p+12,true);p+=8+n+(n&1);}}catch(e){}return 0;}
 function oneCycle(d){const f=D.splitFrames(d,d.length)[0];return Array.from({length:32},()=>Float64Array.from(f));}
-function decodeFile(file,cb){const r=new FileReader();r.onload=()=>{const C=window.OfflineAudioContext||window.webkitOfflineAudioContext;let ctx;const wr=wavRate(r.result);try{ctx=new C(1,44100,wr>=8000&&wr<=384000?wr:44100);}catch(e){toast('Cannot decode audio here');return;}
-  ctx.decodeAudioData(r.result,buf=>{const d=buf.getChannelData(0);let m=new Float32Array(d.length);if(buf.numberOfChannels>1){const e=buf.getChannelData(1);for(let i=0;i<d.length;i++)m[i]=(d[i]+e[i])*.5;}else m.set(d);cb(m,buf.sampleRate);},()=>toast('Could not read that audio file'));};r.readAsArrayBuffer(file);}
+function decodeFile(file,cb){readAB(file).then(decodeBytes).then(a=>cb(a.d,a.sr)).catch(()=>toast('Could not read that audio file'));} // AIFF by our own reader, the rest by the browser, at the file's own rate
 function waveLabPage(){const pg=h('div',{class:'page','data-page':'wave'});let showSec=null;
   const k=()=>'abcdef'[wlOsc];
   const big=cv(622,236),fr=cv(622,228),hm=cv(376,196),strip=cv(622,44),tmap=cv(356,128);let drawMode=0,drawSnap=null,drawStart=null;const NH=64;const keysOf=()=>(wlKeys[k()]=wlKeys[k()]||new Set());
