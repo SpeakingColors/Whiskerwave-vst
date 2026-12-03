@@ -1,22 +1,63 @@
-In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/purrvc/VoiceDsp.h:369:20: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
-  369 |         if (c[VLS] != lastV[0] || c[VHS] != lastV[1] || c[VLM] != lastV[2] || c[VPR] != lastV[3] || c[VAIR] != lastV[4]) { vc[4] = design(2, 9000, c[VAIR], 0.7, sr); lastV[4] = c[VAIR]; vc[0] = design(1, 160, c[VLS], 0.7, sr); vc[1] = design(2, 5000, c[VHS], 0.7, sr); vc[2] = design(0, 300, c[VLM], 0.8, sr); vc[3] = design(0, 3200, c[VPR], 0.9, sr);
-      |             ~~~~~~ ^  ~~~~~~~~
-/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/purrvc/VoiceDsp.h:369:42: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
-  369 |         if (c[VLS] != lastV[0] || c[VHS] != lastV[1] || c[VLM] != lastV[2] || c[VPR] != lastV[3] || c[VAIR] != lastV[4]) { vc[4] = design(2, 9000, c[VAIR], 0.7, sr); lastV[4] = c[VAIR]; vc[0] = design(1, 160, c[VLS], 0.7, sr); vc[1] = design(2, 5000, c[VHS], 0.7, sr); vc[2] = design(0, 300, c[VLM], 0.8, sr); vc[3] = design(0, 3200, c[VPR], 0.9, sr);
-      |                                   ~~~~~~ ^  ~~~~~~~~
-/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/purrvc/VoiceDsp.h:369:64: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
-  369 |         if (c[VLS] != lastV[0] || c[VHS] != lastV[1] || c[VLM] != lastV[2] || c[VPR] != lastV[3] || c[VAIR] != lastV[4]) { vc[4] = design(2, 9000, c[VAIR], 0.7, sr); lastV[4] = c[VAIR]; vc[0] = design(1, 160, c[VLS], 0.7, sr); vc[1] = design(2, 5000, c[VHS], 0.7, sr); vc[2] = design(0, 300, c[VLM], 0.8, sr); vc[3] = design(0, 3200, c[VPR], 0.9, sr);
-      |                                                         ~~~~~~ ^  ~~~~~~~~
-/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/purrvc/VoiceDsp.h:369:86: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
-  369 |         if (c[VLS] != lastV[0] || c[VHS] != lastV[1] || c[VLM] != lastV[2] || c[VPR] != lastV[3] || c[VAIR] != lastV[4]) { vc[4] = design(2, 9000, c[VAIR], 0.7, sr); lastV[4] = c[VAIR]; vc[0] = design(1, 160, c[VLS], 0.7, sr); vc[1] = design(2, 5000, c[VHS], 0.7, sr); vc[2] = design(0, 300, c[VLM], 0.8, sr); vc[3] = design(0, 3200, c[VPR], 0.9, sr);
-      |                                                                               ~~~~~~ ^  ~~~~~~~~
-/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/purrvc/VoiceDsp.h:369:109: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
-  369 |         if (c[VLS] != lastV[0] || c[VHS] != lastV[1] || c[VLM] != lastV[2] || c[VPR] != lastV[3] || c[VAIR] != lastV[4]) { vc[4] = design(2, 9000, c[VAIR], 0.7, sr); lastV[4] = c[VAIR]; vc[0] = design(1, 160, c[VLS], 0.7, sr); vc[1] = design(2, 5000, c[VHS], 0.7, sr); vc[2] = design(0, 300, c[VLM], 0.8, sr); vc[3] = design(0, 3200, c[VPR], 0.9, sr);
-      |                                                                                                     ~~~~~~~ ^  ~~~~~~~~
-/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/purrvc/VoiceDsp.h:372:33: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
-  372 |         if (nxtId >= 0 || tubeK != lastKE || pendB) { setWeights(); lastKE = tubeK; pendB = false; }
-      |                           ~~~~~ ^  ~~~~~~
-/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginEditor.cpp:1:
+In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginEditor.h:2:
+In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/Ui.h:4:
+In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.h:4:
+In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/FxFactory.h:4:
+/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/FxDist.h:51:166: warning: implicit conversion changes signedness: 'int' to 'size_t' (aka 'unsigned long') [-Wsign-conversion]
+   51 | inline const FoldTab& foldTab(int st) { static const std::unique_ptr<FoldTab[]> T = [] { std::unique_ptr<FoldTab[]> t(new FoldTab[5]); for (int k = 0; k < 5; k++) t[k].build(k); return t; }(); return T[st < 0 ? 0 : st > 4 ? 4 : st]; }
+      |                                                                                                                                                                    ~ ^
+/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/FxDist.h:51:229: warning: operand of ? changes signedness: 'int' to 'size_t' (aka 'unsigned long') [-Wsign-conversion]
+   51 | inline const FoldTab& foldTab(int st) { static const std::unique_ptr<FoldTab[]> T = [] { std::unique_ptr<FoldTab[]> t(new FoldTab[5]); for (int k = 0; k < 5; k++) t[k].build(k); return t; }(); return T[st < 0 ? 0 : st > 4 ? 4 : st]; }
+      |                                                                                                                                                                                                         ~                           ^~
+/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/FxDist.h:59:14: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
+/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp:78:20: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
+   59 |     78 |    har d     =    etl == 1se if (v != lastP[(size_t) || t  i]) { engine->setSm== 3; // harodot h(ci,l vi)p and;  fold halvasetP[(size_t) i] = v; corners : they }r
+      u| n at 16                 ~ ^  ~~~~~~~~~~~~~~~~~ 
+times, the smooth curves at 4 times
+      |            ~ ^  ~
+/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/FxDist.h:59:24: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
+   59 |     hard = t == 1 || t == 3; // hard clip and fold have corners: they run at 16 times, the smooth curves at 4 times
+      |                      ~ ^  ~
+In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginEditor.cpp:1:
+In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginEditor.h:2:
+In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/Ui.h:4:
+In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.h:4:
+In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/FxFactory.h:5:
+In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/FxTime.h:4:
+/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PurrReverb.h:535:21: warning: enumeration value 'Hall' not explicitly handled in switch [-Wswitch-enum]
+  535 |             switch (s.type) {
+      |                     ^~~~~~
+/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PurrReverb.h:535:21: note: add missing switch cases
+  535 |             switch (s.type) {
+      |                     ^
+  536 |                 case ReverbType::Plate: plate_.process(fl, fr, wl, wr, s.p); break;
+  537 |                 case ReverbType::Velvet: velvet_.process(fl, fr, wl, wr, s.p); break;
+/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp:236:182: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
+  236 |     if (auto* a = st["draw"].getArray()) for (int j = 0; j < juce::jmin(16, a->size()); ++j) if (auto* r = (*a)[j].getArray()) { bool any = false; for (auto& x : *r) if ((double) x != 0) any = true; if (r->size() > 0 && any) { draw[j].clear(); for (int i = 0; i < juce::jmin(2048, r->size()); ++i) draw[j].push_back((float) (double) (*r)[i]); } }
+      |                                                                                                                                                                           ~~~~~~~~~~ ^  ~
+In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginEditor.cpp:1:
+In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginEditor.h:2:
+In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/Ui.h:4:
+In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.h:4:
+In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/FxFactory.h:6:
+/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/FxNew.h:133:61: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
+  133 |     if (nb != knb || std::fabs(shift - kshift) > 1e-4 || sr != ksr || std::fabs(lo - klo) > .05 || std::fabs(hi - khi) > .5 || std::fabs(qq - kq) > .0005) { knb = nb; kshift = shift; ksr = sr; klo = lo; khi = hi; kq = qq;
+      |                                                          ~~ ^  ~~~
+/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/FxNew.h:234:15: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
+  234 |     if (drive != kd || xs != kx || gz != kz || (int)pur != kp) { kd = drive; kx = xs; kz = gz; kp = pur; S.pur = pur; S.d = drive; S.x = xs; S.z = gz;
+      |         ~~~~~ ^  ~~
+/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/FxNew.h:234:27: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
+  234 |     if (drive != kd || xs != kx || gz != kz || (int)pur != kp) { kd = drive; kx = xs; kz = gz; kp = pur; S.pur = pur; S.d = drive; S.x = xs; S.z = gz;
+      |                        ~~ ^  ~~
+/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/FxNew.h:234:39: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
+  234 |     if (drive != kd || xs != kx || gz != kz || (int)pur != kp) { kd = drive; kx = xs; kz = gz; kp = pur; S.pur = pur; S.d = drive; S.x = xs; S.z = gz;
+      |                                    ~~ ^  ~~
+/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp:436:24: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
+  436 |     if (pv("vmode", 0) == 1) add("Mono"); if (pv("a.uv", 1) >= 5 || has("image")) add("Wide");
+      |         ~~~~~~~~~~~~~~ ^  ~
+/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp:440:98: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
+  440 |     if (pv("e1.a", 0) > 200) add("Soft"); if (type == "Pluck") add("Plucky"); if (pv("s.sub", 0) != 0) add("Sub");
+      |                                                                                   ~~~~~~~~~~~~~~ ^  ~
+In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginEditor.cpp:1:
 In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginEditor.h:2:
 In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/Ui.h:4:
 In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.h:4:
@@ -27,27 +68,6 @@ In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/FxF
 /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/FxWide.h:120:14: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
   120 |       if (bd != 0) { l = body[0].p(0, l); r = body[1].p(0, r); }
       |           ~~ ^  ~
-In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp:1:
-In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.h:4:
-In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/FxFactory.h:9:
-/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/FxVC.h:18:157: warning: implicit conversion changes signedness: 'int' to 'size_type' (aka 'unsigned long') [-Wsign-conversion]
-   18 |     for (int i = 0; i < n; i++) { ei += k * (((double)L[i] * L[i] + (double)R[i] * R[i]) * .5 - ei); eo += k * (((double)oL[i] * oL[i] + (double)oR[i] * oR[i]) * .5 - eo);
-      |                                                                                                                                                          ~~ ^
-/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/FxVC.h:18:149: warning: implicit conversion changes signedness: 'int' to 'size_type' (aka 'unsigned long') [-Wsign-conversion]
-   18 |     for (int i = 0; i < n; i++) { ei += k * (((double)L[i] * L[i] + (double)R[i] * R[i]) * .5 - ei); eo += k * (((double)oL[i] * oL[i] + (double)oR[i] * oR[i]) * .5 - eo);
-      |                                                                                                                                                  ~~ ^
-/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/FxVC.h:18:133: warning: implicit conversion changes signedness: 'int' to 'size_type' (aka 'unsigned long') [-Wsign-conversion]
-   18 |     for (int i = 0; i < n; i++) { ei += k * (((double)L[i] * L[i] + (double)R[i] * R[i]) * .5 - ei); eo += k * (((double)oL[i] * oL[i] + (double)oR[i] * oR[i]) * .5 - eo);
-      |                                                                                                                                  ~~ ^
-/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/FxVC.h:18:125: warning: implicit conversion changes signedness: 'int' to 'size_type' (aka 'unsigned long') [-Wsign-conversion]
-   18 |     for (int i = 0; i < n; i++) { ei += k * (((double)L[i] * L[i] + (double)R[i] * R[i]) * .5 - ei); eo += k * (((double)oL[i] * oL[i] + (double)oR[i] * oR[i]) * .5 - eo);
-      |                                                                                                                          ~~ ^
-/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/FxVC.h:19:145: warning: implicit conversion changes signedness: 'int' to 'size_type' (aka 'unsigned long') [-Wsign-conversion]
-   19 |       const double tg = eo > 1e-9 ? std::min(4.0, std::max(.25, std::sqrt((ei + 1e-9) / eo))) : 1.0; ag += (tg - ag) * .0005; L[i] = (float)(oL[i] * ag); R[i] = (float)(oR[i] * ag); }
-      |                                                                                                                                              ~~ ^
-/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/FxVC.h:19:173: warning: implicit conversion changes signedness: 'int' to 'size_type' (aka 'unsigned long') [-Wsign-conversion]
-   19 |       const double tg = eo > 1e-9 ? std::min(4.0, std::max(.25, std::sqrt((ei + 1e-9) / eo))) : 1.0; ag += (tg - ag) * .0005; L[i] = (float)(oL[i] * ag); R[i] = (float)(oR[i] * ag); }
-      |                                                                                                                                                                          ~~ ^
 In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginEditor.cpp:1:
 In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginEditor.h:2:
 In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/Ui.h:4:
@@ -55,12 +75,7 @@ In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/Plu
 In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/FxFactory.h:9:
 In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/FxVC.h:4:
 /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/purrvc/VoiceDsp.h:73:14: warning: implicit conversion changes signedness: 'int' to 'size_type' (aka 'unsigned long') [-Wsign-conversion]
-In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp:3:
-In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginEditor.h:2:
-/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/Ui.h:48:26: warning:    comparing floating point with == or != is unsafe [-Wfloat-equal]73
- |         tb.f[i] = (I - tb.I0) * pl.RL / tb.g /    48K | I N ;   irfe t(uir n>  l0e)t ttebr.SFp[aic]i n=g  t!b=. F0[ i?  -f .1w]i t+h EHxHt r*a K(etrbn.ifn[giF a-c t1o]r (+l ettbt.efr[Sip]a)c i/n g2 ;/  }p
-x) : f;
-      |            ~~~~~~~~~~~~~ ^  ~
+   73 |         tb.f[i] = (I - tb.I0) * pl.RL / tb.g / KIN; if (i > 0) tb.F[i] = tb.F[i - 1] + HH * (tb.f[i - 1] + tb.f[i]) / 2; }
       |         ~~   ^
 /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/purrvc/VoiceDsp.h:73:69: warning: implicit conversion changes signedness: 'int' to 'size_type' (aka 'unsigned long') [-Wsign-conversion]
    73 |         tb.f[i] = (I - tb.I0) * pl.RL / tb.g / KIN; if (i > 0) tb.F[i] = tb.F[i - 1] + HH * (tb.f[i - 1] + tb.f[i]) / 2; }
@@ -69,14 +84,17 @@ x) : f;
    73 |         tb.f[i] = (I - tb.I0) * pl.RL / tb.g / KIN; if (i > 0) tb.F[i] = tb.F[i - 1] + HH * (tb.f[i - 1] + tb.f[i]) / 2; }
       |                                                                                                            ~~   ^
 /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/purrvc/VoiceDsp.h:73:101: warning: implicit conversion changes signedness: 'int' to 'size_type' (aka 'unsigned long') [-Wsign-conversion]
+/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp:572:171: warning: declaration shadows a local variable [-Wshadow-uncaptured-local]
+  572 |         auto mk = [](std::initializer_list<int> ns, std::initializer_list<double> wheel) { auto* so = new juce::DynamicObject(); juce::var sv(so); juce::Array<juce::var> a; for (int x : ns) a.add(x); so->setProperty("notes", a); so->setProperty("bars", 1);
+      |                                                                                                                                                                           ^
+/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp:565:81: note: previous declaration is here
+  565 |     auto* o = new juce::DynamicObject(); juce::var v(o); juce::Array<juce::var> a; for (int x : { 0, 12, 60, 100, 48, 24, 64, 100 }) a.add(x); o->setProperty("notes", a); o->setProperty("bars", 1); o->setProperty("bpm", 120.0); o->setProperty("sync", false); o->setProperty("loop", true);
+      |                                                                                 ^
    73 |         tb.f[i] = (I - tb.I0) * pl.RL / tb.g / KIN; if (i > 0) tb.F[i] = tb.F[i - 1] + HH * (tb.f[i - 1] + tb.f[i]) / 2; }
       |                                                                                              ~~   ~~^~~
 /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/purrvc/VoiceDsp.h:73:81: warning: implicit conversion changes signedness: 'int' to 'size_type' (aka 'unsigned long') [-Wsign-conversion]
    73 |         tb.f[i] = (I - tb.I0) * pl.RL / tb.g / KIN; if (i > 0) tb.F[i] = tb.F[i - 1] + HH * (tb.f[i - 1] + tb.f[i]) / 2; }
       |                                                                          ~~   ~~^~~
-/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/Ui.h:57:152: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
-   57 |     double toN(double v) const { if (kind == whisker::PK::Exp) return std::log(std::max(v, mn) / mn) / std::log(mx / mn); return (v - mn) / ((mx - mn) != 0 ? (mx - mn) : 1.0); }
-      |                                                                                                                                              ~~~~~~~~~ ^  ~
 /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/purrvc/VoiceDsp.h:78:67: warning: implicit conversion changes signedness: 'int' to 'size_type' (aka 'unsigned long') [-Wsign-conversion]
    78 | inline const Table& tab(int id, bool hi) { return tables()[2 * id + (hi ? 1 : 0)]; }
       |                                                   ~~~~~~   ~~~~~~~^~~~~~~~~~~~~~
@@ -114,10 +132,7 @@ x) : f;
   379 |     Ch C[2]; double c[NKEYS]{}; double lcm = 0, sgn = 1, eqm = 1, cA = 1, cD = 0, dk = 1;
       |                     ^
 /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/purrvc/VoiceDsp.h:115:107: warning: declaration shadows a field of 'purrvc::VoiceDsp' [-Wshadow]
-  115 |         for (int q = 1; q <= 3; q++) { double t = q / 4.0, sm = 0; for (int k = -3; k <= 4; k++) { double x = k - t, sn = std::fabs(x) < 1e-9 ? 1 /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp: std::sin(P:I * x) / (PI * 78x), w = 0.5 + 0.5 * std::cos(PI * x /:20: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
-    478. | 5 ) ;   T P C [ qe l-s e1 ]i[fk  (+v  3!]=  =l assnt P*[ (ws;i zsem_ t+)=  is]n)  *{  we;n g}i nfeo-r> s(eitnStm oko t=h (0i;,  kv )<;  8l;a skt+P+[)( sTiPzCe[_qt )-  i1]] [=k ]v ;/ =} 
-s      m| ;                 ~ ^  ~~~~~~~~~~~~~~~~~ 
-}
+  115 |         for (int q = 1; q <= 3; q++) { double t = q / 4.0, sm = 0; for (int k = -3; k <= 4; k++) { double x = k - t, sn = std::fabs(x) < 1e-9 ? 1 : std::sin(PI * x) / (PI * x), w = 0.5 + 0.5 * std::cos(PI * x / 4.5); TPC[q - 1][k + 3] = sn * w; sm += sn * w; } for (int k = 0; k < 8; k++) TPC[q - 1][k] /= sm; }
       |                                                                                                           ^
 /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/purrvc/VoiceDsp.h:397:45: note: previous declaration is here
   397 |     double smMix = 1, smDsw = 0, smDsl = 0, x[2]{}, x0[2]{}, yy[2]{}, oy[2]{};
@@ -190,21 +205,6 @@ In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/FxF
 /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/FxVC.h:19:173: warning: implicit conversion changes signedness: 'int' to 'size_type' (aka 'unsigned long') [-Wsign-conversion]
    19 |       const double tg = eo > 1e-9 ? std::min(4.0, std::max(.25, std::sqrt((ei + 1e-9) / eo))) : 1.0; ag += (tg - ag) * .0005; L[i] = (float)(oL[i] * ag); R[i] = (float)(oR[i] * ag); }
       |                                                                                                                                                                          ~~ ^
-/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp:236:182: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
-  236 |     if (auto* a = st["draw"].getArray()) for (int j = 0; j < juce::jmin(16, a->size()); ++j) if (auto* r = (*a)[j].getArray()) { bool any = false; for (auto& x : *r) if ((double) x != 0) any = true; if (r->size() > 0 && any) { draw[j].clear(); for (int i = 0; i < juce::jmin(2048, r->size()); ++i) draw[j].push_back((float) (double) (*r)[i]); } }
-      |                                                                                                                                                                           ~~~~~~~~~~ ^  ~
-/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp:436:24: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
-  436 |     if (pv("vmode", 0) == 1) add("Mono"); if (pv("a.uv", 1) >= 5 || has("image")) add("Wide");
-      |         ~~~~~~~~~~~~~~ ^  ~
-/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp:440:98: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
-  440 |     if (pv("e1.a", 0) > 200) add("Soft"); if (type == "Pluck") add("Plucky"); if (pv("s.sub", 0) != 0) add("Sub");
-      |                                                                                   ~~~~~~~~~~~~~~ ^  ~
-/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp:572:171: warning: declaration shadows a local variable [-Wshadow-uncaptured-local]
-  572 |         auto mk = [](std::initializer_list<int> ns, std::initializer_list<double> wheel) { auto* so = new juce::DynamicObject(); juce::var sv(so); juce::Array<juce::var> a; for (int x : ns) a.add(x); so->setProperty("notes", a); so->setProperty("bars", 1);
-      |                                                                                                                                                                           ^
-/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginProcessor.cpp:565:81: note: previous declaration is here
-  565 |     auto* o = new juce::DynamicObject(); juce::var v(o); juce::Array<juce::var> a; for (int x : { 0, 12, 60, 100, 48, 24, 64, 100 }) a.add(x); o->setProperty("notes", a); o->setProperty("bars", 1); o->setProperty("bpm", 120.0); o->setProperty("sync", false); o->setProperty("loop", true);
-      |                                                                                 ^
 In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginEditor.cpp:1:
 In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginEditor.h:2:
 /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/Ui.h:48:26: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
@@ -301,27 +301,27 @@ In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/Plu
 /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorWave.inc:14:166: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
    14 | inline void wlAdd(double* f, const std::function<double(int)>& fn, int H) { std::fill(f, f + kWN, 0.0); for (int k = 1; k <= H; ++k) { const double a = fn(k); if (a == 0) continue; const double w = kTau * k / kWN; for (int i = 0; i < kWN; ++i) f[i] += a * std::sin(w * i); } }
       |                                                                                                                                                                    ~ ^  ~
-/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorWave.inc:87:64: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
-   87 |             case 7: { const double d = ev(q.b, x, w); return d == 0 ? 0 : ev(q.a, x, w) / d; }
+/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorWave.inc:88:64: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
+   88 |             case 7: { const double d = ev(q.b, x, w); return d == 0 ? 0 : ev(q.a, x, w) / d; }
       |                                                              ~ ^  ~
-/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorWave.inc:88:61: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
-   88 |             case 8: { const double d = ev(q.b, x, w); if (d == 0) return 0; const double l = ev(q.a, x, w); return l - d * std::floor(l / d); }
+/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorWave.inc:89:61: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
+   89 |             case 8: { const double d = ev(q.b, x, w); if (d == 0) return 0; const double l = ev(q.a, x, w); return l - d * std::floor(l / d); }
       |                                                           ~ ^  ~
-/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorWave.inc:158:111: warning: declaration shadows a field of 'WhiskerwaveEditor' [-Wshadow]
-  158 |         auto add = [&](float x, float y, float w, float h, const juce::String& l, int id, const juce::String& tip, bool lit = false) { btns.push_back({ rc(x, y, w, h), l, tip, id, lit }); };
+/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorWave.inc:159:111: warning: declaration shadows a field of 'WhiskerwaveEditor' [-Wshadow]
+  159 |         auto add = [&](float x, float y, float w, float h, const juce::String& l, int id, const juce::String& tip, bool lit = false) { btns.push_back({ rc(x, y, w, h), l, tip, id, lit }); };
       |                                                                                                               ^
 /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginEditor.h:39:82: note: previous declaration is here
    39 |     catui::CatLookAndFeel laf; std::unique_ptr<Stage> stage; juce::TooltipWindow tip { this, 500 };
       |                                                                                  ^
 In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginEditor.cpp:822:
-/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorWave.inc:294:46: warning: declaration shadows a field of 'WhiskerwaveEditor::WavePage' [-Wshadow]
-  294 |         juce::PopupMenu m; juce::StringArray cats; std::vector<juce::PopupMenu> subs; for (int i = 0; i < kNumTables; ++i) { int ci = cats.indexOf(kTableCats[i]); if (ci < 0) { cats.add(kTableCats[i]); subs.emplace_back(); ci = cats.size() - 1; } subs[(size_t) ci].addItem(i + 1, kTableNames[i], true, i == cur); }
+/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorWave.inc:298:46: warning: declaration shadows a field of 'WhiskerwaveEditor::WavePage' [-Wshadow]
+  298 |         juce::PopupMenu m; juce::StringArray cats; std::vector<juce::PopupMenu> subs; for (int i = 0; i < kNumTables; ++i) { int ci = cats.indexOf(kTableCats[i]); if (ci < 0) { cats.add(kTableCats[i]); subs.emplace_back(); ci = cats.size() - 1; } subs[(size_t) ci].addItem(i + 1, kTableNames[i], true, i == cur); }
       |                                              ^
-/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorWave.inc:154:23: note: previous declaration is here
-  154 |     juce::StringArray cats, catLabels; int startTab = 0, cat = 0; static constexpr int kTab = 500, kChip = 600, kRec = 700;
+/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorWave.inc:155:23: note: previous declaration is here
+  155 |     juce::StringArray cats, catLabels; int startTab = 0, cat = 0; static constexpr int kTab = 500, kChip = 600, kRec = 700;
       |                       ^
-/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorWave.inc:322:251: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
-  322 |             case bRand: { auto& rg = juce::Random::getSystemRandom(); std::fill(f, f + kWN, 0.0); for (int h = 1; h <= 64; ++h) { const double a = (.15 + .85 * rg.nextDouble()) / h * (rg.nextDouble() < .2 ? 0 : 1), ph = rg.nextDouble() * kTau; if (a == 0) continue; for (int j = 0; j < kWN; ++j) f[j] += a * std::sin(kTau * h * j / kWN + ph); } wlNorm(f); push(); break; }
+/Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorWave.inc:326:251: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
+  326 |             case bRand: { auto& rg = juce::Random::getSystemRandom(); std::fill(f, f + kWN, 0.0); for (int h = 1; h <= 64; ++h) { const double a = (.15 + .85 * rg.nextDouble()) / h * (rg.nextDouble() < .2 ? 0 : 1), ph = rg.nextDouble() * kTau; if (a == 0) continue; for (int j = 0; j < kWN; ++j) f[j] += a * std::sin(kTau * h * j / kWN + ph); } wlNorm(f); push(); break; }
       |                                                                                                                                                                                                                                                         ~ ^  ~
 In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/PluginEditor.cpp:825:
 /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/EditorSeq.inc:15:195: warning: declaration shadows a field of 'WhiskerwaveEditor' [-Wshadow]
@@ -364,31 +364,31 @@ In file included from /Users/runner/work/Whiskerwave-vst/Whiskerwave-vst/src/Plu
 [ 67%] Building CXX object CMakeFiles/Whiskerwave.dir/_deps/juce-src/modules/juce_dsp/juce_dsp.mm.o
 [ 68%] Linking CXX static library Whiskerwave_artefacts/Release/libWhiskerWave_SharedCode.a
 [ 68%] Built target Whiskerwave
-[ 69%] Generating Whiskerwave_artefacts/JuceLibraryCode/Whiskerwave_VST3/PkgInfo
 [ 71%] Generating Whiskerwave_artefacts/JuceLibraryCode/Whiskerwave_Standalone/PkgInfo
+[ 71%] Generating Whiskerwave_artefacts/JuceLibraryCode/Whiskerwave_VST3/PkgInfo
+[ 73%] Building CXX object CMakeFiles/Whiskerwave_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AAX_utils.cpp.o
 [ 73%] Building CXX object CMakeFiles/Whiskerwave_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AAX_utils.cpp.o
-[ 73%] Building CXX object CMakeFiles/Whiskerwave_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_ARA.cpp.o
-[ 75%] Building CXX object CMakeFiles/Whiskerwave_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AAX_utils.cpp.o
-[ 75%] Building CXX object CMakeFiles/Whiskerwave_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_ARA.cpp.o
+[ 74%] Building CXX object CMakeFiles/Whiskerwave_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_ARA.cpp.o
+[ 75%] Building CXX object CMakeFiles/Whiskerwave_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_ARA.cpp.o
 [ 77%] Building CXX object CMakeFiles/Whiskerwave_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_Standalone.cpp.o
-[ 78%] Building CXX object CMakeFiles/Whiskerwave_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_Standalone.cpp.o
-[ 79%] Building CXX object CMakeFiles/Whiskerwave_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_Unity.cpp.o
-[ 80%] Building CXX object CMakeFiles/Whiskerwave_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_Unity.cpp.o
-[ 81%] Building CXX object CMakeFiles/Whiskerwave_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AAX.mm.o
-[ 83%] Building CXX object CMakeFiles/Whiskerwave_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AAX.mm.o
-[ 84%] Building CXX object CMakeFiles/Whiskerwave_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AU_1.mm.o
+[ 78%] Building CXX object CMakeFiles/Whiskerwave_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_Unity.cpp.o
+[ 79%] Building CXX object CMakeFiles/Whiskerwave_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_Standalone.cpp.o
+[ 80%] Building CXX object CMakeFiles/Whiskerwave_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_Unity.cpp.o
+[ 81%] Building CXX object CMakeFiles/Whiskerwave_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AAX.mm.o
+[ 83%] Building CXX object CMakeFiles/Whiskerwave_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AU_1.mm.o
+[ 84%] Building CXX object CMakeFiles/Whiskerwave_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AAX.mm.o
 [ 85%] Building CXX object CMakeFiles/Whiskerwave_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AU_2.mm.o
 [ 86%] Building CXX object CMakeFiles/Whiskerwave_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AU_1.mm.o
-[ 87%] Building CXX object CMakeFiles/Whiskerwave_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AUv3.mm.o
-[ 89%] Building CXX object CMakeFiles/Whiskerwave_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AU_2.mm.o
-[ 90%] Building CXX object CMakeFiles/Whiskerwave_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.mm.o
-[ 91%] Building CXX object CMakeFiles/Whiskerwave_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST2.mm.o
-[ 92%] Building CXX object CMakeFiles/Whiskerwave_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST3.mm.o
-[ 93%] Building CXX object CMakeFiles/Whiskerwave_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AUv3.mm.o
-[ 95%] Building CXX object CMakeFiles/Whiskerwave_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.mm.o
-[ 96%] Building CXX object CMakeFiles/Whiskerwave_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST2.mm.o
-[ 97%] Building CXX object CMakeFiles/Whiskerwave_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST3.mm.o
+[ 87%] Building CXX object CMakeFiles/Whiskerwave_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AU_2.mm.o
+[ 89%] Building CXX object CMakeFiles/Whiskerwave_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AUv3.mm.o
+[ 90%] Building CXX object CMakeFiles/Whiskerwave_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AUv3.mm.o
+[ 91%] Building CXX object CMakeFiles/Whiskerwave_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.mm.o
+[ 92%] Building CXX object CMakeFiles/Whiskerwave_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST2.mm.o
+[ 93%] Building CXX object CMakeFiles/Whiskerwave_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST3.mm.o
+[ 95%] Building CXX object CMakeFiles/Whiskerwave_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.mm.o
+[ 96%] Building CXX object CMakeFiles/Whiskerwave_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST2.mm.o
 Copying OS X content Whiskerwave_artefacts/Release/Standalone/WhiskerWave.app/Contents/Resources/RecentFilesMenuTemplate.nib
+[ 97%] Building CXX object CMakeFiles/Whiskerwave_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST3.mm.o
 [ 98%] Linking CXX executable Whiskerwave_artefacts/Release/Standalone/WhiskerWave.app/Contents/MacOS/WhiskerWave
 [ 98%] Built target Whiskerwave_Standalone
 [100%] Linking CXX CFBundle shared module Whiskerwave_artefacts/Release/VST3/WhiskerWave.vst3/Contents/MacOS/WhiskerWave
