@@ -129,7 +129,7 @@ struct Ed::WavePage : public juce::Component, public juce::TooltipClient
     juce::TextEditor word; std::unique_ptr<juce::FileChooser> chooser;
     struct Btn { juce::Rectangle<float> r; juce::String label, tip; int id; bool lit; };
     std::vector<Btn> btns;
-    enum { bRecipe = 1, bMorphA, bMorphB, bMorph, bSize, bLoadWav, bLoadImg, bTextMode, bText, bSample, bSampleClear, bNorm, bRev, bSmooth, bOdd, bDark, bBright, bFill, bKey, bCopy, bSine, bScatter, bExport, bReset, bInv, bMirror, bFold, bOct, bDc, bRand, bBasic, bVar, bSpecFill, bNormAll, bBlur, bBake, bEven, bFormDn, bFormUp, bDrawMode, bCopyF, bPasteF, bFlat, bFType, bApply, bFEx, bFBuild };
+    enum { bAudioWt = 480, bSmpWt = 481 }; enum { bRecipe = 1, bMorphA, bMorphB, bMorph, bSize, bLoadWav, bLoadImg, bTextMode, bText, bSample, bSampleClear, bNorm, bRev, bSmooth, bOdd, bDark, bBright, bFill, bKey, bCopy, bSine, bScatter, bExport, bReset, bInv, bMirror, bFold, bOct, bDc, bRand, bBasic, bVar, bSpecFill, bNormAll, bBlur, bBake, bEven, bFormDn, bFormUp, bDrawMode, bCopyF, bPasteF, bFlat, bFType, bApply, bFEx, bFBuild };
     explicit WavePage(Ed& e) : ed(e)
     {
         setBounds((int) kPageX, (int) kPageY, 1452, 672); setTransform(juce::AffineTransform::scale(kPageW / 1452.f)); mA = tableIndex("Hoover PWM"); mB = 0; for (int i = 0; i < kNumTables; ++i) if (!cats.contains(kTableCats[i])) { cats.add(kTableCats[i]); catLabels.add(kTableCats[i]); }
@@ -165,7 +165,7 @@ struct Ed::WavePage : public juce::Component, public juce::TooltipClient
         }
         else if (startTab == 1)
         {
-            add(19, 130, 150, 22, "", bSize, "Samples per cycle in the file. 2048 is the common wavetable size. Other values let you cut a long sound into cycles."); add(175, 130, 130, 22, "Load WAV as wavetable", bLoadWav, "Pick an audio file (for example your own WaveEdit tables). It becomes frames of the chosen size."); add(19, 162, 70, 22, "Load image", bLoadImg, "Brightness columns of the picture become the frames."); add(93, 162, 80, 22, "Load sample", bSample, "Load a sample for the Sample and Granular engines of the selected oscillator."); add(177, 162, 50, 22, "Clear", bSampleClear, "Remove the sample of this oscillator.");
+            add(19, 130, 150, 22, "", bSize, "Samples per cycle in the file. 2048 is the common wavetable size. Other values let you cut a long sound into cycles."); add(175, 130, 130, 22, "Load WAV as wavetable", bLoadWav, "Pick an audio file (for example your own WaveEdit tables). It becomes frames of the chosen size."); add(19, 162, 70, 22, "Load image", bLoadImg, "Brightness columns of the picture become the frames."); add(93, 162, 80, 22, "Load sample", bSample, "Load a sample for the Sample and Granular engines of the selected oscillator."); add(177, 162, 50, 22, "Clear", bSampleClear, "Remove the sample of this oscillator."); add(19, 194, 130, 22, "Audio to wavetable", bAudioWt, "Pick a recording of one note (a synth, a voice, an instrument). Its pitch is found and 32 single cycles from the attack to the end become the 32 frames, so Wave Pos plays through the sound as it changes."); add(153, 194, 140, 22, "Sample to wavetable", bSmpWt, "The same, from the sample loaded in this oscillator (the zone that C4 plays). The oscillator switches to Wavetable.");
         }
         else if (startTab == 2)
         {
@@ -243,6 +243,22 @@ struct Ed::WavePage : public juce::Component, public juce::TooltipClient
         if (textMode == 1) { for (int i = 0; i < (int) L.size() && frame + i < kWF; ++i) { std::copy(L[(size_t) i].begin(), L[(size_t) i].end(), F(frame + i)); keys[osc].insert(frame + i); } push(); return; }
         auto& K = keys[osc]; K.clear(); const int nl = std::min((int) L.size(), kWF); for (int i = 0; i < nl; ++i) { const int f = nl == 1 ? 0 : (int) std::lround((double) i / (nl - 1) * (kWF - 1)); std::copy(L[(size_t) i].begin(), L[(size_t) i].end(), F(f)); K.insert(f); }
         if (nl == 1) { for (int f = 1; f < kWF; ++f) std::copy(F(0), F(0) + kWN, F(f)); push(nm); } else { fillKeys(); push(nm); }
+    }
+    void audioWt(const juce::File& f)
+    {
+        juce::AudioFormatManager fm; fm.registerBasicFormats(); std::unique_ptr<juce::AudioFormatReader> rd(fm.createReaderFor(f)); if (rd == nullptr || rd->lengthInSamples < 64) { note = "Could not read that audio file."; repaint(); return; }
+        const int n = (int) std::min<juce::int64>(rd->lengthInSamples, (juce::int64) (rd->sampleRate * 20)); juce::AudioBuffer<float> b((int) juce::jmax<unsigned>(1, rd->numChannels), n); rd->read(&b, 0, n, 0, true, true);
+        std::vector<float> d((size_t) n); for (int i = 0; i < n; ++i) { float v = 0; for (int c = 0; c < b.getNumChannels(); ++c) v += b.getSample(c, i); d[(size_t) i] = b.getNumChannels() == 2 ? v * .5f : v / (float) b.getNumChannels(); }
+        auto w = whisker::wlFromAudio(d.data(), n, rd->sampleRate); if (w.empty()) { note = "No clear pitch found in that file."; repaint(); return; }
+        note = "32 cycles taken from the sound."; setAll(wlTo32(w), f.getFileNameWithoutExtension().substring(0, 18));
+    }
+    bool smpWt() { return smpWtFor(osc); }
+    bool smpWtFor(int o) // the sample of an oscillator becomes its wavetable (the zone that C4 plays)
+    {
+        const whisker::Sample* sb = ed.proc.smp[o].get(); if (sb == nullptr || sb->z.empty()) { note = "Load a sample first."; repaint(); return false; }
+        const auto& Z = *smpShown(sb); auto w = whisker::wlFromAudio(Z.d.data(), (int) Z.d.size(), Z.sr); if (w.empty()) { note = "No clear pitch found in this sample."; repaint(); return false; }
+        if (osc != o) { osc = o; reload(); } note = "32 cycles taken from the sample."; setAll(wlTo32(w), juce::String(sb->name).substring(0, 18));
+        if (auto* p = ed.proc.apvts.getParameter(juce::String("abcdef").substring(o, o + 1) + "_eng")) p->setValueNotifyingHost(p->convertTo0to1(0.f)); return true;
     }
     void loadWav(const juce::File& f)
     {
@@ -353,6 +369,8 @@ struct Ed::WavePage : public juce::Component, public juce::TooltipClient
             case bText: textToWave(); break;
             case bSample: choose("Load a sample", "*.wav;*.aiff;*.aif;*.flac;*.ogg;*.mp3", false, [this](juce::File fl) { if (ed.proc.loadSample(osc, fl)) { setEngine(1); note = "Sample loaded, engine set to Sample."; } else note = "Could not read that audio file."; repaint(); }); break;
             case bSampleClear: ed.proc.clearSample(osc); repaint(); break;
+            case bAudioWt: choose("Audio to wavetable", "*.wav;*.aiff;*.aif;*.flac;*.ogg;*.mp3", false, [this](juce::File fl) { audioWt(fl); }); break;
+            case bSmpWt: smpWt(); break;
             default: break;
         }
     }

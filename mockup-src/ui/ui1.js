@@ -46,7 +46,7 @@ let eng=null,actx=null,vlocal=null;const queue=[];
 function send(m){if(eng)eng.post(m);}
 function syncAll(){send({t:'setm',p:S.p});sendSlots();sendChains();for(const o of [0,1,2,3,4,5])send({t:'say',o,text:S.say['abcdef'[o]]});for(const o of [0,1,2,3,4,5]){const k='abcdef'[o],fr=S.frames[k];if(fr)send({t:'frames',o,name:S.tabs[k],frames:fr.map(f=>Array.from(f)),sw:S.p[k+'.sw'],sk:S.p[k+'.sk']});else send({t:'table',o,name:S.tabs[k],sw:S.p[k+'.sw'],sk:S.p[k+'.sk']});}
   for(let i=0;i<16;i++)if(S.draw[i]&&S.draw[i].length)send({t:'draw',i,pts:S.draw[i]});for(let i=0;i<20;i++)send({t:'custom',i,pts:S.custom[i]});send({t:'seq',seq:S.seq});
-  if(S.samples)for(const o in S.samples)send({t:'sample',o:+o,d:S.samples[o].d,sr:S.samples[o].sr});}
+  if(S.samples)for(const o in S.samples)send({t:'sample',o:+o,name:S.samples[o].name,z:S.samples[o].z});}
 let startP=null;function startAudio(){if(!startP)startP=startAudio_();return startP;}
 async function startAudio_(){
   if(eng)return true; // already running (the button itself toggles, see audioToggle)

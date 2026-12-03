@@ -54,7 +54,8 @@ public:
     void setUserTable(int osc, std::vector<int16_t> frames, const juce::String& name); void clearUserTable(int osc);
     const int16_t* tableData(int osc) const; juce::String tableName(int osc) const;
     std::shared_ptr<whisker::Sample> smp[6]; juce::String smpPath[6];
-    bool loadSample(int osc, const juce::File& f); void clearSample(int osc);
+    bool loadSample(int osc, const juce::File& f); void clearSample(int osc); bool loadSampleFiles(int osc, const juce::Array<juce::File>& files); bool loadBuiltinSample(int osc, const juce::String& name);
+    bool loadSamplePath(int osc, const juce::String& spec); juce::StringArray builtinSampleNames() const; void installSample(int osc, std::shared_ptr<whisker::Sample> s, const juce::String& path); std::atomic<int> smpVer { 0 };
     // ---- mixer mute and solo (not part of a preset, like on a mixing desk)
     std::atomic<bool> muted[11], solo[whisker::kNTk]; bool busSilent(int b) const { bool any = false; for (auto& s : solo) any = any || s.load(); return muted[b].load() || (any && b < whisker::kNTk && !solo[b].load()); } // b: t0..t7, x1, x2, fx
     // ---- demo player: plays a pattern on the sound that is loaded. It never touches the preset.
@@ -127,7 +128,7 @@ private:
     juce::SpinLock rollLock; RollSlotData rollS[8]; int rollKOff = 0; float rollLastLv[5] = { -1, -1, -1, -1, -1 }; // written by the message thread under the lock, read by the audio thread
     juce::MidiBuffer midiOutBuf; void rollEmit(const juce::MidiMessage& m, int at); void rollSlotAt(int k, int& slot, int& t) const;
     bool rollWas = false, rollHostWas = false; int rollK = 0, nRollHeld = 0, rollHostK = -1000000; double rollLeft = 0; bool rollTick(int k, int at, bool host); void rollBlock(int num);
-public: juce::String rollSelfTest(); private: struct RollHeld { int n, end; } rollHeld[64];
+public: juce::String rollSelfTest(); juce::String smpSelfTest(); private: struct RollHeld { int n, end; } rollHeld[64];
     bool demoWas = false; int demoStep = 0, demoCur = -1, nDemoHeld = 0; double demoLeft = 0; struct DemoHeld { int n, end; } demoHeld[64];
     bool histBusy = false;
     std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);

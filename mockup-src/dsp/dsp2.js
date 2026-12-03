@@ -190,6 +190,14 @@ const UCIDX=[0,1,2,3,4,5,6,7];
 const FIR4=(()=>{const k=new Float64Array(31);let sm=0;for(let j=0;j<31;j++){const x=j-15,sinc=x===0?.25*2:Math.sin(Math.PI*x*.25*2*.5*2)/(Math.PI*x);
   const w=.42-.5*Math.cos(2*Math.PI*j/30)+.08*Math.cos(4*Math.PI*j/30);k[j]=(x===0?.25:Math.sin(Math.PI*x*.25)/(Math.PI*x))*w;sm+=k[j];}
   for(let j=0;j<31;j++)k[j]/=sm;return k;})();
+/* sampler: the playing part of a zone (Start to End) and its loop part; a zone with its own loop points uses them while Loop start and Loop end are left at 0 and 1 */
+function smpRegion(Z,c){const bl=Z.d.length,st=clamp(c.sst,0,1)*(bl-1),en=Math.max(st+16,clamp(c.sen,0,1)*(bl-1));let ls,le;
+  if(Z.le>Z.ls+16&&c.sls<=0&&c.sle>=1){ls=Math.max(st,Z.ls);le=Math.min(en,Z.le);}else{ls=st+clamp(c.sls,0,1)*(en-st);le=st+clamp(c.sle,0,1)*(en-st);}
+  return {st,en:Math.min(bl-1,en),ls,le,lp:le-ls>=16};}
+function smpRead(d,p){const i0=p|0,fq=p-i0;return d[i0]*(1-fq)+d[Math.min(d.length-1,i0+1)]*fq;}
+/* which zone plays a note: the one whose key and velocity ranges hold it, else the nearest root */
+function smpZone(b,note,vel){if(!b||!b.z||b.z.length<2)return 0;const v=Math.round(vel*127);let best=0,bd=1e9;
+  for(let i=0;i<b.z.length;i++){const z=b.z[i];if(note>=z.lo&&note<=z.hi&&v>=z.vlo&&v<=z.vhi)return i;const dd=Math.abs(note-z.root)*4+(v<z.vlo?z.vlo-v:v>z.vhi?v-z.vhi:0)/32;if(dd<bd){bd=dd;best=i;}}return best;}
 class Voice{
   constructor(E,idx){
     this.E=E;this.idx=idx;this.s1=new Float64Array(8);this.s2=new Float64Array(8);this.ks=1-Math.exp(-1/(E.sr*.00035));this.active=false;this.gate=false;this.note=60;this.noteCur=60;this.stkOff=0;this.pgL=1;this.pgR=1;this.vel=1;this.age=0;this.serial=0;
@@ -201,7 +209,7 @@ class Voice{
     this.gl=S6.map(()=>new Float64Array(16));this.gr=S6.map(()=>new Float64Array(16));
     this.nU=[1,1,1,1,1,1];this.last=new Float64Array(8);this.fbs=new Float64Array(6);this.oh=[];this.ow=[];for(let o=0;o<6;o++){this.oh.push(new Float64Array(16*32));this.ow.push(new Int32Array(16));}
     this.diveT=[0,0,0,0,0,0];this.dive=[0,0,0,0,0,0];
-    this.spos=S6.map(()=>new Float64Array(16));this.ckp=new Float64Array(6).fill(-1);this.ckr=new Float64Array(6).fill(1);this.ckz=new Float64Array(6);this.ckb=[null,null,null,null,null,null];
+    this.spos=S6.map(()=>new Float64Array(16));this.sdir=S6.map(()=>new Float64Array(16).fill(1));this.sz=new Int32Array(6);this.ckp=new Float64Array(6).fill(-1);this.ckr=new Float64Array(6).fill(1);this.ckz=new Float64Array(6);this.ckb=[null,null,null,null,null,null];
     this.grains=S6.map(()=>[]);this.gacc=[0,0,0,0,0,0];
     this.subph=0;this.subph2=.31;this.subph3=.67;this.nzs=[0,0,0];this.nzp=0;this.punch=0;this.nzS=[{a:0,b:0,c:0,pw:0,pd:0,sh:0,cnt:0,gp:0,lp1:0,lp2:0,hp1:0,hp2:0,v1:0,v2:0,lg:.4,en:0,lf:1,sg:1},{a:0,b:0,c:0,pw:0,pd:0,sh:0,cnt:0,gp:0,lp1:0,lp2:0,hp1:0,hp2:0,v1:0,v2:0,lg:.4,en:0,lf:1,sg:1}];
     this.flt=[0,1,2,3,4,5,6,7].map(()=>[new VFilt(),new VFilt(),new VFilt()]);
@@ -221,7 +229,7 @@ class Voice{
       {const A=this.an||(this.an={p:new Float64Array(48),c:[0,0],e:0,dr:new Float64Array(6),dt:new Float64Array(6)});for(let j=0;j<48;j++)A.p[j]=Math.random()*2-1;A.c[0]=Math.random()*2-1;A.c[1]=Math.random()*2-1;A.e=Math.random()*2-1;for(let j=0;j<6;j++){A.dt[j]=Math.random()*2-1;A.dr[j]=A.dt[j];}} // analog: fixed per-voice offsets, new on each note
       this.rnd=Math.random()*2-1;this.punch=1;if(E.pv['s.srs']){this.subph=0;this.subph2=.31;this.subph3=.67;}
       for(let o=0;o<6;o++){const k=OSK[o];const rnd=E.pv[k+'.rnd'],ph=E.pv[k+'.ph'];
-        const fr=E.pv[k+'.frn']===1&&E.fph;for(let u=0;u<16;u++){this.ph[o][u]=fr?E.fph[o*16+u]:(ph+Math.random()*rnd)%1;this.spos[o][u]=0;}
+        const fr=E.pv[k+'.frn']===1&&E.fph;{const b=E.smp[o],zi=smpZone(b,note,vel);this.sz[o]=zi;const Z=b&&b.z?b.z[zi]:null,p0=Z?clamp(E.pv[k+'.sst']||0,0,1)*(Z.d.length-1):0;for(let u=0;u<16;u++){this.ph[o][u]=fr?E.fph[o*16+u]:(ph+Math.random()*rnd)%1;this.spos[o][u]=p0;this.sdir[o][u]=1;}}
         this.diveT[o]=0;this.grains[o].length=0;(this.alg||(this.alg=[]))[o]=algInit(this.alg[o],this.note,o);
         if(E.pv[k+'.eng']===3&&(E.pv[k+'.alg']|0)===7){if(!E.spProg)for(let q=0;q<6;q++)E.setSay(q,'hello world');const P=E.spProg[o],md=E.pv[k+'.spm']|0;let seg=null; // Speech: pick what this key says
           if(P){if(md===0)seg=P.segA[0];else{const L=md===1?P.segW:P.segS;if(L.length){if(E.pv[k+'.spr']===1&&E.spIdle>2*E.sr)E.spCnt[o]=0;seg=L[E.spCnt[o]%L.length];E.spCnt[o]++;}}}
@@ -335,7 +343,7 @@ class Voice{
       if(c.posP===undefined||this.pfresh){c.posP=c.pos;c.w1aP=c.w1a;c.w2aP=c.w2a;c.maP=c.ma;c.fbP=c.fb;c.lvlP=c.lvl;}
       let fm=0;for(let u=0;u<nU;u++)fm=Math.max(fm,this.inc[o][u]*E.sr);c.fmax=fm;
       c.jp=eng===0&&us===2&&nU>1;if(c.jp){const fh=Math.min(.45*E.sr,mtof(base));c.jg=Math.tan(PI*fh/E.sr);}
-      c.gp=R(k+'.gp');c.gs=R(k+'.gs');c.gd=R(k+'.gd');c.gj=pv[k+'.gj'];c.root=pv[k+'.sroot'];c.loop=pv[k+'.sloop'];c.pr=Math.pow(2,(base-c.root)/12);
+      c.gp=R(k+'.gp');c.gs=R(k+'.gs');c.gd=R(k+'.gd');c.gj=pv[k+'.gj'];c.root=pv[k+'.sroot'];c.loop=pv[k+'.sloop']|0;c.sst=pv[k+'.sst']||0;c.sen=pv[k+'.sen']===undefined?1:pv[k+'.sen'];c.sls=pv[k+'.sls']||0;c.sle=pv[k+'.sle']===undefined?1:pv[k+'.sle'];c.sxf=pv[k+'.sxf']||0;c.skt=pv[k+'.skt']===undefined?1:pv[k+'.skt'];c.pr=Math.pow(2,(base-c.root)/12);
     }
     // filters
     const keyOct=(this.note-60)/12;
@@ -434,18 +442,18 @@ class Voice{
             sumL+=s*gL[u];sumR+=s*gR[u];}
           this.fbs[o]=(sumL+sumR)*.5;
         }else if(c.eng===1){
-          const buf=E.smp[o];
-          if(buf){const bl=buf.d.length,rate=buf.sr/sr;
-            for(let u=0;u<nU;u++){
-              let pos=this.spos[o][u];const stepR=(inc[u]*sr/mtof(c.root))*rate;
-              pos+=stepR;if(c.loop&&pos>=bl)pos-=bl*Math.floor(pos/bl);else if(pos>=bl-1){pos=bl-1;}
-              this.spos[o][u]=pos;const i0=pos|0,fq=pos-i0,s=buf.d[i0]*(1-fq)+buf.d[Math.min(bl-1,i0+1)]*fq;
-              sumL+=s*gL[u];sumR+=s*gR[u];}}
+          const buf=E.smp[o],Z=buf&&buf.z?buf.z[this.sz[o]|0]:null;
+          if(Z){const d=Z.d,bl=d.length,L=smpRegion(Z,c),rate=Z.sr/sr*Math.pow(2,-(Z.tune||0)/1200),root=Z.root+c.root-60,dir=this.sdir[o];
+            for(let u=0;u<nU;u++){const step=(c.skt?inc[u]*sr/mtof(root):1)*rate;let pos=this.spos[o][u],s=0;
+              if(c.loop===2&&L.lp){pos+=step*dir[u];if(pos>=L.le){pos=L.le-(pos-L.le);dir[u]=-1;}if(pos<L.ls&&dir[u]<0){pos=L.ls+(L.ls-pos);dir[u]=1;}pos=clamp(pos,0,bl-1);s=smpRead(d,pos);}
+              else if(c.loop===1&&L.lp){pos+=step;if(pos>=L.le)pos=L.ls+((pos-L.ls)%(L.le-L.ls));s=smpRead(d,pos);const xl=c.sxf*.5*(L.le-L.ls);if(xl>1&&pos>L.le-xl){const w=(pos-(L.le-xl))/xl;s=s*(1-w)+smpRead(d,pos-(L.le-L.ls))*w;}}
+              else{pos+=step;if(pos<L.en)s=smpRead(d,pos);else pos=L.en;}
+              this.spos[o][u]=pos;sumL+=s*gL[u];sumR+=s*gR[u];}}
         }else if(c.eng===3){
           if(c.alg===7){if(this.sp&&this.sp[o]&&E.spProg){const s=spTick(this.sp[o],E.spProg[o],c.ash,c.amd,inc[0],sr,this.gate);sumL+=s*gL[0];sumR+=s*gR[0];this.fbs[o]=s;}}
           else if(this.alg&&this.alg[o]){const s=algTick(this.alg[o],c.alg,c.ash,c.amd,inc[0],sr);sumL+=s*gL[0];sumR+=s*gR[0];this.fbs[o]=s;}
         }else{
-          const buf=E.smp[o];
+          const buf0=E.smp[o],buf=buf0&&buf0.z?buf0.z[0]:null;
           if(buf){const bl=buf.d.length,G_=this.grains[o];
             this.gacc[o]+=c.gd/sr;
             while(this.gacc[o]>=1&&G_.length<24){this.gacc[o]-=1;

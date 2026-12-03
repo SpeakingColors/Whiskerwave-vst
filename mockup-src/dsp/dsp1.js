@@ -54,7 +54,7 @@ const LISTS={
  travel:['Off','Loop','Once','Ping-pong','Env Once','Env Loop'],
  flm:['Together','Opposite','Half'],
  frn:['Retrig','Free'],
- vin:['Off','8-bit','Stepped','Lo-fi','PPG','12-bit','Raw','Lo-fi 64'],
+ sloop:['Off','Loop','Ping-pong'],vin:['Off','8-bit','Stepped','Lo-fi','PPG','12-bit','Raw','Lo-fi 64'],
  lmode:['Retrigger','Free (global)','Envelope (once)'],
  sync:['Hz','1/1','1/2','1/4','1/8','1/16','1/32','1/4T','1/8T','1/16T','1/4.','1/8.','1/16.'],
  vmode:['Poly','Mono','Legato'],cinv:['Off','Oct 1:1','Oct 1:2','Oct 1:3','Oct 1:4','Oct 1:5','Oct 1:6','Oct 1:7','Oct 2:1','Oct 2:2','Oct 2:3','Oct 2:4','Oct 2:5','Oct 2:6','Oct 2:7','Even 1:1','Even 1:2','Even 1:3','Even 1:4','Odd 1:1','Odd 1:2','Odd 1:3','Odd 1:4','Shuffle 1','Shuffle 2','Shuffle 3','Shuffle 4'],stki:['Unison','Octave up','Fifth','Octave and fifth','Octave down','Octaves up (1, 2, 3)','Fifths and octaves','Octave down and up','Power (fifth, sub)','Fourths and octaves','Wide octaves'],
@@ -135,7 +135,13 @@ for(const o of ['a','b','c','d','e','f']){
   def(o+'.fb','Feedback',0,1,0,{vo:true,tip:'Feeds the oscillator output back into its own phase. Adds screech and growl.'});
   def(o+'.rt','Route',0,3,o==='a'?1:1,{k:'list',list:'rt',tip:'Send this oscillator to filter 1, filter 2, both or neither (dry).'});
   def(o+'.sroot','Root',24,96,60,{k:'int',tip:'Root key of the loaded sample.'});
-  def(o+'.sloop','Loop',0,1,1,{k:'int',tip:'Loop the sample while the key is held.'});
+  def(o+'.sloop','Loop',0,2,1,{k:'list',list:'sloop',tip:'Off plays the sample once (from Start to End). Loop repeats the loop part while the key is held. Ping-pong plays the loop part forwards and backwards.'});
+  def(o+'.sst','Start',0,1,0,{tip:'Where the sample starts playing (0 is the beginning).'});
+  def(o+'.sen','End',0,1,1,{tip:'Where the sample stops (1 is the end).'});
+  def(o+'.sls','Loop start',0,1,0,{tip:'Start of the loop part, inside Start to End. Left at 0 and 1, a sample that has its own loop points uses them.'});
+  def(o+'.sle','Loop end',0,1,1,{tip:'End of the loop part, inside Start to End.'});
+  def(o+'.sxf','Crossfade',0,1,.1,{tip:'Fades the end of the loop into its start so the loop point does not click.'});
+  def(o+'.skt','Key track',0,1,1,{k:'int',tip:'On: the sample follows the keys. Off: every key plays it at its own pitch (drum hits, one shots).'});
   def(o+'.gp','Grain pos',0,1,0,{vo:true,tip:'Where in the sample the grains are read.'});
   def(o+'.gs','Grain size',5,500,80,{k:'exp',u:' ms',tip:'Length of each grain.'});
   def(o+'.gd','Density',1,60,16,{k:'exp',u:' /s',tip:'Grains per second.'});

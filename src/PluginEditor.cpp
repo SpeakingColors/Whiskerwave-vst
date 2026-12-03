@@ -38,9 +38,13 @@ static bool srcShown(WhiskerwaveProcessor& P, int i)
 #include "EditorShape.inc"
 
 // ================================================================= one control of the mockup
+static const whisker::SZone* smpShown(const whisker::Sample* b) { int best = 0; double bd = 1e9; for (int i = 0; i < (int) b->z.size(); ++i) { const auto& z = b->z[(size_t) i]; const double dd = (60 >= z.lo && 60 <= z.hi ? 0 : std::abs(60 - z.root) * 4) + (z.vlo > 100 ? 1 : 0); if (dd < bd) { bd = dd; best = i; } } return &b->z[(size_t) best]; }
 struct Ed::Widget : public juce::Component, public juce::SettableTooltipClient
 {
     Ed& ed; const Ctl* c = nullptr; char type; Bind b; double last = -1.0e30, startN = 0; int lastAux = -1; juce::String lastText; bool over = false;
+    int smpDrag = -1; double smpA = 0, smpB = 1; const void* pkFor = nullptr; int pkW = 0; std::vector<float> pk; // sampler display: the marker being dragged, the waveform picture
+    bool smpMode() const { if (type != 'c' || c->a != 4) return false; const int e2 = (int) ed.proc.paramValue(idx().osc[ed.oscOf(c->grp)].eng); return e2 == 1 || e2 == 2; }
+    void smpMenu(); void smpDown(const juce::MouseEvent& e); void smpTo(const juce::MouseEvent& e); void smpEnd(); juce::String smpKey(int i) const { static const char* K[5] = { "sst", "sen", "sls", "sle", "gp" }; return juce::String("abcdef").substring(ed.oscOf(c->grp), ed.oscOf(c->grp) + 1) + "_" + K[i]; }
     Widget(Ed& e, const Ctl* ctl) : ed(e), c(ctl), type(ctl->type), se(e) { setBounds(juce::Rectangle<float>(c->x, c->y, c->w, c->h).getSmallestIntegerContainer()); rebind(); }
     Widget(Ed& e, char t, Bind bb) : ed(e), type(t), b(std::move(bb)), se(e) { setTooltip(b.tip); }
     float ox() const { return c ? c->x - (float) getX() : 0.f; } float oy() const { return c ? c->y - (float) getY() : 0.f; }
@@ -79,6 +83,7 @@ struct Ed::Widget : public juce::Component, public juce::SettableTooltipClient
         if (type == 'n') { if (lastText != ed.proc.patchName) { lastText = ed.proc.patchName; repaint(); } return; }
         if (type == 'T') { const int t = tabIdx() + 100 * ed.proc.userTabVer[ed.oscOf(c->grp)]; if (t != lastAux) { lastAux = t; repaint(); } return; }
         if (type == 'd') { const int t = ed.proc.demoSel.load(); if (t != lastAux) { lastAux = t; repaint(); } return; }
+        if (type == 'I') { const int t = ed.proc.smpVer.load() * 8 + ed.oscOf(c->grp); if (t != lastAux) { lastAux = t; repaint(); } return; }
         if (type == 'a') { int s2 = 0; switch (c->a) { case 20: s2 = ed.proc.isFav(ed.proc.patchName) ? 1 : 0; break; case 21: s2 = ed.proc.histPos > 0; break; case 22: s2 = ed.proc.histPos + 1 < (int) ed.proc.hist.size(); break; case 27: s2 = ed.proc.demoOn.load(); break; case 28: s2 = ed.proc.muted[juce::jlimit(0, 6, c->b)].load(); break; case 29: s2 = ed.proc.solo[juce::jlimit(0, kNTk - 1, c->b)].load(); break; default: return; } if (s2 != lastAux) { lastAux = s2; repaint(); } return; }
         if (type == 'q' || type == 'L') { repaint(); return; }
         if (b.valid()) { const double v = b.get(); if (v != last) { last = v; repaint(); } }
@@ -107,7 +112,7 @@ struct Ed::Widget : public juce::Component, public juce::SettableTooltipClient
     void padDrag(const juce::MouseEvent& e);
     void mouseDown(const juce::MouseEvent& e) override;
     void mouseDrag(const juce::MouseEvent& e) override;
-    void mouseUp(const juce::MouseEvent& e) override { if (type == 'c') { envDrag = 0; envDragT = 0; se.up(); return; } if (type == 'h') { if (ed.dragSrc.isNotEmpty()) ed.dragEnd(e.getEventRelativeTo(getParentComponent()).position); return; }
+    void mouseUp(const juce::MouseEvent& e) override { if (type == 'c' && smpDrag >= 0) { smpEnd(); return; } if (type == 'c') { envDrag = 0; envDragT = 0; se.up(); return; } if (type == 'h') { if (ed.dragSrc.isNotEmpty()) ed.dragEnd(e.getEventRelativeTo(getParentComponent()).position); return; }
         if ((type == 'k' || type == 'f') && b.valid() && dragging) { b.end(); dragging = false; } if (type == 'w' && c && c->a == 0) { wheelV = 0; ed.proc.midiFromUi(juce::MidiMessage::pitchWheel(1, 8192)); repaint(); } }
     void mouseDoubleClick(const juce::MouseEvent& e) override { if (drawMode()) { se.key = drawKey(); se.dbl(e, area()); repaint(); return; } if ((type == 'k' || type == 'f') && b.valid()) { b.begin(); b.set(b.def); b.end(); } }
     void mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails& w) override {
@@ -148,10 +153,10 @@ void Ed::Widget::paint(juce::Graphics& g)
             paintText(g, b.text(v).removeCharacters(" "), rc(-10, vy - 1, (float) getWidth() + 20, vfs + 3), cGold.withMultipliedAlpha(al), font(vfs, 400, true, .2f));
             break;
         }
-        case 's': case 'T': case 'd':
+        case 's': case 'T': case 'd': case 'I':
         {
             paintBox(g, r, cBtn.withMultipliedAlpha(al), cLine.withMultipliedAlpha(al));
-            juce::String t = type == 'T' ? ((int) ed.proc.paramValue(idx().osc[ed.oscOf(c->grp)].eng) == 3 ? juce::String(kAlgNames[juce::jlimit(0, kAlgCount - 1, (int) ed.proc.paramValue(idx().osc[ed.oscOf(c->grp)].alg))]) : ed.proc.tableName(ed.oscOf(c->grp))) : type == 'd' ? (ed.proc.demos.empty() ? juce::String("No demo") : ed.proc.demos[(size_t) juce::jlimit(0, (int) ed.proc.demos.size() - 1, ed.proc.demoSel.load())].name) : (b.valid() ? b.text(b.get()) : juce::String());
+            juce::String t = type == 'I' ? (ed.proc.smp[ed.oscOf(c->grp)] ? (ed.proc.smpPath[ed.oscOf(c->grp)].startsWith("builtin:") ? juce::String("") : juce::String("File: ")) + juce::String(ed.proc.smp[ed.oscOf(c->grp)]->name) : juce::String("No sample")) : type == 'T' ? ((int) ed.proc.paramValue(idx().osc[ed.oscOf(c->grp)].eng) == 3 ? juce::String(kAlgNames[juce::jlimit(0, kAlgCount - 1, (int) ed.proc.paramValue(idx().osc[ed.oscOf(c->grp)].alg))]) : ed.proc.tableName(ed.oscOf(c->grp))) : type == 'd' ? (ed.proc.demos.empty() ? juce::String("No demo") : ed.proc.demos[(size_t) juce::jlimit(0, (int) ed.proc.demos.size() - 1, ed.proc.demoSel.load())].name) : (b.valid() ? b.text(b.get()) : juce::String());
             if (type == 's' && b.key.endsWith(".ms")) t = "by " + t; if (b.key == "bendr") t = "Bend " + t;
             paintText(g, t, r.withTrimmedLeft(8).withTrimmedRight(18), cText.withMultipliedAlpha(al), font(12), juce::Justification::centredLeft);
             juce::Path ch; const float ax = r.getRight() - 12, ay = r.getCentreY() - 2; ch.startNewSubPath(ax - 4, ay); ch.lineTo(ax, ay + 4); ch.lineTo(ax + 4, ay); g.setColour(cText.withMultipliedAlpha(al)); g.strokePath(ch, juce::PathStrokeType(1.8f));
@@ -274,6 +279,25 @@ void Ed::Widget::paintDisplay(juce::Graphics& g, juce::Rectangle<float> r)
         for (auto f : { 100.0, 1000.0, 10000.0 }) { g.setColour(cGrid); g.fillRect(xf(f), r.getY() + 3, 1.f, r.getHeight() - 14); g.setColour(cDim); g.drawText(f >= 1000 ? juce::String((int) (f / 1000)) + "k" : juce::String((int) f), juce::Rectangle<float>(xf(f) - 12, r.getBottom() - 10, 24, 9), juce::Justification::centred, false); }
         juce::Path p; bool st = false; for (int k = 1; k < 512; ++k) { const double f = k * sr / 1024.0; if (f < 30 || f > 20000) continue; const double db = toDb(buf[k] / 256.0); const float x = xf(f), y = yd(db); if (st) p.lineTo(x, y); else { p.startNewSubPath(x, y); st = true; } }
         g.setColour(cPurple); g.strokePath(p, juce::PathStrokeType(1.2f));
+    }
+    else if (kind == 4 && smpMode()) // engine Sample or Granular: the waveform of the zone C4 plays, Start and End, the loop part, the grain position (same as the mockup)
+    {
+        const int o = ed.oscOf(c->grp); const auto& I = idx(); const whisker::Sample* sb = P.smp[o].get(); const float W = r.getWidth(), H = r.getHeight();
+        if (sb == nullptr || sb->z.empty()) paintText(g, "Drop audio files here, or pick a sample in the menu below", r, cDim, font(11, 400, true), juce::Justification::centred);
+        else
+        {
+            const whisker::SZone& Z = *smpShown(sb); const int n = (int) Z.d.size(); const float mid = r.getY() + H / 2 + 6, amp = H / 2 - 10; const int iw = (int) W;
+            if (pkFor != (const void*) &Z || pkW != iw) { pkFor = &Z; pkW = iw; pk.assign((size_t) iw * 2, 0.f); for (int x = 0; x < iw; ++x) { float lo = 0, hi = 0; const int a = (int) std::floor((double) x * n / iw), e2 = std::max(a + 1, (int) std::floor((double) (x + 1) * n / iw)); for (int i = a; i < e2 && i < n; ++i) { lo = std::min(lo, Z.d[(size_t) i]); hi = std::max(hi, Z.d[(size_t) i]); } pk[(size_t) x * 2] = lo; pk[(size_t) x * 2 + 1] = hi; } }
+            const int eng = (int) P.paramValue(I.osc[o].eng), lp = (int) P.paramValue(I.osc[o].sloop); const auto M = whisker::smpRegion(Z, P.paramValue(I.osc[o].sst), P.paramValue(I.osc[o].sen), P.paramValue(I.osc[o].sls), P.paramValue(I.osc[o].sle));
+            auto X = [&](double p) { return r.getX() + (float) (p / (n - 1) * W); };
+            if (eng == 1) { g.setColour(juce::Colours::black.withAlpha(.35f)); g.fillRect(juce::Rectangle<float>(r.getX(), r.getY(), X(M.st) - r.getX(), H)); g.fillRect(juce::Rectangle<float>(X(M.en), r.getY(), r.getRight() - X(M.en), H));
+                if (lp > 0 && M.lp) { g.setColour(juce::Colour(32, 210, 170).withAlpha(.13f)); g.fillRect(juce::Rectangle<float>(X(M.ls), r.getY() + 12, X(M.le) - X(M.ls), H - 12)); } }
+            g.setColour(cAcc); for (int x = 0; x < iw; ++x) g.fillRect(r.getX() + x, mid - pk[(size_t) x * 2 + 1] * amp, 1.f, std::max(1.f, (pk[(size_t) x * 2 + 1] - pk[(size_t) x * 2]) * amp + 1));
+            auto ln = [&](double p, juce::Colour col, const char* lab) { const float x = std::round(X(p)); g.setColour(col); g.fillRect(x, r.getY() + 12, 1.f, H - 12); g.setFont(font(9, 400, true)); g.drawText(lab, juce::Rectangle<float>(std::min(r.getRight() - 10, x + 2), r.getY() + 13, 10, 10), juce::Justification::centredLeft, false); };
+            if (eng == 1) { ln(M.st, juce::Colours::white, "S"); ln(M.en, juce::Colours::white, "E"); if (lp > 0) { ln(M.ls, juce::Colour(32, 210, 170), "L"); ln(M.le, juce::Colour(32, 210, 170), "L"); } }
+            else ln(P.paramValue(I.osc[o].gp) * (n - 1), juce::Colour(255, 95, 176), "G");
+            paintText(g, juce::String(sb->name) + (sb->z.size() > 1 ? "  " + juce::String((int) sb->z.size()) + " zones" : juce::String()) + "  " + juce::String(n / Z.sr, 2) + " s", rc(r.getX() + 6, r.getY() + 2, W - 12, 11), cDim, font(10, 400, true), juce::Justification::centredLeft);
+        }
     }
     else if (kind == 4 && (int) P.paramValue(idx().osc[ed.oscOf(c->grp)].eng) == 3 && (int) P.paramValue(idx().osc[ed.oscOf(c->grp)].alg) == 7) // Speech: the loudness of the whole text said once at a low note (real engine code)
     {
@@ -462,10 +486,28 @@ void Ed::Widget::paintDisplay(juce::Graphics& g, juce::Rectangle<float> r)
     g.restoreState();
 }
 
+// ---- sampler on the oscillator display: drag Start, End and the loop points (grain position in Granular), and the sample menu
+void Ed::Widget::smpDown(const juce::MouseEvent& e)
+{
+    const int o = ed.oscOf(c->grp); const auto& I = idx(); const whisker::Sample* sb = ed.proc.smp[o].get(); if (sb == nullptr || sb->z.empty()) return;
+    const auto& Z = *smpShown(sb); const double n = (double) Z.d.size(), x = juce::jlimit(0.0, 1.0, (double) (e.position.x - area().getX()) / area().getWidth());
+    smpDrag = -1;
+    if ((int) ed.proc.paramValue(I.osc[o].eng) == 2) smpDrag = 4;
+    else { const auto M = whisker::smpRegion(Z, ed.proc.paramValue(I.osc[o].sst), ed.proc.paramValue(I.osc[o].sen), ed.proc.paramValue(I.osc[o].sls), ed.proc.paramValue(I.osc[o].sle)); const double pos[4] = { M.st / (n - 1), M.en / (n - 1), M.ls / (n - 1), M.le / (n - 1) };
+        const int nk = (int) ed.proc.paramValue(I.osc[o].sloop) > 0 ? 4 : 2; double bd = .03; for (int i = 0; i < nk; ++i) { const double d = std::abs(pos[i] - x); if (d < bd) { bd = d; smpDrag = i; } } smpA = pos[0]; smpB = pos[1]; }
+    if (smpDrag < 0) return; if (auto* p = ed.proc.apvts.getParameter(smpKey(smpDrag))) p->beginChangeGesture(); smpTo(e);
+}
+void Ed::Widget::smpTo(const juce::MouseEvent& e)
+{
+    double x = juce::jlimit(0.0, 1.0, (double) (e.position.x - area().getX()) / area().getWidth());
+    if (smpDrag == 2 || smpDrag == 3) x = smpB > smpA ? juce::jlimit(0.0, 1.0, (x - smpA) / (smpB - smpA)) : 0.0;
+    if (auto* p = ed.proc.apvts.getParameter(smpKey(smpDrag))) p->setValueNotifyingHost(p->convertTo0to1((float) x)); repaint();
+}
+void Ed::Widget::smpEnd() { if (auto* p = ed.proc.apvts.getParameter(smpKey(smpDrag))) p->endChangeGesture(); smpDrag = -1; }
 double Ed::Widget::dispSig() const
 {
     auto& P = ed.proc; double sg = c->a * 1000.0 + ed.envSel * 7 + ed.oscSel[0] + ed.oscSel[1] * 2 + ed.oscSel[2] * 4;
-    if (c->a == 4) { const int o = ed.oscOf(c->grp); const auto& I = idx(); sg += P.tableOf(o) * 13 + P.userTabVer[o] * 7.5 + P.paramValue(I.osc[o].pos) * 311 + P.paramValue(I.osc[o].sw) * 17 + P.paramValue(I.osc[o].sk) * 19 + P.paramValue(I.osc[o].on) + P.paramValue(I.osc[o].w1) * 23 + P.paramValue(I.osc[o].w1a) * 29 + P.paramValue(I.osc[o].w2) * 31 + P.paramValue(I.osc[o].w2a) * 37 + P.paramValue(I.osc[o].uv) * 41 + P.paramValue(I.osc[o].ud) * 43 + (P.paramValue(I.osc[o].uv) > 1 ? std::fmod(juce::Time::getMillisecondCounterHiRes() * .01, 1000.0) : 0) + (P.voicesOn.load() > 0 ? std::round(P.outL.load() * 40) : 0); }
+    if (c->a == 4) { const int o = ed.oscOf(c->grp); const auto& I = idx(); sg += P.smpVer.load() * 101.0 + P.paramValue(I.osc[o].sst) * 401 + P.paramValue(I.osc[o].sen) * 409 + P.paramValue(I.osc[o].sls) * 419 + P.paramValue(I.osc[o].sle) * 421 + P.paramValue(I.osc[o].sloop) * 431 + P.paramValue(I.osc[o].gp) * 433 + P.paramValue(I.osc[o].eng) * 439 + P.tableOf(o) * 13 + P.userTabVer[o] * 7.5 + P.paramValue(I.osc[o].pos) * 311 + P.paramValue(I.osc[o].sw) * 17 + P.paramValue(I.osc[o].sk) * 19 + P.paramValue(I.osc[o].on) + P.paramValue(I.osc[o].w1) * 23 + P.paramValue(I.osc[o].w1a) * 29 + P.paramValue(I.osc[o].w2) * 31 + P.paramValue(I.osc[o].w2a) * 37 + P.paramValue(I.osc[o].uv) * 41 + P.paramValue(I.osc[o].ud) * 43 + (P.paramValue(I.osc[o].uv) > 1 ? std::fmod(juce::Time::getMillisecondCounterHiRes() * .01, 1000.0) : 0) + (P.voicesOn.load() > 0 ? std::round(P.outL.load() * 40) : 0); }
     else if (c->a == 12) { for (auto k : { "s.sw", "s.spw", "s.sph", "s.sth", "s.sdr", "s.sub" }) sg = sg * 1.0001 + pvk(k); }
     else if (c->a == 13) { for (auto k : { "s.nt", "s.nd", "s.nhp", "s.nlp", "s.ntn", "s.nr", "s.nz" }) sg = sg * 1.0001 + pvk(k); }
     else if (c->a == 5 || c->a == 10) { const int en = c->a == 5 ? ed.envSel : (int) pvk("f" + juce::String(c->b) + ".es"); sg += en * 3; if (c->a == 5) { const juce::String e = "e" + juce::String(en) + "."; sg += ed.envMode() * 31 + ed.shapeVer * 17 + pvk(e + "lsh") * 5 + pvk(e + "rsh") * 3 + pvk(e + "lph"); } if (en >= 1) { const juce::String e = "e" + juce::String(en) + "."; for (auto k : { "a", "h", "d", "s", "r", "ca", "c", "tb", "em", "ka", "kb", "ksa", "ksb", "kc", "kbl", "ken", "pth", "px", "py" }) sg = sg * 1.0001 + pvk(e + k); sg += pvk("bpm") * .001 + envHov * 7; } }
@@ -504,6 +546,7 @@ void Ed::Widget::mouseDown(const juce::MouseEvent& e)
             b.begin(); dragging = true; startN = type == 'f' ? 0 : b.toN(b.get()); if (type == 'f') mouseDrag(e); break;
         case 's': if (b.valid()) { juce::Component::SafePointer<Widget> self(this); menuFor(b.items, (int) std::lround(b.get()), [self](int i) { if (self == nullptr) return; self->b.begin(); self->b.set(i); self->b.end(); const auto k = self->b.key;
                 if (i == 7 && k.endsWith(".lsh")) self->ed.showShapeEditor("l" + juce::String(3 + k.substring(1).getIntValue())); else if (i == 7 && k.startsWithChar('l') && k.endsWith(".shape")) self->ed.showShapeEditor("l" + juce::String(k.substring(1).getIntValue() - 1)); }); } break;
+        case 'I': smpMenu(); break;
         case 'd': { juce::Component::SafePointer<Widget> self(this); juce::StringArray n; for (auto& d : ed.proc.demos) n.add(d.name); menuFor(n, ed.proc.demoSel.load(), [self](int i) { if (self != nullptr) { self->ed.proc.demoSel.store(i); self->repaint(); } }); break; }
         case 'T': { juce::Component::SafePointer<Widget> self(this); juce::StringArray n; for (int i = 0; i < kNumTables; ++i) n.add(kTableNames[i]); for (int i = 0; i < kAlgCount; ++i) n.add(juce::String("Algorithms: ") + kAlgNames[i]); // the Algorithms bank sits at the end of the browser
             const int o = ed.oscOf(c->grp); const bool isAlg = (int) ed.proc.paramValue(idx().osc[o].eng) == 3;
@@ -515,7 +558,7 @@ void Ed::Widget::mouseDown(const juce::MouseEvent& e)
         case 'h': ed.dragMove(hkey(), e.getEventRelativeTo(getParentComponent()).position); break;
         case 'M': gridClick(); break;
         case 'D': { auto fxIds = std::make_shared<juce::StringArray>(); auto m = ed.destMenu(*fxIds); juce::Component::SafePointer<Widget> self(this); m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this), [self, fxIds](int r2) { if (self == nullptr || r2 <= 0) return; const juce::String src = "e" + juce::String(self->ed.envSel); if (r2 >= 50000) self->ed.addRoute(src, (*fxIds)[r2 - 50000]); else if (r2 >= 10000) self->ed.addRoute(src, kParams[r2 - 10000].key); }); break; }
-        case 'c': if (pathManual()) { pathSet(e); break; } if (adsrEditable() && (envDrag = envNear(e.position)) != 0) { envDragT = envT; break; } if (c->a == 9 || c->a == 6) padDrag(e); else if (drawMode()) { se.key = drawKey(); se.down(e, area(), this); repaint(); } else if (c->a == 5 && ed.envMode() == 2 && (int) pvk("e" + juce::String(ed.envSel) + ".lsh") == 7) ed.showShapeEditor("l" + juce::String(3 + ed.envSel)); break;
+        case 'c': if (smpMode()) { smpDown(e); break; } if (pathManual()) { pathSet(e); break; } if (adsrEditable() && (envDrag = envNear(e.position)) != 0) { envDragT = envT; break; } if (c->a == 9 || c->a == 6) padDrag(e); else if (drawMode()) { se.key = drawKey(); se.down(e, area(), this); repaint(); } else if (c->a == 5 && ed.envMode() == 2 && (int) pvk("e" + juce::String(ed.envSel) + ".lsh") == 7) ed.showShapeEditor("l" + juce::String(3 + ed.envSel)); break;
         case 'g': case 'G': case 'N': case 'L': case 'X': case 'V': case 'F':
             for (int i = c->a; i < c->b; ++i) if (rc(kCells[i].x - (float) getX(), kCells[i].y - (float) getY(), kCells[i].w, kCells[i].h).contains(e.position))
             { const int k = i - c->a; if (type == 'g' && b.valid()) { b.begin(); b.set(k); b.end(); } else if (type == 'F') { ed.fSel = k + 1; ed.rebindAll(); } else if (type == 'G') { ed.oscSel[c->grp - 1] = k; ed.rebindAll(); } else if (type == 'N') { ed.envSel = k + 1; ed.rebindAll(); } else if (type == 'L') { ed.proc.seq.len = (k + 1) * 4; ed.proc.commitShapes(); } else if (type == 'X') { ed.padSel = k; repaint(); } else if (type == 'V') { ed.matrixList = k == 1; ed.setPage(ed.page); } }
@@ -535,6 +578,7 @@ void Ed::Widget::mouseDrag(const juce::MouseEvent& e)
 {
     const auto r = area();
     if (type == 'h') { ed.dragMove(hkey(), e.getEventRelativeTo(getParentComponent()).position); return; }
+    if (type == 'c' && smpDrag >= 0) { smpTo(e); return; }
     if (type == 'c' && envDrag) { envDragTo(e.position); return; }
     if (type == 'c' && pathManual()) { pathSet(e); return; }
     if (type == 'c') { if (c->a == 9 || c->a == 6) padDrag(e); else if (drawMode()) { se.key = drawKey(); se.dragTo(e, area()); repaint(); } return; }
@@ -781,8 +825,17 @@ struct Ed::MatrixPage : public juce::Component
 #include "EditorSeq.inc"
 
 // ================================================================= the stage: static look of the mockup plus the live controls
-struct Ed::Stage : public juce::Component
+struct Ed::Stage : public juce::Component, public juce::FileDragAndDropTarget
 {
+    // audio files dropped on an oscillator panel of the Sound page load into that oscillator (several files make a key map)
+    bool isInterestedInFileDrag(const juce::StringArray& f) override { for (auto& s : f) if (juce::File(s).hasFileExtension("wav;aiff;aif;flac;ogg;mp3")) return true; return false; }
+    void filesDropped(const juce::StringArray& f, int x, int y) override
+    {
+        if (ed.page != 0) return; Widget* best = nullptr;
+        for (auto* ch : getChildren()) if (auto* w = dynamic_cast<Widget*>(ch)) if (w->isVisible() && w->type == 'c' && w->c != nullptr && w->c->a == 4) { const auto b = w->getBounds(); if (x >= b.getX() - 12 && x <= b.getX() + b.getWidth() * 1.14f && y >= b.getY() - 30 && y <= b.getY() + 380) best = w; }
+        if (best == nullptr) return; const int o = ed.oscOf(best->c->grp); juce::Array<juce::File> fs; for (auto& s : f) if (juce::File(s).hasFileExtension("wav;aiff;aif;flac;ogg;mp3")) fs.add(juce::File(s));
+        if (ed.proc.loadSampleFiles(o, fs)) { const int e2 = (int) ed.proc.paramValue(idx().osc[o].eng); if (e2 != 1 && e2 != 2) if (auto* p = ed.proc.apvts.getParameter(juce::String("abcdef").substring(o, o + 1) + "_eng")) p->setValueNotifyingHost(p->convertTo0to1(1.f)); }
+    }
     // the voice counter: click to pick the polyphony, scroll on it to step it
     static juce::Rectangle<float> polyArea() { for (int i = 0; i < kNumTexts; ++i) if (kTexts[i].dyn == 3) return rc(kTexts[i].x - 20, kTexts[i].y - 4, kTexts[i].w + 40, 58); return {}; }
     static const std::vector<int>& polys() { static const std::vector<int> v { 1, 2, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256 }; return v; }
@@ -864,6 +917,7 @@ Ed::WhiskerwaveEditor(WhiskerwaveProcessor& p) : juce::AudioProcessorEditor(&p),
         for (auto* t : { "2^3^2", "-2^2", "10%3", "-7%3", "min(3,max(1,2))", "clamp(5,0,1)", "tri(0.25)", "saw(0)", "sqr(0.75)", "1/0", "frac(-0.25)", "2*pi", "sign(-3)" }) { WfExpr E; E.parse(t); out << t << " = " << juce::String(E.ev(E.root, 0, 0), 12) << "\n"; }
         std::cout << out << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); });
     }
+    if (juce::SystemStats::getEnvironmentVariable("WW_SMPTEST", {}).isNotEmpty()) { const auto r = proc.smpSelfTest(); std::cout << r << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
     if (juce::SystemStats::getEnvironmentVariable("WW_ROLLTEST", {}).isNotEmpty()) { const auto r = proc.rollSelfTest(); std::cout << r << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
     const auto snapDir = juce::SystemStats::getEnvironmentVariable("WW_SNAPSHOT_DIR", {});
     if (snapDir.isNotEmpty())
@@ -882,6 +936,7 @@ Ed::WhiskerwaveEditor(WhiskerwaveProcessor& p) : juce::AudioProcessorEditor(&p),
             { auto& fxp = *self->stage->fx; self->proc.chains[10].clear(); for (auto ty : { "deq", "mbc", "purr", "mbw", "wider", "voc", "dmaster", "mbdist", "squeeze", "fatcat", "chorus", "phaser" }) if (auto nd = self->proc.makeNode(ty)) self->proc.chains[10].push_back(nd); self->proc.commitChains(); self->setPage(3); fxp.bus = 10; fxp.rebuild(); shot("fx_rack"); fxp.vp.setViewPosition(0, 560); shot("fx_rack2"); fxp.vp.setViewPosition(0, 1150); shot("fx_rack3"); }
             { auto& fxp = *self->stage->fx; self->proc.chains[10].clear(); for (auto ty : { "envf", "freeze", "fshift", "gate", "gran", "haas", "pitch", "purrvc", "ring", "rotary", "stutter", "subx", "talk", "trans", "tune", "unison", "util", "vocal", "xdelay" }) if (auto nd = self->proc.makeNode(ty)) self->proc.chains[10].push_back(nd); self->proc.commitChains(); self->setPage(3); fxp.bus = 10; fxp.rebuild(); for (int k = 0; k < 8; ++k) { fxp.vp.setViewPosition(0, k * 570); shot("fx_new" + juce::String(k + 1)); } }
             self->stage->wave->click({ {}, {}, {}, Ed::WavePage::bSine, false }); self->stage->wave->frame = 31; self->stage->wave->click({ {}, {}, {}, Ed::WavePage::bFill, false }); self->setPage(6); shot("wave_user"); self->setPage(4); shot("mixer2");
+            self->proc.loadBuiltinSample(0, "Dance Piano"); self->proc.loadBuiltinSample(1, "Aah Stab"); setP("a_eng", 1); setP("a_sloop", 1); setP("a_sls", .3f); setP("a_sle", .6f); setP("b_eng", 2); self->setPage(0); self->rebindAll(); self->stage->syncVars(); self->repaint(); shot("sound_sampler"); self->proc.clearSample(0); self->proc.clearSample(1); setP("a_eng", 0); setP("b_eng", 0); setP("a_sloop", 1); setP("a_sls", 0); setP("a_sle", 1); // sampler with built-in sounds
             self->proc.setSay(0, "I love you baby, tonight we dance"); setP("a_alg", 7); setP("a_eng", 3); self->setPage(0); self->rebindAll(); self->stage->syncVars(); self->repaint(); shot("sound_speech"); setP("a_eng", 0); self->stage->syncVars(); // Speech oscillator
             Theme::get().apply("c"); self->setPage(0); self->repaint(); shot("theme_synthwave"); Theme::get().apply("b");
             if (auto* app = juce::JUCEApplicationBase::getInstance()) app->systemRequestedQuit();
@@ -1058,7 +1113,7 @@ int Ed::envMode() const { return juce::jlimit(0, 3, (int) proc.paramValue(pidx((
 bool Ed::varOn(int var, int grp) const
 {
     if (var == 0) return true;
-    if (var & 0x100) { if (grp < 1 || grp > 3) return true; const int eng = (int) proc.paramValue(pidx(std::string(1, "abcdef"[oscOf(grp)]) + ".eng")); return (var & (eng == 0 ? 1 : eng == 3 ? ((int) proc.paramValue(idx().osc[oscOf(grp)].alg) == 7 ? 8 : 4) : 2)) != 0; }
+    if (var & 0x100) { if (grp < 1 || grp > 3) return true; const int eng = (int) proc.paramValue(pidx(std::string(1, "abcdef"[oscOf(grp)]) + ".eng")); return (var & (eng == 0 ? 1 : eng == 3 ? ((int) proc.paramValue(idx().osc[oscOf(grp)].alg) == 7 ? 8 : 4) : eng == 2 ? 16 : 2)) != 0; }
     if (var & 0x1000) return (var & (1 << envMode())) != 0;
     return true;
 }
@@ -1112,4 +1167,22 @@ void Ed::shapesMenu(juce::Component* at, const juce::String& key)
     if (auto* o = Theme::get().shapes.getDynamicObject()) for (auto& cat : o->getProperties()) { juce::PopupMenu sub; if (auto* so = cat.value.getDynamicObject()) for (auto& sh : so->getProperties()) { list->push_back(sh.value); sub.addItem((int) list->size(), sh.name.toString()); } m.addSubMenu(cat.name.toString(), sub); }
     juce::Component::SafePointer<Ed> self(this);
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(at), [self, list, key](int r) { if (self == nullptr || r <= 0 || r > (int) list->size()) return; ShapeEdit se(*self); se.key = key; se.loadPreset((*list)[(size_t) r - 1]); self->stage->repaint(); self->stage->over->repaint(); });
+}
+
+void Ed::Widget::smpMenu()
+{
+    const int o = ed.oscOf(c->grp); juce::PopupMenu m; const auto names = ed.proc.builtinSampleNames(); const juce::String cur = ed.proc.smpPath[o];
+    m.addItem(1, "No sample", true, ed.proc.smp[o] == nullptr); for (int i = 0; i < names.size(); ++i) m.addItem(10 + i, names[i], true, cur == "builtin:" + names[i]);
+    m.addSeparator(); m.addItem(2, "Load file..."); m.addItem(3, "Load key map (several files)..."); if (ed.proc.smp[o]) { m.addItem(5, "Turn into a wavetable"); m.addItem(4, "Clear"); }
+    juce::Component::SafePointer<Widget> self(this);
+    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this), [self, o, names](int r) {
+        if (self == nullptr || r <= 0) return; auto& P = self->ed.proc; const juce::String k = juce::String("abcdef").substring(o, o + 1);
+        auto engOn = [&P, k, o] { const int e2 = (int) P.paramValue(idx().osc[o].eng); if (e2 != 1 && e2 != 2) if (auto* p = P.apvts.getParameter(k + "_eng")) p->setValueNotifyingHost(p->convertTo0to1(1.f)); };
+        if (r == 1 || r == 4) { P.clearSample(o); return; }
+        if (r >= 10) { if (P.loadBuiltinSample(o, names[r - 10])) engOn(); return; }
+        if (r == 5) { self->ed.stage->wave->smpWtFor(o); return; }
+        auto fc = std::make_shared<juce::FileChooser>(r == 3 ? "Load several samples (a key map)" : "Load a sample", juce::File(), "*.wav;*.aiff;*.aif;*.flac;*.ogg;*.mp3");
+        fc->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles | (r == 3 ? juce::FileBrowserComponent::canSelectMultipleItems : 0), [fc, self, o, engOn](const juce::FileChooser& ch) {
+            if (self == nullptr || ch.getResults().isEmpty()) return; if (self->ed.proc.loadSampleFiles(o, ch.getResults())) engOn(); });
+    });
 }

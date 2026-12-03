@@ -9,6 +9,12 @@ Free and open source wavetable synth by Studio 87. This is a **test build**: the
 - **Roll tempo and Sync**: its own BPM, or Sync: the DAW tempo, and while the DAW plays the roll plays with it, locked to its bars (it starts, stops and jumps with the DAW). Checked offline in CI with a simulated DAW.
 - **Key and scale** like Ableton Live: 18 scales, lit scale rows, root marks, Fold to the scale, new and moved notes snap to the scale, Fit to scale, Add chord; the generator writes in the key and scale you pick.
 - The whole roll (notes, tempo, key, scale) is saved with your DAW project.
+- **Sampler**: the Sample engine plays built-in instruments (Dance Piano, Synth Pizz, Aah Stab), your own file, or a key map of several files with velocity layers. Drop files on an oscillator, or use its menu. Root from the file name (C4 = MIDI 60) or found by pitch detection. Start, End, loop part, Loop, Ping-pong, X-fade and Key track; drag the markers on the display.
+- **Audio to wavetable**: a recording of one note becomes 32 frames (its pitch is found, single cycles from the attack to the end). Also from a loaded sample: Turn into a wavetable.
+- **Step sequencer**: 4 to 64 steps on 4 pages, plus 4 drawn lanes that are modulators (Seq lane 1 to 4). Arp: 12 orders and 24 rhythms (Euclid too).
+- **Piano roll**: pattern slots A to H (switch at the next bar, Chain), automation lanes (velocity, mod wheel, pitch bend, aftertouch, Roll lane A and B as modulators), MIDI out to the DAW, Drag MIDI into the DAW.
+- **Chord invert** next to NOTES: octave, even, odd and shuffle spreads of the notes you hold.
+- **Vintage render modes**: PPG, 12-bit, Raw and Lo-fi 64 next to 8-bit, Stepped and Lo-fi.
 - **Wave Lab**: Formula tab (x and w, 11 examples), draw modes Line and Steps 8 to 64, Copy frame, Paste frame, Flat, Even only, Formant down and up, and a new Table map panel with a filter sweep (low pass, high pass, band pass, comb) over the whole table. The page now uses its full height.
 
 ### Earlier (v0.6.0)

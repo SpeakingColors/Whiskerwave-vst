@@ -51,6 +51,9 @@ jobs:
           grep -q "DAW jumps to beat 3 (expect off then on64@0): off60@0 on64@0" /tmp/roll.txt
           WW_WAVETEST=1 timeout 60 xvfb-run -a "$app" > /tmp/wave.txt 2>/dev/null || true; cat /tmp/wave.txt
           diff <(grep " | " /tmp/wave.txt) tests/wave_formula_ref.txt
+          WW_SMPTEST=1 timeout 60 xvfb-run -a "$app" > /tmp/smp.txt 2>/dev/null || true; cat /tmp/smp.txt
+          diff <(grep -E "^name |^audio to wavetable" /tmp/smp.txt) tests/sampler_ref.txt
+          grep -q "Dance Piano key 60: zone 6 (root 60, 58..63)" /tmp/smp.txt && grep -q "Synth Pizz key 69: zone 7" /tmp/smp.txt && grep -q "Aah Stab key 66: zone 0" /tmp/smp.txt
       - name: Publish log to ci-log branch
         if: always()
         run: |

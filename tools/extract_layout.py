@@ -39,6 +39,7 @@ async def main():
         # variants of the Sound page: oscillators in Sample mode, and the modulator panel in Draw, LFO and Random mode
         await pg.evaluate("(t)=>document.querySelector('#tabs [data-page=\"sound\"]').click()"); await pg.wait_for_timeout(300)
         await pg.evaluate("()=>{setV('a.eng',1);setV('b.eng',1);setV('c.eng',1);}"); await pg.wait_for_timeout(300); out['sound_smp']=await pg.evaluate(JS)
+        await pg.evaluate("()=>{setV('a.eng',2);setV('b.eng',2);setV('c.eng',2);}"); await pg.wait_for_timeout(300); out['sound_grn']=await pg.evaluate(JS)
         await pg.evaluate("()=>{setV('a.eng',3);setV('b.eng',3);setV('c.eng',3);}"); await pg.wait_for_timeout(300); out['sound_alg']=await pg.evaluate(JS)
         await pg.evaluate("()=>{for(const k of 'abc')setV(k+'.alg',7);}"); await pg.wait_for_timeout(300); out['sound_say']=await pg.evaluate(JS)
         await pg.evaluate("()=>{for(const k of 'abc')setV(k+'.alg',0);}"); await pg.wait_for_timeout(200)

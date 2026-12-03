@@ -1,0 +1,8 @@
+name Piano C#3.wav -> 49
+name Bass_A1.wav -> 33
+name kick.wav -> -1
+name Pad Bb4 soft.flac -> 70
+name C4D4.wav -> 60
+name lead-Fs2.wav -> 42
+name Vox E-1.wav -> 4
+audio to wavetable: 32 frames f0 0.45015 y100 0.98113 f15 0.62772 y100 0.50650 f31 0.63473 y100 0.17241

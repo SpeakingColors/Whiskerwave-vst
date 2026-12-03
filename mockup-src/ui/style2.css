@@ -311,3 +311,4 @@ select.sel:focus,select.sel:focus-visible{outline:none;box-shadow:none}
 .scell.off{opacity:.35}.seg b.dim{opacity:.45}.scell.lane .fill{background:var(--acc4)}.scell.on .t{opacity:.55}.scell.on:not(.on) .t{opacity:.5}
 .page[data-page=arp] .scell{flex:1}
 .seg b.pend{outline:1px dashed var(--acc4)}
+.pn.drop{outline:2px dashed var(--acc);outline-offset:-3px}

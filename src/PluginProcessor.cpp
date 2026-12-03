@@ -243,7 +243,8 @@ void WhiskerwaveProcessor::applyPatch(const juce::var& st, const juce::String& n
     {
         const juce::Identifier k(juce::String("abcdef").substring(o, o + 1)); userTab[o].clear(); userTabName[o].clear(); ++userTabVer[o];
         const auto ut = st["utab"][k]; if (ut.isObject()) { juce::MemoryOutputStream mo; if (juce::Base64::convertFromBase64(mo, ut["d"].toString()) && mo.getDataSize() == (size_t) kTableFrames * kTableLen * 2) { userTab[o].resize((size_t) kTableFrames * kTableLen); std::memcpy(userTab[o].data(), mo.getData(), mo.getDataSize()); userTabName[o] = ut["name"].toString(); } }
-        const auto sp = st["smp"][k].toString(); if (sp.isNotEmpty() && sp != smpPath[o]) { if (!loadSample(o, juce::File(sp))) clearSample(o); } else if (sp.isEmpty() && smp[o]) clearSample(o);
+        auto sp = st["smp"][k].toString(); if (sp.isEmpty() && st["smpb"][k].toString().isNotEmpty()) sp = "builtin:" + st["smpb"][k].toString(); // smpb: a built-in sample named by a mockup preset
+        if (sp.isNotEmpty() && sp != smpPath[o]) { if (!loadSamplePath(o, sp)) clearSample(o); } else if (sp.isEmpty() && smp[o]) clearSample(o);
     }
     patchName = name; loadedOnce = true; if (!histBusy) { recent.removeString(name); recent.insert(0, name); while (recent.size() > 8) recent.remove(recent.size() - 1); }
     refreshTables(); commitShapes(); commitSlots(); wantHard = true;
@@ -298,17 +299,92 @@ void WhiskerwaveProcessor::setUserTable(int o, std::vector<int16_t> frames, cons
 void WhiskerwaveProcessor::clearUserTable(int o) { if (o < 0 || o > 5) return; userTab[o].clear(); userTabName[o].clear(); ++userTabVer[o]; refreshTables(); }
 const int16_t* WhiskerwaveProcessor::tableData(int o) const { o = juce::jlimit(0, 5, o); return userTab[o].size() == (size_t) kTableFrames * kTableLen ? userTab[o].data() : tables.source((int) rawTab[o]->load()); }
 juce::String WhiskerwaveProcessor::tableName(int o) const { o = juce::jlimit(0, 5, o); return userTab[o].empty() ? juce::String(kTableNames[juce::jlimit(0, kNumTables - 1, (int) rawTab[o]->load())]) : (userTabName[o].isNotEmpty() ? userTabName[o] : juce::String("My table")); }
-bool WhiskerwaveProcessor::loadSample(int o, const juce::File& f)
+// ---------------------------------------------------------------- sampler
+// note name in a file name, scientific pitch (C4 = MIDI 60): "Piano C#3.wav" -> 49; -1 when there is none. Same rules as smpNoteFromName in the mockup.
+static int smpNoteFromName(const juce::String& nm)
 {
-    if (o < 0 || o > 5 || !f.existsAsFile()) return false;
-    std::unique_ptr<juce::AudioFormatReader> rd(formats.createReaderFor(f)); if (rd == nullptr || rd->lengthInSamples < 16) return false;
-    const int n = (int) juce::jmin<juce::int64>(rd->lengthInSamples, (juce::int64) (rd->sampleRate * 20)); // at most 20 seconds
-    juce::AudioBuffer<float> b((int) juce::jmax<unsigned>(1, rd->numChannels), n); rd->read(&b, 0, n, 0, true, true);
-    auto s = std::make_shared<Sample>(); s->sr = rd->sampleRate; s->d.resize((size_t) n);
-    for (int i = 0; i < n; ++i) { float v = 0; for (int c = 0; c < b.getNumChannels(); ++c) v += b.getSample(c, i); s->d[(size_t) i] = v / (float) b.getNumChannels(); }
-    if (smp[o]) smpGrave.push_back({ smp[o], blockCounter.load() }); smp[o] = s; smpPath[o] = f.getFullPathName(); smpPtr[o].store(s.get()); return true;
+    const std::string b = nm.upToLastOccurrenceOf(".", false, false).isNotEmpty() && nm.containsChar('.') ? nm.upToLastOccurrenceOf(".", false, false).toStdString() : nm.toStdString();
+    auto letter = [](char c) { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'); };
+    int last = -1; size_t from = 0;
+    for (size_t i = 0; i < b.size(); ++i)
+    {
+        if (i < from) continue; const char c = (char) std::tolower((unsigned char) b[i]); if (c < 'a' || c > 'g') continue;
+        if (i > 0 && (letter(b[i - 1]) || i - 1 < from)) continue;
+        size_t q = i + 1; int acc = 0; auto tryNum = [&](size_t at, int& oct, size_t& end) { size_t k = at; bool neg = false; if (k < b.size() && b[k] == '-') { neg = true; ++k; } if (k < b.size() && std::isdigit((unsigned char) b[k]) && !(k + 1 < b.size() && std::isdigit((unsigned char) b[k + 1]))) { oct = (b[k] - '0') * (neg ? -1 : 1); end = k + 1; return true; } return false; };
+        int oct = 0; size_t end = 0; bool ok = false;
+        if (q < b.size() && (b[q] == '#' || b[q] == 'b' || b[q] == 's') && tryNum(q + 1, oct, end)) { acc = b[q] == 'b' ? -1 : 1; ok = true; }
+        else if (tryNum(q, oct, end)) ok = true;
+        if (!ok) continue;
+        static const int pcs[7] = { 9, 11, 0, 2, 4, 5, 7 }; const int n = (oct + 1) * 12 + pcs[c - 'a'] + acc; last = n >= 0 && n <= 127 ? n : -1; from = end; i = end - 1;
+    }
+    return last;
 }
-void WhiskerwaveProcessor::clearSample(int o) { if (o < 0 || o > 5) return; smpPtr[o].store(nullptr); if (smp[o]) smpGrave.push_back({ smp[o], blockCounter.load() }); smp[o].reset(); smpPath[o].clear(); }
+bool WhiskerwaveProcessor::loadSample(int o, const juce::File& f) { juce::Array<juce::File> a; a.add(f); return loadSampleFiles(o, a); }
+bool WhiskerwaveProcessor::loadSampleFiles(int o, const juce::Array<juce::File>& files)
+{
+    if (o < 0 || o > 5) return false;
+    struct Z { whisker::SZone z; juce::String name; }; std::vector<Z> zs; juce::StringArray paths;
+    for (const auto& f : files)
+    {
+        if (zs.size() >= 64 || !f.existsAsFile()) continue;
+        std::unique_ptr<juce::AudioFormatReader> rd(formats.createReaderFor(f)); if (rd == nullptr || rd->lengthInSamples < 16) continue;
+        const int n = (int) juce::jmin<juce::int64>(rd->lengthInSamples, (juce::int64) (rd->sampleRate * 20)); // at most 20 seconds
+        juce::AudioBuffer<float> b((int) juce::jmax<unsigned>(1, rd->numChannels), n); rd->read(&b, 0, n, 0, true, true);
+        Z z; z.name = f.getFileName(); z.z.sr = rd->sampleRate; z.z.d.resize((size_t) n);
+        for (int i = 0; i < n; ++i) { float v = 0; for (int c = 0; c < b.getNumChannels(); ++c) v += b.getSample(c, i); z.z.d[(size_t) i] = b.getNumChannels() > 1 ? (b.getNumChannels() == 2 ? v * .5f : v / (float) b.getNumChannels()) : v; }
+        const int nm = smpNoteFromName(z.name); if (nm >= 0) z.z.root = nm; else { const double p = whisker::smpDetect(z.z.d.data(), n, z.z.sr); if (p >= 0) { z.z.root = (int) std::lround(p); z.z.tune = (double) std::lround((p - z.z.root) * 100); } }
+        z.z.root = juce::jlimit(0, 127, z.z.root); zs.push_back(std::move(z)); paths.add(f.getFullPathName());
+    }
+    if (zs.empty()) return false;
+    std::stable_sort(zs.begin(), zs.end(), [](const Z& a, const Z& b) { return a.z.root != b.z.root ? a.z.root < b.z.root : a.name.compare(b.name) < 0; });
+    std::vector<int> roots; for (auto& z : zs) if (roots.empty() || roots.back() != z.z.root) roots.push_back(z.z.root);
+    for (size_t i = 0; i < roots.size(); ++i) { // key ranges meet halfway between the roots; files on the same root share the velocity range
+        const int r = roots[i], lo = i ? (int) std::floor((roots[i - 1] + r) / 2.0) + 1 : 0, hi = i + 1 < roots.size() ? (int) std::floor((r + roots[i + 1]) / 2.0) : 127;
+        std::vector<Z*> L; for (auto& z : zs) if (z.z.root == r) L.push_back(&z);
+        for (size_t j = 0; j < L.size(); ++j) { L[j]->z.lo = lo; L[j]->z.hi = hi; L[j]->z.vlo = (int) std::lround(j * 128.0 / L.size()); L[j]->z.vhi = (int) std::lround((j + 1) * 128.0 / L.size()) - 1; }
+    }
+    auto s = std::make_shared<whisker::Sample>(); for (auto& z : zs) s->z.push_back(std::move(z.z));
+    s->name = (files.size() > 1 ? juce::String((int) s->z.size()) + " samples" : files[0].getFileNameWithoutExtension()).toStdString();
+    installSample(o, s, paths.joinIntoString("\n")); return true;
+}
+void WhiskerwaveProcessor::installSample(int o, std::shared_ptr<whisker::Sample> s, const juce::String& path)
+{
+    if (smp[o]) smpGrave.push_back({ smp[o], blockCounter.load() }); smp[o] = s; smpPath[o] = path; smpPtr[o].store(s.get()); ++smpVer;
+}
+juce::StringArray WhiskerwaveProcessor::builtinSampleNames() const { return { "Dance Piano", "Synth Pizz", "Aah Stab" }; }
+bool WhiskerwaveProcessor::loadBuiltinSample(int o, const juce::String& name)
+{
+    if (o < 0 || o > 5) return false;
+    const auto* bin = (const unsigned char*) WhiskerBinary::wwsamples_bin; const size_t size = (size_t) WhiskerBinary::wwsamples_binSize;
+    if (size < 12 || std::memcmp(bin, "S87I", 4) != 0) return false;
+    auto rd32 = [&](size_t at) { return (uint32_t) bin[at] | ((uint32_t) bin[at + 1] << 8) | ((uint32_t) bin[at + 2] << 16) | ((uint32_t) bin[at + 3] << 24); };
+    const uint32_t jl = rd32(8); if (12 + (size_t) jl > size) return false;
+    const auto j = juce::JSON::parse(juce::String::fromUTF8((const char*) bin + 12, (int) jl)); size_t pos = 12 + jl;
+    juce::FlacAudioFormat flac;
+    if (auto* ins = j["instruments"].getArray())
+        for (const auto& in : *ins)
+        {
+            auto* zl = in["zones"].getArray(); if (zl == nullptr) continue;
+            const bool mine = in["name"].toString() == name; std::shared_ptr<whisker::Sample> s; if (mine) s = std::make_shared<whisker::Sample>();
+            for (const auto& z : *zl)
+            {
+                if (pos + 4 > size) return false; const uint32_t n = rd32(pos); const size_t at = pos + 4; pos = at + n; if (pos > size) return false;
+                if (!mine) continue;
+                std::unique_ptr<juce::AudioFormatReader> rd(flac.createReaderFor(new juce::MemoryInputStream(bin + at, n, false), true)); if (rd == nullptr) continue;
+                const int len = (int) rd->lengthInSamples; juce::AudioBuffer<float> b(1, len); rd->read(&b, 0, len, 0, true, false);
+                whisker::SZone Z; Z.sr = rd->sampleRate; Z.d.assign(b.getReadPointer(0), b.getReadPointer(0) + len); Z.root = (int) z["root"]; Z.tune = (double) z["tune"];
+                Z.lo = (int) z["lo"]; Z.hi = (int) z["hi"]; Z.vlo = (int) z["vlo"]; Z.vhi = z.hasProperty("vhi") ? (int) z["vhi"] : 127; Z.ls = (double) z["ls"]; Z.le = (double) z["le"]; s->z.push_back(std::move(Z));
+            }
+            if (mine) { if (s->z.empty()) return false; s->name = name.toStdString(); installSample(o, s, "builtin:" + name); return true; }
+        }
+    return false;
+}
+bool WhiskerwaveProcessor::loadSamplePath(int o, const juce::String& spec)
+{
+    if (spec.startsWith("builtin:")) return loadBuiltinSample(o, spec.substring(8));
+    juce::Array<juce::File> fs; for (auto& p : juce::StringArray::fromLines(spec)) if (p.isNotEmpty()) fs.add(juce::File(p)); return loadSampleFiles(o, fs);
+}
+void WhiskerwaveProcessor::clearSample(int o) { if (o < 0 || o > 5) return; smpPtr[o].store(nullptr); if (smp[o]) smpGrave.push_back({ smp[o], blockCounter.load() }); smp[o].reset(); smpPath[o].clear(); ++smpVer; }
 
 // ---------------------------------------------------------------- undo history
 void WhiskerwaveProcessor::histCommit(const juce::String& label)
@@ -458,6 +534,27 @@ void WhiskerwaveProcessor::rollBlock(int num)
     }
 
 // Development aid (WW_ROLLTEST): plays the roll offline with a fake DAW and lists the notes it sends, so timing and sync can be checked without a host
+// Development aid (WW_SMPTEST): file-name notes, then each built-in instrument played at a few keys with the pitch of the output measured
+juce::String WhiskerwaveProcessor::smpSelfTest()
+{
+    juce::String out;
+    for (auto nm : { "Piano C#3.wav", "Bass_A1.wav", "kick.wav", "Pad Bb4 soft.flac", "C4D4.wav", "lead-Fs2.wav", "Vox E-1.wav" }) out << "name " << nm << " -> " << smpNoteFromName(nm) << "\n";
+    WhiskerwaveProcessor P; const double sr = 48000;
+    struct T { const char* ins; int note; double expect; };
+    for (auto t : { T { "Dance Piano", 48, 48 }, T { "Dance Piano", 60, 60 }, T { "Dance Piano", 72, 72 }, T { "Synth Pizz", 57, 57 }, T { "Synth Pizz", 69, 69 }, T { "Aah Stab", 66, 66 } })
+    {
+        if (!P.loadBuiltinSample(0, t.ins)) { out << t.ins << ": not found\n"; continue; }
+        whisker::Engine e(sr); auto sp = [&](const char* k, double v) { const int i = pidx(k); if (i >= 0) e.setParam(i, v); };
+        sp("a.eng", 1); sp("a.uv", 1); sp("a.anl", 0); sp("a.rnd", 0); sp("a.sloop", 0); sp("b.on", 0); sp("c.on", 0); sp("lim", 0); e.S.smp[0] = P.smp[0].get();
+        e.noteOn(t.note, .8); const int N = 48000; std::vector<float> L((size_t) N), R((size_t) N); for (int b = 0; b + 480 <= N; b += 480) e.process(&L[(size_t) b], &R[(size_t) b], 480);
+        const double p = whisker::smpDetect(L.data(), N, sr); const int zi = whisker::smpZone(P.smp[0].get(), t.note, .8); const auto& Z = P.smp[0]->z[(size_t) zi];
+        out << t.ins << " key " << t.note << ": zone " << zi << " (root " << Z.root << ", " << Z.lo << ".." << Z.hi << "), heard " << juce::String(p, 2) << " (sample itself " << juce::String(whisker::smpDetect(Z.d.data(), (int) Z.d.size(), Z.sr) + t.note - Z.root, 2) << ")\n";
+    }
+    { std::vector<float> d(48000); for (int i = 0; i < 48000; ++i) { double v = 0; for (int h = 1; h < 12; ++h) v += std::sin(2 * M_PI * 220 * h * i / 48000.0) / h * std::exp(-i * h / 30000.0); d[(size_t) i] = (float) (v * .5 * std::min(1.0, i / 200.0)); }
+      const auto w = whisker::wlFromAudio(d.data(), 48000, 48000); out << "audio to wavetable: " << (int) w.size() << " frames";
+      for (int f : { 0, 15, 31 }) if (f < (int) w.size()) { double a = 0; for (double v : w[(size_t) f]) a += std::abs(v); out << " f" << f << " " << juce::String(a / 2048, 5) << " y100 " << juce::String(w[(size_t) f][100], 5); } out << "\n"; }
+    return out;
+}
 juce::String WhiskerwaveProcessor::rollSelfTest()
 {
     struct Fake : juce::AudioPlayHead { double bpm = 120, ppq = 0; bool play = false; juce::Optional<PositionInfo> getPosition() const override { PositionInfo p; p.setBpm(bpm); p.setIsPlaying(play); p.setPpqPosition(ppq); return p; } } fk;

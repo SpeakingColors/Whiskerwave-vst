@@ -8,7 +8,7 @@ inline int pidx(const std::string& key) {
   static const std::unordered_map<std::string, int> m = [] { std::unordered_map<std::string, int> r; for (int i = 0; i < kNumParams; i++) r[kParams[i].key] = i; return r; }();
   auto it = m.find(key); return it == m.end() ? -1 : it->second;
 }
-struct OscIdx { int we[6]; int alg, ash, amd, spm, spr, ck, ckl, ckt, ckh, tr, trr, trs, frn, vin, on, eng, pos, w1, w1a, w2, w2a, sw, sk, oct, semi, fine, lvl, pan, ph, rnd, uv, ud, us, ub, usp, anl, mm, ms, ma, dv, dt, fb, rt, sroot, sloop, gp, gs, gd, gj, pit, ea, ed, es, er, env, eo; };
+struct OscIdx { int we[6]; int alg, ash, amd, spm, spr, ck, ckl, ckt, ckh, tr, trr, trs, frn, vin, on, eng, pos, w1, w1a, w2, w2a, sw, sk, oct, semi, fine, lvl, pan, ph, rnd, uv, ud, us, ub, usp, anl, mm, ms, ma, dv, dt, fb, rt, sroot, sloop, sst, sen, sls, sle, sxf, skt, gp, gs, gd, gj, pit, ea, ed, es, er, env, eo; };
 struct EnvIdx { int a, h, d, s, r, c, ca, mode, lr, lsy, lsh, rsh, lph, lsm, lfd, len, sync, loop, ls, le, slew, tb, em, lmd, ldl, elp, dly, ka, kb, ksa, ksb, kc, kbl, ken, pth, px, py; };
 struct LfoIdx { int shape, rate, sync, ph, fade, mode, sm, dly; };
 struct FiltIdx { int type, cut, res, drv, kt, env, es, mix, sh, dm, hpf, hps, lpf, lps, rc; };
@@ -27,7 +27,7 @@ inline const Idx& idx() {
       const std::string k = std::string(1, O[o]) + "."; OscIdx& x = r.osc[o];
       #define G(n) x.n = pidx(k + #n);
       for (int n = 0; n < 6; n++) x.we[n] = pidx(k + "we" + std::to_string(n + 1));
-      G(alg) G(ash) G(amd) G(spm) G(spr) G(ckh) G(tr) G(trr) G(trs) G(frn) G(vin) G(on) G(eng) G(pos) G(w1) G(w1a) G(w2) G(w2a) G(sw) G(sk) G(oct) G(semi) G(fine) G(lvl) G(pan) G(ph) G(rnd) G(uv) G(ud) G(us) G(ub) G(usp) G(anl) G(mm) G(ms) G(ma) G(dv) G(dt) G(fb) G(rt) G(sroot) G(sloop) G(gp) G(gs) G(gd) G(gj) G(pit) G(ea) G(ed) G(es) G(er) G(env) G(eo) G(ck) G(ckl) G(ckt)
+      G(alg) G(ash) G(amd) G(spm) G(spr) G(ckh) G(tr) G(trr) G(trs) G(frn) G(vin) G(on) G(eng) G(pos) G(w1) G(w1a) G(w2) G(w2a) G(sw) G(sk) G(oct) G(semi) G(fine) G(lvl) G(pan) G(ph) G(rnd) G(uv) G(ud) G(us) G(ub) G(usp) G(anl) G(mm) G(ms) G(ma) G(dv) G(dt) G(fb) G(rt) G(sroot) G(sloop) G(sst) G(sen) G(sls) G(sle) G(sxf) G(skt) G(gp) G(gs) G(gd) G(gj) G(pit) G(ea) G(ed) G(es) G(er) G(env) G(eo) G(ck) G(ckl) G(ckt)
       #undef G
     }
     for (int i = 0; i < 16; i++) {

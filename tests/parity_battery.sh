@@ -90,3 +90,8 @@ run "seq lane > cut" "lane=1,0,.5,0,1,.2,.8,.4;slot=q1>f1.cut:.8;f1.type=2;f1.cu
 run "arp converge" "arp.on=1;arp.mode=7;arp.oct=3;a.rnd=0;a.anl=0"
 run "arp pinky rhythm" "arp.on=1;arp.mode=11;arp.oct=2;arp.rhy=5;a.rnd=0;a.anl=0"
 run "arp euclid 7" "arp.on=1;arp.rhy=20;arp.oct=2;a.rnd=0;a.anl=0"
+run "sampler key map" "smp=3;a.eng=1;a.sloop=1;a.rnd=0;a.anl=0;note=62"
+run "sampler own loop xfade" "smp=1;a.eng=1;a.sloop=1;a.sxf=.3;a.rnd=0;a.anl=0;note=60"
+run "sampler ping-pong" "smp=2;a.eng=1;a.sloop=2;a.sst=.1;a.sen=.8;a.sls=.2;a.sle=.5;a.rnd=0;a.anl=0;note=55"
+run "sampler key track off" "smp=1;a.eng=1;a.skt=0;a.sloop=1;a.rnd=0;a.anl=0;note=72"
+run "sampler root shift" "smp=3;a.eng=1;a.sroot=55;a.rnd=0;a.anl=0;note=60"
