@@ -25,7 +25,7 @@ Call Stack (most recent call first):
   CMakeLists.txt:11 (juce_add_plugin)
 
 
--- Configuring done (154.4s)
+-- Configuring done (142.2s)
 -- Generating done (0.2s)
 CMake Warning (unused-cli):
   Manually-specified variables were not used by the project:
@@ -48,7 +48,7 @@ MSBuild version 18.12.3-1.26559.12+8df097b6f for .NET Framework
   -- Check for working CXX compiler: C:/Program Files/Microsoft Visual Studio/18/Enterprise/VC/Tools/MSVC/14.52.37025/bin/Hostx64/x64/cl.exe - skipped
   -- Detecting CXX compile features
   -- Detecting CXX compile features - done
-  -- Configuring done (2.1s)
+  -- Configuring done (1.9s)
   -- Generating done (0.0s)
   -- Build files have been written to: D:/a/Whiskerwave-vst/Whiskerwave-vst/build/vst3_helpers/Whiskerwave
   MSBuild version 18.12.3-1.26559.12+8df097b6f for .NET Framework
@@ -113,6 +113,11 @@ D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(123,202): warning C4456: decla
       D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(120,9):
       see declaration of 'j'
   
+D:\a\Whiskerwave-vst\Whiskerwave-vst\src\FxDyn.h(64,41): warning C4458: declaration of 'gr' hides class member [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
+  (compiling source file '../src/PluginProcessor.cpp')
+      D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Fx.h(28,57):
+      see declaration of 'whisker::FxInst::gr'
+  
 D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(101,36): warning C4458: declaration of 'si' hides class member [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
   (compiling source file '../src/PluginEditor.cpp')
       D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(35,55):
@@ -127,11 +132,6 @@ D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(123,202): warning C4456: decla
   (compiling source file '../src/PluginEditor.cpp')
       D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(120,9):
       see declaration of 'j'
-  
-D:\a\Whiskerwave-vst\Whiskerwave-vst\src\FxDyn.h(64,41): warning C4458: declaration of 'gr' hides class member [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
-  (compiling source file '../src/PluginProcessor.cpp')
-      D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Fx.h(28,57):
-      see declaration of 'whisker::FxInst::gr'
   
 D:\a\Whiskerwave-vst\Whiskerwave-vst\src\FxDyn.h(64,41): warning C4458: declaration of 'gr' hides class member [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
   (compiling source file '../src/PluginEditor.cpp')
@@ -190,8 +190,6 @@ D:\a\Whiskerwave-vst\Whiskerwave-vst\src\PluginEditor.cpp(426,103): warning C445
       D:\a\Whiskerwave-vst\Whiskerwave-vst\src\PluginEditor.cpp(45,111):
       see declaration of 'WhiskerwaveEditor::Widget::pk'
   
-D:\a\Whiskerwave-vst\Whiskerwave-vst\src\PluginProcessor.cpp(553,131): error C2065: 'M_PI': undeclared identifier [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
-  juce_gui_basics.cpp
 D:\a\Whiskerwave-vst\Whiskerwave-vst\src\EditorFx.inc(364,78): warning C4458: declaration of 'sel' hides class member [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
   (compiling source file '../src/PluginEditor.cpp')
       D:\a\Whiskerwave-vst\Whiskerwave-vst\src\EditorFx.inc(452,86):
@@ -236,6 +234,7 @@ C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025
               D:\a\Whiskerwave-vst\Whiskerwave-vst\src\EditorFxNew.inc(53,118):
               see the first reference to 'std::pair<float,float>::pair' in '`anonymous-namespace'::paintFxNew'
   
+  juce_gui_basics.cpp
   juce_gui_basics_2.cpp
   juce_gui_basics_3.cpp
   juce_gui_basics_4.cpp
@@ -254,3 +253,29 @@ C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025
   juce_audio_formats.cpp
   juce_audio_devices.cpp
   juce_dsp.cpp
+  juce_graphics_Sheenbidi.c
+  Whiskerwave.vcxproj -> D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave_artefacts\Release\WhiskerWave_SharedCode.lib
+  Building Custom Rule D:/a/Whiskerwave-vst/Whiskerwave-vst/CMakeLists.txt
+  juce_audio_plugin_client_AAX.cpp
+  juce_audio_plugin_client_AAX_utils.cpp
+  juce_audio_plugin_client_ARA.cpp
+  juce_audio_plugin_client_LV2.cpp
+  juce_audio_plugin_client_Standalone.cpp
+  juce_audio_plugin_client_Unity.cpp
+  juce_audio_plugin_client_VST2.cpp
+  juce_audio_plugin_client_VST3.cpp
+     Creating library D:/a/Whiskerwave-vst/Whiskerwave-vst/build/Whiskerwave_artefacts/Release/VST3/WhiskerWave.lib and object D:/a/Whiskerwave-vst/Whiskerwave-vst/build/Whiskerwave_artefacts/Release/VST3/WhiskerWave.exp
+  Whiskerwave_VST3.vcxproj -> D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave_artefacts\Release\VST3\WhiskerWave.vst3\Contents\x86_64-win\WhiskerWave.vst3
+  removing moduleinfo.json
+  creating D:/a/Whiskerwave-vst/Whiskerwave-vst/build/Whiskerwave_artefacts/Release/VST3/WhiskerWave.vst3/Contents/Resources/moduleinfo.json
+  Building Custom Rule D:/a/Whiskerwave-vst/Whiskerwave-vst/CMakeLists.txt
+  juce_audio_plugin_client_AAX.cpp
+  juce_audio_plugin_client_AAX_utils.cpp
+  juce_audio_plugin_client_ARA.cpp
+  juce_audio_plugin_client_LV2.cpp
+  juce_audio_plugin_client_Standalone.cpp
+  juce_audio_plugin_client_Unity.cpp
+  juce_audio_plugin_client_VST2.cpp
+  juce_audio_plugin_client_VST3.cpp
+  Whiskerwave_Standalone.vcxproj -> D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave_artefacts\Release\Standalone\WhiskerWave.exe
+  Building Custom Rule D:/a/Whiskerwave-vst/Whiskerwave-vst/CMakeLists.txt
