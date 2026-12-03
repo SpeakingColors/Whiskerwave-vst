@@ -14,6 +14,7 @@ inline void wlSpec(double* f, const std::function<void(int, double&, double&)>& 
 inline void wlAdd(double* f, const std::function<double(int)>& fn, int H) { std::fill(f, f + kWN, 0.0); for (int k = 1; k <= H; ++k) { const double a = fn(k); if (a == 0) continue; const double w = kTau * k / kWN; for (int i = 0; i < kWN; ++i) f[i] += a * std::sin(w * i); } }
 using WlFrames = std::vector<std::vector<double>>;
 // any number of frames to the 32 the plugin plays, blending neighbours
+constexpr juce::int64 kOneCycleMax = 4096; // files this short are single cycles
 inline std::vector<double> wlTo32(const WlFrames& in)
 {
     std::vector<double> out((size_t) kWF * kWN, 0.0); const int n = (int) in.size(); if (n == 0) return out;
@@ -124,7 +125,7 @@ inline void wfShift(double* f, double ratio)
 
 struct Ed::WavePage : public juce::Component, public juce::TooltipClient
 {
-    Ed& ed; int osc = 0, frame = 0, ver = -1, hotBtn = -1, dragKind = 0, frameSize = 2048, textMode = 0, mA = 0, mB = 0; juce::Point<float> lastDraw; std::vector<double> fr; std::set<int> keys[6]; bool dirty = false;
+    Ed& ed; int osc = 0, frame = 0, ver = -1, hotBtn = -1, dragKind = 0, frameSize = 0, textMode = 0, mA = 0, mB = 0; juce::Point<float> lastDraw; std::vector<double> fr; std::set<int> keys[6]; bool dirty = false;
     int drawMode = 0, fType = 0, lineI0 = -1, mapVer = -1; double lineY0 = 0, fA = .15, fB = .85; std::vector<double> drawSnap, clipF; std::vector<float> mapM; juce::TextEditor fx; juce::String fErr; int verCount = 0;
     juce::TextEditor word; std::unique_ptr<juce::FileChooser> chooser;
     struct Btn { juce::Rectangle<float> r; juce::String label, tip; int id; bool lit; };
@@ -246,7 +247,8 @@ struct Ed::WavePage : public juce::Component, public juce::TooltipClient
     }
     void audioWt(const juce::File& f)
     {
-        juce::AudioFormatManager fm; fm.registerBasicFormats(); std::unique_ptr<juce::AudioFormatReader> rd(fm.createReaderFor(f)); if (rd == nullptr || rd->lengthInSamples < 64) { note = "Could not read that audio file."; repaint(); return; }
+        juce::AudioFormatManager fm; fm.registerBasicFormats(); std::unique_ptr<juce::AudioFormatReader> rd(fm.createReaderFor(f)); if (rd == nullptr || rd->lengthInSamples < 8) { note = "Could not read that audio file."; repaint(); return; }
+        if (rd->lengthInSamples <= kOneCycleMax) { rd.reset(); const int keep = frameSize; frameSize = 1; loadWav(f); frameSize = keep; return; } // a short file is already one cycle
         const int n = (int) std::min<juce::int64>(rd->lengthInSamples, (juce::int64) (rd->sampleRate * 20)); juce::AudioBuffer<float> b((int) juce::jmax<unsigned>(1, rd->numChannels), n); rd->read(&b, 0, n, 0, true, true);
         std::vector<float> d((size_t) n); for (int i = 0; i < n; ++i) { float v = 0; for (int c = 0; c < b.getNumChannels(); ++c) v += b.getSample(c, i); d[(size_t) i] = b.getNumChannels() == 2 ? v * .5f : v / (float) b.getNumChannels(); }
         auto w = whisker::wlFromAudio(d.data(), n, rd->sampleRate); if (w.empty()) { note = "No clear pitch found in that file."; repaint(); return; }
@@ -263,11 +265,13 @@ struct Ed::WavePage : public juce::Component, public juce::TooltipClient
     void loadWav(const juce::File& f)
     {
         juce::AudioFormatManager fm; fm.registerBasicFormats(); std::unique_ptr<juce::AudioFormatReader> rd(fm.createReaderFor(f)); if (rd == nullptr || rd->lengthInSamples < 8) { note = "Could not read that audio file."; repaint(); return; }
-        const int n = (int) std::min<juce::int64>(rd->lengthInSamples, (juce::int64) frameSize * 256); juce::AudioBuffer<float> b((int) juce::jmax<unsigned>(1, rd->numChannels), n); rd->read(&b, 0, n, 0, true, true);
+        // Auto: a file of 4096 samples or fewer is one cycle (single-cycle waveforms of any length); longer files are cut into 2048-sample cycles
+        const bool one = frameSize == 1 || (frameSize == 0 && rd->lengthInSamples <= kOneCycleMax);
+        const int n = (int) std::min<juce::int64>(rd->lengthInSamples, one ? (juce::int64) 1 << 20 : (juce::int64) std::max(2048, frameSize) * 256); juce::AudioBuffer<float> b((int) juce::jmax<unsigned>(1, rd->numChannels), n); rd->read(&b, 0, n, 0, true, true);
         std::vector<double> d((size_t) n); for (int i = 0; i < n; ++i) { double v = 0; for (int c = 0; c < b.getNumChannels(); ++c) v += b.getSample(c, i); d[(size_t) i] = v / b.getNumChannels(); }
-        const int fl = frameSize, nf = juce::jlimit(1, 256, n / fl); WlFrames out;
+        const int fl = one ? n : std::min(n, frameSize >= 256 ? frameSize : 2048), nf = one ? 1 : juce::jlimit(1, 256, n / fl); WlFrames out;
         for (int q = 0; q < nf; ++q) { std::vector<double> o((size_t) kWN); for (int i = 0; i < kWN; ++i) { const double p = (double) i / kWN * fl; const int a = (int) std::floor(p), b2 = (a + 1) % fl; const double fq = p - a; auto at = [&](int k) { const size_t z = (size_t) q * (size_t) fl + (size_t) k; return z < d.size() ? d[z] : 0.0; }; o[(size_t) i] = at(a) * (1 - fq) + at(b2) * fq; } wlNorm(o.data()); wlDc(o.data()); out.push_back(o); }
-        note = juce::String(nf) + (nf == 1 ? " cycle" : " cycles") + " read, " + juce::String(fl) + " samples each."; setAll(wlTo32(out), f.getFileNameWithoutExtension().substring(0, 18));
+        note = one ? "Read as one cycle (" + juce::String(fl) + " samples): every frame is this wave." : juce::String(nf) + (nf == 1 ? " cycle" : " cycles") + " read, " + juce::String(fl) + " samples each."; setAll(wlTo32(out), f.getFileNameWithoutExtension().substring(0, 18));
     }
     void loadImage(const juce::File& f)
     {
@@ -362,7 +366,7 @@ struct Ed::WavePage : public juce::Component, public juce::TooltipClient
             case bMorphA: tableMenu(b.r, [this](int i) { mA = i; }, mA); break;
             case bMorphB: tableMenu(b.r, [this](int i) { mB = i; }, mB); break;
             case bMorph: morph(); break;
-            case bSize: { juce::PopupMenu m; for (int n : { 256, 512, 1024, 2048, 4096 }) m.addItem(n, juce::String(n) + " per frame", true, n == frameSize); juce::Component::SafePointer<WavePage> self(this); m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withTargetScreenArea(localAreaToGlobal(b.r.toNearestInt())), [self](int r) { if (self != nullptr && r > 0) { self->frameSize = r; self->repaint(); } }); break; }
+            case bSize: { juce::PopupMenu m; m.addItem(9000, "Auto (short = 1 cycle)", true, frameSize == 0); m.addItem(9001, "Whole file = 1 cycle", true, frameSize == 1); for (int n : { 256, 512, 1024, 2048, 4096 }) m.addItem(n, juce::String(n) + " per frame", true, n == frameSize); juce::Component::SafePointer<WavePage> self(this); m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withTargetScreenArea(localAreaToGlobal(b.r.toNearestInt())), [self](int r) { if (self != nullptr && r > 0) { self->frameSize = r >= 9000 ? r - 9000 : r; self->repaint(); } }); break; }
             case bLoadWav: choose("Load an audio file as a wavetable", "*.wav;*.aiff;*.aif;*.flac;*.ogg;*.mp3", false, [this](juce::File fl) { loadWav(fl); }); break;
             case bLoadImg: choose("Load a picture as a wavetable", "*.png;*.jpg;*.jpeg;*.gif", false, [this](juce::File fl) { loadImage(fl); }); break;
             case bTextMode: { juce::PopupMenu m; m.addItem(1, "Replace all frames", true, textMode == 0); m.addItem(2, "From selected frame on", true, textMode == 1); m.addItem(3, "Spread over all frames", true, textMode == 2); juce::Component::SafePointer<WavePage> self(this); m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withTargetScreenArea(localAreaToGlobal(b.r.toNearestInt())), [self](int r) { if (self != nullptr && r > 0) { self->textMode = r - 1; self->repaint(); } }); break; }
@@ -414,7 +418,7 @@ struct Ed::WavePage : public juce::Component, public juce::TooltipClient
         for (int i = 0; i < (int) btns.size(); ++i)
         {
             auto& b = btns[(size_t) i]; juce::String l = b.label; bool sel = false; const bool chip = b.id >= kChip && b.id < kRec, tab = b.id >= kTab && b.id < kChip;
-            if (b.id == bMorphA) { l = kTableNames[mA]; sel = true; } else if (b.id == bDrawMode) { static const char* dm[6] = { "Draw: Free", "Draw: Line", "Steps 8", "Steps 16", "Steps 32", "Steps 64" }; l = dm[drawMode]; sel = true; } else if (b.id == bFType) { static const char* ft[4] = { "Low pass", "High pass", "Band pass", "Comb" }; l = ft[fType]; sel = true; } else if (b.id == bFEx) { l = "Examples..."; sel = true; } else if (b.id == bMorphB) { l = kTableNames[mB]; sel = true; } else if (b.id == bSize) { l = juce::String(frameSize) + " per frame"; sel = true; } else if (b.id == bTextMode) { l = tm[textMode]; sel = true; } else if (b.id == bBasic || b.id == bVar) sel = true;
+            if (b.id == bMorphA) { l = kTableNames[mA]; sel = true; } else if (b.id == bDrawMode) { static const char* dm[6] = { "Draw: Free", "Draw: Line", "Steps 8", "Steps 16", "Steps 32", "Steps 64" }; l = dm[drawMode]; sel = true; } else if (b.id == bFType) { static const char* ft[4] = { "Low pass", "High pass", "Band pass", "Comb" }; l = ft[fType]; sel = true; } else if (b.id == bFEx) { l = "Examples..."; sel = true; } else if (b.id == bMorphB) { l = kTableNames[mB]; sel = true; } else if (b.id == bSize) { l = frameSize == 0 ? juce::String("Auto (short = 1 cycle)") : frameSize == 1 ? juce::String("Whole file = 1 cycle") : juce::String(frameSize) + " per frame"; sel = true; } else if (b.id == bTextMode) { l = tm[textMode]; sel = true; } else if (b.id == bBasic || b.id == bVar) sel = true;
             const bool lit = b.lit || (b.id == bKey && keys[osc].count(frame) > 0) || (b.id == bScatter && false); const bool hot = i == hotBtn;
             if (tab) { if (lit) { g.setColour(cSelBg); g.fillRect(b.r); g.setColour(cLilac); g.drawRect(b.r, 1.f); } else if (hot) { g.setColour(cBtn); g.fillRect(b.r); } paintText(g, l, b.r, lit ? cMist : cDim, font(11, 600)); continue; }
             if (chip) { paintBox(g, b.r, lit ? cSelBg : juce::Colours::transparentBlack, lit ? cLilac : hot ? cLilac : cLine, 8.5f); paintText(g, l, b.r, lit ? cMist : cText, font(11)); continue; }

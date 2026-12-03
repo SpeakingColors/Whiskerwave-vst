@@ -343,6 +343,7 @@ G.makeTable=function(name,nf){
 G.WTfromFrames=function(name,cat,frames2048){return new WT(name,cat,frames2048);};
 /* frame splitting for imports: Float32Array samples -> frames of length fl, resampled to 2048 */
 G.splitFrames=function(data,fl){
+  if(data.length<fl)fl=data.length; // a file shorter than one frame is one cycle (no reading past the end)
   const nf=Math.max(1,Math.min(256,Math.floor(data.length/fl))),frames=[];
   for(let f=0;f<nf;f++){const fr=new Float64Array(N);for(let i=0;i<N;i++){const p=i/N*fl,a=Math.floor(p),b=(a+1)%fl,fq=p-a;fr[i]=data[f*fl+a]*(1-fq)+data[f*fl+b]*fq;}frames.push(dcrm(norm(fr)));}
   return frames;};
