@@ -25,8 +25,8 @@ Call Stack (most recent call first):
   CMakeLists.txt:11 (juce_add_plugin)
 
 
--- Configuring done (152.8s)
--- Generating done (0.1s)
+-- Configuring done (154.2s)
+-- Generating done (0.2s)
 CMake Warning (unused-cli):
   Manually-specified variables were not used by the project:
 
@@ -98,6 +98,11 @@ MSBuild version 18.12.3-1.26559.12+8df097b6f for .NET Framework
   melody_gen.cpp
   juce_audio_processors.cpp
   juce_gui_extra.cpp
+D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Voice.h(450,62): warning C4456: declaration of 't' hides previous local declaration [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
+  (compiling source file '../src/PluginProcessor.cpp')
+      D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Voice.h(435,18):
+      see declaration of 't'
+  
 D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(101,36): warning C4458: declaration of 'si' hides class member [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
   (compiling source file '../src/PluginProcessor.cpp')
       D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(35,55):
@@ -112,6 +117,11 @@ D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(123,202): warning C4456: decla
   (compiling source file '../src/PluginProcessor.cpp')
       D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(120,9):
       see declaration of 'j'
+  
+D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Voice.h(450,62): warning C4456: declaration of 't' hides previous local declaration [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
+  (compiling source file '../src/PluginEditor.cpp')
+      D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Voice.h(435,18):
+      see declaration of 't'
   
 D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(101,36): warning C4458: declaration of 'si' hides class member [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
   (compiling source file '../src/PluginEditor.cpp')
@@ -153,13 +163,13 @@ D:\a\Whiskerwave-vst\Whiskerwave-vst\src\purrvc\VoiceDsp.h(115,107): warning C44
       D:\a\Whiskerwave-vst\Whiskerwave-vst\src\purrvc\VoiceDsp.h(397,45):
       see declaration of 'purrvc::VoiceDsp::x'
   
-D:\a\Whiskerwave-vst\Whiskerwave-vst\src\FxMore.h(11,25): warning C4458: declaration of 'gr' hides class member [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
-  (compiling source file '../src/PluginProcessor.cpp')
+D:\a\Whiskerwave-vst\Whiskerwave-vst\src\FxWide.h(115,197): warning C4458: declaration of 'gr' hides class member [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
+  (compiling source file '../src/PluginEditor.cpp')
       D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Fx.h(28,57):
       see declaration of 'whisker::FxInst::gr'
   
-D:\a\Whiskerwave-vst\Whiskerwave-vst\src\FxWide.h(115,197): warning C4458: declaration of 'gr' hides class member [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
-  (compiling source file '../src/PluginEditor.cpp')
+D:\a\Whiskerwave-vst\Whiskerwave-vst\src\FxMore.h(11,25): warning C4458: declaration of 'gr' hides class member [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
+  (compiling source file '../src/PluginProcessor.cpp')
       D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Fx.h(28,57):
       see declaration of 'whisker::FxInst::gr'
   
@@ -177,6 +187,18 @@ D:\a\Whiskerwave-vst\Whiskerwave-vst\src\FxMore.h(11,25): warning C4458: declara
   (compiling source file '../src/PluginEditor.cpp')
       D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Fx.h(28,57):
       see declaration of 'whisker::FxInst::gr'
+  
+D:\a\Whiskerwave-vst\Whiskerwave-vst\src\SampleFormats.h(23,20): warning C4244: 'initializing': conversion from 'juce::int64' to 'double', possible loss of data [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
+  (compiling source file '../src/PluginProcessor.cpp')
+  
+D:\a\Whiskerwave-vst\Whiskerwave-vst\src\SampleFormats.h(23,20): warning C4244: 'initializing': conversion from 'juce::int64' to 'const double', possible loss of data [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
+  (compiling source file '../src/PluginProcessor.cpp')
+  
+D:\a\Whiskerwave-vst\Whiskerwave-vst\src\SampleFormats.h(23,74): warning C4244: 'initializing': conversion from 'juce::int64' to 'double', possible loss of data [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
+  (compiling source file '../src/PluginProcessor.cpp')
+  
+D:\a\Whiskerwave-vst\Whiskerwave-vst\src\SampleFormats.h(23,74): warning C4244: 'initializing': conversion from 'juce::int64' to 'const double', possible loss of data [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
+  (compiling source file '../src/PluginProcessor.cpp')
   
 D:\a\Whiskerwave-vst\Whiskerwave-vst\src\PluginEditor.cpp(265,15): warning C4458: declaration of 'pk' hides class member [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
       D:\a\Whiskerwave-vst\Whiskerwave-vst\src\PluginEditor.cpp(45,111):
@@ -190,6 +212,10 @@ D:\a\Whiskerwave-vst\Whiskerwave-vst\src\PluginEditor.cpp(426,103): warning C445
       D:\a\Whiskerwave-vst\Whiskerwave-vst\src\PluginEditor.cpp(45,111):
       see declaration of 'WhiskerwaveEditor::Widget::pk'
   
+D:\a\Whiskerwave-vst\Whiskerwave-vst\src\PluginProcessor.cpp(346,21): warning C4456: declaration of 'b' hides previous local declaration [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
+      D:\a\Whiskerwave-vst\Whiskerwave-vst\src\PluginProcessor.cpp(343,34):
+      see declaration of 'b'
+  
 D:\a\Whiskerwave-vst\Whiskerwave-vst\src\EditorFx.inc(364,78): warning C4458: declaration of 'sel' hides class member [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
   (compiling source file '../src/PluginEditor.cpp')
       D:\a\Whiskerwave-vst\Whiskerwave-vst\src\EditorFx.inc(452,86):
@@ -198,12 +224,12 @@ D:\a\Whiskerwave-vst\Whiskerwave-vst\src\EditorFx.inc(364,78): warning C4458: de
 D:\a\Whiskerwave-vst\Whiskerwave-vst\src\EditorWave.inc(165,214): warning C4244: 'argument': conversion from 'int' to 'float', possible loss of data [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
   (compiling source file '../src/PluginEditor.cpp')
   
-D:\a\Whiskerwave-vst\Whiskerwave-vst\src\EditorWave.inc(309,46): warning C4458: declaration of 'cats' hides class member [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
+D:\a\Whiskerwave-vst\Whiskerwave-vst\src\EditorWave.inc(318,46): warning C4458: declaration of 'cats' hides class member [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
   (compiling source file '../src/PluginEditor.cpp')
       D:\a\Whiskerwave-vst\Whiskerwave-vst\src\EditorWave.inc(155,23):
       see declaration of 'WhiskerwaveEditor::WavePage::cats'
   
-D:\a\Whiskerwave-vst\Whiskerwave-vst\src\EditorWave.inc(437,436): warning C4244: 'argument': conversion from 'int' to 'float', possible loss of data [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
+D:\a\Whiskerwave-vst\Whiskerwave-vst\src\EditorWave.inc(446,436): warning C4244: 'argument': conversion from 'int' to 'float', possible loss of data [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
   (compiling source file '../src/PluginEditor.cpp')
   
 D:\a\Whiskerwave-vst\Whiskerwave-vst\src\EditorRoll.inc(363,43): warning C4389: '==': signed/unsigned mismatch [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
@@ -211,6 +237,10 @@ D:\a\Whiskerwave-vst\Whiskerwave-vst\src\EditorRoll.inc(363,43): warning C4389: 
   
 D:\a\Whiskerwave-vst\Whiskerwave-vst\src\EditorRoll.inc(363,65): warning C4389: '==': signed/unsigned mismatch [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
   (compiling source file '../src/PluginEditor.cpp')
+  
+D:\a\Whiskerwave-vst\Whiskerwave-vst\src\PluginEditor.cpp(1206,58): warning C4458: declaration of 'page' hides class member [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
+      D:\a\Whiskerwave-vst\Whiskerwave-vst\src\PluginEditor.h(26,9):
+      see declaration of 'WhiskerwaveEditor::page'
   
 C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\utility(277,16): warning C4244: 'initializing': conversion from '_Ty' to '_Ty1', possible loss of data [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
 C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\utility(277,16): warning C4244:         with [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
