@@ -44,11 +44,14 @@ const TNAMES=['t0','t1','t2','t3','t4','t5','t6','t7'];const GMODKEY=/^(bus\.[a-
    Notes: which interval each stacked voice plays. Detune: spread in cents, centre voices closer (curve). Width: alternating pan.
    Vintage: each stacked voice gets its own small fixed offsets in pitch, level and pan, new for every note, from a hash, so it is the same in the plugin. */
 const STKIV=[[0],[0,12],[0,7],[0,12,7,19],[0,-12],[0,12,24,36],[0,7,12,19,24],[0,-12,12],[0,7,-12],[0,5,12,17],[0,12,-12,24]];
+/* chord invert: octave offset for the note at place r (0 = lowest) of the chord; Shuffle orders 2 to 4 are our own */
+const CINVSH=[[1,2,3],[2,1,3],[3,1,2],[1,3,2]];
+function cinvOct(c,r){if(c<=0)return 0;if(c<=7)return r<c?1:0;if(c<=14)return r<c-7?2:1;const i=r+1;if(c<=18)return i%2===0&&i/2<=c-14?1:0;if(c<=22)return i%2===1&&(i+1)/2<=c-18?1:0;return r===0?0:CINVSH[(c-23)&3][(r-1)%3];}
 function shash(a,b){const x=Math.sin(a*12.9898+b*78.233)*43758.5453;return x-Math.floor(x);}
 function stackSet(v,pv,j,k,ser){const u=k>1?j/(k-1)*2-1:0,cu=Math.sign(u)*Math.pow(Math.abs(u),.8),IV=STKIV[pv.stki|0]||STKIV[0],iv=IV[j%IV.length],vin=pv.stkv||0;
   const r1=shash(j+1,ser)*2-1,r2=shash(j+7,ser)*2-1,r3=shash(j+13,ser)*2-1;
   const p=clamp(cu*pv.stkw*(j%2?-1:1)+r3*vin*.25,-1,1),g=Math.pow(k,-.35)*Math.pow(10,r2*vin*1.5/20); // more voices = louder and thicker (the limiter keeps the peaks), not quieter
-  v.stkOff=cu*pv.stkd/100+iv+r1*vin*.15;v.pgL=g*(p>0?1-p:1);v.pgR=g*(p<0?1+p:1);
+  v.stkOff=cu*pv.stkd/100+iv+r1*vin*.15;v.cOct=0;v.pgL=g*(p>0?1-p:1);v.pgR=g*(p<0?1+p:1);
   const dr=k>1?(pv.stkdr||0):0;v.drA=dr*.12;v.drR=.12+.55*shash(j+19,ser);v.drP=shash(j+23,ser);v.stkT=0;} // drift: each stacked voice slowly wanders around its pitch on its own
 class Engine{
   constructor(sr){
@@ -134,12 +137,15 @@ class Engine{
       while(this.voices.length<Math.min(256,pv.poly*Math.max(1,Math.round(pv.stk||1))))this.voices.push(new Voice(this,this.voices.length)); // more voices are made when the limit is raised; polyphony counts notes, a stack does not cut it
       const k=Math.max(1,Math.round(pv.stk||1)),ser=this.serial||0;
       for(let j=0;j<k;j++){const v=this.alloc(Math.min(pv.poly*k,this.polyCap||256));if(v.active)v.kill();this.glideFrom=null; // a stack of whole voices per note
-        stackSet(v,pv,j,k,ser);v.start(note,vel,true);}}
+        stackSet(v,pv,j,k,ser);v.start(note,vel,true);v.cClk=this.clk||0;}
+      if(pv.cinv|0)this.applyCinv();}
     else{const k=Math.max(1,Math.min(16,Math.round(pv.stk||1))),v=this.voices[0],leg=mode===2&&v.active&&v.gate;this.glideFrom=v.active?v.noteCur:null;const ser=this.serial||0;
       while(this.voices.length<k)this.voices.push(new Voice(this,this.voices.length));
       for(let j=k;j<16&&j<this.voices.length;j++){const w=this.voices[j];if(w.active&&!w.kfd)w.fadeKill(6);} // mono and legato stack too: voices 1 to k-1 follow voice 0
       for(let j=0;j<k;j++){const w=this.voices[j];stackSet(w,pv,j,k,ser);if(j>0&&!leg&&w.active)w.kill();if(j>0){w.noteCur=v.active?v.noteCur:note;}}
       this.mstack=this.mstack.filter(x=>x.n!==note);this.mstack.push({n:note,v:vel});for(let j=k-1;j>=0;j--){const w=this.voices[j];w.start(note,vel,!(leg&&w.active&&w.gate));}}}
+  applyCinv(){const c=this.pv.cinv|0,now=this.clk||0,win=.03*this.sr,g=this.voices.filter(v=>v.active&&v.gate&&!v.kfd),keys=[...new Set(g.map(v=>v.note))].sort((a,b)=>a-b); // the chord = keys held now; only notes started in the last 30 ms move
+    for(const v of g){if(now-(v.cClk||0)>win)continue;const o=cinvOct(c,keys.indexOf(v.note));v.stkOff+=12*(o-(v.cOct||0));v.cOct=o;}}
   untrigger(note){const pv=this.pv;
     if(pv.vmode===0){for(const v of this.voices)if(v.active&&v.gate&&v.note===note)v.release();}
     else{this.mstack=this.mstack.filter(x=>x.n!==note);const v=this.voices[0];
@@ -189,7 +195,7 @@ class Engine{
     for(let t=0;t<8;t++){this.tk[t].l.fill(0,0,m);this.tk[t].r.fill(0,0,m);}
     {let g=false;for(const v of this.voices)if(v.active&&v.gate){g=true;break;}this.spIdle=g?0:(this.spIdle||0)+m;} // Speech restart after a pause
     for(let i=0;i<this.voices.length;i++){const v=this.voices[i];if(v.active){if(v.control(m))v.render(m);}}
-    this.mixdown(m);this.beat+=bb;}
+    this.mixdown(m);this.beat+=bb;this.clk=(this.clk||0)+m;}
   wswap(name,v){const w=this.wd||(this.wd={});const o=w[name]===undefined?v:w[name];w[name]=v;return [o,v];} // width of a channel, ramped over the block
   swap(name,tl,tr){const g=this.bg[name];if(!g.init){g.l=tl;g.r=tr;g.init=true;}const o=[g.l,g.r];g.l=tl;g.r=tr;return o;}
   mixdown(m){const pv=this.pv,mt=this.mst;mt.l.fill(0,0,m);mt.r.fill(0,0,m);this.fxo.l.fill(0,0,m);this.fxo.r.fill(0,0,m);for(const a of this.aux){a.l.fill(0,0,m);a.r.fill(0,0,m);}

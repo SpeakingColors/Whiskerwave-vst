@@ -151,7 +151,7 @@ public:
 
   Voice(Shared& e, int i) : E(e), vindex(i) { ks = 1 - std::exp(-1 / (e.sr * .00035)); std::memset(acc, 0, sizeof acc); std::memset(accSet, 0, sizeof accSet); }
 
-  double stkOff = 0, pgL = 1, pgR = 1, drA = 0, drR = 0, drP = 0, stkT = 0; // voice stack: pitch offset in semitones and left / right gain
+  int cOct = 0; int64_t cClk = 0; double stkOff = 0, pgL = 1, pgR = 1, drA = 0, drR = 0, drP = 0, stkT = 0; // voice stack: pitch offset in semitones and left / right gain
   void start(int n, double v, bool retrig) {
     const Idx& I = idx_(); active = true; gate = true; note = n; vel = v; age = 0; serial = ++E.serial; if (retrig) std::fill(std::begin(msmInit), std::end(msmInit), false);
     if (retrig) {
@@ -201,13 +201,15 @@ public:
   double viaV(int src) const { return (src >= S_L1 && src < S_L1 + 4 && E.pv[idx().lfo[src - S_L1].mode] == 1) ? E.gl[src - S_L1] : sv[src]; } // a route's Via source: its current value scales the amount
   double tableRead(int o, double p) {
     const OscCache& c = pc[o]; const Table* T = E.tab[o]; if (!T) return 0;
-    const int m = c.mip;
+    const int vn = c.vin; const int m = (vn == 4 || vn == 6) ? 0 : c.mip; // PPG and Raw read the full table: no band limiting, it aliases like the old machines
     const double fi = c.pi * (kTableFrames - 1); const int f0 = std::min(kTableFrames - 1, (int)fi), f1 = std::min(kTableFrames - 1, f0 + 1); const double ff = fi - f0;
-    const double ix = p * 2048; int i0 = (int)ix; double fq = ix - i0; const int vn = c.vin;
+    const double ix = p * 2048; int i0 = (int)ix; double fq = ix - i0;
     if (vn == 3) { i0 = (i0 >> 4) << 4; fq = 0; } // Lo-fi: coarse 128 point wave
+    else if (vn == 7) { i0 = (i0 >> 5) << 5; fq = 0; } // Lo-fi 64: coarser still
+    else if (vn == 4 || vn == 5) fq = 0; // PPG and 12-bit: no smoothing between samples
     const float* A = T->frame(m, f0); const float* B = T->frame(m, f1);
-    const double a = A[i0] + (A[i0 + 1] - A[i0]) * fq, b = B[i0] + (B[i0 + 1] - B[i0]) * fq; double y = vn ? a : a + (b - a) * ff; // Vintage modes step from frame to frame
-    if (vn == 1 || vn == 3) y = std::round(y * 127) / 127; return y;
+    const double a = A[i0] + (A[i0 + 1] - A[i0]) * fq, b = B[i0] + (B[i0 + 1] - B[i0]) * fq; double y = (vn && vn != 5 && vn != 6) ? a : a + (b - a) * ff; // Vintage modes step from frame to frame (12-bit and Raw keep the smooth morph)
+    if (vn == 1 || vn == 3 || vn == 4 || vn == 7) y = std::round(y * 127) / 127; else if (vn == 5) y = std::round(y * 2047) / 2047; return y;
   }
   double nzGen(NzState& S, int nt, const SubNzCache& c, double sr) { return nzGenR(S, nt, c, sr, gRng); }
   static double nzGenR(NzState& S, int nt, const SubNzCache& c, double sr, Rng& R) { // R: the audio uses gRng, the noise display its own

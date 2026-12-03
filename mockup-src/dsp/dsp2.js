@@ -379,13 +379,14 @@ class Voice{
     return x;}
   tableRead(o,p){const c=this.pcache[o],T=this.E.tab[o];if(!T)return 0;
     const lv=T.lv;if(!lv)return 0;
-    const maxH=Math.max(1,Math.floor(this.E.sr*.5/c.fmax));let m=0;if(maxH<1024)m=Math.min(10,Math.ceil(Math.log2(1024/maxH)));
+    const vn=c.vin|0;const maxH=Math.max(1,Math.floor(this.E.sr*.5/c.fmax));let m=0;if(maxH<1024&&vn!==4&&vn!==6)m=Math.min(10,Math.ceil(Math.log2(1024/maxH))); // PPG and Raw read the full table: it aliases like the old machines
     const fr=lv[m],fi=(c.pi!==undefined?c.pi:c.pos)*(T.nf-1),f0=Math.min(T.nf-1,fi|0),f1=Math.min(T.nf-1,f0+1),ff=fi-f0;
-    const idx=p*2048;let i0=idx|0,fq=idx-i0;const vn=c.vin|0;
+    const idx=p*2048;let i0=idx|0,fq=idx-i0;
     if(vn===3){i0=(i0>>4)<<4;fq=0;} // Lo-fi: a coarse 128 point wave, no smoothing between points
+    else if(vn===7){i0=(i0>>5)<<5;fq=0;}else if(vn===4||vn===5)fq=0; // Lo-fi 64; PPG and 12-bit: no smoothing between samples
     const A=fr[f0],B=fr[f1];
-    const a=A[i0]+(A[i0+1]-A[i0])*fq,b=B[i0]+(B[i0+1]-B[i0])*fq;let y=vn?a:a+(b-a)*ff; // Vintage modes step from frame to frame like the old wavetable synths
-    if(vn===1||vn===3)y=Math.round(y*127)/127;return y;}
+    const a=A[i0]+(A[i0+1]-A[i0])*fq,b=B[i0]+(B[i0+1]-B[i0])*fq;let y=(vn&&vn!==5&&vn!==6)?a:a+(b-a)*ff; // Vintage modes step from frame to frame like the old wavetable synths (12-bit and Raw keep the smooth morph)
+    if(vn===1||vn===3||vn===4||vn===7)y=Math.round(y*127)/127;else if(vn===5)y=Math.round(y*2047)/2047;return y;}
   render(n){this.pfresh=false;if(this.kfd&&this.kf<=0){this.kill();return;}
     const E=this.E,pv=E.pv,sr=E.sr,pcs=this.pcs,R=this.R;
     const velg=(1-pv.vel)+pv.vel*this.vel;

@@ -17,7 +17,7 @@ public:
   // message thread only: make more voices before the audio thread may use them
   void ensureVoices(int n) { n = std::min(kMaxVoices, n); const int have = nv.load(); if (n <= have) return; for (int i = have; i < n; i++) { voices[i] = std::make_unique<Voice>(S, i); voices[i]->ks = 1 - std::exp(-1 / (S.sr * .00035)); } nv.store(n, std::memory_order_release); }
   Lfo glfo[4]; ArpSeq seq;
-  double beat = 0; int nHeldDown = 0;
+  double beat = 0; int64_t clk = 0; int nHeldDown = 0;
   struct Note { int n; double v; };
   Note held[64]; int nHeld = 0; Note mstack[64]; int nMstack = 0;
   struct Ev { double t; int on; int n; double v; };
@@ -72,7 +72,8 @@ public:
       for (auto& x : vs()) if (x->active && !x->kfd && x->note == note) { x->fadeKill(x->gate ? 6 : 40); x->gate = false; } // same note again: the old one (held or ringing out) fades, so repeated notes do not pile up
       const int k = std::max(1, std::min(16, (int)std::lround(pv(ix.stk)))); const int ser = S.serial;
       for (int j = 0; j < k; j++) { Voice* v = alloc(std::min(256, (int)pv(ix.poly) * k)); if (v->active) v->kill(); S.hasGlide = false; // a stack of whole voices per note
-        stackSet(*v, j, k, ser); v->start(note, vel, true); }
+        stackSet(*v, j, k, ser); v->start(note, vel, true); v->cClk = clk; }
+      if (ix.cinv >= 0 && (int)pv(ix.cinv) > 0) applyCinv();
     } else {
       const int k = std::max(1, std::min({16, (int)std::lround(pv(ix.stk)), nv.load()})); Voice* v = voices[0].get(); const bool leg = mode == 2 && v->active && v->gate;
       S.hasGlide = v->active; S.glideFrom = v->noteCur; const int ser = S.serial;
@@ -91,8 +92,17 @@ public:
     const double u = k > 1 ? (double)j / (k - 1) * 2 - 1 : 0, cu = (u > 0 ? 1 : u < 0 ? -1 : 0) * std::pow(std::fabs(u), .8);
     const double r1 = shash(j + 1, ser) * 2 - 1, r2 = shash(j + 7, ser) * 2 - 1, r3 = shash(j + 13, ser) * 2 - 1;
     const double p = clampd(cu * sw * (j % 2 ? -1 : 1) + r3 * vin * .25, -1, 1), g = std::pow((double)k, -.35) * std::pow(10.0, r2 * vin * 1.5 / 20); // more voices = louder and thicker, not quieter
-    v.stkOff = cu * sd / 100 + IV[si][j % IN[si]] + r1 * vin * .15; v.pgL = g * (p > 0 ? 1 - p : 1); v.pgR = g * (p < 0 ? 1 + p : 1);
+    v.stkOff = cu * sd / 100 + IV[si][j % IN[si]] + r1 * vin * .15; v.cOct = 0; v.pgL = g * (p > 0 ? 1 - p : 1); v.pgR = g * (p < 0 ? 1 + p : 1);
     const double dr = k > 1 ? pv(ix.stkdr) : 0; v.drA = dr * .12; v.drR = .12 + .55 * shash(j + 19, ser); v.drP = shash(j + 23, ser); v.stkT = 0; // drift per stacked voice
+  }
+  // chord invert (same as cinvOct / applyCinv in the mockup): the chord = keys held now; only notes started in the last 30 ms move
+  static int cinvOct(int c, int r) { static const int SH[4][3] = {{1, 2, 3}, {2, 1, 3}, {3, 1, 2}, {1, 3, 2}}; if (c <= 0) return 0; if (c <= 7) return r < c ? 1 : 0; if (c <= 14) return r < c - 7 ? 2 : 1; const int i = r + 1;
+    if (c <= 18) return (i % 2 == 0 && i / 2 <= c - 14) ? 1 : 0; if (c <= 22) return (i % 2 == 1 && (i + 1) / 2 <= c - 18) ? 1 : 0; return r == 0 ? 0 : SH[(c - 23) & 3][(r - 1) % 3]; }
+  void applyCinv() {
+    const int c = (int)pv(I().cinv); const double win = .03 * S.sr; int keys[256]; int nk = 0;
+    for (auto& v : vs()) if (v->active && v->gate && !v->kfd) { bool f = false; for (int q = 0; q < nk; q++) if (keys[q] == v->note) f = true; if (!f && nk < 256) keys[nk++] = v->note; }
+    std::sort(keys, keys + nk);
+    for (auto& v : vs()) if (v->active && v->gate && !v->kfd && (double)(clk - v->cClk) <= win) { int r = 0; while (r < nk && keys[r] != v->note) r++; const int o = cinvOct(c, r); v->stkOff += 12 * (o - v->cOct); v->cOct = o; }
   }
   void untrigger(int note) {
     const Idx& ix = I();
@@ -163,7 +173,7 @@ public:
     for (int t = 0; t < kNTk; t++) { std::fill(S.tk[t].l, S.tk[t].l + m, 0.f); std::fill(S.tk[t].r, S.tk[t].r + m, 0.f); }
     { bool g = false; for (auto& v : vs()) if (v->active && v->gate) { g = true; break; } S.spIdle = g ? 0 : S.spIdle + m; } // Speech restart after a pause
     for (auto& v : vs()) if (v->active) { if (v->control(m)) v->render(m); }
-    mixdown(m); beat += bb;
+    mixdown(m); beat += bb; clk += m;
   }
   void swapW(int b, double v, double& p) { if (!wdInit[b]) { wdP[b] = v; wdInit[b] = true; } p = wdP[b]; wdP[b] = v; } // width of a channel, ramped over the block
   static void widen(double& l, double& r, double wd) { if (wd != 1) { const double md = (l + r) * .5, sd = (l - r) * .5 * wd; l = md + sd; r = md - sd; } }

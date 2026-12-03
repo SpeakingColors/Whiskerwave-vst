@@ -12,11 +12,11 @@ int main(int argc, char** argv) {
   TableCache cache; cache.setSource(raw.data(), raw.size());
   Engine e(44100); e.setParam(pidx("master"), 3); e.setParam(pidx("lim"), 0);
   for (const char* k : {"a.anl", "b.anl", "c.anl"}) e.setParam(pidx(k), .2);
-  int note = 57; std::vector<Slot> slots;
+  int note = 57; std::vector<int> chord; std::vector<Slot> slots;
   std::stringstream ss(ov); std::string it;
   while (std::getline(ss, it, ';')) {
     if (it.empty()) continue; const auto eq = it.find('='); const std::string k = it.substr(0, eq); const double v = std::atof(it.c_str() + eq + 1);
-    if (k == "note") note = (int)v;
+    if (k == "chord") { std::string r = it.substr(6); size_t a = 0; while (a < r.size()) { size_t b = r.find(',', a); if (b == std::string::npos) b = r.size(); chord.push_back(std::stoi(r.substr(a, b - a))); a = b + 1; } } else if (k == "note") note = (int)v;
     else if (k == "slot") { const auto gt = it.find('>'), co = it.find(':'); const std::string s = it.substr(5, gt - 5), d = it.substr(gt + 1, co - gt - 1); const double a = std::atof(it.c_str() + co + 1);
       static const char* NM[] = {"e1","e2","e3","e4","e5","e6","e7","e8","e9","e10","e11","e12","e13","e14","e15","e16","l1","l2","l3","l4","m1","m2","m3","m4","m5","m6","m7","m8","vel","key","wheel","bend","at","rnd","out","y1","y2","y3","y4","y5","y6","y7","y8","y9","y10","y11","y12","y13","y14","y15","y16"};
       int si = -1; for (int i = 0; i < 51; i++) if (s == NM[i]) si = i; Slot sl; sl.src = si; sl.dst = pidx(d); sl.amt = a; { int u = 0, c = 0; double sm = 0; const auto rest = it.substr(co + 1); if (std::sscanf(rest.c_str(), "%*[^:]:%d:%d:%lf", &u, &c, &sm) >= 1) { sl.uni = u; sl.curve = c; sl.sm = sm; } } { const auto at = it.find('@'); if (at != std::string::npos) { const std::string vs = it.substr(at + 1); for (int i = 0; i < 35; i++) if (vs == NM[i]) sl.via = i; } } slots.push_back(sl); }
@@ -24,7 +24,7 @@ int main(int argc, char** argv) {
   }
   for (size_t i = 0; i < slots.size() && i < 64; i++) e.S.slots[i] = slots[i]; e.S.nSlots = (int)std::min<size_t>(64, slots.size());
   const Table* t0 = cache.get(0); for (int o = 0; o < 6; o++) e.S.tab[o] = t0;
-  e.noteOn(note, .8);
+  if (chord.empty()) chord.push_back(note); for (int n : chord) e.noteOn(n, .8);
   const int N = (44100 * 4 / 2048) * 2048; std::vector<float> L(N), R(N);
   for (int b = 0; b < N / 2048; b++) e.process(&L[b * 2048], &R[b * 2048], 2048);
   double pk = 0, sq = 0; for (int i = 0; i < N; i++) { pk = std::max({pk, (double)std::fabs(L[i]), (double)std::fabs(R[i])}); sq += (L[i] * L[i] + R[i] * R[i]) / 2.0; }
