@@ -166,7 +166,7 @@ struct Ed::WavePage : public juce::Component, public juce::TooltipClient
         }
         else if (startTab == 1)
         {
-            add(19, 130, 150, 22, "", bSize, "Samples per cycle in the file. 2048 is the common wavetable size. Other values let you cut a long sound into cycles."); add(175, 130, 130, 22, "Load WAV as wavetable", bLoadWav, "Pick an audio file (for example your own WaveEdit tables). It becomes frames of the chosen size."); add(19, 162, 70, 22, "Load image", bLoadImg, "Brightness columns of the picture become the frames."); add(93, 162, 80, 22, "Load sample", bSample, "Load a sample for the Sample and Granular engines of the selected oscillator."); add(177, 162, 50, 22, "Clear", bSampleClear, "Remove the sample of this oscillator."); add(19, 194, 130, 22, "Audio to wavetable", bAudioWt, "Pick a recording of one note (a synth, a voice, an instrument). Its pitch is found and 32 single cycles from the attack to the end become the 32 frames, so Wave Pos plays through the sound as it changes."); add(153, 194, 140, 22, "Sample to wavetable", bSmpWt, "The same, from the sample loaded in this oscillator (the zone that C4 plays). The oscillator switches to Wavetable.");
+            add(19, 130, 150, 22, "", bSize, "How a sound becomes frames, for Load WAV, Audio to wavetable and Sample to wavetable. Auto: a file of 4096 samples or fewer is one frame, a longer one is cut into 2048-sample cycles (Load WAV) or 32 cycles found by pitch (Audio and Sample to wavetable). Whole file = 1 frame: the whole file squeezed into one wave. One cycle = 1 frame: the pitch is found and one cycle about a quarter into the sound becomes the wave. 256 to 4096: samples per frame for Load WAV. One frame fills all 32 slots, so Wave Pos does not change it."); add(175, 130, 130, 22, "Load WAV as wavetable", bLoadWav, "Pick an audio file (for example your own WaveEdit tables). It becomes frames of the chosen size."); add(19, 162, 70, 22, "Load image", bLoadImg, "Brightness columns of the picture become the frames."); add(93, 162, 80, 22, "Load sample", bSample, "Load a sample for the Sample and Granular engines of the selected oscillator."); add(177, 162, 50, 22, "Clear", bSampleClear, "Remove the sample of this oscillator."); add(19, 194, 130, 22, "Audio to wavetable", bAudioWt, "Pick a recording of one note (a synth, a voice, an instrument). Its pitch is found and 32 single cycles from the attack to the end become the 32 frames, so Wave Pos plays through the sound as it changes."); add(153, 194, 140, 22, "Sample to wavetable", bSmpWt, "The same, from the sample loaded in this oscillator (the zone that C4 plays). The oscillator switches to Wavetable.");
         }
         else if (startTab == 2)
         {
@@ -245,33 +245,44 @@ struct Ed::WavePage : public juce::Component, public juce::TooltipClient
         auto& K = keys[osc]; K.clear(); const int nl = std::min((int) L.size(), kWF); for (int i = 0; i < nl; ++i) { const int f = nl == 1 ? 0 : (int) std::lround((double) i / (nl - 1) * (kWF - 1)); std::copy(L[(size_t) i].begin(), L[(size_t) i].end(), F(f)); K.insert(f); }
         if (nl == 1) { for (int f = 1; f < kWF; ++f) std::copy(F(0), F(0) + kWN, F(f)); push(nm); } else { fillKeys(); push(nm); }
     }
+    // how a sound becomes frames (one setting for Load WAV, Audio to wavetable and Sample to wavetable): frameSize 0 Auto, 1 Whole file = 1 frame,
+    // 2 One cycle = 1 frame, 256..4096 samples per frame. Same rules as framesFromAudio in the mockup. Empty when no pitch is found
+    WlFrames wlFrames(const std::vector<float>& d, double sr, int mode, bool wav, juce::String& msg) const
+    {
+        const int n = (int) d.size(); WlFrames out; if (n < 8) return out;
+        auto cut = [&](int fl, int q) { std::vector<double> o((size_t) kWN); for (int i = 0; i < kWN; ++i) { const double p = (double) i / kWN * fl; const int a = (int) std::floor(p), b2 = (a + 1) % fl; const double fq = p - a;
+            auto at = [&](int x) { const size_t z = (size_t) q * (size_t) fl + (size_t) x; return z < d.size() ? (double) d[z] : 0.0; }; o[(size_t) i] = at(a) * (1 - fq) + at(b2) * fq; } wlNorm(o.data()); wlDc(o.data()); return o; };
+        if (mode == 1 || (mode == 0 && n <= kOneCycleMax)) { out.assign(32, cut(n, 0)); msg = mode == 1 ? "Whole file as one frame." : "Short file, read as one cycle."; return out; }
+        if (mode == 2) { auto w = whisker::wlFromAudio(d.data(), n, sr); if (w.empty()) return out; out.assign(32, w[8]); msg = "One cycle, about a quarter into the sound, as one frame."; return out; }
+        if (wav) { const int fl = std::min(n, mode >= 256 ? mode : 2048), nf = juce::jlimit(1, 256, n / fl); for (int q = 0; q < nf; ++q) out.push_back(cut(fl, q)); msg = juce::String(nf) + (nf == 1 ? " cycle" : " cycles") + " read, " + juce::String(fl) + " samples each."; return out; }
+        auto w = whisker::wlFromAudio(d.data(), n, sr); for (auto& f2 : w) out.push_back(f2); msg = "32 cycles from the attack to the end."; return out;
+    }
+    std::vector<float> readMono(const juce::File& f, double& sr, juce::int64 maxLen)
+    {
+        juce::AudioFormatManager fm; fm.registerBasicFormats(); std::unique_ptr<juce::AudioFormatReader> rd(fm.createReaderFor(f)); std::vector<float> d; if (rd == nullptr || rd->lengthInSamples < 8) return d;
+        sr = rd->sampleRate; const int n = (int) std::min<juce::int64>(rd->lengthInSamples, maxLen); juce::AudioBuffer<float> b((int) juce::jmax<unsigned>(1, rd->numChannels), n); rd->read(&b, 0, n, 0, true, true); d.resize((size_t) n);
+        for (int i = 0; i < n; ++i) { float v = 0; for (int c = 0; c < b.getNumChannels(); ++c) v += b.getSample(c, i); d[(size_t) i] = b.getNumChannels() == 2 ? v * .5f : v / (float) b.getNumChannels(); }
+        return d;
+    }
     void audioWt(const juce::File& f)
     {
-        juce::AudioFormatManager fm; fm.registerBasicFormats(); std::unique_ptr<juce::AudioFormatReader> rd(fm.createReaderFor(f)); if (rd == nullptr || rd->lengthInSamples < 8) { note = "Could not read that audio file."; repaint(); return; }
-        if (rd->lengthInSamples <= kOneCycleMax) { rd.reset(); const int keep = frameSize; frameSize = 1; loadWav(f); frameSize = keep; return; } // a short file is already one cycle
-        const int n = (int) std::min<juce::int64>(rd->lengthInSamples, (juce::int64) (rd->sampleRate * 20)); juce::AudioBuffer<float> b((int) juce::jmax<unsigned>(1, rd->numChannels), n); rd->read(&b, 0, n, 0, true, true);
-        std::vector<float> d((size_t) n); for (int i = 0; i < n; ++i) { float v = 0; for (int c = 0; c < b.getNumChannels(); ++c) v += b.getSample(c, i); d[(size_t) i] = b.getNumChannels() == 2 ? v * .5f : v / (float) b.getNumChannels(); }
-        auto w = whisker::wlFromAudio(d.data(), n, rd->sampleRate); if (w.empty()) { note = "No clear pitch found in that file."; repaint(); return; }
-        note = "32 cycles taken from the sound."; setAll(wlTo32(w), f.getFileNameWithoutExtension().substring(0, 18));
+        double sr = 44100; const auto d = readMono(f, sr, (juce::int64) (48000 * 20)); if (d.empty()) { note = "Could not read that audio file."; repaint(); return; }
+        juce::String msg; auto w = wlFrames(d, sr, frameSize >= 256 ? 0 : frameSize, false, msg); if (w.empty()) { note = "No clear pitch found in that file."; repaint(); return; }
+        note = msg; setAll(wlTo32(w), f.getFileNameWithoutExtension().substring(0, 18));
     }
     bool smpWt() { return smpWtFor(osc); }
-    bool smpWtFor(int o) // the sample of an oscillator becomes its wavetable (the zone that C4 plays)
+    bool smpWtFor(int o) // the sample of an oscillator becomes its wavetable (the zone that C4 plays), using the import setting
     {
         const whisker::Sample* sb = ed.proc.smp[o].get(); if (sb == nullptr || sb->z.empty()) { note = "Load a sample first."; repaint(); return false; }
-        const auto& Z = *smpShown(sb); auto w = whisker::wlFromAudio(Z.d.data(), (int) Z.d.size(), Z.sr); if (w.empty()) { note = "No clear pitch found in this sample."; repaint(); return false; }
-        if (osc != o) { osc = o; reload(); } note = "32 cycles taken from the sample."; setAll(wlTo32(w), juce::String(sb->name).substring(0, 18));
+        const auto& Z = *smpShown(sb); juce::String msg; auto w = wlFrames(Z.d, Z.sr, frameSize, false, msg); if (w.empty()) { note = "No clear pitch found in this sample."; repaint(); return false; }
+        if (osc != o) { osc = o; reload(); } note = msg; setAll(wlTo32(w), juce::String(sb->name).substring(0, 18));
         if (auto* p = ed.proc.apvts.getParameter(juce::String("abcdef").substring(o, o + 1) + "_eng")) p->setValueNotifyingHost(p->convertTo0to1(0.f)); return true;
     }
     void loadWav(const juce::File& f)
     {
-        juce::AudioFormatManager fm; fm.registerBasicFormats(); std::unique_ptr<juce::AudioFormatReader> rd(fm.createReaderFor(f)); if (rd == nullptr || rd->lengthInSamples < 8) { note = "Could not read that audio file."; repaint(); return; }
-        // Auto: a file of 4096 samples or fewer is one cycle (single-cycle waveforms of any length); longer files are cut into 2048-sample cycles
-        const bool one = frameSize == 1 || (frameSize == 0 && rd->lengthInSamples <= kOneCycleMax);
-        const int n = (int) std::min<juce::int64>(rd->lengthInSamples, one ? (juce::int64) 1 << 20 : (juce::int64) std::max(2048, frameSize) * 256); juce::AudioBuffer<float> b((int) juce::jmax<unsigned>(1, rd->numChannels), n); rd->read(&b, 0, n, 0, true, true);
-        std::vector<double> d((size_t) n); for (int i = 0; i < n; ++i) { double v = 0; for (int c = 0; c < b.getNumChannels(); ++c) v += b.getSample(c, i); d[(size_t) i] = v / b.getNumChannels(); }
-        const int fl = one ? n : std::min(n, frameSize >= 256 ? frameSize : 2048), nf = one ? 1 : juce::jlimit(1, 256, n / fl); WlFrames out;
-        for (int q = 0; q < nf; ++q) { std::vector<double> o((size_t) kWN); for (int i = 0; i < kWN; ++i) { const double p = (double) i / kWN * fl; const int a = (int) std::floor(p), b2 = (a + 1) % fl; const double fq = p - a; auto at = [&](int k) { const size_t z = (size_t) q * (size_t) fl + (size_t) k; return z < d.size() ? d[z] : 0.0; }; o[(size_t) i] = at(a) * (1 - fq) + at(b2) * fq; } wlNorm(o.data()); wlDc(o.data()); out.push_back(o); }
-        note = one ? "Read as one cycle (" + juce::String(fl) + " samples): every frame is this wave." : juce::String(nf) + (nf == 1 ? " cycle" : " cycles") + " read, " + juce::String(fl) + " samples each."; setAll(wlTo32(out), f.getFileNameWithoutExtension().substring(0, 18));
+        double sr = 44100; const auto d = readMono(f, sr, frameSize == 1 || frameSize == 2 ? (juce::int64) (48000 * 20) : (juce::int64) std::max(2048, frameSize) * 256); if (d.empty()) { note = "Could not read that audio file."; repaint(); return; }
+        juce::String msg; auto w = wlFrames(d, sr, frameSize, true, msg); if (w.empty()) { note = "No clear pitch found in that file."; repaint(); return; }
+        note = msg; setAll(wlTo32(w), f.getFileNameWithoutExtension().substring(0, 18));
     }
     void loadImage(const juce::File& f)
     {
@@ -366,7 +377,7 @@ struct Ed::WavePage : public juce::Component, public juce::TooltipClient
             case bMorphA: tableMenu(b.r, [this](int i) { mA = i; }, mA); break;
             case bMorphB: tableMenu(b.r, [this](int i) { mB = i; }, mB); break;
             case bMorph: morph(); break;
-            case bSize: { juce::PopupMenu m; m.addItem(9000, "Auto (short = 1 cycle)", true, frameSize == 0); m.addItem(9001, "Whole file = 1 cycle", true, frameSize == 1); for (int n : { 256, 512, 1024, 2048, 4096 }) m.addItem(n, juce::String(n) + " per frame", true, n == frameSize); juce::Component::SafePointer<WavePage> self(this); m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withTargetScreenArea(localAreaToGlobal(b.r.toNearestInt())), [self](int r) { if (self != nullptr && r > 0) { self->frameSize = r >= 9000 ? r - 9000 : r; self->repaint(); } }); break; }
+            case bSize: { juce::PopupMenu m; m.addItem(9000, "Auto (short = 1 frame)", true, frameSize == 0); m.addItem(9001, "Whole file = 1 frame", true, frameSize == 1); m.addItem(9002, "One cycle = 1 frame", true, frameSize == 2); for (int n : { 256, 512, 1024, 2048, 4096 }) m.addItem(n, juce::String(n) + " per frame", true, n == frameSize); juce::Component::SafePointer<WavePage> self(this); m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withTargetScreenArea(localAreaToGlobal(b.r.toNearestInt())), [self](int r) { if (self != nullptr && r > 0) { self->frameSize = r >= 9000 ? r - 9000 : r; self->repaint(); } }); break; }
             case bLoadWav: choose("Load an audio file as a wavetable", "*.wav;*.aiff;*.aif;*.flac;*.ogg;*.mp3", false, [this](juce::File fl) { loadWav(fl); }); break;
             case bLoadImg: choose("Load a picture as a wavetable", "*.png;*.jpg;*.jpeg;*.gif", false, [this](juce::File fl) { loadImage(fl); }); break;
             case bTextMode: { juce::PopupMenu m; m.addItem(1, "Replace all frames", true, textMode == 0); m.addItem(2, "From selected frame on", true, textMode == 1); m.addItem(3, "Spread over all frames", true, textMode == 2); juce::Component::SafePointer<WavePage> self(this); m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withTargetScreenArea(localAreaToGlobal(b.r.toNearestInt())), [self](int r) { if (self != nullptr && r > 0) { self->textMode = r - 1; self->repaint(); } }); break; }
@@ -418,7 +429,7 @@ struct Ed::WavePage : public juce::Component, public juce::TooltipClient
         for (int i = 0; i < (int) btns.size(); ++i)
         {
             auto& b = btns[(size_t) i]; juce::String l = b.label; bool sel = false; const bool chip = b.id >= kChip && b.id < kRec, tab = b.id >= kTab && b.id < kChip;
-            if (b.id == bMorphA) { l = kTableNames[mA]; sel = true; } else if (b.id == bDrawMode) { static const char* dm[6] = { "Draw: Free", "Draw: Line", "Steps 8", "Steps 16", "Steps 32", "Steps 64" }; l = dm[drawMode]; sel = true; } else if (b.id == bFType) { static const char* ft[4] = { "Low pass", "High pass", "Band pass", "Comb" }; l = ft[fType]; sel = true; } else if (b.id == bFEx) { l = "Examples..."; sel = true; } else if (b.id == bMorphB) { l = kTableNames[mB]; sel = true; } else if (b.id == bSize) { l = frameSize == 0 ? juce::String("Auto (short = 1 cycle)") : frameSize == 1 ? juce::String("Whole file = 1 cycle") : juce::String(frameSize) + " per frame"; sel = true; } else if (b.id == bTextMode) { l = tm[textMode]; sel = true; } else if (b.id == bBasic || b.id == bVar) sel = true;
+            if (b.id == bMorphA) { l = kTableNames[mA]; sel = true; } else if (b.id == bDrawMode) { static const char* dm[6] = { "Draw: Free", "Draw: Line", "Steps 8", "Steps 16", "Steps 32", "Steps 64" }; l = dm[drawMode]; sel = true; } else if (b.id == bFType) { static const char* ft[4] = { "Low pass", "High pass", "Band pass", "Comb" }; l = ft[fType]; sel = true; } else if (b.id == bFEx) { l = "Examples..."; sel = true; } else if (b.id == bMorphB) { l = kTableNames[mB]; sel = true; } else if (b.id == bSize) { l = frameSize == 0 ? juce::String("Auto (short = 1 frame)") : frameSize == 1 ? juce::String("Whole file = 1 frame") : frameSize == 2 ? juce::String("One cycle = 1 frame") : juce::String(frameSize) + " per frame"; sel = true; } else if (b.id == bTextMode) { l = tm[textMode]; sel = true; } else if (b.id == bBasic || b.id == bVar) sel = true;
             const bool lit = b.lit || (b.id == bKey && keys[osc].count(frame) > 0) || (b.id == bScatter && false); const bool hot = i == hotBtn;
             if (tab) { if (lit) { g.setColour(cSelBg); g.fillRect(b.r); g.setColour(cLilac); g.drawRect(b.r, 1.f); } else if (hot) { g.setColour(cBtn); g.fillRect(b.r); } paintText(g, l, b.r, lit ? cMist : cDim, font(11, 600)); continue; }
             if (chip) { paintBox(g, b.r, lit ? cSelBg : juce::Colours::transparentBlack, lit ? cLilac : hot ? cLilac : cLine, 8.5f); paintText(g, l, b.r, lit ? cMist : cText, font(11)); continue; }

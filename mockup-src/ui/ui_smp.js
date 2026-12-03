@@ -86,5 +86,12 @@ function audioToTable(d,sr){const n=d.length,p=smpDetect(d,sr);if(p<0)return nul
     const dd=d[s+1]-d[s],s0=s+(dd!==0&&d[s]<=0&&d[s+1]>0?-d[s]/dd:0),a0=rd(s0),a1=rd(s0+P),y=new Float64Array(2048);
     for(let i=0;i<2048;i++)y[i]=rd(s0+P*i/2048)-(a1-a0)*i/2048;let m=0;for(let i=0;i<2048;i++)m+=y[i];m/=2048;let mx=0;for(let i=0;i<2048;i++){y[i]-=m;mx=Math.max(mx,Math.abs(y[i]));}if(mx>1e-9)for(let i=0;i<2048;i++)y[i]/=mx;fr.push(y);}
   return {frames:fr,note:p};}
-function smpToTable(o){const b=S.samples&&S.samples[o];if(!b){toast('Load a sample first');return false;}const Z=smpShownZone(b),r=audioToTable(Z.d,Z.sr);if(!r){toast('No clear pitch found in this sample');return false;}
+/* how a sound becomes frames (one setting for Load WAV, Audio to wavetable and Sample to wavetable): 0 Auto, 1 Whole file = 1 frame, 2 One cycle = 1 frame, 256..4096 samples per frame. Same rules as wlFrames in the plugin */
+let wlImport=0;
+function framesFromAudio(d,sr,mode,wav){const one=f=>Array.from({length:32},()=>Float64Array.from(f));
+  if(mode===1||(mode===0&&d.length<=4096))return {frames:one(D.splitFrames(d,d.length)[0]),msg:mode===1?'Whole file as one frame':'Short file, read as one cycle'};
+  if(mode===2){const r=audioToTable(d,sr);if(!r)return null;return {frames:one(r.frames[8]),msg:'One cycle, about a quarter into the sound, as one frame'};}
+  if(wav)return {frames:D.splitFrames(d,mode>=256?mode:2048),msg:''};
+  const r=audioToTable(d,sr);return r?{frames:r.frames,msg:'32 cycles from the attack to the end'}:null;}
+function smpToTable(o){const b=S.samples&&S.samples[o];if(!b){toast('Load a sample first');return false;}const Z=smpShownZone(b),r=framesFromAudio(Z.d,Z.sr,wlImport,false);if(!r){toast('No clear pitch found in this sample');return false;}
   applyFrames(o,r.frames,(b.name+'').slice(0,18));setV('abcdef'[o]+'.eng',0);return true;}
