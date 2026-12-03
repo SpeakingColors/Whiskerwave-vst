@@ -550,7 +550,7 @@ juce::String WhiskerwaveProcessor::smpSelfTest()
         const double p = whisker::smpDetect(L.data(), N, sr); const int zi = whisker::smpZone(P.smp[0].get(), t.note, .8); const auto& Z = P.smp[0]->z[(size_t) zi];
         out << t.ins << " key " << t.note << ": zone " << zi << " (root " << Z.root << ", " << Z.lo << ".." << Z.hi << "), heard " << juce::String(p, 2) << " (sample itself " << juce::String(whisker::smpDetect(Z.d.data(), (int) Z.d.size(), Z.sr) + t.note - Z.root, 2) << ")\n";
     }
-    { std::vector<float> d(48000); for (int i = 0; i < 48000; ++i) { double v = 0; for (int h = 1; h < 12; ++h) v += std::sin(2 * M_PI * 220 * h * i / 48000.0) / h * std::exp(-i * h / 30000.0); d[(size_t) i] = (float) (v * .5 * std::min(1.0, i / 200.0)); }
+    { std::vector<float> d(48000); for (int i = 0; i < 48000; ++i) { double v = 0; for (int h = 1; h < 12; ++h) v += std::sin(2 * juce::MathConstants<double>::pi * 220 * h * i / 48000.0) / h * std::exp(-i * h / 30000.0); d[(size_t) i] = (float) (v * .5 * std::min(1.0, i / 200.0)); }
       const auto w = whisker::wlFromAudio(d.data(), 48000, 48000); out << "audio to wavetable: " << (int) w.size() << " frames";
       for (int f : { 0, 15, 31 }) if (f < (int) w.size()) { double a = 0; for (double v : w[(size_t) f]) a += std::abs(v); out << " f" << f << " " << juce::String(a / 2048, 5) << " y100 " << juce::String(w[(size_t) f][100], 5); } out << "\n"; }
     return out;
