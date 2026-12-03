@@ -411,6 +411,9 @@ select.sel:focus,select.sel:focus-visible{outline:none;box-shadow:none}
 .rollpn button.btn:disabled{opacity:.4;cursor:default}
 .rollcv:focus{outline:none}.rollpn select.sel{max-width:170px}
 .page[data-page=wave] select.sel.sm22{min-height:0;height:22px;flex:none;width:auto !important}
+.scell.off{opacity:.35}.seg b.dim{opacity:.45}.scell.lane .fill{background:var(--acc4)}.scell.on .t{opacity:.55}.scell.on:not(.on) .t{opacity:.5}
+.page[data-page=arp] .scell{flex:1}
+.seg b.pend{outline:1px dashed var(--acc4)}
 
 </style></head><body>
 <div id="viewport"><div id="stage"><div class="cheek l"></div><div id="app"></div><div class="cheek r"></div><div class="dlg" id="dlg"></div></div></div>
@@ -472,13 +475,13 @@ const LISTS={
  travel:['Off','Loop','Once','Ping-pong','Env Once','Env Loop'],
  flm:['Together','Opposite','Half'],
  frn:['Retrig','Free'],
- vin:['Off','8-bit','Stepped','Lo-fi'],
+ vin:['Off','8-bit','Stepped','Lo-fi','PPG','12-bit','Raw','Lo-fi 64'],
  lmode:['Retrigger','Free (global)','Envelope (once)'],
  sync:['Hz','1/1','1/2','1/4','1/8','1/16','1/32','1/4T','1/8T','1/16T','1/4.','1/8.','1/16.'],
- vmode:['Poly','Mono','Legato'],stki:['Unison','Octave up','Fifth','Octave and fifth','Octave down','Octaves up (1, 2, 3)','Fifths and octaves','Octave down and up','Power (fifth, sub)','Fourths and octaves','Wide octaves'],
+ vmode:['Poly','Mono','Legato'],cinv:['Off','Oct 1:1','Oct 1:2','Oct 1:3','Oct 1:4','Oct 1:5','Oct 1:6','Oct 1:7','Oct 2:1','Oct 2:2','Oct 2:3','Oct 2:4','Oct 2:5','Oct 2:6','Oct 2:7','Even 1:1','Even 1:2','Even 1:3','Even 1:4','Odd 1:1','Odd 1:2','Odd 1:3','Odd 1:4','Shuffle 1','Shuffle 2','Shuffle 3','Shuffle 4'],stki:['Unison','Octave up','Fifth','Octave and fifth','Octave down','Octaves up (1, 2, 3)','Fifths and octaves','Octave down and up','Power (fifth, sub)','Fourths and octaves','Wide octaves'],
  subw:['Sine','Triangle','Square','Saw','Pulse','Half Sine','Soft Square','Organ','Parabola'],
  nzt:['White','Pink','Brown','Crackle','Blue','Violet','Dust','Sample and Hold','Vinyl','Wind','Chaos','Geiger','Digital','8-bit','Static','Rain','Fire','Hum'],
- arpm:['Up','Down','Up/Down','Random','As Played','Chord'],
+ arpm:['Up','Down','Up/Down','Random','As Played','Chord','Up/Down (repeat ends)','Converge','Diverge','Velocity','Thumb','Pinky'],arpy:['Straight','Every 2nd','Offbeat','Every 3rd','Dotted 8ths','Tresillo','Clave 3-2','Clave 2-3','Gallop','Reverse gallop','Skip one','Trance 1','Trance 2','Bounce','Push','Stutter','Halftime','Syncopated','Hard offbeat','Euclid 5','Euclid 7','Euclid 9','Euclid 11','Euclid 13'],
  arpr:['1/4','1/8','1/16','1/32','1/8T','1/16T'],
  arpt:['Arp','Sequencer','Both'],
  dest:['Master','Aux 1','Aux 2'],
@@ -537,7 +540,7 @@ for(const o of ['a','b','c','d','e','f']){
   def(o+'.anl','Analog',0,1,0,{tip:'Analog life for this oscillator. Each voice and unison voice gets a tiny fixed pitch offset plus a slow drift, like a real analog poly; filter cutoff and envelope times of the voice get a small spread too (the highest Analog of the playing oscillators sets that part). Chords and unison breathe and sound wider and warmer. At 100%: about 5 cents fixed, 3 cents drift, 3% cutoff, 5% envelope times. 0% is exact and digital.'});
   def(o+'.mm','Mod type',0,3,0,{k:'list',list:'mmode',tip:'How another sound source modulates this oscillator. FM bends its pitch at audio rate (bells, growls, metal). AM changes its level (tremolo to buzz). Ring mod multiplies the two (clangy, robotic). Pick who does it in the menu on the right, and how much with Mod amt.'});
   def(o+'.ms','Mod from',0,7,o==='a'?1:0,{k:'list',list:'msrc',tip:'Which source does the modulating: any of the six oscillators, the sub or the noise. The source does not need to be heard: turn its Level down and it still modulates.'});
-  def(o+'.vin','Vintage',0,3,0,{k:'list',list:'vin',tip:'Old wavetable synth modes: 8-bit rounds the wave to 8 bits and steps from frame to frame (no smooth morph), Stepped only steps the frames, Lo-fi adds a coarse 128 point wave for extra grit. Off is the clean modern sound.'});
+  def(o+'.vin','Vintage',0,7,0,{k:'list',list:'vin',tip:'Old wavetable synth modes. 8-bit rounds the wave to 8 bits and steps from frame to frame (no smooth morph). Stepped only steps the frames. Lo-fi adds a coarse 128 point wave for extra grit, Lo-fi 64 a coarser 64 point one. PPG: 8 bits, stepped frames, no smoothing between samples and no band limiting, so high notes alias and buzz like the early digital wavetable synths. 12-bit: a 12-bit sampler grain with the smooth morph. Raw: the clean morph but no band limiting (bright, aliasing). Off is the clean modern sound.'});
   def(o+'.frn','Phase mode',0,1,0,{k:'list',list:'frn',tip:'Retrig: every note starts the wave at the Phase knob (plus Rand), so the attack is the same each time. Free: the oscillator keeps running between notes and a new note starts wherever it is, like an analog synth.'});
   def(o+'.tr','Travel',0,5,0,{k:'list',list:'travel',tip:'Wave travel: the wavetable position moves by itself with each note. Loop wraps around the table, Once runs from Wave Pos to the end and stays there, Ping-pong goes to the end and back. Env Once and Env Loop follow your own 6 point wave envelope (Env button). Off: the position only moves with the knob and modulation.'});
   def(o+'.trr','Travel rate',.01,20,.5,{k:'exp',u:' Hz',tip:'Speed of the wave travel (when Travel sync is Hz): 0.5 Hz crosses the table in 2 seconds.'});
@@ -626,13 +629,15 @@ def('flm','Link mode',0,2,0,{k:'list',list:'flm',tip:'How ALL moves the other fi
 for(let i=1;i<=8;i++)def('m'+i,'Macro '+i,0,1,0,{vo:true,tip:'Macro '+i+': a fast control. Drag its circle onto any knobs, then turn this one knob to move them all.'});
 // arp
 def('arp.on','Arp',0,1,0,{k:'int',tip:'Turn the arpeggiator on or off.'});
-def('arp.mode','Mode',0,5,0,{k:'list',list:'arpm',tip:'Arp note order.'});
+def('arp.mode','Mode',0,11,0,{k:'list',list:'arpm',tip:'Arp note order. Converge: outside notes inwards. Diverge: middle notes outwards. Velocity: loudest key first. Thumb: the lowest note between every other note. Pinky: the highest note between every other note.'});
 def('arp.rate','Rate',0,5,2,{k:'list',list:'arpr',tip:'Arp step length.'});
 def('arp.oct','Octaves',1,4,1,{k:'int',tip:'Octave range.'});
 def('arp.gate','Gate',0.05,1,.6,{tip:'Note length inside the step.'});
 def('arp.swing','Swing',0,.5,0,{tip:'Delays every second step.'});
 def('arp.hold','Hold',0,1,0,{k:'int',tip:'Keep playing after keys are released.'});
 def('arp.type','Plays',0,2,2,{k:'list',list:'arpt',tip:'Arp: steps through the held keys (Mode, Octaves), the step grid is ignored. Sequencer: plays the step grid from the lowest held key (each step: on, velocity, semitones, ratchet), like a mono step sequencer you transpose with the keys. Both: the arp steps through the keys and the grid shapes every step.'});
+def('arp.rhy','Rhythm',0,23,0,{k:'list',list:'arpy',tip:'Rhythm pattern over 16 arp steps: steps with a rest are skipped. Straight plays every step. Euclid n spreads n hits as evenly as possible over 16 steps.'});
+def('cinv','Chord invert',0,26,0,{k:'list',list:'cinv',tip:'Chord invert (Poly only): moves notes of the chord you play up by octaves, by their place from the lowest note. Oct 1:n raises the lowest n notes one octave (classic inversions). Oct 2:n raises the lowest n notes two octaves and the others one. Even 1:n and Odd 1:n raise the lowest n even or odd notes (2nd, 4th... or 1st, 3rd...). Shuffle 1 to 4 spread the notes over up to three octaves in different orders. Notes played within 30 ms count as one chord; notes you already hold keep their pitch.'});
 // mixer buses
 for(const b of ['t0','t1','t2','t3','t4','t5','t6','t7','x1','x2','fx','mst']){ // one channel per oscillator, sub and noise (t3 is the sub, t7 the noise), the two FX buses, FX out and master
   const nm={t0:'OSC A',t1:'OSC B',t2:'OSC C',t3:'Sub',t4:'OSC D',t5:'OSC E',t6:'OSC F',t7:'Noise',x1:'FX 1',x2:'FX 2',fx:'FX Out',mst:'Master'}[b];
@@ -1323,9 +1328,9 @@ for(let i=1;i<=16;i++){
 LISTS.emode=['ADSR','Draw','LFO','Random','Komplex','Path'];LISTS.pth=['Circle','Figure 8','Lissajous','Square','Triangle','Star','Spiral','Manual XY'];LISTS.kcurve=['Step','Linear','Smooth','Saw','Curve'];LISTS.etb=['ms','BPM'];LISTS.ltrig=['Retrig','Env'];LISTS.eem=['Digital','Analog','PPG'];LISTS.elp=['Off','AD loop','ADSR loop'];LISTS.rshape=['S&H','Smooth','Steps 4','Steps 8','Slew','Walk','Noise','Gate','Ramp'];G.RSHAPE=[5,6,8,9,10,11,12,13,14];LISTS.esync=['Off','1/16','1/8','1/4','1/2','1 bar','2 bars','4 bars','8 bars'];LISTS.eloop=['Once (envelope)','Loop','Hold at marker','Loop markers'];G.ESYNCB=[0,.25,.5,1,2,4,8,16,32];LISTS.envsel=[];for(let i=1;i<=16;i++)LISTS.envsel.push('Env '+i);LISTS.fenvsel=['None'].concat(LISTS.envsel);
 for(const k in PR){if(/^(e(1[0-6]|[1-9])|l[1-4])\.(a|h|d|s|r|c|ca|rate|ph|fade|sm|len|lr|lph|lsm|lfd)$/.test(k))PR[k].vo=true;}
 for(const k of ['glide'])PR[k].vo=false;
-const SRCS=['e1','e2','e3','e4','e5','e6','e7','e8','e9','e10','e11','e12','e13','e14','e15','e16','l1','l2','l3','l4','m1','m2','m3','m4','m5','m6','m7','m8','vel','key','wheel','bend','at','rnd','out','y1','y2','y3','y4','y5','y6','y7','y8','y9','y10','y11','y12','y13','y14','y15','y16'];
-const SRCNAME={e9:'Env 9',e10:'Env 10',e11:'Env 11',e12:'Env 12',e13:'Env 13',e14:'Env 14',e15:'Env 15',e16:'Env 16',e1:'Env 1',e2:'Env 2',e3:'Env 3',e4:'Env 4',e5:'Env 5',e6:'Env 6',e7:'Env 7',e8:'Env 8',l1:'LFO 1',l2:'LFO 2',l3:'LFO 3',l4:'LFO 4',m1:'Macro 1',m2:'Macro 2',m3:'Macro 3',m4:'Macro 4',m5:'Macro 5',m6:'Macro 6',m7:'Macro 7',m8:'Macro 8',vel:'Velocity',key:'Key',wheel:'Mod Wheel',bend:'Pitch Bend',at:'Aftertouch',rnd:'Random',out:'Audio Out'};for(let i=1;i<=16;i++)SRCNAME['y'+i]='Mod '+i+' Y';
-const SRCGLOBAL={l1:1,l2:1,l3:1,l4:1,m1:1,m2:1,m3:1,m4:1,m5:1,m6:1,m7:1,m8:1,vel:1,key:1,wheel:1,bend:1,at:1,out:1};
+const SRCS=['e1','e2','e3','e4','e5','e6','e7','e8','e9','e10','e11','e12','e13','e14','e15','e16','l1','l2','l3','l4','m1','m2','m3','m4','m5','m6','m7','m8','vel','key','wheel','bend','at','rnd','out','y1','y2','y3','y4','y5','y6','y7','y8','y9','y10','y11','y12','y13','y14','y15','y16','q1','q2','q3','q4','r1','r2'];
+const SRCNAME={e9:'Env 9',e10:'Env 10',e11:'Env 11',e12:'Env 12',e13:'Env 13',e14:'Env 14',e15:'Env 15',e16:'Env 16',e1:'Env 1',e2:'Env 2',e3:'Env 3',e4:'Env 4',e5:'Env 5',e6:'Env 6',e7:'Env 7',e8:'Env 8',l1:'LFO 1',l2:'LFO 2',l3:'LFO 3',l4:'LFO 4',m1:'Macro 1',m2:'Macro 2',m3:'Macro 3',m4:'Macro 4',m5:'Macro 5',m6:'Macro 6',m7:'Macro 7',m8:'Macro 8',vel:'Velocity',key:'Key',wheel:'Mod Wheel',bend:'Pitch Bend',at:'Aftertouch',rnd:'Random',out:'Audio Out'};for(let i=1;i<=16;i++)SRCNAME['y'+i]='Mod '+i+' Y';for(let i=1;i<=4;i++)SRCNAME['q'+i]='Seq lane '+i;SRCNAME.r1='Roll lane A';SRCNAME.r2='Roll lane B';
+const SRCGLOBAL={q1:1,q2:1,q3:1,q4:1,r1:1,r2:1,l1:1,l2:1,l3:1,l4:1,m1:1,m2:1,m3:1,m4:1,m5:1,m6:1,m7:1,m8:1,vel:1,key:1,wheel:1,bend:1,at:1,out:1};
 G.SRCS=SRCS;G.SRCNAME=SRCNAME;G.SRCGLOBAL=SRCGLOBAL;
 
 const g_=(x,k)=>Math.abs(k)<1e-3?x:(1-Math.exp(-k*x))/(1-Math.exp(-k));
@@ -1554,7 +1559,7 @@ class Voice{
       if(pv[k+'mode']===1){this.sv['l'+(i+1)]=E.gl[i];}
       else{const lf=this.lfo[i];lf.os=pv[k+'mode']===2;lf.dl=R(k+'dly');this.sv['l'+(i+1)]=lf.tick(dt,rate,R(k+'shape'),R(k+'sm'),R(k+'fade'),E.custom[i]);}}
     for(let i=1;i<=8;i++)this.sv['m'+i]=R('m'+i);
-    this.sv.vel=this.vel;this.sv.key=clamp((this.note-36)/60,0,1);this.sv.wheel=E.wheel;this.sv.bend=E.bend;this.sv.at=E.at;this.sv.rnd=this.rnd;this.sv.out=E.outLev||0;
+    this.sv.vel=this.vel;this.sv.key=clamp((this.note-36)/60,0,1);this.sv.wheel=E.wheel;this.sv.bend=E.bend;this.sv.at=E.at;this.sv.rnd=this.rnd;this.sv.out=E.outLev||0;this.sv.q1=E.qv[0];this.sv.q2=E.qv[1];this.sv.q3=E.qv[2];this.sv.q4=E.qv[3];this.sv.r1=E.rv[0];this.sv.r2=E.rv[1];
     this.evP=this.ev;this.ev=this.env[0].v;
     if(!this.envV){this.envV=new Float64Array(16);this.envP=new Float64Array(16);}
     for(let i=0;i<16;i++){this.envP[i]=this.envV[i];this.envV[i]=this.sv['e'+(i+1)];}
@@ -1648,13 +1653,14 @@ class Voice{
     return x;}
   tableRead(o,p){const c=this.pcache[o],T=this.E.tab[o];if(!T)return 0;
     const lv=T.lv;if(!lv)return 0;
-    const maxH=Math.max(1,Math.floor(this.E.sr*.5/c.fmax));let m=0;if(maxH<1024)m=Math.min(10,Math.ceil(Math.log2(1024/maxH)));
+    const vn=c.vin|0;const maxH=Math.max(1,Math.floor(this.E.sr*.5/c.fmax));let m=0;if(maxH<1024&&vn!==4&&vn!==6)m=Math.min(10,Math.ceil(Math.log2(1024/maxH))); // PPG and Raw read the full table: it aliases like the old machines
     const fr=lv[m],fi=(c.pi!==undefined?c.pi:c.pos)*(T.nf-1),f0=Math.min(T.nf-1,fi|0),f1=Math.min(T.nf-1,f0+1),ff=fi-f0;
-    const idx=p*2048;let i0=idx|0,fq=idx-i0;const vn=c.vin|0;
+    const idx=p*2048;let i0=idx|0,fq=idx-i0;
     if(vn===3){i0=(i0>>4)<<4;fq=0;} // Lo-fi: a coarse 128 point wave, no smoothing between points
+    else if(vn===7){i0=(i0>>5)<<5;fq=0;}else if(vn===4||vn===5)fq=0; // Lo-fi 64; PPG and 12-bit: no smoothing between samples
     const A=fr[f0],B=fr[f1];
-    const a=A[i0]+(A[i0+1]-A[i0])*fq,b=B[i0]+(B[i0+1]-B[i0])*fq;let y=vn?a:a+(b-a)*ff; // Vintage modes step from frame to frame like the old wavetable synths
-    if(vn===1||vn===3)y=Math.round(y*127)/127;return y;}
+    const a=A[i0]+(A[i0+1]-A[i0])*fq,b=B[i0]+(B[i0+1]-B[i0])*fq;let y=(vn&&vn!==5&&vn!==6)?a:a+(b-a)*ff; // Vintage modes step from frame to frame like the old wavetable synths (12-bit and Raw keep the smooth morph)
+    if(vn===1||vn===3||vn===4||vn===7)y=Math.round(y*127)/127;else if(vn===5)y=Math.round(y*2047)/2047;return y;}
   render(n){this.pfresh=false;if(this.kfd&&this.kf<=0){this.kill();return;}
     const E=this.E,pv=E.pv,sr=E.sr,pcs=this.pcs,R=this.R;
     const velg=(1-pv.vel)+pv.vel*this.vel;
@@ -3632,12 +3638,25 @@ const TNAMES=['t0','t1','t2','t3','t4','t5','t6','t7'];const GMODKEY=/^(bus\.[a-
 /* voice stack (better than a plain unison): every stacked voice is a whole voice (all oscillators, filters, envelopes).
    Notes: which interval each stacked voice plays. Detune: spread in cents, centre voices closer (curve). Width: alternating pan.
    Vintage: each stacked voice gets its own small fixed offsets in pitch, level and pan, new for every note, from a hash, so it is the same in the plugin. */
+/* step sequencer: up to 64 steps, each with on, velocity, semitones, ratchet, and 4 lanes of values (0..1) that are modulation sources (Seq lane 1 to 4) */
+G.seqNew=()=>{const q={len:16,on:[],vel:[],semi:[],rat:[],lane:[[],[],[],[]]};for(let i=0;i<64;i++){q.on.push(1);q.vel.push(1);q.semi.push(0);q.rat.push(1);for(const l of q.lane)l.push(0);}return q;};
+G.seqFix=q=>{const d=G.seqNew();if(!q)return d;d.len=Math.max(1,Math.min(64,q.len|0||16));for(const k of ['on','vel','semi','rat'])if(q[k])for(let i=0;i<64;i++)if(q[k][i]!==undefined)d[k][i]=+q[k][i];
+  if(q.lane)for(let l=0;l<4;l++)if(q.lane[l])for(let i=0;i<64;i++)d.lane[l][i]=+q.lane[l][i]||0;return d;};
+/* arp rhythms: 16 steps, 1 plays, 0 rests (our own set); Euclid n: n hits spread evenly */
+const ARPRHY=['1111111111111111','1010101010101010','0101010101010101','1001001001001001','1001001001001000','1001001010010010','1001001000101000','0010100010010010','1011101110111011','1101110111011101','1110111011101110','1011011010110110','1101101101101101','1100110011001100','0111011101110111','1111000011110000','1000100010001000','1010010100101001','0110011001100110'];
+function arpRhy(r,i){i&=15;if(r<=0)return 1;if(r<ARPRHY.length)return ARPRHY[r][i]==='1'?1:0;const k=[5,7,9,11,13][Math.min(4,r-ARPRHY.length)];return (i*k)%16<k?1:0;}
+function arpIdx(mode,idx,len){if(len<=1)return 0;if(mode===6){const per=2*len,p=idx%per;return p<len?p:per-1-p;}
+  if(mode===7||mode===8){let p=idx%len;if(mode===8)p=len-1-p;return p%2===0?p/2:len-1-(p-1)/2;}
+  if(mode===10||mode===11){const p=idx%(2*(len-1));if(mode===10)return p%2===0?0:1+(p-1)/2;return p%2===0?len-1:(p-1)/2;}return idx%len;}
 const STKIV=[[0],[0,12],[0,7],[0,12,7,19],[0,-12],[0,12,24,36],[0,7,12,19,24],[0,-12,12],[0,7,-12],[0,5,12,17],[0,12,-12,24]];
+/* chord invert: octave offset for the note at place r (0 = lowest) of the chord; Shuffle orders 2 to 4 are our own */
+const CINVSH=[[1,2,3],[2,1,3],[3,1,2],[1,3,2]];
+function cinvOct(c,r){if(c<=0)return 0;if(c<=7)return r<c?1:0;if(c<=14)return r<c-7?2:1;const i=r+1;if(c<=18)return i%2===0&&i/2<=c-14?1:0;if(c<=22)return i%2===1&&(i+1)/2<=c-18?1:0;return r===0?0:CINVSH[(c-23)&3][(r-1)%3];}
 function shash(a,b){const x=Math.sin(a*12.9898+b*78.233)*43758.5453;return x-Math.floor(x);}
 function stackSet(v,pv,j,k,ser){const u=k>1?j/(k-1)*2-1:0,cu=Math.sign(u)*Math.pow(Math.abs(u),.8),IV=STKIV[pv.stki|0]||STKIV[0],iv=IV[j%IV.length],vin=pv.stkv||0;
   const r1=shash(j+1,ser)*2-1,r2=shash(j+7,ser)*2-1,r3=shash(j+13,ser)*2-1;
   const p=clamp(cu*pv.stkw*(j%2?-1:1)+r3*vin*.25,-1,1),g=Math.pow(k,-.35)*Math.pow(10,r2*vin*1.5/20); // more voices = louder and thicker (the limiter keeps the peaks), not quieter
-  v.stkOff=cu*pv.stkd/100+iv+r1*vin*.15;v.pgL=g*(p>0?1-p:1);v.pgR=g*(p<0?1+p:1);
+  v.stkOff=cu*pv.stkd/100+iv+r1*vin*.15;v.cOct=0;v.pgL=g*(p>0?1-p:1);v.pgR=g*(p<0?1+p:1);
   const dr=k>1?(pv.stkdr||0):0;v.drA=dr*.12;v.drR=.12+.55*shash(j+19,ser);v.drP=shash(j+23,ser);v.stkT=0;} // drift: each stacked voice slowly wanders around its pitch on its own
 class Engine{
   constructor(sr){
@@ -3656,7 +3675,7 @@ class Engine{
     this.meter={};for(const b of [...TNAMES,'x1','x2','fx','mst'])this.meter[b]={l:0,r:0};
     this.bg={};for(const b of [...TNAMES,'x1','x2','fx','mst'])this.bg[b]={l:0,r:0,init:false};
     this.held=[];this.mstack=[];this.down=0;this.evq=[];this.nextStep=0;this.si=0;this.arpWas=false;this.lastVel=.6;this.lastKey=.5;this.lastRnd=0;this.lastNote=60;this.curPitch=60;
-    this.seq={len:16,on:[],vel:[],semi:[],rat:[]};for(let i=0;i<16;i++){this.seq.on.push(1);this.seq.vel.push(1);this.seq.semi.push(0);this.seq.rat.push(1);}
+    this.seq=G.seqNew();this.qv=[0,0,0,0];this.rv=[0,0];this.rvT=[0,0];
     this.scope=new Float32Array(2048);this.sp=0;
     this.ml=new Float32Array(BLK);this.mr=new Float32Array(BLK);
     const r=G.RECIPES&&G.RECIPES[0];if(r){const t=G.makeTable(r[0],32);if(t){t.build(0,0);this.tab=[t,t,t,t,t,t];}}
@@ -3702,7 +3721,7 @@ class Engine{
   gsrc(id){let v=0;
       switch(id){case 'l1':case 'l2':case 'l3':case 'l4':v=this.gl[+id[1]-1];break;
         case 'm1':case 'm2':case 'm3':case 'm4':case 'm5':case 'm6':case 'm7':case 'm8':v=this.pv[id];break;case 'wheel':v=this.wheel;break;case 'bend':v=this.bend;break;case 'at':v=this.at;break;
-        case 'vel':v=this.lastVel;break;case 'key':v=this.lastKey;break;case 'rnd':v=this.lastRnd;break;case 'out':v=this.outLev||0;break;
+        case 'q1':case 'q2':case 'q3':case 'q4':v=this.qv[+id[1]-1];break;case 'r1':case 'r2':v=this.rv[+id[1]-1];break;case 'vel':v=this.lastVel;break;case 'key':v=this.lastKey;break;case 'rnd':v=this.lastRnd;break;case 'out':v=this.outLev||0;break;
         case 'e1':case 'e2':case 'e3':case 'e4':case 'e5':case 'e6':case 'e7':case 'e8':case 'e9':case 'e10':case 'e11':case 'e12':case 'e13':case 'e14':case 'e15':case 'e16':{let mx=0;for(const vo of this.voices)if(vo.active&&vo.sv[id]>mx)mx=vo.sv[id];v=mx;break;}
         default:if(id[0]==='y'){let mx=0;for(const vo of this.voices)if(vo.active&&vo.sv[id]>mx)mx=vo.sv[id];v=mx;}}
       return v;}
@@ -3723,12 +3742,15 @@ class Engine{
       while(this.voices.length<Math.min(256,pv.poly*Math.max(1,Math.round(pv.stk||1))))this.voices.push(new Voice(this,this.voices.length)); // more voices are made when the limit is raised; polyphony counts notes, a stack does not cut it
       const k=Math.max(1,Math.round(pv.stk||1)),ser=this.serial||0;
       for(let j=0;j<k;j++){const v=this.alloc(Math.min(pv.poly*k,this.polyCap||256));if(v.active)v.kill();this.glideFrom=null; // a stack of whole voices per note
-        stackSet(v,pv,j,k,ser);v.start(note,vel,true);}}
+        stackSet(v,pv,j,k,ser);v.start(note,vel,true);v.cClk=this.clk||0;}
+      if(pv.cinv|0)this.applyCinv();}
     else{const k=Math.max(1,Math.min(16,Math.round(pv.stk||1))),v=this.voices[0],leg=mode===2&&v.active&&v.gate;this.glideFrom=v.active?v.noteCur:null;const ser=this.serial||0;
       while(this.voices.length<k)this.voices.push(new Voice(this,this.voices.length));
       for(let j=k;j<16&&j<this.voices.length;j++){const w=this.voices[j];if(w.active&&!w.kfd)w.fadeKill(6);} // mono and legato stack too: voices 1 to k-1 follow voice 0
       for(let j=0;j<k;j++){const w=this.voices[j];stackSet(w,pv,j,k,ser);if(j>0&&!leg&&w.active)w.kill();if(j>0){w.noteCur=v.active?v.noteCur:note;}}
       this.mstack=this.mstack.filter(x=>x.n!==note);this.mstack.push({n:note,v:vel});for(let j=k-1;j>=0;j--){const w=this.voices[j];w.start(note,vel,!(leg&&w.active&&w.gate));}}}
+  applyCinv(){const c=this.pv.cinv|0,now=this.clk||0,win=.03*this.sr,g=this.voices.filter(v=>v.active&&v.gate&&!v.kfd),keys=[...new Set(g.map(v=>v.note))].sort((a,b)=>a-b); // the chord = keys held now; only notes started in the last 30 ms move
+    for(const v of g){if(now-(v.cClk||0)>win)continue;const o=cinvOct(c,keys.indexOf(v.note));v.stkOff+=12*(o-(v.cOct||0));v.cOct=o;}}
   untrigger(note){const pv=this.pv;
     if(pv.vmode===0){for(const v of this.voices)if(v.active&&v.gate&&v.note===note)v.release();}
     else{this.mstack=this.mstack.filter(x=>x.n!==note);const v=this.voices[0];
@@ -3743,19 +3765,19 @@ class Engine{
     this.untrigger(note);}
   panic(){for(const v of this.voices)v.kill();this.held=[];this.mstack=[];this.evq=[];this.down=0;this.sus=0;for(const id in this.rt){const r=this.rt[id];if(r.reset)r.reset();else delete this.rt[id];}} // also clears every effect tail (reverb, delay ...)
   arpNotes(){const pv=this.pv,oc=pv['arp.oct'];let base=this.held.map(x=>x.n);const vel={};for(const x of this.held)vel[x.n]=x.v;
-    if(pv['arp.mode']!==4)base=base.slice().sort((a,b)=>a-b);
+    if(pv['arp.mode']===9)base=base.slice().sort((a,b)=>vel[b]-vel[a]||a-b);else if(pv['arp.mode']!==4)base=base.slice().sort((a,b)=>a-b);
     const out=[];for(let o=0;o<oc;o++)for(const n of base)out.push({n:n+12*o,v:vel[n]});return out;}
   tickArp(bb){const pv=this.pv,div=[1,.5,.25,.125,1/3,1/6][pv['arp.rate']],end=this.beat+bb;
     if(!this.arpWas){this.arpWas=true;this.si=Math.ceil(this.beat/div);this.nextStep=this.si*div;}
     while(this.nextStep<end){
       const t=this.nextStep,list=this.arpNotes();
-      if(list.length){const L=this.seq.len,i=this.si%L,mode=pv['arp.mode'],ty=pv['arp.type']|0,Q=this.seq,son=ty===0?1:Q.on[i],svel=ty===0?1:Q.vel[i],ssemi=ty===0?0:Q.semi[i],srat=ty===0?1:(Q.rat[i]||1); // Plays: 0 Arp (grid ignored), 1 Sequencer (grid from the lowest key), 2 Both
+      if(list.length){const L=this.seq.len,i=this.si%L,mode=pv['arp.mode'],ty=pv['arp.type']|0,Q=this.seq,son=(ty===0?1:Q.on[i])&&arpRhy(pv['arp.rhy']|0,this.si),svel=ty===0?1:Q.vel[i],ssemi=ty===0?0:Q.semi[i],srat=ty===0?1:(Q.rat[i]||1); // Plays: 0 Arp (grid ignored), 1 Sequencer (grid from the lowest key), 2 Both
         if(son){const swing=(this.si%2)?pv['arp.swing']*div:0;let notes=[];
           if(ty===1){let lo=list[0];for(const x of list)if(x.n<lo.n)lo=x;notes=[lo];}
           else if(mode===5)notes=list;
           else{const len=list.length;let idx=this.si;
             if(mode===0||mode===4)idx=idx%len;else if(mode===1)idx=len-1-(idx%len);
-            else if(mode===2){const per=Math.max(1,2*len-2),p=idx%per;idx=p<len?p:per-p;}else idx=Math.floor(Math.random()*len);
+            else if(mode===2){const per=Math.max(1,2*len-2),p=idx%per;idx=p<len?p:per-p;}else if(mode===3)idx=Math.floor(Math.random()*len);else idx=arpIdx(mode,idx,len);
             notes=[list[idx]];}
           const r=srat,sub=div/r,gl=sub*pv['arp.gate'];
           for(let k=0;k<r;k++)for(const nt of notes){const n=nt.n+ssemi,v=clamp(nt.v*svel,.05,1),t0=t+swing+k*sub;
@@ -3770,6 +3792,8 @@ class Engine{
   block(m){const pv=this.pv,sr=this.sr,dt=m/sr,bb=m*pv.bpm/60/sr;
     for(const k in this.psm){const q=this.psm[k];q.left--;if(q.left<=0){this.setParam(k,q.v);delete this.psm[k];}else{const nn=this.bn[k]+q.d;this.bn[k]=nn;this.pv[k]=fromN(k,nn);}}
     {const kk=1-Math.exp(-dt/.008);this.wheel+=(this.wheelT-this.wheel)*kk;this.bend+=(this.bendT-this.bend)*kk;this.at+=(this.atT-this.at)*kk;} // 8 ms smoothing on wheel, bend and aftertouch
+    {const Q=this.seq,div=[1,.5,.25,.125,1/3,1/6][pv['arp.rate']|0],L=Math.max(1,Q.len|0);let st=Math.floor(this.beat/div)%L;if(st<0)st+=L;this.qStep=st;const kk=1-Math.exp(-dt/.005); // sequencer lanes: one value per step at the arp rate, always running with the tempo; 5 ms glide so steps never click
+      for(let k=0;k<4;k++){const ln=Q.lane&&Q.lane[k];this.qv[k]+=((ln?+ln[st]||0:0)-this.qv[k])*kk;}for(let k=0;k<2;k++)this.rv[k]+=(this.rvT[k]-this.rv[k])*kk;}
     if(pv['arp.on'])this.tickArp(bb);else if(this.arpWas){this.arpWas=false;for(const e of this.evq)if(!e.on)this.untrigger(e.n);this.evq=[];for(const v of this.voices)if(v.active&&v.gate)v.release();this.held=[];this.down=0;}
     for(let i=0;i<4;i++){const k='l'+(i+1)+'.',sy=pv[k+'sync'];const rate=sy>0?pv.bpm/60/SYNCDIV[sy]:pv[k+'rate'];
       this.gl[i]=this.glfo[i].tick(dt,rate,pv[k+'shape'],pv[k+'sm'],pv[k+'fade'],this.custom[i]);}
@@ -3778,7 +3802,7 @@ class Engine{
     for(let t=0;t<8;t++){this.tk[t].l.fill(0,0,m);this.tk[t].r.fill(0,0,m);}
     {let g=false;for(const v of this.voices)if(v.active&&v.gate){g=true;break;}this.spIdle=g?0:(this.spIdle||0)+m;} // Speech restart after a pause
     for(let i=0;i<this.voices.length;i++){const v=this.voices[i];if(v.active){if(v.control(m))v.render(m);}}
-    this.mixdown(m);this.beat+=bb;}
+    this.mixdown(m);this.beat+=bb;this.clk=(this.clk||0)+m;}
   wswap(name,v){const w=this.wd||(this.wd={});const o=w[name]===undefined?v:w[name];w[name]=v;return [o,v];} // width of a channel, ramped over the block
   swap(name,tl,tr){const g=this.bg[name];if(!g.init){g.l=tl;g.r=tr;g.init=true;}const o=[g.l,g.r];g.l=tl;g.r=tr;return o;}
   mixdown(m){const pv=this.pv,mt=this.mst;mt.l.fill(0,0,m);mt.r.fill(0,0,m);this.fxo.l.fill(0,0,m);this.fxo.r.fill(0,0,m);for(const a of this.aux){a.l.fill(0,0,m);a.r.fill(0,0,m);}
@@ -3827,15 +3851,15 @@ class Engine{
     const sc=new Float32Array(2048);for(let i=0;i<2048;i++)sc[i]=this.scope[(this.sp+i)&2047];
     return {meter:this.meter,lgr:this.limGR||0,nodes:this.nodeMeter,bands:this.bandMeter,fxv:this.nodeVis,gl:this.gl.slice(),nv,
       env:(()=>{const a=[];for(let i=1;i<=16;i++)a.push(nw?nw.sv['e'+i]:0);return a;})(),lfo:nw?[nw.sv.l1,nw.sv.l2,nw.sv.l3,nw.sv.l4]:this.gl.slice(),
-      sen:nw?Array.from(nw.senV):[0,0,0,0,0,0,0,0],pos:nw&&nw.pcache?nw.pcache.map(c=>c.pos):[0,0,0,0,0,0],steps:this.si%(this.seq.len||16),scope:sc};}
+      sen:nw?Array.from(nw.senV):[0,0,0,0,0,0,0,0],pos:nw&&nw.pcache?nw.pcache.map(c=>c.pos):[0,0,0,0,0,0],steps:this.si%(this.seq.len||16),qstep:this.qStep|0,qv:this.qv.slice(),scope:sc};}
   msg(m){switch(m.t){
     case 'on':this.noteOn(m.n,m.v);break;case 'off':this.noteOff(m.n);break;case 'panic':this.panic();break;
     case 'set':this.setSmooth(m.k,m.v);break;case 'setm':for(const k in m.p)this.setParam(k,m.p[k]);break;
     case 'slots':this.setSlots(m.s);break;case 'chains':this.setChains(m.c);break;
-    case 'wheel':this.wheelT=m.v;break;case 'bend':this.bendT=m.v;break;case 'at':this.atT=m.v;break;
+    case 'wheel':this.wheelT=m.v;break;case 'rlane':this.rvT[m.k]=m.v;break;case 'bend':this.bendT=m.v;break;case 'at':this.atT=m.v;break;
     case 'table':this.setTable(m.o,m.name,m.sw,m.sk);break;case 'frames':this.setFrames(m.o,m.name,m.frames,m.sw,m.sk);break;case 'say':this.setSay(m.o,m.text);break;
     case 'sample':this.smp[m.o]={d:m.d instanceof Float32Array?m.d:Float32Array.from(m.d),sr:m.sr};break;
-    case 'draw':this.draw[m.i]=m.pts;break;case 'custom':this.custom[m.i]=m.pts;break;case 'seq':Object.assign(this.seq,m.seq);break;
+    case 'draw':this.draw[m.i]=m.pts;break;case 'custom':this.custom[m.i]=m.pts;break;case 'seq':this.seq=G.seqFix(m.seq);break;
     case 'beat':this.beat=m.v;break;}}
 }
 G.Engine=Engine;
@@ -3871,7 +3895,7 @@ const mem={}; // fallback when storage is blocked
 /* ---------- state ---------- */
 const S={p:{},slots:[],chains:D.defaultChains(),tabs:{a:'Sine to Saw',b:'Sine to Saw',c:'Sine to Saw',d:'Sine to Saw',e:'Sine to Saw',f:'Sine to Saw'},say:{a:'hello world',b:'hello world',c:'hello world',d:'hello world',e:'hello world',f:'hello world'},user:{},frames:{},seq:{len:16,on:[],vel:[],semi:[],rat:[]},draw:{0:[],1:[],2:[],3:[],4:[],5:[],6:[],7:[],8:[],9:[],10:[],11:[],12:[],13:[],14:[],15:[]},mnames:['Macro 1','Macro 2','Macro 3','Macro 4','Macro 5','Macro 6','Macro 7','Macro 8'],custom:[],page:'sound',theme:'b',tips:true,sel:{bus:'mst',node:null},idx:{},knobs:new Set(),binds:{},muted:{},solo:{},V:null,name:'Init',pid:null,hist:[]};
 for(const k in PR)S.p[k]=PR[k].d;
-for(let i=0;i<16;i++){S.seq.on.push(1);S.seq.vel.push(1);S.seq.semi.push(0);S.seq.rat.push(1);}
+S.seq=D.seqNew?D.seqNew():S.seq;
 for(let i=0;i<32;i++){for(const j of [0,1,2,4,5,6,7])S.draw[j].push(Math.exp(-i/8));S.draw[3].push(i/31);}
 for(let j=0;j<20;j++){const a=[];for(let i=0;i<32;i++)a.push(Math.sin(i/32*Math.PI*2));S.custom.push(a);} // 0-3 LFO 1-4, 4+n custom shape of modulator slot n (slots 2 to 16 use 5 to 19)
 function reindex(){S.idx={};const w=l=>{for(const n of l){S.idx[n.id]=n;if(n.bands)for(const b of n.bands)w(b);}};for(const k in S.chains)w(S.chains[k]);}
@@ -4683,7 +4707,7 @@ function sayPop(k,at){const old=document.querySelector('.saypop');if(old){old.re
    panel are gone; the modulators on the Sound page do LFO, ADSR, drawn and random shapes. Global LFO routes in old presets still work. ===== */
 const MSRC=()=>D.SRCS.filter(id=>(!/^l\d$/.test(id)||S.slots.some(s=>s.s===id))&&srcShown(id));
 /* a Path Y source (y1..y16) is listed only when its modulator is in Path mode or a route already uses it */
-function srcShown(id){if(id[0]!=='y')return true;return (S.p['e'+id.slice(1)+'.mode']|0)===5||S.slots.some(s=>s.s===id);}
+function srcShown(id){if(S.slots.some(s=>s.s===id))return true;if(/^q\d$/.test(id)){const l=S.seq.lane&&S.seq.lane[+id[1]-1];return !!(l&&l.some(v=>v));}if(/^r\d$/.test(id))return typeof rollLaneHas==='function'&&rollLaneHas(+id[1]-1);if(id[0]!=='y')return true;return (S.p['e'+id.slice(1)+'.mode']|0)===5||S.slots.some(s=>s.s===id);}
 const MSRCGRP=()=>{const g=[['Modulators',[]],['Macros',[]],['Playing',[]],['Old global LFOs',[]]];for(const id of MSRC()){const k=/^e\d/.test(id)?0:/^m\d/.test(id)?1:/^l\d/.test(id)?3:2;g[k][1].push(id);}return g.filter(x=>x[1].length);};
 function srcSelect(cur,onch){const s=h('select',{class:'sel msrcsel'});for(const [gn,ids] of MSRCGRP()){const og=h('optgroup',{label:gn});for(const id of ids)og.appendChild(h('option',{value:id,text:SRCNAME[id]}));s.appendChild(og);}
   s.value=cur;s.style.borderLeft='4px solid '+srcColor(cur);s.onchange=()=>{s.style.borderLeft='4px solid '+srcColor(s.value);onch(s.value);};return s;}
@@ -4934,23 +4958,36 @@ function mixerPage(){const pg=h('div',{class:'page','data-page':'mixer'});
 function sp0(key){return specOf(key);}
 /* ---------- arp ---------- */
 function arpPage(){const pg=h('div',{class:'page','data-page':'arp',style:'flex-direction:column'});
-  const top=panel('ARPEGGIATOR',[h('div',{class:'row',style:'align-items:center;gap:8px'},[tog('arp.on','On'),(()=>{const e=seg('arp.type');e.classList.add('tight');return e;})(),sel('arp.mode'),sel('arp.rate'),tog('arp.hold','Hold'),h('span',{class:'sp'}),knobs(['arp.oct','arp.gate','arp.swing','bpm'],{sm:true})]),
-    h('span',{class:'cap',style:'white-space:normal;text-transform:none',text:'Arp steps through the held keys. Sequencer plays the 16 step grid below from the lowest held key (transpose it with the keys). Both: the arp steps through the keys and the grid shapes each step: on or off, velocity, transpose and ratchets (repeats inside a step).'})]);
-  const grid=h('div',{class:'seqgrid'});const rows=[['on','On'],['vel','Velocity'],['semi','Semitones'],['rat','Ratchet']];const cells={};
-  const SQ=S.seq;const commit=()=>send({t:'seq',seq:S.seq});
-  for(const [k,lbl] of rows){const row=h('div',{class:'srow'},[h('span',{class:'cap',text:lbl})]);cells[k]=[];
-    for(let i=0;i<16;i++){const c=h('div',{class:'scell '+k,'data-tip':lbl+' of step '+(i+1)+'. '+(k==='on'?'Click to toggle.':k==='vel'?'Drag up and down.':k==='semi'?'Drag up and down: -12 to +12 semitones.':'Drag up and down: 1 to 4 repeats.')});const f=h('div',{class:'fill'}),t=h('span',{class:'t'});c.append(f,t);
-      const upd=()=>{const v=SQ[k][i];if(k==='on'){c.classList.toggle('on',!!v);t.textContent='';f.style.height='0';}else if(k==='vel'){f.style.height=v*100+'%';t.textContent=Math.round(v*127);}else if(k==='semi'){f.style.height=Math.abs(v)/12*50+'%';f.style.top=v>=0?'auto':'50%';f.style.bottom=v>=0?'50%':'auto';t.textContent=(v>0?'+':'')+v;}else{f.style.height=v/4*100+'%';t.textContent=v+'x';}};
-      c.upd=upd;upd();let dr=null;
-      c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);dr={y:e.clientY,v:SQ[k][i]};if(k==='on'){SQ.on[i]=SQ.on[i]?0:1;upd();commit();}});
-      c.addEventListener('pointermove',e=>{if(!dr||k==='on')return;const d=(dr.y-e.clientY);if(k==='vel')SQ.vel[i]=clamp(dr.v+d/60,0,1);else if(k==='semi')SQ.semi[i]=clamp(Math.round(dr.v+d/6),-12,12);else SQ.rat[i]=clamp(Math.round(dr.v+d/20),1,4);upd();commit();});
+  const top=panel('ARPEGGIATOR',[h('div',{class:'row',style:'align-items:center;gap:8px'},[tog('arp.on','On'),(()=>{const e=seg('arp.type');e.classList.add('tight');return e;})(),sel('arp.mode'),sel('arp.rate'),sel('arp.rhy'),tog('arp.hold','Hold'),h('span',{class:'sp'}),knobs(['arp.oct','arp.gate','arp.swing','bpm'],{sm:true})]),
+    h('span',{class:'cap',style:'white-space:normal;text-transform:none',text:'Arp steps through the held keys. Sequencer plays the step grid below (up to 64 steps) from the lowest held key (transpose it with the keys). Both: the arp steps through the keys and the grid shapes each step: on or off, velocity, transpose and ratchets (repeats inside a step).'})]);
+  /* step sequencer: up to 64 steps shown 16 at a time (pages), rows on, velocity, semitones, ratchet and one of 4 lanes (values that are modulation sources) */
+  const SQP={page:0,lane:0};window.SQP=SQP;const grid=h('div',{class:'seqgrid'});const rows=[['on','On'],['vel','Velocity'],['semi','Semitones'],['rat','Ratchet'],['lane','Lane 1']];const cells={};
+  const commit=()=>send({t:'seq',seq:S.seq});const SQ=()=>S.seq;let laneCap=null;
+  const tipOf=k=>k==='on'?'Click to toggle.':k==='vel'?'Drag up and down.':k==='semi'?'Drag up and down: -12 to +12 semitones.':k==='rat'?'Drag up and down: 1 to 4 repeats.':'Drag up and down: the value (0 to 100%) of this lane on this step. Drag a lane source (Seq lane 1 to 4, Matrix page) onto any knob to use it.';
+  for(const [k,lbl] of rows){const cap=h('span',{class:'cap',text:lbl});if(k==='lane')laneCap=cap;const row=h('div',{class:'srow'},[cap]);cells[k]=[];
+    for(let i=0;i<16;i++){const c=h('div',{class:'scell '+k,'data-tip':lbl+' of the step. '+tipOf(k)});const f=h('div',{class:'fill'}),t=h('span',{class:'t'});c.append(f,t);
+      const J=()=>SQP.page*16+i;
+      const upd=()=>{const q=SQ(),j=J(),v=k==='lane'?q.lane[SQP.lane][j]:q[k][j];c.classList.toggle('off',j>=q.len);
+        if(k==='on'){c.classList.toggle('on',!!v);t.textContent=String(j+1);f.style.height='0';}else if(k==='vel'||k==='lane'){f.style.height=v*100+'%';t.textContent=k==='vel'?Math.round(v*127):Math.round(v*100)+'%';}else if(k==='semi'){f.style.height=Math.abs(v)/12*50+'%';f.style.top=v>=0?'auto':'50%';f.style.bottom=v>=0?'50%':'auto';t.textContent=(v>0?'+':'')+v;}else{f.style.height=v/4*100+'%';t.textContent=v+'x';}};
+      c.upd=upd;let dr=null;
+      c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);const q=SQ(),j=J();dr={y:e.clientY,v:k==='lane'?q.lane[SQP.lane][j]:q[k][j]};if(k==='on'){q.on[j]=q.on[j]?0:1;upd();commit();}});
+      c.addEventListener('pointermove',e=>{if(!dr||k==='on')return;const q=SQ(),j=J(),d=(dr.y-e.clientY);if(k==='vel')q.vel[j]=clamp(dr.v+d/60,0,1);else if(k==='lane')q.lane[SQP.lane][j]=clamp(Math.round((dr.v+d/60)*100)/100,0,1);else if(k==='semi')q.semi[j]=clamp(Math.round(dr.v+d/6),-12,12);else q.rat[j]=clamp(Math.round(dr.v+d/20),1,4);upd();commit();});
       c.addEventListener('pointerup',()=>dr=null);row.appendChild(c);cells[k].push(c);}
     grid.appendChild(row);}
-  const lenRow=h('div',{class:'row',style:'align-items:center'},[h('span',{class:'cap',text:'Pattern length'}),h('div',{class:'seg'},[4,8,12,16].map(n=>h('b',{text:n,class:SQ.len===n?'on':'',onclick:function(){SQ.len=n;$$('b',this.parentNode).forEach(b=>b.classList.toggle('on',+b.textContent===n));commit();}}))),
-    h('button',{class:'btn sm',text:'Random','data-tip':'Fill the grid with a random pattern.',onclick:()=>{for(let i=0;i<16;i++){SQ.on[i]=Math.random()<.8?1:0;SQ.vel[i]=.5+Math.random()*.5;SQ.semi[i]=Math.random()<.3?[-12,-5,0,7,12][Math.floor(Math.random()*5)]:0;SQ.rat[i]=Math.random()<.15?2:1;}for(const k in cells)cells[k].forEach(c=>c.upd());commit();}}),
-    h('button',{class:'btn sm',text:'Reset','data-tip':'Back to a plain pattern.',onclick:()=>{for(let i=0;i<16;i++){SQ.on[i]=1;SQ.vel[i]=1;SQ.semi[i]=0;SQ.rat[i]=1;}for(const k in cells)cells[k].forEach(c=>c.upd());commit();}})]);
-  pg.append(top,panel('STEP SEQUENCER',[lenRow,grid]),rollPanel());
-  animators.push({draw:()=>{if(S.page!=='arp')return;const st=S.V?S.V.steps:-1;for(const k in cells)cells[k].forEach((c,i)=>c.classList.toggle('play',i===st%Math.max(1,S.seq.len)&&st>=0));}});return pg;}
+  const updAll=()=>{for(const k in cells)cells[k].forEach(c=>c.upd());laneCap.textContent='Lane '+(SQP.lane+1);[...lenSeg.children].forEach(b=>b.classList.toggle('on',+b.textContent===SQ().len));[...pageSeg.children].forEach((b,i)=>{b.classList.toggle('on',i===SQP.page);b.classList.toggle('dim',i*16>=SQ().len);});[...laneSeg.children].forEach((b,i)=>b.classList.toggle('on',i===SQP.lane));};
+  const lenSeg=h('div',{class:'seg tight','data-tip':'Pattern length in steps (up to 64; 16 are shown at a time, pick the page on the right).'},[4,8,12,16,32,48,64].map(n=>h('b',{text:n,onclick:()=>{SQ().len=n;if(SQP.page*16>=n)SQP.page=0;updAll();commit();}})));
+  const pageSeg=h('div',{class:'seg tight','data-tip':'Which 16 steps are shown.'},['1-16','17-32','33-48','49-64'].map((t,i)=>h('b',{text:t,onclick:()=>{SQP.page=i;updAll();}})));
+  const laneSeg=h('div',{class:'seg tight','data-tip':'Which lane the bottom row shows. The 4 lanes are modulation sources (Seq lane 1 to 4): one value per step, moving with the tempo at the arp rate, even when the arp is off.'},[1,2,3,4].map((t,i)=>h('b',{text:t,onclick:()=>{SQP.lane=i;updAll();}})));
+  const forSteps=fn=>{const q=SQ();for(let j=0;j<q.len;j++)fn(q,j);updAll();commit();};
+  const lenRow=h('div',{class:'row',style:'align-items:center;gap:6px'},[h('span',{class:'cap',text:'Steps'}),lenSeg,h('span',{class:'cap',text:'Page'}),pageSeg,h('span',{class:'cap',text:'Lane'}),laneSeg,h('span',{class:'sp'}),
+    h('button',{class:'btn sm',text:'Random','data-tip':'Fill the steps with a random pattern (on, velocity, semitones, ratchets).',onclick:()=>forSteps((q,j)=>{q.on[j]=Math.random()<.8?1:0;q.vel[j]=.5+Math.random()*.5;q.semi[j]=Math.random()<.3?[-12,-5,0,7,12][Math.floor(Math.random()*5)]:0;q.rat[j]=Math.random()<.15?2:1;})}),
+    h('button',{class:'btn sm',text:'Random lane','data-tip':'Random values on the lane shown.',onclick:()=>forSteps((q,j)=>{q.lane[SQP.lane][j]=Math.round(Math.random()*100)/100;})}),
+    h('button',{class:'btn sm',text:'Clear lane','data-tip':'All values of the lane shown back to 0.',onclick:()=>forSteps((q,j)=>{q.lane[SQP.lane][j]=0;})}),
+    h('button',{class:'btn sm',text:'Copy page','data-tip':'Copies the steps of this page onto the other pages (handy before making a 32 or 64 step variation).',onclick:()=>{const q=SQ(),p=SQP.page;for(let pg2=0;pg2<4;pg2++)if(pg2!==p)for(let i=0;i<16;i++){const a=p*16+i,b=pg2*16+i;for(const k of ['on','vel','semi','rat'])q[k][b]=q[k][a];for(const l of q.lane)l[b]=l[a];}updAll();commit();}}),
+    h('button',{class:'btn sm',text:'Reset','data-tip':'Back to a plain pattern (lanes cleared).',onclick:()=>{S.seq=D.seqNew();updAll();commit();}})]);
+  const seqP=panel('STEP SEQUENCER',[lenRow,grid]);seqP.dataset.native='1';updAll();window.seqUpdAll=updAll;
+  pg.append(top,seqP,rollPanel());
+  animators.push({draw:()=>{if(S.page!=='arp')return;const st=S.V?S.V.steps:-1,qs=S.V?S.V.qstep:-1;for(const k in cells)cells[k].forEach((c,i)=>{const j=SQP.page*16+i;c.classList.toggle('play',k==='lane'?j===qs:(j===st%Math.max(1,S.seq.len)&&st>=0));});}});return pg;}
 PAGES.fx=fxPage;PAGES.mixer=mixerPage;PAGES.arp=arpPage;
 
 /* ---------- FX preset browser (v1.9.3) ----------
@@ -6036,7 +6073,7 @@ const ROLLLIB={"groups":[{"name":"Melody grids","items":[["Trance Anthem Fsm (F#
    Same rules in the plugin (src/EditorRoll.inc and the processor): 24 ticks per beat, 4/4, 1 to 8 bars.
    Tempo: its own BPM, or Sync: the DAW tempo, and while the DAW plays the roll plays locked to its bars (in this web page Sync follows the Tempo knob). */
 const ROLL={bars:2,notes:[],loop:true,snap:6,playing:false,pos:0,top:84,rowPx:11,rows:20,name:'',seed:1,style:0,held:[],acc:0,last:0,timer:0,
-  bpm:140,sync:false,tool:0,scale:{on:false,root:0,type:1},fold:false,vx:0,vspan:0,cursor:0,lastLen:6,undo:[],redo:[],clip:null,box:null,hover:-1};
+  bpm:140,sync:false,tool:0,cur:0,pend:-1,chain:false,midiOut:0,lane:'vel',lanes:{},slots:[],lastLv:{},scale:{on:false,root:0,type:1},fold:false,vx:0,vspan:0,cursor:0,lastLen:6,undo:[],redo:[],clip:null,box:null,hover:-1};
 const RT=24,RSNAP=[['1/4',24],['1/8',12],['1/16',6],['1/32',3],['1/16 triplet',4],['1/8 triplet',8]];
 const RNN=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const RSCALES=[['Major',[0,2,4,5,7,9,11]],['Minor',[0,2,3,5,7,8,10]],['Dorian',[0,2,3,5,7,9,10]],['Phrygian',[0,1,3,5,7,8,10]],['Lydian',[0,2,4,6,7,9,11]],['Mixolydian',[0,2,4,5,7,9,10]],['Locrian',[0,1,3,5,6,8,10]],
@@ -6051,16 +6088,27 @@ function rRowsAll(){const a=[];for(let n=127;n>=0;n--)if(!(ROLL.fold&&ROLL.scale
 function rollLen(){return ROLL.bars*4*RT;}
 function rollBpm(){return ROLL.sync?(S.p.bpm||140):ROLL.bpm;}
 const rSel=()=>ROLL.notes.filter(n=>n.s),rTargets=()=>{const s=rSel();return s.length?s:ROLL.notes;};
+/* pattern slots A to H and automation lanes (mod wheel, pitch bend, aftertouch, lane A and B: modulation sources) */
+const RSLOTN='ABCDEFGH',RLANES=[['vel','Velocity'],['wheel','Mod wheel'],['bend','Pitch bend'],['at','Aftertouch'],['ra','Lane A'],['rb','Lane B']];
+for(let i=0;i<8;i++)ROLL.slots.push({bars:2,notes:[],name:'',lanes:{}});
+function rSlotSave(){ROLL.slots[ROLL.cur]={bars:ROLL.bars,notes:ROLL.notes,name:ROLL.name,lanes:ROLL.lanes};}
+function rSlotLoad(i){rSlotSave();ROLL.cur=i;const o=ROLL.slots[i];ROLL.bars=o.bars;ROLL.notes=o.notes;ROLL.name=o.name;ROLL.lanes=o.lanes||{};ROLL.undo=[];ROLL.redo=[];ROLL.vspan=0;rChanged();rollFitV();}
+const rSlotFull=i=>{const o=i===ROLL.cur?{notes:ROLL.notes,lanes:ROLL.lanes}:ROLL.slots[i];return o.notes.length>0||Object.values(o.lanes||{}).some(a=>a&&a.length);};
+function rollLaneHas(k){const nm=k?'rb':'ra';rSlotSave();return ROLL.slots.some(o=>o.lanes&&o.lanes[nm]&&o.lanes[nm].length);}
+function rLaneAt(pts,t){if(!pts||!pts.length)return null;if(t<=pts[0].t)return pts[0].v;for(let i=1;i<pts.length;i++)if(t<pts[i].t){const a=pts[i-1],b=pts[i];return a.v+(b.v-a.v)*(t-a.t)/(b.t-a.t);}return pts[pts.length-1].v;}
+/* which slot and tick a running count k lands on: Chain plays the filled slots in order, each once */
+function rSlotAt(k){if(!ROLL.chain){const o=ROLL.cur;const L=(o===ROLL.cur?ROLL.bars:ROLL.slots[o].bars)*96;return [ROLL.cur,(k-(ROLL.kOff||0))%L];}
+  rSlotSave();const fl=[];for(let i=0;i<8;i++)if(rSlotFull(i))fl.push(i);if(!fl.length)return [ROLL.cur,0];let tot=0;for(const i of fl)tot+=ROLL.slots[i].bars*96;let r=((k%tot)+tot)%tot;for(const i of fl){const L=ROLL.slots[i].bars*96;if(r<L)return [i,r];r-=L;}return [fl[0],0];}
 /* undo: whole roll snapshots (notes and bars) */
-const rSnap=()=>JSON.stringify({b:ROLL.bars,n:ROLL.notes});
+const rSnap=()=>JSON.stringify({b:ROLL.bars,n:ROLL.notes,l:ROLL.lanes});
 function rPush(){ROLL.undo.push(rSnap());if(ROLL.undo.length>200)ROLL.undo.shift();ROLL.redo=[];}
-function rRestore(s){const o=JSON.parse(s);ROLL.bars=o.b;ROLL.notes=o.n;rChanged();}
+function rRestore(s){const o=JSON.parse(s);ROLL.bars=o.b;ROLL.notes=o.n;ROLL.lanes=o.l||{};rChanged();}
 function rUndo(){if(!ROLL.undo.length){toast('Nothing to undo in the roll');return;}ROLL.redo.push(rSnap());rRestore(ROLL.undo.pop());}
 function rRedo(){if(!ROLL.redo.length){toast('Nothing to redo in the roll');return;}ROLL.undo.push(rSnap());rRestore(ROLL.redo.pop());}
-function rChanged(){const L=rollLen();ROLL.notes=ROLL.notes.filter(n=>n.t<L&&n.n>=0&&n.n<=127);for(const n of ROLL.notes)n.d=clamp(n.d,1,L-n.t);if(!ROLL.vspan||ROLL.vspan>L)ROLL.vspan=L;ROLL.vx=clamp(ROLL.vx,0,L-ROLL.vspan);if(ROLL.ui)ROLL.ui();}
+function rChanged(){const L=rollLen();ROLL.notes=ROLL.notes.filter(n=>n.t<L&&n.n>=0&&n.n<=127);for(const k in ROLL.lanes)ROLL.lanes[k]=(ROLL.lanes[k]||[]).filter(p=>p.t<L);for(const n of ROLL.notes)n.d=clamp(n.d,1,L-n.t);if(!ROLL.vspan||ROLL.vspan>L)ROLL.vspan=L;ROLL.vx=clamp(ROLL.vx,0,L-ROLL.vspan);if(ROLL.ui)ROLL.ui();}
 function rollFitV(){const all=rRowsAll(),rows=ROLL.rows;if(!ROLL.notes.length){ROLL.top=84;return;}let lo=127,hi=0;for(const n of ROLL.notes){lo=Math.min(lo,n.n);hi=Math.max(hi,n.n);}const c=(lo+hi)/2;let i=all.findIndex(p=>p<=c);if(i<0)i=all.length-1;ROLL.top=all[clamp(i-Math.floor(rows/2),0,Math.max(0,all.length-rows))];}
 function rollFit(){ROLL.vx=0;ROLL.vspan=rollLen();rollFitV();}
-function rollSet(notes,bars,name){rPush();rollStop();ROLL.notes=notes.map(n=>({t:n.t,d:n.d,n:n.n,v:n.v}));ROLL.bars=clamp(bars,1,8);ROLL.name=name||'';ROLL.cursor=0;rChanged();rollFit();}
+function rollSet(notes,bars,name){rPush();if(!ROLL.chain)rollStop();ROLL.notes=notes.map(n=>({t:n.t,d:n.d,n:n.n,v:n.v}));ROLL.bars=clamp(bars,1,8);ROLL.name=name||'';ROLL.cursor=0;rChanged();rollFit();}
 function rollFromFlat(f,bars,name){const a=[];for(let i=0;i+3<f.length;i+=4)a.push({t:f[i],d:f[i+1],n:f[i+2],v:f[i+3]});rollSet(a,bars,name);}
 /* edits: on the selected notes, or on all notes when none is selected */
 function rEdit(fn){rPush();fn();rChanged();}
@@ -6085,16 +6133,22 @@ const RED={
   chord:()=>rEdit(()=>{const add=[];for(const n of rTargets()){let m=n.n;for(let k=0;k<2;k++){m=rStep(rStep(m,1),1);if(!ROLL.scale.on)m=n.n+(k?7:3);add.push({t:n.t,d:n.d,n:clamp(m,0,127),v:n.v,s:n.s});}}ROLL.notes.push(...add);})};
 const REDMENU=[['Undo','Ctrl+Z',rUndo],['Redo','Ctrl+Shift+Z',rRedo],null,['Cut','Ctrl+X',RED.cut],['Copy','Ctrl+C',RED.copy],['Paste','Ctrl+V',RED.paste],['Duplicate','Ctrl+D',RED.dup],['Delete','Del',RED.del],['Select all','Ctrl+A',RED.all],null,
   ['Quantize','Q',RED.quant],['Legato','L',RED.legato],['Reverse','',RED.rev],['Stretch x2','',()=>RED.stretch(2)],['Stretch x0.5','',()=>RED.stretch(.5)],['Humanize','H',RED.human],['Fit to scale','',RED.fit],['Add chord (3 notes in the scale)','',RED.chord],null,
+  ['Copy slot to next empty slot','',()=>{rSlotSave();const j=[...Array(8).keys()].find(i=>i!==ROLL.cur&&!rSlotFull(i));if(j===undefined){toast('All 8 slots are in use');return;}ROLL.slots[j]=JSON.parse(JSON.stringify(ROLL.slots[ROLL.cur]));rSlotLoad(j);toast('Copied to slot '+RSLOTN[j]);}],
+  ['Clear this automation lane','',()=>{if(ROLL.lane==='vel'){toast('Pick an automation lane first (Lane menu)');return;}rEdit(()=>{ROLL.lanes[ROLL.lane]=[];});}],null,
   ['Transpose +1','Up',()=>RED.tr(1)],['Transpose -1','Down',()=>RED.tr(-1)],['Octave up','Shift+Up',()=>RED.tr(1,1)],['Octave down','Shift+Down',()=>RED.tr(-1,1)],['Velocity +10','',()=>RED.vel(10)],['Velocity -10','',()=>RED.vel(-10)]];
 /* player: a 6 ms timer here, sample-timed in the plugin */
-function rollStop(){if(ROLL.timer){clearInterval(ROLL.timer);ROLL.timer=0;}for(const x of ROLL.held)noteOff(x.n);ROLL.held=[];ROLL.playing=false;ROLL.pos=0;if(ROLL.ui)ROLL.ui();}
+function rollStop(){if(ROLL.timer){clearInterval(ROLL.timer);ROLL.timer=0;}for(const x of ROLL.held)noteOff(x.n);ROLL.held=[];ROLL.playing=false;ROLL.pos=0;ROLL.pend=-1;if(ROLL.lastLv.bend!==undefined)send({t:'bend',v:0});ROLL.lastLv={};if(ROLL.ui)ROLL.ui();}
 function rollPlay(){if(ROLL.playing){return;}if(!ROLL.notes.length){toast('The roll is empty. Draw notes, pick a pattern, or press Generate');return;}
-  startAudio().then(()=>{ROLL.playing=true;ROLL.acc=0;ROLL.last=-1;ROLL.nowT=performance.now();ROLL.timer=setInterval(rollTick,6);if(ROLL.ui)ROLL.ui();});}
+  startAudio().then(()=>{ROLL.playing=true;ROLL.acc=0;ROLL.last=-1;ROLL.kOff=0;ROLL.nowT=performance.now();ROLL.timer=setInterval(rollTick,6);if(ROLL.ui)ROLL.ui();});}
 function rollTick(){const now=performance.now(),tl=60000/rollBpm()/RT;ROLL.acc+=(now-ROLL.nowT)/tl;ROLL.nowT=now;const L=rollLen();const cur=Math.floor(ROLL.acc);
-  for(let k=ROLL.last+1;k<=cur;k++){if(k>=L&&!ROLL.loop){rollStop();return;}const t=k%L;
+  for(let k=ROLL.last+1;k<=cur;k++){
+    if(!ROLL.chain&&ROLL.pend>=0&&(k-(ROLL.kOff||0))%96===0){const p=ROLL.pend;ROLL.pend=-1;rSlotLoad(p);ROLL.kOff=k;} // a slot picked while playing starts at the next bar
+    let [si,t]=rSlotAt(k);if(ROLL.chain&&si!==ROLL.cur)rSlotLoad(si);const Lc=rollLen();if(!ROLL.chain&&k-(ROLL.kOff||0)>=Lc&&!ROLL.loop){rollStop();return;}
     ROLL.held=ROLL.held.filter(x=>{if(x.end<=k){noteOff(x.n);return false;}return true;});
+    for(const [nm] of RLANES.slice(1)){const v=rLaneAt(ROLL.lanes[nm],t);if(v===null||v===ROLL.lastLv[nm])continue;ROLL.lastLv[nm]=v;
+      if(nm==='wheel')send({t:'wheel',v});else if(nm==='bend')send({t:'bend',v:v*2-1});else if(nm==='at')send({t:'at',v});else send({t:'rlane',k:nm==='ra'?0:1,v});}
     for(const n of ROLL.notes)if(n.t===t){if(ROLL.held.some(x=>x.n===n.n)){noteOff(n.n);ROLL.held=ROLL.held.filter(x=>x.n!==n.n);}noteOn(n.n,n.v/127);ROLL.held.push({n:n.n,end:k+Math.max(1,n.d)});}}
-  ROLL.last=cur;ROLL.pos=cur%L;}
+  ROLL.last=cur;ROLL.pos=rSlotAt(cur)[1];}
 /* MIDI files */
 function rollMidi(){const PPQ=480,k=PPQ/RT,L=rollLen();const vl=v=>{const o=[v&127];while((v>>=7))o.unshift((v&127)|128);return o;};const E=[];
   for(const n of ROLL.notes){const a=Math.round(n.t*k),e=Math.min(L*k,a+Math.max(1,Math.round(n.d*k)));E.push([a,1,n.n,clamp(n.v|0,1,127)]);E.push([Math.max(a+1,e),0,n.n,0]);}
@@ -6136,7 +6190,9 @@ function rollPanel(){
   edit.onchange=()=>{const m=REDMENU[+edit.value];edit.value='';if(m)m[2]();cv.focus();};
   const quant=btn('Quantize','Moves the selected notes (or all) onto the Snap grid (Q).',RED.quant);
   const file=h('input',{type:'file',accept:'.mid,.midi,audio/midi',hidden:true});file.onchange=()=>{if(file.files[0])rollImport(file.files[0]);file.value='';};
-  const row1=h('div',{class:'row',style:'align-items:center;gap:6px'},[h('h3',{text:'PIANO ROLL',style:'margin:0 6px 0 0'}),play,stop,loop,h('span',{class:'cap',text:'BPM'}),bpm,sync,h('span',{class:'cap',text:'Bars'}),bars,h('span',{class:'cap',text:'Snap'}),snap,tool,undo,redo,edit,quant,h('span',{class:'sp'}),
+  const slotSeg=h('div',{class:'seg tight','data-tip':'Pattern slots A to H: 8 patterns in one roll. Click one to edit it; while playing it starts at the next bar. Filled slots are bright. Chain plays the filled slots one after the other (a little song).'},[...RSLOTN].map((c,i)=>h('b',{text:c,onclick:()=>{if(i===ROLL.cur)return;if(ROLL.playing&&!ROLL.chain){ROLL.pend=i;ROLL.ui();toast('Slot '+c+' starts at the next bar');}else rSlotLoad(i);cv.focus();}})));
+  const chain=btn('Chain','Plays the filled slots A to H one after the other, each once, then starts again.',()=>{ROLL.chain=!ROLL.chain;ROLL.pend=-1;ROLL.ui();});
+  const row1=h('div',{class:'row',style:'align-items:center;gap:6px'},[h('h3',{text:'PIANO ROLL',style:'margin:0 6px 0 0'}),play,stop,loop,h('span',{class:'cap',text:'BPM'}),bpm,sync,h('span',{class:'cap',text:'Bars'}),bars,h('span',{class:'cap',text:'Snap'}),snap,tool,undo,redo,edit,quant,h('span',{class:'cap',text:'Slot'}),slotSeg,chain,h('span',{class:'sp'}),
     btn('Import MIDI','Load a .mid file into the roll (drums on channel 10 are skipped, at most 8 bars).',()=>file.click()),btn('Export MIDI','Save the roll as a .mid file for your DAW.',rollExport),btn('Clear','Remove all notes (Undo brings them back).',()=>rollSet([],ROLL.bars,'')),file]);
   const scl=btn('Scale','Scale mode: rows in the key and scale are lit, the root rows are marked, and new or moved notes land on scale notes. Arrow keys step through the scale.',()=>{ROLL.scale.on=!ROLL.scale.on;ROLL.ui();cv.focus();});
   const root=sel(RNN,'Key (root note) of the scale. The generator writes in this key too.',i=>{ROLL.scale.root=i;ROLL.ui();});
@@ -6149,11 +6205,16 @@ function rollPanel(){
   const style=sel(window.JPGen?JPGen.STYLE_NAMES:['Any'],'Rhythm family of the generated melody.',i=>{ROLL.style=i;});
   const seed=h('input',{type:'text',class:'txt',style:'width:72px','data-tip':'Seed of the last melody. Type a number and press Enter to get that melody again.',value:'1'});seed.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')rollGenerate(clamp(parseInt(seed.value)||1,1,16777215));};
   const gen=btn('Generate','Writes a new 8 bar uplifting trance melody (the JPurrr-8000 generator) in the key and scale on the left. Same seed, key, scale and style give the same notes.',()=>{rollGenerate(0);seed.value=ROLL.seed;},'on');
-  const row2=h('div',{class:'row',style:'align-items:center;gap:6px'},[h('span',{class:'cap',text:'Key'}),scl,root,stype,fold,h('span',{class:'cap',text:'Zoom'}),zo,zi,zf,lib,status,h('span',{class:'cap',text:'Generate'}),style,seed,gen]);
+  const laneSel=sel(RLANES.map(x=>x[1]),'What the bottom lane shows and edits: note velocity, or an automation lane drawn over time. Mod wheel, pitch bend and aftertouch play into the synth (and out of the plugin with MIDI out); Lane A and B are modulation sources (Roll lane A and B on the Matrix page). Click and drag to draw, right click to delete a point.',i=>{ROLL.lane=RLANES[i][0];});
+  const mout=btn('MIDI out','The plugin sends the notes of the roll and of the arp (and the roll mod wheel, pitch bend and aftertouch) out to your DAW, to record them or to play another instrument. Turn on the MIDI output of this track in your DAW. (Only in the plugin, not in this web page.)',()=>{ROLL.midiOut=ROLL.midiOut?0:1;ROLL.ui();});
+  const drag=h('span',{class:'btn sm',draggable:'true',text:'Drag MIDI','data-tip':'Drag this onto a track in your DAW (or onto the desktop) to drop the slot shown as a .mid clip.',style:'cursor:grab'});
+  drag.addEventListener('dragstart',e=>{const u8=rollMidi();let b='';for(const x of u8)b+=String.fromCharCode(x);const nm=(ROLL.name||'whiskerwave-roll').replace(/[^A-Za-z0-9#\- ]+/g,' ').trim().slice(0,60)+'.mid';
+    e.dataTransfer.setData('DownloadURL','audio/midi:'+nm+':data:audio/midi;base64,'+btoa(b));e.dataTransfer.effectAllowed='copy';});
+  const row2=h('div',{class:'row',style:'align-items:center;gap:6px'},[h('span',{class:'cap',text:'Key'}),scl,root,stype,fold,h('span',{class:'cap',text:'Zoom'}),zo,zi,zf,lib,h('span',{class:'cap',text:'Lane'}),laneSel,mout,drag,status,h('span',{class:'cap',text:'Generate'}),style,seed,gen]);
   const wrap=h('div',{style:'flex:1;min-height:0;position:relative'},[cv]);pn.append(row1,row2,wrap);
   const ui=()=>{play.textContent=ROLL.playing?'Pause':'Play';loop.classList.toggle('on',ROLL.loop);sync.classList.toggle('on',ROLL.sync);bpm.disabled=ROLL.sync;if(document.activeElement!==bpm)bpm.value=ROLL.sync?Math.round(S.p.bpm||140):ROLL.bpm;bpm.style.opacity=ROLL.sync?.5:1;
     [...bars.children].forEach(b=>b.classList.toggle('on',+b.textContent===ROLL.bars));[...tool.children].forEach((b,i)=>b.classList.toggle('on',i===ROLL.tool));scl.classList.toggle('on',ROLL.scale.on);fold.classList.toggle('on',ROLL.fold);
-    root.value=ROLL.scale.root;stype.value=ROLL.scale.type;undo.disabled=!ROLL.undo.length;redo.disabled=!ROLL.redo.length;const ns=rSel().length;
+    root.value=ROLL.scale.root;stype.value=ROLL.scale.type;[...slotSeg.children].forEach((b,i)=>{b.classList.toggle('on',i===ROLL.cur);b.classList.toggle('dim',!rSlotFull(i)&&i!==ROLL.cur);b.classList.toggle('pend',i===ROLL.pend);});chain.classList.toggle('on',ROLL.chain);mout.classList.toggle('on',!!ROLL.midiOut);laneSel.value=RLANES.findIndex(x=>x[0]===ROLL.lane);undo.disabled=!ROLL.undo.length;redo.disabled=!ROLL.redo.length;const ns=rSel().length;
     status.textContent=(ROLL.hover>=0?rName(ROLL.hover)+'   ':'')+(ROLL.notes.length?ROLL.notes.length+' notes'+(ns?', '+ns+' selected':''):'')+(ROLL.name?'   '+ROLL.name:'');};ROLL.ui=ui;ui();
   /* geometry: KW keys, RH ruler, VH velocity lane; time view vx..vx+vspan ticks */
   const KW=44,RH=16,VH=40;let W=0,H=0,ctx=cv.getContext('2d'),vis=[];
@@ -6184,9 +6245,12 @@ function rollPanel(){
       if(g.rh>=11&&w>26){ctx.fillStyle='#06080a';ctx.fillText(rName(n.n),x+3,y+g.rh/2);}}
     if(ROLL.box){const b=ROLL.box;ctx.fillStyle='rgba(255,212,0,.10)';ctx.strokeStyle=gold;const x=Math.min(b.x0,b.x1),y=Math.min(b.y0,b.y1);ctx.fillRect(x,y,Math.abs(b.x1-b.x0),Math.abs(b.y1-b.y0));ctx.strokeRect(x+.5,y+.5,Math.abs(b.x1-b.x0),Math.abs(b.y1-b.y0));}
     ctx.fillStyle='#06080a';ctx.fillRect(g.gx,g.vy,g.gw,g.vh);ctx.strokeStyle=line;ctx.strokeRect(g.gx+.5,g.vy+.5,g.gw-1,g.vh-1);
-    for(const n of ROLL.notes){const x=tx(g,n.t),h2=g.vh*n.v/127;if(x<g.gx||x>g.gx+g.gw)continue;ctx.fillStyle=n.s?gold:pur;ctx.fillRect(x,g.vy+g.vh-h2,3,h2);ctx.fillRect(x,g.vy+g.vh-h2,7,2);}
+    if(ROLL.lane==='vel'){for(const n of ROLL.notes){const x=tx(g,n.t),h2=g.vh*n.v/127;if(x<g.gx||x>g.gx+g.gw)continue;ctx.fillStyle=n.s?gold:pur;ctx.fillRect(x,g.vy+g.vh-h2,3,h2);ctx.fillRect(x,g.vy+g.vh-h2,7,2);}}
+    else{const pts=ROLL.lanes[ROLL.lane]||[],ly=v=>g.vy+g.vh-v*g.vh;if(ROLL.lane==='bend'){ctx.fillStyle='rgba(255,255,255,.18)';ctx.fillRect(g.gx,ly(.5),g.gw,1);}
+      if(pts.length){ctx.strokeStyle=gold;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(g.gx,ly(pts[0].v));for(const p of pts)ctx.lineTo(tx(g,p.t),ly(p.v));ctx.lineTo(g.gx+g.gw,ly(pts[pts.length-1].v));ctx.stroke();ctx.fillStyle=gold;for(const p of pts){const x=tx(g,p.t);if(x>=g.gx-3&&x<=g.gx+g.gw+3)ctx.fillRect(x-2,ly(p.v)-2,4,4);}}
+      else{ctx.fillStyle=dim;ctx.font='10px "JetBrains Mono",monospace';ctx.fillText('Draw '+RLANES.find(x=>x[0]===ROLL.lane)[1].toLowerCase()+' here',g.gx+8,g.vy+g.vh/2);}}
     if(ROLL.playing){const x=tx(g,ROLL.pos);if(x>=g.gx&&x<=g.gx+g.gw){ctx.fillStyle='#ff1383';ctx.fillRect(x,g.gy,2,g.gh+VH);}}
-    ctx.restore();ctx.fillStyle=dim;ctx.font='10px "JetBrains Mono",monospace';ctx.fillText('VEL',4,g.vy+g.vh/2);};
+    ctx.restore();ctx.fillStyle=dim;ctx.font='10px "JetBrains Mono",monospace';ctx.fillText({vel:'VEL',wheel:'MOD',bend:'BEND',at:'AT',ra:'A',rb:'B'}[ROLL.lane],4,g.vy+g.vh/2);};
   ROLL.redraw=paint;animators.push({draw:paint});
   /* mouse */
   const P=e=>{const r=cv.getBoundingClientRect(),sc=r.width/Math.max(1,cv.clientWidth);return {x:(e.clientX-r.left)/sc,y:(e.clientY-r.top)/sc};};
@@ -6194,12 +6258,14 @@ function rollPanel(){
   const edge=(g,n,x)=>{const a=tx(g,n.t),b=tx(g,n.t+n.d);return b-a>14&&x<a+5?'left':x>b-6?'size':'move';};
   const aud=n=>{noteOn(n,.8);setTimeout(()=>noteOff(n),140);};
   let dr=null;cv.addEventListener('contextmenu',e=>e.preventDefault());
+  const laneAt=(g,x,y,erase)=>{const a=(ROLL.lanes[ROLL.lane]=ROLL.lanes[ROLL.lane]||[]);if(erase){const i=a.findIndex(p=>Math.abs(tx(g,p.t)-x)<6);if(i>=0)a.splice(i,1);return;}
+    const t=clamp(Math.round(xt(g,x)/ROLL.snap)*ROLL.snap,0,rollLen()-1),v=clamp(Math.round((1-(y-g.vy)/g.vh)*100)/100,0,1);const i=a.findIndex(p=>p.t===t);if(i>=0)a[i].v=v;else{a.push({t,v});a.sort((p,q)=>p.t-q.t);}};
   const velAt=(g,x,y,base)=>{let b=-1,bd=1e9;ROLL.notes.forEach((n,i)=>{const d=Math.abs(tx(g,n.t)-x);if(d<bd){bd=d;b=i;}});if(b<0||bd>=12)return;const n=ROLL.notes[b],v=clamp(Math.round((1-(y-g.vy)/g.vh)*127),1,127);
     if(n.s&&base&&rSel().length>1){const dv=v-(base.get(n)??n.v);for(const m of rSel())m.v=clamp((base.get(m)??m.v)+dv,1,127);}else n.v=v;};
   cv.addEventListener('pointerdown',e=>{cv.focus();const {x,y}=P(e),g=geo();cv.setPointerCapture(e.pointerId);
     if(x<g.gx&&y>=g.gy&&y<g.gy+g.gh){aud(rowAt(g,y));return;}
     if(y<g.gy&&x>=g.gx){dr={k:'ruler',x0:x,vx0:ROLL.vx,moved:false};return;}
-    if(y>=g.vy&&x>=g.gx){rPush();const base=new Map(ROLL.notes.map(n=>[n,n.v]));dr={k:'vel',base};velAt(g,x,y,base);return;}
+    if(y>=g.vy&&x>=g.gx){rPush();if(ROLL.lane!=='vel'){dr={k:'lane',erase:e.button===2};laneAt(g,x,y,dr.erase);return;}const base=new Map(ROLL.notes.map(n=>[n,n.v]));dr={k:'vel',base};velAt(g,x,y,base);return;}
     if(x<g.gx||y<g.gy||y>g.gy+g.gh)return;const i=hit(g,x,y);
     if(e.button===2){dr={k:'erase',pushed:i>=0};if(i>=0){rPush();const n=ROLL.notes[i];ROLL.notes=n.s?ROLL.notes.filter(m=>!m.s):ROLL.notes.filter(m=>m!==n);rChanged();}return;}
     if(i>=0){const n=ROLL.notes[i];if(e.shiftKey){n.s=!n.s;ROLL.ui();return;}if(!n.s){for(const m of ROLL.notes)m.s=false;n.s=true;}
@@ -6213,7 +6279,7 @@ function rollPanel(){
     if(!dr){const i=x>=g.gx&&y>=g.gy&&y<g.gy+g.gh?hit(g,x,y):-1;cv.style.cursor=i>=0?(edge(g,ROLL.notes[i],x)==='move'?'grab':'ew-resize'):y<g.gy?'ew-resize':x<g.gx?'pointer':ROLL.tool?'default':'crosshair';
       const hv=y>=g.gy&&y<g.gy+g.gh?rowAt(g,y):-1;if(hv!==ROLL.hover){ROLL.hover=hv;ROLL.ui();}return;}
     if(dr.k==='ruler'){if(Math.abs(x-dr.x0)>3)dr.moved=true;if(dr.moved)ROLL.vx=clamp(dr.vx0-(x-dr.x0)/g.gw*ROLL.vspan,0,rollLen()-ROLL.vspan);return;}
-    if(dr.k==='vel'){velAt(g,x,y,dr.base);return;}
+    if(dr.k==='vel'){velAt(g,x,y,dr.base);return;}if(dr.k==='lane'){laneAt(g,x,y,dr.erase);return;}
     if(dr.k==='erase'){const i=hit(g,x,y);if(i>=0){if(!dr.pushed){rPush();dr.pushed=true;}ROLL.notes.splice(i,1);rChanged();}return;}
     if(dr.k==='box'){ROLL.box.x1=x;ROLL.box.y1=y;return;}
     const L=rollLen(),q=e.altKey?1:ROLL.snap,sn=t=>Math.round(t/q)*q,dt=xt(g,x)-xt(g,dr.x0);
@@ -6817,12 +6883,12 @@ function loadState(st,name,id){
   if(!st.fact&&(st.v||0)<5)for(const o of 'abcdef'){const k=o+'.us',v=S.p[k];if(v>=2&&v<=5)S.p[k]=v===5?2:v+1;} // v1.9.3 put JP Super right after Supersaw in the list
   if(!st.fact&&(st.v||0)<3&&st.tabs)for(const o in S.tabs)if(st.tabs[o]==='Sine to Saw')S.tabs[o]='Soft to Buzz'; // saves before v1.7.7: keep their old table sound
   S.frames={};tableCache.a=tableCache.b=tableCache.c=tableCache.d=tableCache.e=tableCache.f=null;
-  if(st.seq)S.seq=JSON.parse(JSON.stringify(st.seq));S.envpts=st.envpts?JSON.parse(JSON.stringify(st.envpts)):{};if(st.draw)S.draw=JSON.parse(JSON.stringify(st.draw));for(let i=0;i<16;i++){const d=S.draw[i];if(!d||!d.length||!d.some(v=>v)){S.draw[i]=[];for(let k=0;k<32;k++)S.draw[i].push(i===3?k/31:Math.exp(-k/8));}}if(st.custom)S.custom=JSON.parse(JSON.stringify(st.custom));while(S.custom.length<20){const a=[];for(let q=0;q<32;q++)a.push(Math.sin(q/32*Math.PI*2));S.custom.push(a);}
+  S.seq=D.seqFix(st.seq?JSON.parse(JSON.stringify(st.seq)):null);if(window.seqUpdAll)seqUpdAll();S.envpts=st.envpts?JSON.parse(JSON.stringify(st.envpts)):{};if(st.draw)S.draw=JSON.parse(JSON.stringify(st.draw));for(let i=0;i<16;i++){const d=S.draw[i];if(!d||!d.length||!d.some(v=>v)){S.draw[i]=[];for(let k=0;k<32;k++)S.draw[i].push(i===3?k/31:Math.exp(-k/8));}}if(st.custom)S.custom=JSON.parse(JSON.stringify(st.custom));while(S.custom.length<20){const a=[];for(let q=0;q<32;q++)a.push(Math.sin(q/32*Math.PI*2));S.custom.push(a);}
   S.mnames=[1,2,3,4,5,6,7,8].map(i=>(st.mnames&&st.mnames[i-1])||'Macro '+i);(window.MTILES||[]).forEach(t=>t._upd&&t._upd());
   reindex();S.sel.node=null;S.name=name;S.pid=id;S.muted={};S.solo={};if(typeof applyMix==='function')setTimeout(applyMix,0);
   if(!HIST.busy)send({t:'panic'});syncAll();refreshAll();tableBinds.forEach(f=>f());renderFx();rebuildMatrix&&rebuildMatrix();$('#pname').textContent=name;
   if(!HIST.busy){S.hist=[name].concat(S.hist.filter(x=>x!==name)).slice(0,8);}updateFavBtn();if(!HIST.busy)histCommit('Load '+name);}
-function loadFactory(i){const f=FACT[i];loadState({fact:1,v:f.name==='Init'?2:0,p:f.p,slots:f.slots,chainsSpec:f.chains,tabs:f.tabs},f.name,f.id);if(f.id==='f0'){S.seq={len:16,on:[],vel:[],semi:[],rat:[]};for(let j=0;j<16;j++){S.seq.on.push(1);S.seq.vel.push(1);S.seq.semi.push(0);S.seq.rat.push(1);}send({t:'seq',seq:S.seq});}}
+function loadFactory(i){const f=FACT[i];loadState({fact:1,v:f.name==='Init'?2:0,p:f.p,slots:f.slots,chainsSpec:f.chains,tabs:f.tabs},f.name,f.id);if(f.id==='f0'){S.seq=D.seqNew();send({t:'seq',seq:S.seq});}}
 
 /* ---------- header, scopes, keys ---------- */
 const LOGO='<svg class="logo" viewBox="0 0 128 128"><defs><linearGradient id="wwg" x1="0" y1="0" x2="0.9" y2="1"><stop offset="0" style="stop-color:var(--acc2)"/><stop offset="1" style="stop-color:var(--acc)"/></linearGradient><radialGradient id="wwgl" cx="0.3" cy="0.2" r="0.8"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><radialGradient id="wwe" cx="0.5" cy="0.4" r="0.7"><stop offset="0" style="stop-color:var(--acc4)"/><stop offset="1" style="stop-color:var(--acc3)"/></radialGradient></defs><path d="M24 52 L26 10 L56 33 Q64 31 72 33 L102 10 L104 52 Q113 67 104 83 Q92 110 64 110 Q36 110 24 83 Q15 67 24 52 Z" fill="url(#wwg)" stroke="var(--text)" stroke-width="3.5" stroke-linejoin="round"/><path d="M24 52 L26 10 L56 33 Q64 31 72 33 L102 10 L104 52 Q113 67 104 83 Q92 110 64 110 Q36 110 24 83 Q15 67 24 52 Z" fill="url(#wwgl)"/><path d="M33 22 L34 42 L50 33 Z M95 22 L94 42 L78 33 Z" fill="#0b0b0d" opacity=".35"/><g fill="none" stroke="#0b0b0d" stroke-width="3" stroke-linecap="round" opacity=".55"><path d="M64 38 L64 48"/><path d="M53 40 Q55 45 57 49"/><path d="M75 40 Q73 45 71 49"/></g><ellipse cx="46" cy="67" rx="11.5" ry="10" fill="url(#wwe)" stroke="#0b0b0d" stroke-width="2"/><ellipse cx="82" cy="67" rx="11.5" ry="10" fill="url(#wwe)" stroke="#0b0b0d" stroke-width="2"/><ellipse cx="46" cy="67" rx="2.8" ry="8.6" fill="#0b0b0d"/><ellipse cx="82" cy="67" rx="2.8" ry="8.6" fill="#0b0b0d"/><circle cx="50.5" cy="62.5" r="2.6" fill="#fff"/><circle cx="86.5" cy="62.5" r="2.6" fill="#fff"/><circle cx="42.5" cy="71" r="1.3" fill="#fff" opacity=".8"/><circle cx="78.5" cy="71" r="1.3" fill="#fff" opacity=".8"/><path d="M59.5 80 L68.5 80 L64 85.5 Z" fill="#0b0b0d" stroke="#0b0b0d" stroke-width="2" stroke-linejoin="round"/><path d="M64 85.5 Q64 93 57.5 93 Q52.5 93 50.5 88.5 M64 85.5 Q64 93 70.5 93 Q75.5 93 77.5 88.5" fill="none" stroke="#0b0b0d" stroke-width="2.8" stroke-linecap="round"/><g fill="none" stroke="var(--text)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M40.0 76.0 L38.9 76.3 L37.9 76.5 L36.8 76.5 L35.8 76.2 L34.7 75.6 L33.7 74.7 L32.6 73.6 L31.6 72.5 L30.5 71.6 L29.4 70.9 L28.4 70.6 L27.3 70.6 L26.3 71.0 L25.2 71.5 L24.2 72.0 L23.1 72.3 L22.1 72.3 L21.0 71.9 L19.9 71.1 L18.9 70.0 L17.8 68.8 L16.8 67.5 L15.7 66.5 L14.7 65.8 L13.6 65.6 L12.6 65.8 L11.5 66.3 L10.4 67.0 L9.4 67.7 L8.3 68.1 L7.3 68.1 L6.2 67.6 L5.2 66.7 L4.1 65.4 L3.1 63.9 L2.0 62.5" opacity="1"/><path d="M40.0 83.0 L38.9 83.6 L37.9 84.2 L36.8 84.5 L35.8 84.5 L34.7 84.2 L33.7 83.7 L32.6 82.9 L31.6 82.2 L30.5 81.6 L29.4 81.3 L28.4 81.3 L27.3 81.6 L26.3 82.3 L25.2 83.1 L24.2 84.0 L23.1 84.6 L22.1 85.0 L21.0 84.9 L19.9 84.5 L18.9 83.7 L17.8 82.8 L16.8 81.9 L15.7 81.2 L14.7 80.8 L13.6 80.9 L12.6 81.4 L11.5 82.3 L10.4 83.3 L9.4 84.3 L8.3 85.1 L7.3 85.4 L6.2 85.3 L5.2 84.7 L4.1 83.7 L3.1 82.6 L2.0 81.5" opacity="0.8"/><path d="M40.0 90.0 L38.9 91.0 L37.9 91.8 L36.8 92.5 L35.8 92.8 L34.7 92.9 L33.7 92.7 L32.6 92.3 L31.6 91.9 L30.5 91.6 L29.4 91.6 L28.4 91.9 L27.3 92.6 L26.3 93.6 L25.2 94.8 L24.2 96.0 L23.1 96.9 L22.1 97.6 L21.0 97.9 L19.9 97.8 L18.9 97.4 L17.8 96.8 L16.8 96.2 L15.7 95.8 L14.7 95.8 L13.6 96.2 L12.6 97.1 L11.5 98.3 L10.4 99.7 L9.4 101.0 L8.3 102.1 L7.3 102.8 L6.2 103.0 L5.2 102.7 L4.1 102.0 L3.1 101.2 L2.0 100.5" opacity="0.6"/><path d="M88.0 76.0 L89.1 76.3 L90.1 76.5 L91.2 76.5 L92.2 76.2 L93.3 75.6 L94.3 74.7 L95.4 73.6 L96.4 72.5 L97.5 71.6 L98.6 70.9 L99.6 70.6 L100.7 70.6 L101.7 71.0 L102.8 71.5 L103.8 72.0 L104.9 72.3 L105.9 72.3 L107.0 71.9 L108.1 71.1 L109.1 70.0 L110.2 68.8 L111.2 67.5 L112.3 66.5 L113.3 65.8 L114.4 65.6 L115.4 65.8 L116.5 66.3 L117.6 67.0 L118.6 67.7 L119.7 68.1 L120.7 68.1 L121.8 67.6 L122.8 66.7 L123.9 65.4 L124.9 63.9 L126.0 62.5" opacity="1"/><path d="M88.0 83.0 L89.1 83.6 L90.1 84.2 L91.2 84.5 L92.2 84.5 L93.3 84.2 L94.3 83.7 L95.4 82.9 L96.4 82.2 L97.5 81.6 L98.6 81.3 L99.6 81.3 L100.7 81.6 L101.7 82.3 L102.8 83.1 L103.8 84.0 L104.9 84.6 L105.9 85.0 L107.0 84.9 L108.1 84.5 L109.1 83.7 L110.2 82.8 L111.2 81.9 L112.3 81.2 L113.3 80.8 L114.4 80.9 L115.4 81.4 L116.5 82.3 L117.6 83.3 L118.6 84.3 L119.7 85.1 L120.7 85.4 L121.8 85.3 L122.8 84.7 L123.9 83.7 L124.9 82.6 L126.0 81.5" opacity="0.8"/><path d="M88.0 90.0 L89.1 91.0 L90.1 91.8 L91.2 92.5 L92.2 92.8 L93.3 92.9 L94.3 92.7 L95.4 92.3 L96.4 91.9 L97.5 91.6 L98.6 91.6 L99.6 91.9 L100.7 92.6 L101.7 93.6 L102.8 94.8 L103.8 96.0 L104.9 96.9 L105.9 97.6 L107.0 97.9 L108.1 97.8 L109.1 97.4 L110.2 96.8 L111.2 96.2 L112.3 95.8 L113.3 95.8 L114.4 96.2 L115.4 97.1 L116.5 98.3 L117.6 99.7 L118.6 101.0 L119.7 102.1 L120.7 102.8 L121.8 103.0 L122.8 102.7 L123.9 102.0 L124.9 101.2 L126.0 100.5" opacity="0.6"/></g></svg>';
@@ -6860,7 +6926,7 @@ function buildApp(){const app=$('#app');
   const mtiles=[1,2,3,4,5,6,7,8].map(mtile);window.MTILES=mtiles;
   const vmode=seg('vmode',{short:['Poly','Mono','Leg']});vmode.classList.add('tight');
   vmode.classList.add('vseg');const ssel=sel('stki');ssel.classList.add('stksel');
-  const stkGrp=h('div',{class:'stkgrp','data-tip':'Voice stack: every note plays this many whole voices (all oscillators, filters and envelopes), detuned, spread and each a little different. Notes picks which interval each stacked voice plays.'},[h('div',{class:'row',style:'gap:2px;align-items:center'},[knob('stk',{sm:true,label:'Stack'}),h('div',{class:'col',style:'gap:2px;justify-content:center;margin:0 6px 0 2px'},[h('span',{class:'cap stkh',text:'NOTES'}),ssel]),...[['stkd','Detune'],['stkw','Width'],['stkv','Vintage']].map(x=>knob(x[0],{sm:true,label:x[1]}))])]);
+  const stkGrp=h('div',{class:'stkgrp','data-tip':'Voice stack: every note plays this many whole voices (all oscillators, filters and envelopes), detuned, spread and each a little different. Notes picks which interval each stacked voice plays.'},[h('div',{class:'row',style:'gap:2px;align-items:center'},[knob('stk',{sm:true,label:'Stack'}),h('div',{class:'col',style:'gap:2px;justify-content:center;margin:0 6px 0 2px'},[h('span',{class:'cap stkh',text:'NOTES'}),ssel]),h('div',{class:'col',style:'gap:2px;justify-content:center;margin:0 6px 0 0'},[h('span',{class:'cap stkh',text:'INVERT'}),(()=>{const c=sel('cinv');c.classList.add('stksel');c.classList.add('cinvsel');return c;})()]),...[['stkd','Detune'],['stkw','Width'],['stkv','Vintage']].map(x=>knob(x[0],{sm:true,label:x[1]}))])]);
   const vbox=h('div',{class:'vbox'},[vmode,stkGrp,knob('glide',{sm:true,label:'Glide'})]);
   const scopes=h('div',{id:'scopes'},[h('div',{id:'modbar'},mtiles),vbox,osc,spec,(()=>{const mx=h('span',{class:'cap',id:'polymax',style:'text-transform:none'});const upd=()=>{if(!alive(mx))return false;mx.textContent='of '+getV('poly');};bind('poly',upd);upd();
     const box=h('div',{class:'col polybox','data-p':'poly',style:'align-items:center;justify-content:center;gap:0;width:52px;cursor:pointer','data-tip':'Notes playing now, and the most notes that can play at once (polyphony). Press and drag up or down to change it (or scroll on it). A click without dragging opens the list.'},[nv,h('span',{class:'cap',text:'voices'}),mx]);

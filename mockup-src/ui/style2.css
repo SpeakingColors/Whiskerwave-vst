@@ -308,3 +308,6 @@ select.sel:focus,select.sel:focus-visible{outline:none;box-shadow:none}
 .rollpn button.btn:disabled{opacity:.4;cursor:default}
 .rollcv:focus{outline:none}.rollpn select.sel{max-width:170px}
 .page[data-page=wave] select.sel.sm22{min-height:0;height:22px;flex:none;width:auto !important}
+.scell.off{opacity:.35}.seg b.dim{opacity:.45}.scell.lane .fill{background:var(--acc4)}.scell.on .t{opacity:.55}.scell.on:not(.on) .t{opacity:.5}
+.page[data-page=arp] .scell{flex:1}
+.seg b.pend{outline:1px dashed var(--acc4)}

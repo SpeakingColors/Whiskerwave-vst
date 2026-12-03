@@ -6,7 +6,16 @@
 #include "Limiter.h"
 #include <memory>
 namespace whisker {
-struct ArpSeq { int len = 16; double on[16], vel[16], semi[16], rat[16]; ArpSeq() { for (int i = 0; i < 16; i++) { on[i] = 1; vel[i] = 1; semi[i] = 0; rat[i] = 1; } } };
+// step sequencer: up to 64 steps (on, velocity, semitones, ratchet) plus 4 lanes of values 0..1 that are modulation sources (Seq lane 1 to 4)
+struct ArpSeq { int len = 16; double on[64], vel[64], semi[64], rat[64], lane[4][64]; ArpSeq() { for (int i = 0; i < 64; i++) { on[i] = 1; vel[i] = 1; semi[i] = 0; rat[i] = 1; for (auto& l : lane) l[i] = 0; } } };
+// arp rhythms over 16 steps (same table as the mockup) and the extra note orders
+inline const char* const kArpRhy[19] = {"1111111111111111", "1010101010101010", "0101010101010101", "1001001001001001", "1001001001001000", "1001001010010010", "1001001000101000", "0010100010010010", "1011101110111011", "1101110111011101", "1110111011101110", "1011011010110110", "1101101101101101", "1100110011001100", "0111011101110111", "1111000011110000", "1000100010001000", "1010010100101001", "0110011001100110"};
+inline int arpRhy(int r, int64_t i) { i &= 15; if (r <= 0) return 1; if (r < 19) return kArpRhy[r][i] == '1' ? 1 : 0; static const int K[5] = {5, 7, 9, 11, 13}; const int k = K[std::min(4, r - 19)]; return (i * k) % 16 < k ? 1 : 0; }
+inline int arpIdx(int mode, int64_t idx, int len) {
+  if (len <= 1) return 0; if (mode == 6) { const int per = 2 * len; const int p = (int)(idx % per); return p < len ? p : per - 1 - p; }
+  if (mode == 7 || mode == 8) { int p = (int)(idx % len); if (mode == 8) p = len - 1 - p; return p % 2 == 0 ? p / 2 : len - 1 - (p - 1) / 2; }
+  if (mode == 10 || mode == 11) { const int p = (int)(idx % (2 * (len - 1))); if (mode == 10) return p % 2 == 0 ? 0 : 1 + (p - 1) / 2; return p % 2 == 0 ? len - 1 : (p - 1) / 2; }
+  return (int)(idx % len); }
 using ChainFn = void (*)(void* ctx, int chain, float* L, float* R, int n, int depth);
 
 class Engine {
@@ -22,6 +31,7 @@ public:
   Note held[64]; int nHeld = 0; Note mstack[64]; int nMstack = 0;
   struct Ev { double t; int on; int n; double v; };
   Ev evq[256]; int nEv = 0;
+  struct OutEv { int n; bool on; double v; int pos; }; OutEv outEv[512]; int nOut = 0, blkPos = 0, outBase = 0; // arp notes as they fire, for MIDI out (pos: sample in the process() call)
   int64_t nextStepI = 0; double nextStep = 0; int64_t si = 0; bool arpWas = false;
   double lastVel = .6, lastKey = .5, lastRnd = 0, lastNote = 60, curPitch = 60;
   struct Sm { int k = -1; double n = 0, d = 0, v = 0; int left = 0; }; Sm psm[64];
@@ -31,7 +41,7 @@ public:
   double bgL[12] = {}, bgR[12] = {}; bool bgInit[12] = {}; double wdP[12] = {}; bool wdInit[12] = {};
   std::unique_ptr<LookLim> mlim; std::unique_ptr<ClickBank> clickBank;
   ChainFn chainFn = nullptr; void* chainCtx = nullptr; void (*preFn)(void*) = nullptr; int curM = 32; // samples in the block being processed
-  double wheelT = 0, bendT = 0, atT = 0;
+  double wheelT = 0, bendT = 0, atT = 0; double rvT[2] = {0, 0}; int qStep = 0; // rvT: roll lanes A and B, set by the piano roll player
 
   SpProg spDef[6]; // the default words ("hello world") until the plugin sets its own
   explicit Engine(double sr) { S.sr = sr; for (int o = 0; o < 6; ++o) { spDef[o] = spCompile("hello world"); S.sp[o] = &spDef[o]; } for (int i = 0; i < kStartVoices; i++) voices[i] = std::make_unique<Voice>(S, i); mlim = std::make_unique<LookLim>(sr); clickBank = makeClicks(sr); S.clicks = clickBank.get(); }
@@ -125,6 +135,7 @@ public:
     if (pv(ix.arpOn) != 0) { nHeldDown = std::max(0, nHeldDown - 1); if (pv(ix.arpHold) == 0) { int j = 0; for (int i = 0; i < nHeld; i++) if (held[i].n != note) held[j++] = held[i]; nHeld = j; } return; }
     untrigger(note);
   }
+  int uiStep() const { return arpWas ? (int)(si % std::max(1, seq.len)) : -1; }
   void panic() { for (auto& v : vs()) v->kill(); nHeld = 0; nMstack = 0; nEv = 0; nHeldDown = 0; }
   // ---- arp
   void tickArp(double bb) {
@@ -133,18 +144,18 @@ public:
     while (nextStep < end) {
       const double t = nextStep;
       Note list[256]; int ln = 0; { Note base[64]; int bn = nHeld; for (int i = 0; i < nHeld; i++) base[i] = held[i];
-        if ((int)pv(ix.arpMode) != 4) std::sort(base, base + bn, [](const Note& a, const Note& b) { return a.n < b.n; });
+        if ((int)pv(ix.arpMode) == 9) std::stable_sort(base, base + bn, [](const Note& a, const Note& b) { return a.v > b.v || (a.v == b.v && a.n < b.n); }); else if ((int)pv(ix.arpMode) != 4) std::sort(base, base + bn, [](const Note& a, const Note& b) { return a.n < b.n; });
         const int oc = std::max(1, (int)pv(ix.arpOct)); for (int o = 0; o < oc; o++) for (int i = 0; i < bn && ln < 256; i++) list[ln++] = {base[i].n + 12 * o, base[i].v}; }
       if (ln) {
         const int L = seq.len, i = (int)(si % L), mode = (int)pv(ix.arpMode), ty = ix.arpType >= 0 ? (int)pv(ix.arpType) : 2; // Plays: 0 Arp (grid ignored), 1 Sequencer (grid from the lowest key), 2 Both
-        const bool son = ty == 0 ? true : seq.on[i] != 0; const double svel = ty == 0 ? 1 : seq.vel[i], ssemi = ty == 0 ? 0 : seq.semi[i], srat = ty == 0 ? 1 : (seq.rat[i] ? seq.rat[i] : 1);
+        const bool son = (ty == 0 ? true : seq.on[i] != 0) && (ix.arpRhy < 0 || arpRhy((int)pv(ix.arpRhy), si) != 0); const double svel = ty == 0 ? 1 : seq.vel[i], ssemi = ty == 0 ? 0 : seq.semi[i], srat = ty == 0 ? 1 : (seq.rat[i] ? seq.rat[i] : 1);
         if (son) {
           const double swing = (si % 2) ? pv(ix.arpSwing) * div : 0; Note notes[256]; int nn = 0;
           if (ty == 1) { Note lo = list[0]; for (int k = 1; k < ln; k++) if (list[k].n < lo.n) lo = list[k]; notes[nn++] = lo; }
           else if (mode == 5) { for (int k = 0; k < ln; k++) notes[nn++] = list[k]; }
           else { int idxn = (int)(si % ln);
             if (mode == 0 || mode == 4) idxn = (int)(si % ln); else if (mode == 1) idxn = ln - 1 - (int)(si % ln);
-            else if (mode == 2) { const int per = std::max(1, 2 * ln - 2), p = (int)(si % per); idxn = p < ln ? p : per - p; } else idxn = (int)std::floor(gRng.next() * ln);
+            else if (mode == 2) { const int per = std::max(1, 2 * ln - 2), p = (int)(si % per); idxn = p < ln ? p : per - p; } else if (mode == 3) idxn = (int)std::floor(gRng.next() * ln); else idxn = arpIdx(mode, si, ln);
             notes[nn++] = list[idxn]; }
           const double r = srat; const double sub = div / r, gl_ = sub * pv(ix.arpGate);
           for (int k = 0; k < (int)r; k++) for (int q = 0; q < nn; q++) {
@@ -156,7 +167,7 @@ public:
       si++; nextStep = si * div;
     }
     std::stable_sort(evq, evq + nEv, [](const Ev& a, const Ev& b) { return a.t < b.t; });
-    int k = 0; while (k < nEv && evq[k].t < end) { if (evq[k].on) trigger(evq[k].n, evq[k].v); else untrigger(evq[k].n); k++; }
+    int k = 0; while (k < nEv && evq[k].t < end) { if (evq[k].on) trigger(evq[k].n, evq[k].v); else untrigger(evq[k].n); if (nOut < 512) outEv[nOut++] = {evq[k].n, evq[k].on != 0, evq[k].v, outBase + blkPos}; k++; }
     for (int i = k; i < nEv; i++) evq[i - k] = evq[i]; nEv -= k;
   }
   // ---- blocks
@@ -164,8 +175,10 @@ public:
     const Idx& ix = I(); const double sr = S.sr, dt = m / sr, bpm = pv(ix.bpm), bb = m * bpm / 60 / sr;
     for (auto& q : psm) { if (q.k < 0) continue; if (--q.left <= 0) { setParam(q.k, q.v); q.k = -1; } else { const double nn = S.bn[q.k] + q.d; S.bn[q.k] = nn; S.pv[q.k] = fromNorm(q.k, nn); } }
     { const double kk = 1 - std::exp(-dt / .008); S.wheel += (wheelT - S.wheel) * kk; S.bend += (bendT - S.bend) * kk; S.at += (atT - S.at) * kk; }
+    { static const double DIVQ[6] = {1, .5, .25, .125, 1.0 / 3, 1.0 / 6}; const double dq = DIVQ[std::clamp((int)pv(I().arpRate), 0, 5)]; const int L = std::max(1, std::min(64, seq.len)); int st = (int)(((int64_t)std::floor(beat / dq)) % L); if (st < 0) st += L; qStep = st; // sequencer lanes: one value per step at the arp rate, always running with the tempo; 5 ms glide so steps never click
+      const double kk = 1 - std::exp(-dt / .005); for (int k = 0; k < 4; k++) S.qv[k] += (seq.lane[k][st] - S.qv[k]) * kk; for (int k = 0; k < 2; k++) S.rv[k] += (rvT[k] - S.rv[k]) * kk; }
     if (pv(ix.arpOn) != 0) tickArp(bb);
-    else if (arpWas) { arpWas = false; for (int i = 0; i < nEv; i++) if (!evq[i].on) untrigger(evq[i].n); nEv = 0; for (auto& v : vs()) if (v->active && v->gate) v->release(); nHeld = 0; nHeldDown = 0; }
+    else if (arpWas) { arpWas = false; for (int i = 0; i < nEv; i++) if (!evq[i].on) { untrigger(evq[i].n); if (nOut < 512) outEv[nOut++] = {evq[i].n, false, 0, outBase + blkPos}; } nEv = 0; for (auto& v : vs()) if (v->active && v->gate) v->release(); nHeld = 0; nHeldDown = 0; }
     for (int i = 0; i < 4; i++) { const LfoIdx& x = ix.lfo[i]; const int sy = (int)pv(x.sync); const double rate = sy > 0 ? bpm / 60 / kSyncDiv[sy] : pv(x.rate);
       S.gl[i] = glfo[i].tick(dt, rate, (int)pv(x.shape), pv(x.sm), pv(x.fade), S.custom[i], S.customN[i]); }
     { const Voice* b = nullptr; for (auto& v : vs()) if (v->active && !v->kfd && (!b || v->serial > b->serial)) b = v.get(); curPitch = (b ? b->noteCur : lastNote) + S.bend * pv(ix.bendr); } // pitch of the newest voice, for the Autotune and Vocoder FX
@@ -219,6 +232,6 @@ public:
         mst.l[i] = (float)l; mst.r[i] = (float)r; ml[i] = (float)l; mr[i] = (float)r; scope[sp] = (float)((l + r) * .5); scL[sp] = (float)l; scR[sp] = (float)r; sp = (sp + 1) & 2047; }
       peak(11, mst.l, mst.r, m); { const double pk = std::max(meter[11].l, meter[11].r); S.outLev = pk > 1e-6 ? std::min(1.0, std::max(0.0, (20 * std::log10(pk) + 48) / 48)) : 0; } } // Audio Out source
   }
-  void process(float* oL, float* oR, int n) { int pos = 0; while (pos < n) { const int m = std::min(kBlock, n - pos); block(m); for (int i = 0; i < m; i++) { oL[pos + i] = ml[i]; oR[pos + i] = mr[i]; } pos += m; } }
+  void process(float* oL, float* oR, int n) { int pos = 0; while (pos < n) { const int m = std::min(kBlock, n - pos); blkPos = pos; block(m); for (int i = 0; i < m; i++) { oL[pos + i] = ml[i]; oR[pos + i] = mr[i]; } pos += m; } }
 };
 } // namespace whisker

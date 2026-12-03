@@ -5,9 +5,13 @@
 struct Ed::RollPanel : public juce::Component, public juce::TooltipClient, private juce::Timer
 {
     struct EN { int t = 0, d = 6, n = 60, v = 100; bool s = false; };
-    struct Snap { int bars = 2; std::vector<EN> n; };
+    using Lane = std::vector<std::pair<int, float>>; // automation points: tick, value 0..1
+    struct Snap { int bars = 2; std::vector<EN> n; Lane l[5]; };
+    struct SlotD { std::vector<EN> n; int bars = 2; juce::String name; Lane l[5]; };
     struct Clip { int span = 0; std::vector<EN> n; };
     Ed& ed; WhiskerwaveProcessor& proc; std::vector<EN> notes; int bars = 2, snap = 6, top = 84, rowPx = 11, rows = 20, style = 0, seed = 1, tool = 0, lastLen = 6, cursor = 0, hover = -1, root = 0, stype = 1, seenGen = -1;
+    SlotD slots[8]; Lane lanes[5]; int cur = 0, lane = 0; bool chain = false, midiOut = false; // lane: 0 velocity, 1 mod wheel, 2 pitch bend, 3 aftertouch, 4 lane A, 5 lane B
+    static inline const char* LN[5] = { "wheel", "bend", "at", "ra", "rb" }; static inline const char* LNAME[6] = { "Velocity", "Mod wheel", "Pitch bend", "Aftertouch", "Lane A", "Lane B" };
     bool scaleOn = false, fold = false; double vx = 0, vspan = 0; std::vector<Snap> undoS, redoS; Clip clip; std::vector<int> vis;
     juce::String name, status; juce::var lib; juce::TextEditor seedE, bpmE; std::unique_ptr<juce::FileChooser> fc; bool wasOn = false;
     struct Hit { juce::Rectangle<float> r; std::function<void()> fn; juce::String label; }; std::vector<Hit> hits;
@@ -25,7 +29,7 @@ struct Ed::RollPanel : public juce::Component, public juce::TooltipClient, priva
 
     explicit RollPanel(Ed& e) : ed(e), proc(e.proc)
     {
-        setBounds(11, 439, 1512, 355); lib = juce::JSON::parse(juce::String::fromUTF8(WhiskerBinary::rolllib_json, (size_t) WhiskerBinary::rolllib_jsonSize)); setWantsKeyboardFocus(true);
+        setBounds(11, 477, 1512, 317); lib = juce::JSON::parse(juce::String::fromUTF8(WhiskerBinary::rolllib_json, (size_t) WhiskerBinary::rolllib_jsonSize)); setWantsKeyboardFocus(true);
         for (auto* t : { &seedE, &bpmE }) { t->setFont(font(12)); t->setColour(juce::TextEditor::backgroundColourId, cDisp); t->setColour(juce::TextEditor::textColourId, cText); t->setColour(juce::TextEditor::outlineColourId, cLine); t->setColour(juce::TextEditor::focusedOutlineColourId, cAcc); t->setIndents(6, 0); addAndMakeVisible(*t); }
         seedE.setInputRestrictions(8, "0123456789"); seedE.setText("1", false); seedE.onReturnKey = [this] { generate(juce::jlimit(1, 16777215, seedE.getText().getIntValue())); };
         bpmE.setInputRestrictions(5, "0123456789."); bpmE.setJustification(juce::Justification::centred); bpmE.setTooltip("Tempo of the roll in BPM. Type a number, or scroll on it. Off when Sync is on.");
@@ -35,17 +39,27 @@ struct Ed::RollPanel : public juce::Component, public juce::TooltipClient, priva
     // ---- state, kept in the processor
     juce::var toVar() const
     {
-        auto* o = new juce::DynamicObject(); juce::var v(o); juce::Array<juce::var> a; for (auto& n : notes) { a.add(n.t); a.add(n.d); a.add(n.n); a.add(n.v); }
-        o->setProperty("notes", a); o->setProperty("bars", bars); o->setProperty("bpm", (double) proc.rollBpm.load()); o->setProperty("sync", proc.rollSync.load()); o->setProperty("loop", proc.rollLoop.load()); o->setProperty("snap", snap);
+        auto* o = new juce::DynamicObject(); juce::var v(o); juce::Array<juce::var> sl;
+        for (int i = 0; i < 8; ++i) { const SlotD& S = i == cur ? SlotD { notes, bars, name, { lanes[0], lanes[1], lanes[2], lanes[3], lanes[4] } } : slots[i]; auto* so = new juce::DynamicObject(); juce::Array<juce::var> a; for (auto& n : S.n) { a.add(n.t); a.add(n.d); a.add(n.n); a.add(n.v); }
+            so->setProperty("notes", a); so->setProperty("bars", S.bars); so->setProperty("name", S.name); auto* lo = new juce::DynamicObject(); for (int l = 0; l < 5; ++l) if (! S.l[l].empty()) { juce::Array<juce::var> pa; for (auto& pt : S.l[l]) { pa.add(pt.first); pa.add((double) pt.second); } lo->setProperty(LN[l], pa); }
+            so->setProperty("lanes", juce::var(lo)); sl.add(juce::var(so)); }
+        o->setProperty("slots", sl); o->setProperty("cur", cur); o->setProperty("chain", chain); o->setProperty("midiOut", midiOut ? 1 : 0); o->setProperty("bars", bars); o->setProperty("bpm", (double) proc.rollBpm.load()); o->setProperty("sync", proc.rollSync.load()); o->setProperty("loop", proc.rollLoop.load()); o->setProperty("snap", snap);
         o->setProperty("root", root); o->setProperty("scale", stype); o->setProperty("scaleOn", scaleOn); o->setProperty("fold", fold); o->setProperty("name", name); o->setProperty("style", style); o->setProperty("seed", seed); o->setProperty("lastLen", lastLen); return v;
     }
     void load()
     {
         seenGen = proc.rollStateGen.load(); const auto v = proc.rollState; if (! v.isObject()) { fitAll(); return; }
-        notes.clear(); if (auto* a = v["notes"].getArray()) for (int i = 0; i + 3 < a->size(); i += 4) notes.push_back({ (int) a->getReference(i), (int) a->getReference(i + 1), (int) a->getReference(i + 2), (int) a->getReference(i + 3), false });
-        auto gi = [&](const char* k, int d) { return v.hasProperty(k) ? (int) v[k] : d; }; bars = juce::jlimit(1, 8, gi("bars", 2)); snap = gi("snap", 6); root = juce::jlimit(0, 11, gi("root", 0)); stype = juce::jlimit(0, 17, gi("scale", 1));
-        scaleOn = (bool) v["scaleOn"]; fold = (bool) v["fold"]; name = v["name"].toString(); style = juce::jlimit(0, 5, gi("style", 0)); seed = gi("seed", 1); lastLen = juce::jmax(1, gi("lastLen", 6)); seedE.setText(juce::String(seed), false); fitAll();
+        auto parse = [](const juce::var& o, SlotD& S) { S = SlotD(); if (auto* a = o["notes"].getArray()) for (int i = 0; i + 3 < a->size(); i += 4) S.n.push_back({ (int) a->getReference(i), (int) a->getReference(i + 1), (int) a->getReference(i + 2), (int) a->getReference(i + 3), false });
+            S.bars = juce::jlimit(1, 8, o.hasProperty("bars") ? (int) o["bars"] : 2); S.name = o["name"].toString(); for (int l = 0; l < 5; ++l) if (auto* a = o["lanes"][LN[l]].getArray()) for (int i = 0; i + 1 < a->size(); i += 2) S.l[l].push_back({ (int) a->getReference(i), (float) (double) a->getReference(i + 1) }); };
+        if (auto* sl = v["slots"].getArray()) for (int i = 0; i < 8; ++i) { if (i < sl->size()) parse((*sl)[i], slots[i]); else slots[i] = SlotD(); } else { parse(v, slots[0]); for (int i = 1; i < 8; ++i) slots[i] = SlotD(); }
+        auto gi = [&](const char* k, int d) { return v.hasProperty(k) ? (int) v[k] : d; }; cur = juce::jlimit(0, 7, gi("cur", 0)); chain = (bool) v["chain"]; midiOut = gi("midiOut", 0) != 0; takeSlot(cur); snap = gi("snap", 6); root = juce::jlimit(0, 11, gi("root", 0)); stype = juce::jlimit(0, 17, gi("scale", 1));
+        scaleOn = (bool) v["scaleOn"]; fold = (bool) v["fold"]; style = juce::jlimit(0, 5, gi("style", 0)); seed = gi("seed", 1); lastLen = juce::jmax(1, gi("lastLen", 6)); seedE.setText(juce::String(seed), false); fitAll();
     }
+    void putSlot() { slots[cur].n = notes; slots[cur].bars = bars; slots[cur].name = name; for (int l = 0; l < 5; ++l) slots[cur].l[l] = lanes[l]; }
+    void takeSlot(int i) { cur = i; notes = slots[i].n; bars = slots[i].bars; name = slots[i].name; for (int l = 0; l < 5; ++l) lanes[l] = slots[i].l[l]; }
+    bool slotFull(int i) const { if (i == cur) { if (! notes.empty()) return true; for (auto& l : lanes) if (! l.empty()) return true; return false; } if (! slots[i].n.empty()) return true; for (auto& l : slots[i].l) if (! l.empty()) return true; return false; }
+    void gotoSlot(int i, bool send) { putSlot(); takeSlot(i); undoS.clear(); redoS.clear(); vspan = 0; clean(); fitV(); if (send) push(); else repaint(); }
+    static float laneAt(const Lane& P, int t) { if (P.empty()) return -1; if (t <= P[0].first) return P[0].second; for (size_t i = 1; i < P.size(); ++i) if (t < P[i].first) return P[i - 1].second + (P[i].second - P[i - 1].second) * (float) (t - P[i - 1].first) / (float) juce::jmax(1, P[i].first - P[i - 1].first); return P.back().second; }
     void showBpm() { if (! bpmE.hasKeyboardFocus(true)) bpmE.setText(juce::String((int) std::lround(bpmNow())), false); }
     void push() { clean(); proc.setRollState(toVar(), true); showBpm(); repaint(); }
     void say(const juce::String& s) { status = s; repaint(); juce::Component::SafePointer<RollPanel> self(this); juce::Timer::callAfterDelay(3500, [self, s] { if (self != nullptr && self->status == s) { self->status = {}; self->repaint(); } }); }
@@ -55,6 +69,7 @@ struct Ed::RollPanel : public juce::Component, public juce::TooltipClient, priva
     void timerCallback() override
     {
         if (proc.rollStateGen.load() != seenGen) { load(); repaint(); }
+        if (proc.rollCur.load() != cur) gotoSlot(juce::jlimit(0, 7, proc.rollCur.load()), false); // a slot picked while playing started, or Chain moved on
         if (! isVisible()) return; showBpm(); bpmE.setEnabled(! proc.rollSync.load()); bpmE.setAlpha(proc.rollSync.load() ? .5f : 1.f);
         const bool on = proc.rollOn.load() || proc.rollHost.load(); if (on || wasOn) repaint(); wasOn = on;
     }
@@ -66,10 +81,12 @@ struct Ed::RollPanel : public juce::Component, public juce::TooltipClient, priva
     std::vector<int> rowsAll() const { std::vector<int> a; for (int n = 127; n >= 0; --n) if (! (fold && scaleOn) || inScale(n)) a.push_back(n); return a; }
     static juce::String nName(int n) { return juce::String(NN[((n % 12) + 12) % 12]) + juce::String(n / 12 - 1); }
     // ---- undo and edits (on the selected notes, or on all notes when none is selected)
-    void pushUndo() { undoS.push_back({ bars, notes }); if (undoS.size() > 200) undoS.erase(undoS.begin()); redoS.clear(); }
-    void undo() { if (undoS.empty()) { say("Nothing to undo in the roll"); return; } redoS.push_back({ bars, notes }); bars = undoS.back().bars; notes = undoS.back().n; undoS.pop_back(); push(); }
-    void redo() { if (redoS.empty()) { say("Nothing to redo in the roll"); return; } undoS.push_back({ bars, notes }); bars = redoS.back().bars; notes = redoS.back().n; redoS.pop_back(); push(); }
-    void clean() { const int L = len(); notes.erase(std::remove_if(notes.begin(), notes.end(), [L](const EN& n) { return n.t >= L || n.t < 0 || n.n < 0 || n.n > 127; }), notes.end()); for (auto& n : notes) n.d = juce::jlimit(1, L - n.t, n.d); if (vspan <= 0 || vspan > L) vspan = L; vx = juce::jlimit(0.0, L - vspan, vx); }
+    Snap snapShot() const { Snap q; q.bars = bars; q.n = notes; for (int l = 0; l < 5; ++l) q.l[l] = lanes[l]; return q; }
+    void restore(const Snap& q) { bars = q.bars; notes = q.n; for (int l = 0; l < 5; ++l) lanes[l] = q.l[l]; }
+    void pushUndo() { undoS.push_back(snapShot()); if (undoS.size() > 200) undoS.erase(undoS.begin()); redoS.clear(); }
+    void undo() { if (undoS.empty()) { say("Nothing to undo in the roll"); return; } redoS.push_back(snapShot()); restore(undoS.back()); undoS.pop_back(); push(); }
+    void redo() { if (redoS.empty()) { say("Nothing to redo in the roll"); return; } undoS.push_back(snapShot()); restore(redoS.back()); redoS.pop_back(); push(); }
+    void clean() { const int L = len(); notes.erase(std::remove_if(notes.begin(), notes.end(), [L](const EN& n) { return n.t >= L || n.t < 0 || n.n < 0 || n.n > 127; }), notes.end()); for (auto& n : notes) n.d = juce::jlimit(1, L - n.t, n.d); for (auto& l : lanes) l.erase(std::remove_if(l.begin(), l.end(), [L](const std::pair<int, float>& p) { return p.first >= L; }), l.end()); if (vspan <= 0 || vspan > L) vspan = L; vx = juce::jlimit(0.0, L - vspan, vx); }
     int nSel() const { int c = 0; for (auto& n : notes) c += n.s ? 1 : 0; return c; }
     template <typename F> void forT(F f) { const bool any = nSel() > 0; for (auto& n : notes) if (! any || n.s) f(n); }
     template <typename F> void edit(F f) { pushUndo(); f(); push(); }
@@ -93,7 +110,7 @@ struct Ed::RollPanel : public juce::Component, public juce::TooltipClient, priva
     // ---- loading, playing
     void fitV() { const auto all = rowsAll(); if (notes.empty()) { top = 84; return; } int lo = 127, hi = 0; for (auto& n : notes) { lo = juce::jmin(lo, n.n); hi = juce::jmax(hi, n.n); } const double c = (lo + hi) / 2.0; int i = 0; while (i < (int) all.size() - 1 && all[(size_t) i] > c) ++i; top = all[(size_t) juce::jlimit(0, juce::jmax(0, (int) all.size() - rows), i - rows / 2)]; }
     void fitAll() { vx = 0; vspan = len(); fitV(); }
-    void setAll(std::vector<EN> n, int b, const juce::String& nm) { pushUndo(); stop(); notes = std::move(n); bars = juce::jlimit(1, 8, b); name = nm; cursor = 0; clean(); fitAll(); push(); }
+    void setAll(std::vector<EN> n, int b, const juce::String& nm) { pushUndo(); if (! chain) stop(); notes = std::move(n); bars = juce::jlimit(1, 8, b); name = nm; cursor = 0; clean(); fitAll(); push(); }
     void stop() { proc.rollOn.store(false); repaint(); }
     void play() { if (proc.rollOn.load()) { stop(); return; } if (notes.empty()) { say("The roll is empty. Draw notes, pick a pattern, or press Generate"); return; } push(); proc.rollOn.store(true); repaint(); }
     void loadPattern(int g, int i)
@@ -109,17 +126,25 @@ struct Ed::RollPanel : public juce::Component, public juce::TooltipClient, priva
         setAll(v, (int) std::ceil(g.beats / 4.0), g.name); setBpm(g.bpm); say(g.name);
     }
     // ---- MIDI files
+    bool writeMidi(const juce::File& file) const
+    {
+        juce::MidiMessageSequence sq; const int bpm = juce::jmax(20, (int) std::lround(bpmNow())); sq.addEvent(juce::MidiMessage::tempoMetaEvent(60000000 / bpm), 0); sq.addEvent(juce::MidiMessage::timeSignatureMetaEvent(4, 4), 0);
+        for (auto& n : notes) { const double a = n.t * 20.0, e = juce::jmin((double) len() * 20.0, a + juce::jmax(1, n.d) * 20.0); sq.addEvent(juce::MidiMessage::noteOn(1, juce::jlimit(0, 127, n.n), (juce::uint8) juce::jlimit(1, 127, n.v)), a); sq.addEvent(juce::MidiMessage::noteOff(1, juce::jlimit(0, 127, n.n)), juce::jmax(a + 1, e)); }
+        for (int l = 0; l < 3; ++l) for (auto& pt : lanes[l]) { const double a = pt.first * 20.0; sq.addEvent(l == 0 ? juce::MidiMessage::controllerEvent(1, 1, juce::jlimit(0, 127, (int) std::lround(pt.second * 127))) : l == 1 ? juce::MidiMessage::pitchWheel(1, juce::jlimit(0, 16383, (int) std::lround(pt.second * 16383))) : juce::MidiMessage::channelPressureChange(1, juce::jlimit(0, 127, (int) std::lround(pt.second * 127))), a); }
+        sq.sort(); sq.updateMatchedPairs(); juce::MidiFile mf; mf.setTicksPerQuarterNote(480); mf.addTrack(sq); file.deleteFile(); juce::FileOutputStream os(file); return os.openedOk() && mf.writeTo(os);
+    }
+    juce::String fileName() const { return juce::File::createLegalFileName(name.isEmpty() ? juce::String("whiskerwave-roll ") + juce::String::charToString((juce::juce_wchar) ('A' + cur)) : name); }
     void exportMidi()
     {
-        const juce::String nm = name.isEmpty() ? juce::String("whiskerwave-roll") : name; fc = std::make_unique<juce::FileChooser>("Export MIDI", juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile(juce::File::createLegalFileName(nm) + ".mid"), "*.mid");
+        fc = std::make_unique<juce::FileChooser>("Export MIDI", juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile(fileName() + ".mid"), "*.mid");
         juce::Component::SafePointer<RollPanel> self(this); fc->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting, [self](const juce::FileChooser& f)
-        {
-            if (self == nullptr || f.getResult() == juce::File()) return; auto& P = *self; juce::MidiMessageSequence sq; const int bpm = juce::jmax(20, (int) std::lround(P.bpmNow()));
-            sq.addEvent(juce::MidiMessage::tempoMetaEvent(60000000 / bpm), 0); sq.addEvent(juce::MidiMessage::timeSignatureMetaEvent(4, 4), 0);
-            for (auto& n : P.notes) { const double a = n.t * 20.0, e = juce::jmin((double) P.len() * 20.0, a + juce::jmax(1, n.d) * 20.0); sq.addEvent(juce::MidiMessage::noteOn(1, juce::jlimit(0, 127, n.n), (juce::uint8) juce::jlimit(1, 127, n.v)), a); sq.addEvent(juce::MidiMessage::noteOff(1, juce::jlimit(0, 127, n.n)), juce::jmax(a + 1, e)); }
-            sq.updateMatchedPairs(); juce::MidiFile mf; mf.setTicksPerQuarterNote(480); mf.addTrack(sq); auto file = f.getResult().withFileExtension("mid"); file.deleteFile(); juce::FileOutputStream os(file);
-            if (os.openedOk() && mf.writeTo(os)) P.say("Exported " + file.getFileName()); else P.say("Could not write the file");
-        });
+        { if (self == nullptr || f.getResult() == juce::File()) return; const auto file = f.getResult().withFileExtension("mid"); if (self->writeMidi(file)) self->say("Exported " + file.getFileName()); else self->say("Could not write the file"); });
+    }
+    void dragOut()
+    {   // drag the slot shown into the DAW (or onto the desktop) as a .mid file
+        if (notes.empty()) { say("This slot is empty"); return; } auto dir = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("WhiskerWave MIDI"); dir.createDirectory();
+        const auto file = dir.getChildFile(fileName() + ".mid"); if (! writeMidi(file)) { say("Could not write the file"); return; }
+        juce::DragAndDropContainer::performExternalDragDropOfFiles({ file.getFullPathName() }, false, this);
     }
     void importMidi()
     {
@@ -176,6 +201,8 @@ struct Ed::RollPanel : public juce::Component, public juce::TooltipClient, priva
         add("Undo", "Ctrl+Z", [this] { undo(); }); add("Redo", "Ctrl+Shift+Z", [this] { redo(); }); m.addSeparator();
         add("Cut", "Ctrl+X", [this] { if (copy()) del(); }); add("Copy", "Ctrl+C", [this] { copy(); }); add("Paste", "Ctrl+V", [this] { paste(); }); add("Duplicate", "Ctrl+D", [this] { if (copy()) paste(); }); add("Delete", "Del", [this] { del(); }); add("Select all", "Ctrl+A", [this] { selAll(true); }); m.addSeparator();
         add("Quantize", "Q", [this] { quantize(); }); add("Legato", "L", [this] { legato(); }); add("Reverse", "", [this] { reverse(); }); add("Stretch x2", "", [this] { stretch(2); }); add("Stretch x0.5", "", [this] { stretch(.5); }); add("Humanize", "H", [this] { humanize(); }); add("Fit to scale", "", [this] { fitScale(); }); add("Add chord (3 notes in the scale)", "", [this] { addChord(); }); m.addSeparator();
+        add("Copy slot to next empty slot", "", [this] { putSlot(); int j = -1; for (int i = 0; i < 8; ++i) if (i != cur && ! slotFull(i)) { j = i; break; } if (j < 0) { say("All 8 slots are in use"); return; } slots[j] = slots[cur]; gotoSlot(j, true); say(juce::String("Copied to slot ") + juce::String::charToString((juce::juce_wchar) ('A' + j))); });
+        add("Clear this automation lane", "", [this] { if (lane == 0) { say("Pick an automation lane first (Lane menu)"); return; } edit([this] { lanes[lane - 1].clear(); }); }); m.addSeparator();
         add("Transpose +1", "Up", [this] { transpose(1, false); }); add("Transpose -1", "Down", [this] { transpose(-1, false); }); add("Octave up", "Shift+Up", [this] { transpose(1, true); }); add("Octave down", "Shift+Down", [this] { transpose(-1, true); }); add("Velocity +10", "Ctrl+Up", [this] { velBy(10); }); add("Velocity -10", "Ctrl+Down", [this] { velBy(-10); });
         menu(m, [fns](int r) { if (r >= 1 && r <= (int) fns.size()) fns[(size_t) r - 1](); });
     }
@@ -192,6 +219,13 @@ struct Ed::RollPanel : public juce::Component, public juce::TooltipClient, priva
         x = seg(g, { "Draw", "Select" }, tool, x, 8, [this](int i) { tool = i; repaint(); grabKeyboardFocus(); });
         x = btn(g, "Undo", x, 8, false, [this] { undo(); }, false, ! undoS.empty()); x = btn(g, "Redo", x, 8, false, [this] { redo(); }, false, ! redoS.empty());
         x = btn(g, "Edit...", x, 8, false, [this] { editMenu(); }, true); x = btn(g, "Quantize", x, 8, false, [this] { quantize(); });
+        x = cap(g, "SLOT", x, 8); for (int i = 0; i < 8; ++i)
+        {   // pattern slots A to H: bright when filled, outlined when it starts at the next bar
+            const juce::String c = juce::String::charToString((juce::juce_wchar) ('A' + i)); const float w = 18; const auto r = rc(x, 8, w, 24); const bool on = i == cur, full = slotFull(i);
+            paintBox(g, r, on ? cSelBg : cBtn, on ? cLilac : cLine, 0); paintText(g, c, r, on ? cMist : full ? cText : cDim.withAlpha(.5f), font(11)); if (i == proc.rollPend.load()) { g.setColour(cGold); g.drawRect(r.reduced(1), 1.f); }
+            hits.push_back({ r, [this, i] { if (i == cur) return; if ((proc.rollOn.load() || proc.rollHost.load()) && ! chain) { proc.setRollState(toVar(), true); proc.rollPend.store(i); say(juce::String("Slot ") + juce::String::charToString((juce::juce_wchar) ('A' + i)) + " starts at the next bar"); } else gotoSlot(i, true); }, "slot" }); x += w;
+        }
+        x += 6; x = btn(g, "Chain", x, 8, chain, [this] { chain = ! chain; proc.rollPend.store(-1); push(); });
         float rx = 1512 - 10; auto rb = [&](const juce::String& t, std::function<void()> fn) { const float w = tw(t) + 22; rx -= w; btn(g, t, rx, 8, false, fn); rx -= 6; };
         rb("Clear", [this] { setAll({}, bars, {}); }); rb("Export MIDI", [this] { exportMidi(); }); rb("Import MIDI", [this] { importMidi(); });
         // row 2: key and scale, zoom, patterns, status; generator on the right
@@ -201,6 +235,8 @@ struct Ed::RollPanel : public juce::Component, public juce::TooltipClient, priva
         x = btn(g, "Fold", x, 36, fold, [this] { fold = ! fold; if (fold) scaleOn = true; fitV(); push(); });
         x = cap(g, "ZOOM", x, 36); x = btn(g, "-", x, 36, false, [this] { zoom(1.5); }); x = btn(g, "+", x, 36, false, [this] { zoom(1 / 1.5); }); x = btn(g, "Fit", x, 36, false, [this] { fitAll(); repaint(); });
         x = btn(g, "Pattern library...", x, 36, false, [this] { juce::PopupMenu m; const auto gs = lib["groups"]; for (int gi = 0; gi < gs.size(); ++gi) { juce::PopupMenu sub; const auto its = gs[gi]["items"]; for (int i = 0; i < its.size(); ++i) sub.addItem(gi * 1000 + i + 1, its[i][0].toString()); m.addSubMenu(gs[gi]["name"].toString(), sub); } menu(m, [this](int r) { loadPattern((r - 1) / 1000, (r - 1) % 1000); }); }, true);
+        x = cap(g, "LANE", x, 36); x = btn(g, LNAME[lane], x, 36, false, [this] { juce::PopupMenu m; for (int i = 0; i < 6; ++i) m.addItem(i + 1, LNAME[i], true, i == lane); menu(m, [this](int r) { lane = r - 1; repaint(); }); }, true);
+        x = btn(g, "MIDI out", x, 36, midiOut, [this] { midiOut = ! midiOut; push(); }); x = btn(g, "Drag MIDI", x, 36, false, [this] { dragOut(); });
         float gx2 = 1512 - 10; { const float w = tw("Generate") + 22; gx2 -= w; btn(g, "Generate", gx2, 36, true, [this] { generate(0); }); gx2 -= 6 + 72; seedE.setTopLeftPosition((int) gx2, 36); gx2 -= 6;
             const juce::String sn = jpurrr::melodyStyleName(style); const float w2 = tw(sn) + 30; gx2 -= w2; btn(g, sn, gx2, 36, false, [this] { juce::PopupMenu m; for (int i = 0; i < 6; ++i) m.addItem(i + 1, jpurrr::melodyStyleName(i), true, i == style); menu(m, [this](int r) { style = r - 1; push(); }); }, true);
             gx2 -= 6; const float w3 = tw("GENERATE", 10) + 8 * 1.2f + 6; gx2 -= w3; paintText(g, "GENERATE", rc(gx2, 36, w3, 24), cDim, font(10, 600, false, 1.f), juce::Justification::centredLeft); }
@@ -227,9 +263,15 @@ struct Ed::RollPanel : public juce::Component, public juce::TooltipClient, priva
               if (rh >= 11 && w > 26) paintText(g, nName(n.n), rc(xx + 3, y, w - 4, rh), juce::Colour(0xff06080a), font(9), juce::Justification::centredLeft); }
           if (dr.k == 5) { g.setColour(cGold.withAlpha(.1f)); g.fillRect(dr.box); g.setColour(cGold); g.drawRect(dr.box, 1.f); }
           paintBox(g, V, cDisp, cLine, 0);
-          for (auto& n : notes) { const float xx = tx(n.t), hh = V.getHeight() * n.v / 127.f; if (xx < G.getX() || xx > G.getRight()) continue; g.setColour(n.s ? cGold : cPurple); g.fillRect(xx, V.getBottom() - hh, 3.f, hh); g.fillRect(xx, V.getBottom() - hh, 7.f, 2.f); }
+          if (lane == 0) { for (auto& n : notes) { const float xx = tx(n.t), hh = V.getHeight() * n.v / 127.f; if (xx < G.getX() || xx > G.getRight()) continue; g.setColour(n.s ? cGold : cPurple); g.fillRect(xx, V.getBottom() - hh, 3.f, hh); g.fillRect(xx, V.getBottom() - hh, 7.f, 2.f); } }
+          else
+          {   // automation lane: points joined by lines, held before the first and after the last
+              const auto& P = lanes[lane - 1]; auto ly = [&](float v) { return V.getBottom() - v * V.getHeight(); }; if (lane == 2) { g.setColour(juce::Colours::white.withAlpha(.18f)); g.fillRect(V.getX(), ly(.5f), V.getWidth(), 1.f); }
+              if (! P.empty()) { juce::Path pa; pa.startNewSubPath(G.getX(), ly(P[0].second)); for (auto& pt : P) pa.lineTo(tx(pt.first), ly(pt.second)); pa.lineTo(G.getRight(), ly(P.back().second)); g.setColour(cGold); g.strokePath(pa, juce::PathStrokeType(1.5f)); for (auto& pt : P) g.fillRect(tx(pt.first) - 2, ly(pt.second) - 2, 4.f, 4.f); }
+              else paintText(g, juce::String("Draw ") + juce::String(LNAME[lane]).toLowerCase() + " here", rc(V.getX() + 8, V.getY(), 300, V.getHeight()), cDim, font(10), juce::Justification::centredLeft);
+          }
           if (playing) { const float xx = tx(proc.rollPos.load()); if (xx >= G.getX() && xx <= G.getRight()) { g.setColour(cPink); g.fillRect(xx, G.getY(), 2.f, G.getHeight() + VH); } } }
-        paintText(g, "VEL", rc(C.getX() + 3, V.getY(), 36, V.getHeight()), cDim, font(9.5f), juce::Justification::centredLeft);
+        { static const char* LS[6] = { "VEL", "MOD", "BEND", "AT", "A", "B" }; paintText(g, LS[lane], rc(C.getX() + 3, V.getY(), 36, V.getHeight()), cDim, font(9.5f), juce::Justification::centredLeft); }
         if (hasKeyboardFocus(false)) { g.setColour(cAcc.withAlpha(.5f)); g.drawRect(C.reduced(-1), 1.f); }
     }
     // ---- mouse
@@ -239,6 +281,13 @@ struct Ed::RollPanel : public juce::Component, public juce::TooltipClient, priva
         const auto V = velR(); int b = -1; float bd = 1e9f; for (int i = 0; i < (int) notes.size(); ++i) { const float d = std::abs(tx(notes[(size_t) i].t) - x); if (d < bd) { bd = d; b = i; } } if (b < 0 || bd >= 12) return;
         const int v = juce::jlimit(1, 127, (int) std::lround((1.f - (y - V.getY()) / V.getHeight()) * 127.f)); auto& n = notes[(size_t) b];
         if (n.s && nSel() > 1 && dr.vbase.size() == notes.size()) { const int dv = v - dr.vbase[(size_t) b]; for (size_t i = 0; i < notes.size(); ++i) if (notes[i].s) notes[i].v = juce::jlimit(1, 127, dr.vbase[i] + dv); } else n.v = v; push();
+    }
+    void laneDraw(juce::Point<float> p, bool erase)
+    {   // click and drag draws points on the grid (one per Snap step), right click deletes the point under the mouse
+        auto& P = lanes[lane - 1]; const auto V = velR();
+        if (erase) { for (size_t i = 0; i < P.size(); ++i) if (std::abs(tx(P[i].first) - p.x) < 6) { P.erase(P.begin() + (long) i); break; } }
+        else { const int t = juce::jlimit(0, len() - 1, (int) std::lround(xt(p.x) / snap) * snap); const float v = (float) juce::jlimit(0.0, 1.0, std::round((1.0 - (p.y - V.getY()) / V.getHeight()) * 100) / 100); bool f = false; for (auto& pt : P) if (pt.first == t) { pt.second = v; f = true; } if (! f) { P.push_back({ t, v }); std::sort(P.begin(), P.end()); } }
+        push();
     }
     void addAt(juce::Point<float> p)
     {
@@ -251,7 +300,7 @@ struct Ed::RollPanel : public juce::Component, public juce::TooltipClient, priva
         const auto G = gridR(), V = velR(), C = cvR(); dr = {};
         if (p.x < G.getX() && p.x >= C.getX() && p.y >= G.getY() && p.y < G.getBottom()) { aud(rowAt(p.y)); return; }
         if (p.y < G.getY() && p.y >= C.getY() && p.x >= G.getX()) { dr.k = 6; dr.x0 = p.x; dr.vx0 = vx; return; }
-        if (p.x >= V.getX() && V.expanded(0, 4).contains(p)) { pushUndo(); dr.k = 3; for (auto& n : notes) dr.vbase.push_back(n.v); velAt(p.x, p.y); return; }
+        if (p.x >= V.getX() && V.expanded(0, 4).contains(p)) { pushUndo(); if (lane > 0) { dr.k = 8; dr.add = e.mods.isPopupMenu(); laneDraw(p, dr.add); return; } dr.k = 3; for (auto& n : notes) dr.vbase.push_back(n.v); velAt(p.x, p.y); return; }
         if (! G.contains(p)) return; const int i = hitNote(p);
         if (e.mods.isPopupMenu()) { dr.k = 7; dr.moved = i >= 0; if (i >= 0) { pushUndo(); if (notes[(size_t) i].s) notes.erase(std::remove_if(notes.begin(), notes.end(), [](const EN& n) { return n.s; }), notes.end()); else notes.erase(notes.begin() + i); push(); } return; }
         if (i >= 0)
@@ -268,7 +317,7 @@ struct Ed::RollPanel : public juce::Component, public juce::TooltipClient, priva
     {
         if (dr.k == 0) return; const auto p = e.position; const auto G = gridR(); const int L = len();
         if (dr.k == 6) { if (std::abs(p.x - dr.x0) > 3) dr.moved = true; if (dr.moved) { vx = juce::jlimit(0.0, L - vspan, dr.vx0 - (p.x - dr.x0) / G.getWidth() * vspan); repaint(); } return; }
-        if (dr.k == 3) { velAt(p.x, p.y); return; }
+        if (dr.k == 3) { velAt(p.x, p.y); return; } if (dr.k == 8) { laneDraw(p, dr.add); return; }
         if (dr.k == 7) { const int i = hitNote(p); if (i >= 0) { if (! dr.moved) { pushUndo(); dr.moved = true; } notes.erase(notes.begin() + i); push(); } return; }
         if (dr.k == 5) { dr.box = juce::Rectangle<float>(juce::Point<float>(dr.x0, dr.y0), p); repaint(); return; }
         if (dr.i < 0 || dr.i >= (int) notes.size()) return; const int q = e.mods.isAltDown() ? 1 : snap; auto sn = [q](double t) { return (int) std::lround(t / q) * q; }; const double dt = xt(p.x) - xt(dr.x0);
@@ -327,6 +376,11 @@ struct Ed::RollPanel : public juce::Component, public juce::TooltipClient, priva
         if (! any) { if (cvR().contains(p)) return "Draw: click to add a note (length = the last one you set). Drag a note to move it (Alt: no grid; Alt at the start: copy), drag its edges to change start or length. Shift click or Shift drag a box to select. Right click or right drag deletes. Ruler: click to set the paste point, drag to scroll. Wheel: pitch; Ctrl wheel: zoom; Shift wheel: scroll; Alt wheel: row height. Keys: Ctrl+Z, C, X, V, D, A, Delete, arrows (Shift: octave or length), Q, L, H, B, Space."; return {}; }
         if (l == "Play" || l == "Pause") return "Plays the notes on the sound (Space). With Sync on, the roll also starts and stops with your DAW.";
         if (l == "DAW") return "The DAW is playing: the roll follows its bars and beats (Sync is on).";
+        if (l == "slot") return "Pattern slots A to H: 8 patterns in one roll. Click one to edit it; while playing it starts at the next bar. Filled slots are bright. Chain plays the filled slots one after the other (a little song).";
+        if (l == "Chain") return "Plays the filled slots A to H one after the other, each once, then starts again.";
+        if (l == "MIDI out") return "Sends the notes of the roll and of the arp (and the roll mod wheel, pitch bend and aftertouch) out of the plugin to your DAW, to record them or to play another instrument. Turn on the MIDI output of this track in your DAW.";
+        if (l == "Drag MIDI") return "Press and drag this onto a track in your DAW (or onto the desktop) to drop the slot shown as a .mid clip.";
+        for (auto* n : LNAME) if (l == n) return "What the bottom lane shows and edits: note velocity, or an automation lane drawn over time. Mod wheel, pitch bend and aftertouch play into the synth (and out with MIDI out); Lane A and B are modulation sources (Roll lane A and B). Click and drag to draw, right click to delete a point.";
         if (l == "Stop") return "Stops and goes back to the start."; if (l == "Loop") return "Repeat the roll. Off: it plays once.";
         if (l == "Sync") return "Sync to the host: the roll uses the DAW tempo, and while the DAW plays, the roll plays with it, locked to its bars and beats. Off: its own tempo and its own Play button.";
         if (l == "1" || l == "2" || l == "4" || l == "8") return "Length of the roll in bars (4/4). Notes after the end are removed (Undo brings them back).";

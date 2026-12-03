@@ -186,21 +186,34 @@ function mixerPage(){const pg=h('div',{class:'page','data-page':'mixer'});
 function sp0(key){return specOf(key);}
 /* ---------- arp ---------- */
 function arpPage(){const pg=h('div',{class:'page','data-page':'arp',style:'flex-direction:column'});
-  const top=panel('ARPEGGIATOR',[h('div',{class:'row',style:'align-items:center;gap:8px'},[tog('arp.on','On'),(()=>{const e=seg('arp.type');e.classList.add('tight');return e;})(),sel('arp.mode'),sel('arp.rate'),tog('arp.hold','Hold'),h('span',{class:'sp'}),knobs(['arp.oct','arp.gate','arp.swing','bpm'],{sm:true})]),
-    h('span',{class:'cap',style:'white-space:normal;text-transform:none',text:'Arp steps through the held keys. Sequencer plays the 16 step grid below from the lowest held key (transpose it with the keys). Both: the arp steps through the keys and the grid shapes each step: on or off, velocity, transpose and ratchets (repeats inside a step).'})]);
-  const grid=h('div',{class:'seqgrid'});const rows=[['on','On'],['vel','Velocity'],['semi','Semitones'],['rat','Ratchet']];const cells={};
-  const SQ=S.seq;const commit=()=>send({t:'seq',seq:S.seq});
-  for(const [k,lbl] of rows){const row=h('div',{class:'srow'},[h('span',{class:'cap',text:lbl})]);cells[k]=[];
-    for(let i=0;i<16;i++){const c=h('div',{class:'scell '+k,'data-tip':lbl+' of step '+(i+1)+'. '+(k==='on'?'Click to toggle.':k==='vel'?'Drag up and down.':k==='semi'?'Drag up and down: -12 to +12 semitones.':'Drag up and down: 1 to 4 repeats.')});const f=h('div',{class:'fill'}),t=h('span',{class:'t'});c.append(f,t);
-      const upd=()=>{const v=SQ[k][i];if(k==='on'){c.classList.toggle('on',!!v);t.textContent='';f.style.height='0';}else if(k==='vel'){f.style.height=v*100+'%';t.textContent=Math.round(v*127);}else if(k==='semi'){f.style.height=Math.abs(v)/12*50+'%';f.style.top=v>=0?'auto':'50%';f.style.bottom=v>=0?'50%':'auto';t.textContent=(v>0?'+':'')+v;}else{f.style.height=v/4*100+'%';t.textContent=v+'x';}};
-      c.upd=upd;upd();let dr=null;
-      c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);dr={y:e.clientY,v:SQ[k][i]};if(k==='on'){SQ.on[i]=SQ.on[i]?0:1;upd();commit();}});
-      c.addEventListener('pointermove',e=>{if(!dr||k==='on')return;const d=(dr.y-e.clientY);if(k==='vel')SQ.vel[i]=clamp(dr.v+d/60,0,1);else if(k==='semi')SQ.semi[i]=clamp(Math.round(dr.v+d/6),-12,12);else SQ.rat[i]=clamp(Math.round(dr.v+d/20),1,4);upd();commit();});
+  const top=panel('ARPEGGIATOR',[h('div',{class:'row',style:'align-items:center;gap:8px'},[tog('arp.on','On'),(()=>{const e=seg('arp.type');e.classList.add('tight');return e;})(),sel('arp.mode'),sel('arp.rate'),sel('arp.rhy'),tog('arp.hold','Hold'),h('span',{class:'sp'}),knobs(['arp.oct','arp.gate','arp.swing','bpm'],{sm:true})]),
+    h('span',{class:'cap',style:'white-space:normal;text-transform:none',text:'Arp steps through the held keys. Sequencer plays the step grid below (up to 64 steps) from the lowest held key (transpose it with the keys). Both: the arp steps through the keys and the grid shapes each step: on or off, velocity, transpose and ratchets (repeats inside a step).'})]);
+  /* step sequencer: up to 64 steps shown 16 at a time (pages), rows on, velocity, semitones, ratchet and one of 4 lanes (values that are modulation sources) */
+  const SQP={page:0,lane:0};window.SQP=SQP;const grid=h('div',{class:'seqgrid'});const rows=[['on','On'],['vel','Velocity'],['semi','Semitones'],['rat','Ratchet'],['lane','Lane 1']];const cells={};
+  const commit=()=>send({t:'seq',seq:S.seq});const SQ=()=>S.seq;let laneCap=null;
+  const tipOf=k=>k==='on'?'Click to toggle.':k==='vel'?'Drag up and down.':k==='semi'?'Drag up and down: -12 to +12 semitones.':k==='rat'?'Drag up and down: 1 to 4 repeats.':'Drag up and down: the value (0 to 100%) of this lane on this step. Drag a lane source (Seq lane 1 to 4, Matrix page) onto any knob to use it.';
+  for(const [k,lbl] of rows){const cap=h('span',{class:'cap',text:lbl});if(k==='lane')laneCap=cap;const row=h('div',{class:'srow'},[cap]);cells[k]=[];
+    for(let i=0;i<16;i++){const c=h('div',{class:'scell '+k,'data-tip':lbl+' of the step. '+tipOf(k)});const f=h('div',{class:'fill'}),t=h('span',{class:'t'});c.append(f,t);
+      const J=()=>SQP.page*16+i;
+      const upd=()=>{const q=SQ(),j=J(),v=k==='lane'?q.lane[SQP.lane][j]:q[k][j];c.classList.toggle('off',j>=q.len);
+        if(k==='on'){c.classList.toggle('on',!!v);t.textContent=String(j+1);f.style.height='0';}else if(k==='vel'||k==='lane'){f.style.height=v*100+'%';t.textContent=k==='vel'?Math.round(v*127):Math.round(v*100)+'%';}else if(k==='semi'){f.style.height=Math.abs(v)/12*50+'%';f.style.top=v>=0?'auto':'50%';f.style.bottom=v>=0?'50%':'auto';t.textContent=(v>0?'+':'')+v;}else{f.style.height=v/4*100+'%';t.textContent=v+'x';}};
+      c.upd=upd;let dr=null;
+      c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);const q=SQ(),j=J();dr={y:e.clientY,v:k==='lane'?q.lane[SQP.lane][j]:q[k][j]};if(k==='on'){q.on[j]=q.on[j]?0:1;upd();commit();}});
+      c.addEventListener('pointermove',e=>{if(!dr||k==='on')return;const q=SQ(),j=J(),d=(dr.y-e.clientY);if(k==='vel')q.vel[j]=clamp(dr.v+d/60,0,1);else if(k==='lane')q.lane[SQP.lane][j]=clamp(Math.round((dr.v+d/60)*100)/100,0,1);else if(k==='semi')q.semi[j]=clamp(Math.round(dr.v+d/6),-12,12);else q.rat[j]=clamp(Math.round(dr.v+d/20),1,4);upd();commit();});
       c.addEventListener('pointerup',()=>dr=null);row.appendChild(c);cells[k].push(c);}
     grid.appendChild(row);}
-  const lenRow=h('div',{class:'row',style:'align-items:center'},[h('span',{class:'cap',text:'Pattern length'}),h('div',{class:'seg'},[4,8,12,16].map(n=>h('b',{text:n,class:SQ.len===n?'on':'',onclick:function(){SQ.len=n;$$('b',this.parentNode).forEach(b=>b.classList.toggle('on',+b.textContent===n));commit();}}))),
-    h('button',{class:'btn sm',text:'Random','data-tip':'Fill the grid with a random pattern.',onclick:()=>{for(let i=0;i<16;i++){SQ.on[i]=Math.random()<.8?1:0;SQ.vel[i]=.5+Math.random()*.5;SQ.semi[i]=Math.random()<.3?[-12,-5,0,7,12][Math.floor(Math.random()*5)]:0;SQ.rat[i]=Math.random()<.15?2:1;}for(const k in cells)cells[k].forEach(c=>c.upd());commit();}}),
-    h('button',{class:'btn sm',text:'Reset','data-tip':'Back to a plain pattern.',onclick:()=>{for(let i=0;i<16;i++){SQ.on[i]=1;SQ.vel[i]=1;SQ.semi[i]=0;SQ.rat[i]=1;}for(const k in cells)cells[k].forEach(c=>c.upd());commit();}})]);
-  pg.append(top,panel('STEP SEQUENCER',[lenRow,grid]),rollPanel());
-  animators.push({draw:()=>{if(S.page!=='arp')return;const st=S.V?S.V.steps:-1;for(const k in cells)cells[k].forEach((c,i)=>c.classList.toggle('play',i===st%Math.max(1,S.seq.len)&&st>=0));}});return pg;}
+  const updAll=()=>{for(const k in cells)cells[k].forEach(c=>c.upd());laneCap.textContent='Lane '+(SQP.lane+1);[...lenSeg.children].forEach(b=>b.classList.toggle('on',+b.textContent===SQ().len));[...pageSeg.children].forEach((b,i)=>{b.classList.toggle('on',i===SQP.page);b.classList.toggle('dim',i*16>=SQ().len);});[...laneSeg.children].forEach((b,i)=>b.classList.toggle('on',i===SQP.lane));};
+  const lenSeg=h('div',{class:'seg tight','data-tip':'Pattern length in steps (up to 64; 16 are shown at a time, pick the page on the right).'},[4,8,12,16,32,48,64].map(n=>h('b',{text:n,onclick:()=>{SQ().len=n;if(SQP.page*16>=n)SQP.page=0;updAll();commit();}})));
+  const pageSeg=h('div',{class:'seg tight','data-tip':'Which 16 steps are shown.'},['1-16','17-32','33-48','49-64'].map((t,i)=>h('b',{text:t,onclick:()=>{SQP.page=i;updAll();}})));
+  const laneSeg=h('div',{class:'seg tight','data-tip':'Which lane the bottom row shows. The 4 lanes are modulation sources (Seq lane 1 to 4): one value per step, moving with the tempo at the arp rate, even when the arp is off.'},[1,2,3,4].map((t,i)=>h('b',{text:t,onclick:()=>{SQP.lane=i;updAll();}})));
+  const forSteps=fn=>{const q=SQ();for(let j=0;j<q.len;j++)fn(q,j);updAll();commit();};
+  const lenRow=h('div',{class:'row',style:'align-items:center;gap:6px'},[h('span',{class:'cap',text:'Steps'}),lenSeg,h('span',{class:'cap',text:'Page'}),pageSeg,h('span',{class:'cap',text:'Lane'}),laneSeg,h('span',{class:'sp'}),
+    h('button',{class:'btn sm',text:'Random','data-tip':'Fill the steps with a random pattern (on, velocity, semitones, ratchets).',onclick:()=>forSteps((q,j)=>{q.on[j]=Math.random()<.8?1:0;q.vel[j]=.5+Math.random()*.5;q.semi[j]=Math.random()<.3?[-12,-5,0,7,12][Math.floor(Math.random()*5)]:0;q.rat[j]=Math.random()<.15?2:1;})}),
+    h('button',{class:'btn sm',text:'Random lane','data-tip':'Random values on the lane shown.',onclick:()=>forSteps((q,j)=>{q.lane[SQP.lane][j]=Math.round(Math.random()*100)/100;})}),
+    h('button',{class:'btn sm',text:'Clear lane','data-tip':'All values of the lane shown back to 0.',onclick:()=>forSteps((q,j)=>{q.lane[SQP.lane][j]=0;})}),
+    h('button',{class:'btn sm',text:'Copy page','data-tip':'Copies the steps of this page onto the other pages (handy before making a 32 or 64 step variation).',onclick:()=>{const q=SQ(),p=SQP.page;for(let pg2=0;pg2<4;pg2++)if(pg2!==p)for(let i=0;i<16;i++){const a=p*16+i,b=pg2*16+i;for(const k of ['on','vel','semi','rat'])q[k][b]=q[k][a];for(const l of q.lane)l[b]=l[a];}updAll();commit();}}),
+    h('button',{class:'btn sm',text:'Reset','data-tip':'Back to a plain pattern (lanes cleared).',onclick:()=>{S.seq=D.seqNew();updAll();commit();}})]);
+  const seqP=panel('STEP SEQUENCER',[lenRow,grid]);seqP.dataset.native='1';updAll();window.seqUpdAll=updAll;
+  pg.append(top,seqP,rollPanel());
+  animators.push({draw:()=>{if(S.page!=='arp')return;const st=S.V?S.V.steps:-1,qs=S.V?S.V.qstep:-1;for(const k in cells)cells[k].forEach((c,i)=>{const j=SQP.page*16+i;c.classList.toggle('play',k==='lane'?j===qs:(j===st%Math.max(1,S.seq.len)&&st>=0));});}});return pg;}
 PAGES.fx=fxPage;PAGES.mixer=mixerPage;PAGES.arp=arpPage;

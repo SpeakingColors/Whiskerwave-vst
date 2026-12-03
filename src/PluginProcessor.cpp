@@ -5,7 +5,7 @@
 
 using namespace whisker;
 namespace {
-const char* const kSrcIds[kNumSrc] = {"e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8", "e9", "e10", "e11", "e12", "e13", "e14", "e15", "e16", "l1", "l2", "l3", "l4", "m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8", "vel", "key", "wheel", "bend", "at", "rnd", "out", "y1", "y2", "y3", "y4", "y5", "y6", "y7", "y8", "y9", "y10", "y11", "y12", "y13", "y14", "y15", "y16"};
+const char* const kSrcIds[kNumSrc] = {"e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8", "e9", "e10", "e11", "e12", "e13", "e14", "e15", "e16", "l1", "l2", "l3", "l4", "m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8", "vel", "key", "wheel", "bend", "at", "rnd", "out", "y1", "y2", "y3", "y4", "y5", "y6", "y7", "y8", "y9", "y10", "y11", "y12", "y13", "y14", "y15", "y16", "q1", "q2", "q3", "q4", "r1", "r2"};
 int srcIndex(const juce::String& s) { for (int i = 0; i < kNumSrc; ++i) if (s == kSrcIds[i]) return i; return -1; }
 int tableIndex(const juce::String& n) { for (int i = 0; i < kNumTables; ++i) if (n == kTableNames[i]) return i; return 0; }
 }
@@ -111,12 +111,13 @@ void WhiskerwaveProcessor::processBlock(juce::AudioBuffer<float>& buf, juce::Mid
         }
         demoWas = on;
     }
+    midiOutBuf.clear(); engine->nOut = 0;
     rollBlock(num);
     const auto& I = idx();
     if (auto* ph = getPlayHead()) if (auto pi = ph->getPosition()) if (auto bpm = pi->getBpm()) if (*bpm > 20) engine->S.pv[I.bpm] = *bpm;
     auto* L = buf.getWritePointer(0); auto* R = buf.getWritePointer(1);
     int pos = 0;
-    auto renderTo = [&](int end) { if (end > pos) { engine->process(L + pos, R + pos, end - pos); pos = end; } };
+    auto renderTo = [&](int end) { if (end > pos) { engine->outBase = pos; engine->process(L + pos, R + pos, end - pos); pos = end; } };
     for (const auto meta : blockMidi)
     {
         renderTo(juce::jmin(num, meta.samplePosition));
@@ -131,7 +132,12 @@ void WhiskerwaveProcessor::processBlock(juce::AudioBuffer<float>& buf, juce::Mid
         else if (m.isChannelPressure()) engine->atT = m.getChannelPressureValue() / 127.0;
     }
     renderTo(num);
+    { // MIDI out: the roll (added as it plays) and the arp notes as they fired; nothing else goes out
+        if (rollMidiOut.load()) for (int i = 0; i < engine->nOut; ++i) { const auto& e = engine->outEv[i]; midiOutBuf.addEvent(e.on ? juce::MidiMessage::noteOn(1, juce::jlimit(0, 127, e.n), (float) juce::jlimit(0.01, 1.0, e.v)) : juce::MidiMessage::noteOff(1, juce::jlimit(0, 127, e.n)), juce::jlimit(0, num - 1, e.pos)); }
+        engine->nOut = 0; midi.swapWith(midiOutBuf); midiOutBuf.clear();
+    }
     outL = juce::jmax(outL.load() * .9f, buf.getMagnitude(0, 0, num)); outR = juce::jmax(outR.load() * .9f, buf.getMagnitude(1, 0, num)); limGr = (float) engine->limGR;
+    seqStepUi = engine->uiStep(); laneStepUi = engine->qStep;
     int vo = 0; for (auto& v : engine->vs()) if (v->active) ++vo; voicesOn = vo;
 }
 
@@ -229,7 +235,7 @@ void WhiskerwaveProcessor::applyPatch(const juce::var& st, const juce::String& n
     for (int j = 0; j < 16; ++j) { draw[j].clear(); for (int i = 0; i < 32; ++i) draw[j].push_back((float) (j == 3 ? i / 31.0 : std::exp(-i / 8.0))); }
     if (auto* a = st["draw"].getArray()) for (int j = 0; j < juce::jmin(16, a->size()); ++j) if (auto* r = (*a)[j].getArray()) { bool any = false; for (auto& x : *r) if ((double) x != 0) any = true; if (r->size() > 0 && any) { draw[j].clear(); for (int i = 0; i < juce::jmin(2048, r->size()); ++i) draw[j].push_back((float) (double) (*r)[i]); } }
     seq = ArpSeq();
-    if (st["seq"].isObject()) { const auto& q = st["seq"]; seq.len = juce::jlimit(1, 16, (int) q["len"]); auto rd = [&](const char* k, double* dst) { if (auto* a = q[k].getArray()) for (int i = 0; i < juce::jmin(16, a->size()); ++i) dst[i] = (double) (*a)[i]; }; rd("on", seq.on); rd("vel", seq.vel); rd("semi", seq.semi); rd("rat", seq.rat); }
+    if (st["seq"].isObject()) { const auto& q = st["seq"]; seq.len = juce::jlimit(1, 64, (int) q["len"]); auto rd = [&](const juce::var& v, double* dst) { if (auto* a = v.getArray()) for (int i = 0; i < juce::jmin(64, a->size()); ++i) dst[i] = (double) (*a)[i]; }; rd(q["on"], seq.on); rd(q["vel"], seq.vel); rd(q["semi"], seq.semi); rd(q["rat"], seq.rat); if (auto* ln = q["lane"].getArray()) for (int l = 0; l < juce::jmin(4, ln->size()); ++l) rd((*ln)[l], seq.lane[l]); }
     envpts = st["envpts"];
     macroNames.clear(); for (int i = 0; i < 8; ++i) { juce::String nm = "Macro " + juce::String(i + 1); if (auto* a = st["mnames"].getArray()) if (i < a->size() && (*a)[i].toString().isNotEmpty()) nm = (*a)[i].toString(); macroNames.add(nm); }
     // Wave Lab tables and samples
@@ -256,7 +262,7 @@ juce::var WhiskerwaveProcessor::capturePatch() const
     auto* ch = new juce::DynamicObject(); for (int c = 0; c < kNChain; ++c) { juce::Array<juce::var> l; for (auto& n : chains[c]) l.add(nodeToVar(n)); ch->setProperty(busName(c), l); } o->setProperty("chains", juce::var(ch));
     juce::Array<juce::var> cu; for (int j = 0; j < 20; ++j) { juce::Array<juce::var> r; for (float x : custom[j]) r.add((double) x); cu.add(r); } o->setProperty("custom", cu);
     juce::Array<juce::var> dr; for (int j = 0; j < 16; ++j) { juce::Array<juce::var> r; for (float x : draw[j]) r.add((double) x); dr.add(r); } o->setProperty("draw", dr);
-    auto* sq = new juce::DynamicObject(); sq->setProperty("len", seq.len); auto wr = [&](const char* k, const double* src) { juce::Array<juce::var> a; for (int i = 0; i < 16; ++i) a.add(src[i]); sq->setProperty(k, a); }; wr("on", seq.on); wr("vel", seq.vel); wr("semi", seq.semi); wr("rat", seq.rat); o->setProperty("seq", juce::var(sq));
+    auto* sq = new juce::DynamicObject(); sq->setProperty("len", seq.len); auto arr = [&](const double* src) { juce::Array<juce::var> a; for (int i = 0; i < 64; ++i) a.add(src[i]); return juce::var(a); }; sq->setProperty("on", arr(seq.on)); sq->setProperty("vel", arr(seq.vel)); sq->setProperty("semi", arr(seq.semi)); sq->setProperty("rat", arr(seq.rat)); { juce::Array<juce::var> ln; for (auto& l : seq.lane) ln.add(arr(l)); sq->setProperty("lane", ln); } o->setProperty("seq", juce::var(sq));
     juce::Array<juce::var> mn; for (auto& s : macroNames) mn.add(s); o->setProperty("mnames", mn);
     if (!envpts.isVoid()) o->setProperty("envpts", envpts);
     auto* ut = new juce::DynamicObject(); auto* sm = new juce::DynamicObject(); bool anyT = false, anyS = false;
@@ -416,34 +422,34 @@ void WhiskerwaveProcessor::rollBlock(int num)
         double hostBpm = 0, ppq = 0; bool hostPlay = false, hasPpq = false;
         if (auto* ph = getPlayHead()) if (auto pi = ph->getPosition()) { if (auto b = pi->getBpm()) hostBpm = *b; hostPlay = pi->getIsPlaying(); if (auto q = pi->getPpqPosition()) { ppq = *q; hasPpq = true; } }
         const bool sync = rollSync.load(), drive = sync && hostPlay && hasPpq && hostBpm > 20;
-        auto releaseAll = [this](int at) { for (int k = 0; k < nRollHeld; ++k) blockMidi.addEvent(juce::MidiMessage::noteOff(1, rollHeld[k].n), at); nRollHeld = 0; };
+        auto releaseAll = [this](int at) { for (int k = 0; k < nRollHeld; ++k) rollEmit(juce::MidiMessage::noteOff(1, rollHeld[k].n), at); nRollHeld = 0; if (rollLastLv[1] >= 0 && std::abs(rollLastLv[1] - .5f) > 1.0e-4f) rollEmit(juce::MidiMessage::pitchWheel(1, 8192), at); for (auto& x : rollLastLv) x = -1; };
         if (!drive && rollHostWas) { releaseAll(0); rollPos.store(0); rollHostK = -1000000; }
         const bool on = rollOn.load() && !drive;
-        if (!on && rollWas) { releaseAll(0); if (!drive) rollPos.store(0); }
+        if (!on && rollWas) { releaseAll(0); if (!drive) rollPos.store(0); rollPend.store(-1); }
         if (drive)
         {
-            if (!rollHostWas) { rollOn.store(false); releaseAll(0); }
+            if (!rollHostWas) { rollOn.store(false); releaseAll(0); rollKOff = 0; }
             const juce::SpinLock::ScopedTryLockType rl(rollLock);
             if (rl.isLocked())
             {
-                const int L = juce::jmax(1, rollBars) * 96; const double spt = sampleRate * 60.0 / hostBpm / 24.0; const double k0 = ppq * 24.0;
+                const double spt = sampleRate * 60.0 / hostBpm / 24.0; const double k0 = ppq * 24.0;
                 long long k = (long long) std::ceil(k0 - 1.0e-7);
-                if (rollHostK > -1000000) { if (k == rollHostK) ++k; else if (k > rollHostK + 1 || k < rollHostK) releaseAll(0); } // same tick again (rounding): skip it; the DAW jumped: start clean
-                for (; ; ++k) { const double off = ((double) k - k0) * spt; if (std::lround(off) >= num) break; if (k >= 0) { rollTick((int) k, juce::jlimit(0, num - 1, (int) std::lround(off)), L); rollPos.store((int) (k % L)); } rollHostK = (int) k; }
+                if (rollHostK > -1000000) { if (k == rollHostK) ++k; else if (k > rollHostK + 1 || k < rollHostK) { releaseAll(0); rollKOff = 0; } } // same tick again (rounding): skip it; the DAW jumped: start clean
+                for (; ; ++k) { const double off = ((double) k - k0) * spt; if (std::lround(off) >= num) break; if (k >= 0) rollTick((int) k, juce::jlimit(0, num - 1, (int) std::lround(off)), true); rollHostK = (int) k; }
             }
         }
         else if (on)
         {
-            if (!rollWas) { rollK = 0; rollLeft = 0; nRollHeld = 0; }
+            if (!rollWas) { rollK = 0; rollLeft = 0; nRollHeld = 0; rollKOff = 0; for (auto& x : rollLastLv) x = -1; }
             const juce::SpinLock::ScopedTryLockType rl(rollLock);
             if (rl.isLocked())
             {
-                const int L = juce::jmax(1, rollBars) * 96; const double bpm = juce::jlimit(20.0, 400.0, sync ? (hostBpm > 20 ? hostBpm : (double) engine->S.pv[idx().bpm]) : (double) rollBpm.load()); const double tickLen = sampleRate * 60.0 / bpm / 24.0; int at = 0; double left = rollLeft;
+                const double bpm = juce::jlimit(20.0, 400.0, sync ? (hostBpm > 20 ? hostBpm : (double) engine->S.pv[idx().bpm]) : (double) rollBpm.load()); const double tickLen = sampleRate * 60.0 / bpm / 24.0; int at = 0; double left = rollLeft;
                 while (left < (double) (num - at))
                 {
                     at += (int) left; const double fr = left - (int) left;
-                    if (rollK >= L && !rollLoop.load()) { releaseAll(at); rollOn.store(false); rollPos.store(0); left = 1.0e9; break; }
-                    rollTick(rollK, at, L); rollPos.store(rollK % L); ++rollK; left = tickLen + fr;
+                    if (!rollTick(rollK, at, false)) { releaseAll(at); rollOn.store(false); rollPos.store(0); left = 1.0e9; break; }
+                    ++rollK; left = tickLen + fr;
                 }
                 rollLeft = left > 1.0e8 ? 0 : left - (num - at);
             }
@@ -455,9 +461,9 @@ void WhiskerwaveProcessor::rollBlock(int num)
 juce::String WhiskerwaveProcessor::rollSelfTest()
 {
     struct Fake : juce::AudioPlayHead { double bpm = 120, ppq = 0; bool play = false; juce::Optional<PositionInfo> getPosition() const override { PositionInfo p; p.setBpm(bpm); p.setIsPlaying(play); p.setPpqPosition(ppq); return p; } } fk;
-    WhiskerwaveProcessor P; P.setPlayHead(&fk); P.sampleRate = 48000; juce::String out; const int B = 480;
+    WhiskerwaveProcessor P; P.setPlayHead(&fk); P.sampleRate = 48000; juce::String out; const int B = 480; int nOutEv = 0;
     auto run = [&](const juce::String& label, int blocks, bool hostPlays) {
-        out << label << ":"; for (int b = 0; b < blocks; ++b) { P.blockMidi.clear(); fk.play = hostPlays; P.rollBlock(B); for (const auto m : P.blockMidi) { const auto& msg = m.getMessage(); if (msg.isNoteOn()) out << " on" << msg.getNoteNumber() << "@" << (b * B + m.samplePosition); else if (msg.isNoteOff()) out << " off" << msg.getNoteNumber() << "@" << (b * B + m.samplePosition); } if (hostPlays) fk.ppq += B / 48000.0 * fk.bpm / 60.0; }
+        out << label << ":"; for (int b = 0; b < blocks; ++b) { P.blockMidi.clear(); fk.play = hostPlays; P.rollBlock(B); for (const auto m : P.blockMidi) { const auto& msg = m.getMessage(); if (msg.isNoteOn()) out << " on" << msg.getNoteNumber() << "@" << (b * B + m.samplePosition); else if (msg.isNoteOff()) out << " off" << msg.getNoteNumber() << "@" << (b * B + m.samplePosition); else if (msg.isController()) out << " cc" << msg.getControllerValue() << "@" << (b * B + m.samplePosition); } nOutEv += P.midiOutBuf.getNumEvents(); P.midiOutBuf.clear(); if (hostPlays) fk.ppq += B / 48000.0 * fk.bpm / 60.0; }
         out << "\n"; };
     auto* o = new juce::DynamicObject(); juce::var v(o); juce::Array<juce::var> a; for (int x : { 0, 12, 60, 100, 48, 24, 64, 100 }) a.add(x); o->setProperty("notes", a); o->setProperty("bars", 1); o->setProperty("bpm", 120.0); o->setProperty("sync", false); o->setProperty("loop", true);
     P.setRollState(v, true); P.rollOn.store(true); run("own 120 BPM, 1 bar loop (expect on60@0 off60@12000 on64@48000 off64@72000 on60@96000)", 210, false);
@@ -465,29 +471,69 @@ juce::String WhiskerwaveProcessor::rollSelfTest()
     o->setProperty("sync", true); P.setRollState(v, true); fk.bpm = 150; fk.ppq = 0; run("sync, DAW at 150 BPM from bar 1 (expect on60@0 off60@9600 on64@38400 off64@57600 on60@76800)", 170, true);
     fk.ppq = 2.0; run("DAW jumps to beat 3 (expect off then on64@0)", 2, true);
     run("DAW stops (expect off64 at 0)", 1, false);
+    { // slots and chain: A plays 60, B plays 72 with a mod wheel ramp; MIDI out on
+        auto mk = [](std::initializer_list<int> ns, std::initializer_list<double> wheel) { auto* so = new juce::DynamicObject(); juce::var sv(so); juce::Array<juce::var> a; for (int x : ns) a.add(x); so->setProperty("notes", a); so->setProperty("bars", 1);
+            auto* lo = new juce::DynamicObject(); if (wheel.size()) { juce::Array<juce::var> w; for (double x : wheel) w.add(x); lo->setProperty("wheel", w); } so->setProperty("lanes", juce::var(lo)); return sv; };
+        auto* c = new juce::DynamicObject(); juce::var cv(c); juce::Array<juce::var> sl; sl.add(mk({ 0, 12, 60, 100 }, {})); sl.add(mk({ 0, 12, 72, 100 }, { 0, 0, 48, 1 })); c->setProperty("slots", sl); c->setProperty("chain", true); c->setProperty("midiOut", 1); c->setProperty("bpm", 120.0); c->setProperty("loop", true);
+        nOutEv = 0; P.setRollState(cv, true); P.rollOn.store(true); run("chain A then B (expect on60@0 off60@12000 on72@96000 cc0@96000 ... cc127@144000, off72@108000, on60@192000)", 410, false); P.rollOn.store(false); run("stop", 1, false);
+        out << "MIDI out events: " << nOutEv << "\n"; }
     return out;
 }
-// one tick of the piano roll: notes that end now stop, notes that start now play (a repeated key restarts)
-void WhiskerwaveProcessor::rollTick(int k, int at, int L)
+// which slot and tick a running count k lands on: Chain plays the filled slots in order, each once; otherwise the slot picked (a new pick starts at the next bar)
+void WhiskerwaveProcessor::rollSlotAt(int k, int& slot, int& t) const
 {
-    const int t = k % L;
-    for (int q = 0; q < nRollHeld;) { if (rollHeld[q].end <= k) { blockMidi.addEvent(juce::MidiMessage::noteOff(1, rollHeld[q].n), at); rollHeld[q] = rollHeld[--nRollHeld]; } else ++q; }
-    for (int i = 0; i < nRoll; ++i) if (rollN[i].t == t)
+    if (rollChain.load())
     {
-        for (int q = 0; q < nRollHeld;) { if (rollHeld[q].n == rollN[i].n) { blockMidi.addEvent(juce::MidiMessage::noteOff(1, rollN[i].n), at); rollHeld[q] = rollHeld[--nRollHeld]; } else ++q; }
-        blockMidi.addEvent(juce::MidiMessage::noteOn(1, juce::jlimit(0, 127, rollN[i].n), (juce::uint8) juce::jlimit(1, 127, rollN[i].v)), at); if (nRollHeld < 64) rollHeld[nRollHeld++] = { rollN[i].n, k + juce::jmax(1, rollN[i].d) };
+        int tot = 0; for (auto& S : rollS) if (S.full) tot += S.bars * 96; if (tot > 0) { int r = ((k % tot) + tot) % tot; for (int i = 0; i < 8; ++i) if (rollS[i].full) { const int L = rollS[i].bars * 96; if (r < L) { slot = i; t = r; return; } r -= L; } }
     }
+    slot = juce::jlimit(0, 7, rollCur.load()); const int L = juce::jmax(1, rollS[slot].bars) * 96; t = (((k - rollKOff) % L) + L) % L;
 }
-// the roll as saved in the session: {notes:[t,d,n,v,...], bars, bpm, sync, loop, ...}; the editor keeps the rest (key, scale, snap) in it too
+// one tick of the piano roll: notes that end now stop, lanes send their value, notes that start now play (a repeated key restarts). False: the roll ended (Loop off)
+bool WhiskerwaveProcessor::rollTick(int k, int at, bool host)
+{
+    if (!rollChain.load()) { const int pd = rollPend.load(); if (pd >= 0 && ((k - rollKOff) % 96 + 96) % 96 == 0) { rollCur.store(pd); rollPend.store(-1); rollKOff = k; } }
+    int s = 0, t = 0; rollSlotAt(k, s, t); const auto& S = rollS[s]; const int L = juce::jmax(1, S.bars) * 96;
+    if (!host && !rollChain.load() && k - rollKOff >= L && !rollLoop.load()) return false;
+    if (rollChain.load() && s != rollCur.load()) rollCur.store(s); rollPlaySlot.store(s); rollPos.store(t);
+    for (int q = 0; q < nRollHeld;) { if (rollHeld[q].end <= k) { rollEmit(juce::MidiMessage::noteOff(1, rollHeld[q].n), at); rollHeld[q] = rollHeld[--nRollHeld]; } else ++q; }
+    for (int li = 0; li < 5; ++li)
+    {   // automation: mod wheel, pitch bend, aftertouch (played like MIDI), lanes A and B (modulation sources)
+        const int n = S.nL[li]; if (n == 0) continue; const auto* P = S.lane[li]; float v = P[n - 1].v;
+        if (t <= P[0].t) v = P[0].v; else for (int i = 1; i < n; ++i) if (t < P[i].t) { v = P[i - 1].v + (P[i].v - P[i - 1].v) * (float) (t - P[i - 1].t) / (float) juce::jmax(1, P[i].t - P[i - 1].t); break; }
+        if (std::abs(v - rollLastLv[li]) < 1.0e-4f) continue; rollLastLv[li] = v;
+        if (li == 0) rollEmit(juce::MidiMessage::controllerEvent(1, 1, juce::jlimit(0, 127, (int) std::lround(v * 127))), at);
+        else if (li == 1) rollEmit(juce::MidiMessage::pitchWheel(1, juce::jlimit(0, 16383, (int) std::lround(v * 16383))), at);
+        else if (li == 2) rollEmit(juce::MidiMessage::channelPressureChange(1, juce::jlimit(0, 127, (int) std::lround(v * 127))), at);
+        else engine->rvT[li - 3] = v;
+    }
+    for (int i = 0; i < S.nN; ++i) if (S.n[i].t == t)
+    {
+        for (int q = 0; q < nRollHeld;) { if (rollHeld[q].n == S.n[i].n) { rollEmit(juce::MidiMessage::noteOff(1, S.n[i].n), at); rollHeld[q] = rollHeld[--nRollHeld]; } else ++q; }
+        rollEmit(juce::MidiMessage::noteOn(1, juce::jlimit(0, 127, S.n[i].n), (juce::uint8) juce::jlimit(1, 127, S.n[i].v)), at); if (nRollHeld < 64) rollHeld[nRollHeld++] = { S.n[i].n, k + juce::jmax(1, S.n[i].d) };
+    }
+    return true;
+}
+void WhiskerwaveProcessor::rollEmit(const juce::MidiMessage& m, int at) { blockMidi.addEvent(m, at); if (rollMidiOut.load()) midiOutBuf.addEvent(m, at); }
+// the roll as saved in the session: {slots:[{notes:[t,d,n,v,...], bars, name, lanes:{wheel,bend,at,ra,rb:[t,v,...]}} x8], cur, chain, midiOut, bpm, sync, loop, ...}
+// (an older roll with notes at the top becomes slot A); the editor keeps the rest (key, scale, snap) in it too
 void WhiskerwaveProcessor::setRollState(const juce::var& v, bool fromEditor)
 {
-    if (!v.isObject()) return; rollState = v; std::vector<RollNote> ns; if (auto* a = v["notes"].getArray()) for (int i = 0; i + 3 < a->size(); i += 4) ns.push_back({ (int) a->getReference(i), (int) a->getReference(i + 1), (int) a->getReference(i + 2), (int) a->getReference(i + 3) });
-    setRoll(ns, v.hasProperty("bars") ? (int) v["bars"] : 2); if (v.hasProperty("bpm")) rollBpm.store(juce::jlimit(20.f, 400.f, (float) (double) v["bpm"])); if (v.hasProperty("sync")) rollSync.store((bool) v["sync"]); if (v.hasProperty("loop")) rollLoop.store((bool) v["loop"]);
+    if (!v.isObject()) return; rollState = v; static const char* LN[5] = { "wheel", "bend", "at", "ra", "rb" };
+    auto parse = [](const juce::var& o, RollSlotData& S) {
+        S.nN = 0; if (auto* a = o["notes"].getArray()) for (int i = 0; i + 3 < a->size() && S.nN < 512; i += 4) S.n[S.nN++] = { (int) a->getReference(i), (int) a->getReference(i + 1), (int) a->getReference(i + 2), (int) a->getReference(i + 3) };
+        S.bars = juce::jlimit(1, 8, o.hasProperty("bars") ? (int) o["bars"] : 2); bool any = S.nN > 0;
+        for (int l = 0; l < 5; ++l) { S.nL[l] = 0; if (auto* a = o["lanes"][LN[l]].getArray()) for (int i = 0; i + 1 < a->size() && S.nL[l] < 128; i += 2) S.lane[l][S.nL[l]++] = { (int) a->getReference(i), (float) (double) a->getReference(i + 1) }; any = any || S.nL[l] > 0; }
+        S.full = any; };
+    {
+        const juce::SpinLock::ScopedLockType l(rollLock);
+        if (auto* sl = v["slots"].getArray()) { for (int i = 0; i < 8; ++i) { if (i < sl->size()) parse((*sl)[i], rollS[i]); else rollS[i] = RollSlotData(); } }
+        else { parse(v, rollS[0]); for (int i = 1; i < 8; ++i) rollS[i] = RollSlotData(); }
+        bool la = false, lb = false; for (auto& S : rollS) { la = la || S.nL[3] > 0; lb = lb || S.nL[4] > 0; } rollLaneHas[0] = la; rollLaneHas[1] = lb;
+    }
+    if (v.hasProperty("bpm")) rollBpm.store(juce::jlimit(20.f, 400.f, (float) (double) v["bpm"])); if (v.hasProperty("sync")) rollSync.store((bool) v["sync"]); if (v.hasProperty("loop")) rollLoop.store((bool) v["loop"]);
+    rollChain.store((bool) v["chain"]); rollMidiOut.store((int) v["midiOut"]); if (!(rollChain.load() && (rollOn.load() || rollHost.load()))) rollCur.store(juce::jlimit(0, 7, (int) v["cur"]));
     if (!fromEditor) ++rollStateGen;
 }
-void WhiskerwaveProcessor::setRoll(const std::vector<RollNote>& notes, int bars)
-{ const juce::SpinLock::ScopedLockType l(rollLock); nRoll = juce::jmin((int) notes.size(), 1024); for (int i = 0; i < nRoll; ++i) rollN[i] = notes[(size_t) i]; rollBars = juce::jlimit(1, 8, bars); }
-
 juce::AudioProcessorEditor* WhiskerwaveProcessor::createEditor() { return new WhiskerwaveEditor(*this); }
 void WhiskerwaveProcessor::getStateInformation(juce::MemoryBlock& d)
 {

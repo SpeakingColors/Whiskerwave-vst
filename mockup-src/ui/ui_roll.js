@@ -2,7 +2,7 @@
    Same rules in the plugin (src/EditorRoll.inc and the processor): 24 ticks per beat, 4/4, 1 to 8 bars.
    Tempo: its own BPM, or Sync: the DAW tempo, and while the DAW plays the roll plays locked to its bars (in this web page Sync follows the Tempo knob). */
 const ROLL={bars:2,notes:[],loop:true,snap:6,playing:false,pos:0,top:84,rowPx:11,rows:20,name:'',seed:1,style:0,held:[],acc:0,last:0,timer:0,
-  bpm:140,sync:false,tool:0,scale:{on:false,root:0,type:1},fold:false,vx:0,vspan:0,cursor:0,lastLen:6,undo:[],redo:[],clip:null,box:null,hover:-1};
+  bpm:140,sync:false,tool:0,cur:0,pend:-1,chain:false,midiOut:0,lane:'vel',lanes:{},slots:[],lastLv:{},scale:{on:false,root:0,type:1},fold:false,vx:0,vspan:0,cursor:0,lastLen:6,undo:[],redo:[],clip:null,box:null,hover:-1};
 const RT=24,RSNAP=[['1/4',24],['1/8',12],['1/16',6],['1/32',3],['1/16 triplet',4],['1/8 triplet',8]];
 const RNN=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const RSCALES=[['Major',[0,2,4,5,7,9,11]],['Minor',[0,2,3,5,7,8,10]],['Dorian',[0,2,3,5,7,9,10]],['Phrygian',[0,1,3,5,7,8,10]],['Lydian',[0,2,4,6,7,9,11]],['Mixolydian',[0,2,4,5,7,9,10]],['Locrian',[0,1,3,5,6,8,10]],
@@ -17,16 +17,27 @@ function rRowsAll(){const a=[];for(let n=127;n>=0;n--)if(!(ROLL.fold&&ROLL.scale
 function rollLen(){return ROLL.bars*4*RT;}
 function rollBpm(){return ROLL.sync?(S.p.bpm||140):ROLL.bpm;}
 const rSel=()=>ROLL.notes.filter(n=>n.s),rTargets=()=>{const s=rSel();return s.length?s:ROLL.notes;};
+/* pattern slots A to H and automation lanes (mod wheel, pitch bend, aftertouch, lane A and B: modulation sources) */
+const RSLOTN='ABCDEFGH',RLANES=[['vel','Velocity'],['wheel','Mod wheel'],['bend','Pitch bend'],['at','Aftertouch'],['ra','Lane A'],['rb','Lane B']];
+for(let i=0;i<8;i++)ROLL.slots.push({bars:2,notes:[],name:'',lanes:{}});
+function rSlotSave(){ROLL.slots[ROLL.cur]={bars:ROLL.bars,notes:ROLL.notes,name:ROLL.name,lanes:ROLL.lanes};}
+function rSlotLoad(i){rSlotSave();ROLL.cur=i;const o=ROLL.slots[i];ROLL.bars=o.bars;ROLL.notes=o.notes;ROLL.name=o.name;ROLL.lanes=o.lanes||{};ROLL.undo=[];ROLL.redo=[];ROLL.vspan=0;rChanged();rollFitV();}
+const rSlotFull=i=>{const o=i===ROLL.cur?{notes:ROLL.notes,lanes:ROLL.lanes}:ROLL.slots[i];return o.notes.length>0||Object.values(o.lanes||{}).some(a=>a&&a.length);};
+function rollLaneHas(k){const nm=k?'rb':'ra';rSlotSave();return ROLL.slots.some(o=>o.lanes&&o.lanes[nm]&&o.lanes[nm].length);}
+function rLaneAt(pts,t){if(!pts||!pts.length)return null;if(t<=pts[0].t)return pts[0].v;for(let i=1;i<pts.length;i++)if(t<pts[i].t){const a=pts[i-1],b=pts[i];return a.v+(b.v-a.v)*(t-a.t)/(b.t-a.t);}return pts[pts.length-1].v;}
+/* which slot and tick a running count k lands on: Chain plays the filled slots in order, each once */
+function rSlotAt(k){if(!ROLL.chain){const o=ROLL.cur;const L=(o===ROLL.cur?ROLL.bars:ROLL.slots[o].bars)*96;return [ROLL.cur,(k-(ROLL.kOff||0))%L];}
+  rSlotSave();const fl=[];for(let i=0;i<8;i++)if(rSlotFull(i))fl.push(i);if(!fl.length)return [ROLL.cur,0];let tot=0;for(const i of fl)tot+=ROLL.slots[i].bars*96;let r=((k%tot)+tot)%tot;for(const i of fl){const L=ROLL.slots[i].bars*96;if(r<L)return [i,r];r-=L;}return [fl[0],0];}
 /* undo: whole roll snapshots (notes and bars) */
-const rSnap=()=>JSON.stringify({b:ROLL.bars,n:ROLL.notes});
+const rSnap=()=>JSON.stringify({b:ROLL.bars,n:ROLL.notes,l:ROLL.lanes});
 function rPush(){ROLL.undo.push(rSnap());if(ROLL.undo.length>200)ROLL.undo.shift();ROLL.redo=[];}
-function rRestore(s){const o=JSON.parse(s);ROLL.bars=o.b;ROLL.notes=o.n;rChanged();}
+function rRestore(s){const o=JSON.parse(s);ROLL.bars=o.b;ROLL.notes=o.n;ROLL.lanes=o.l||{};rChanged();}
 function rUndo(){if(!ROLL.undo.length){toast('Nothing to undo in the roll');return;}ROLL.redo.push(rSnap());rRestore(ROLL.undo.pop());}
 function rRedo(){if(!ROLL.redo.length){toast('Nothing to redo in the roll');return;}ROLL.undo.push(rSnap());rRestore(ROLL.redo.pop());}
-function rChanged(){const L=rollLen();ROLL.notes=ROLL.notes.filter(n=>n.t<L&&n.n>=0&&n.n<=127);for(const n of ROLL.notes)n.d=clamp(n.d,1,L-n.t);if(!ROLL.vspan||ROLL.vspan>L)ROLL.vspan=L;ROLL.vx=clamp(ROLL.vx,0,L-ROLL.vspan);if(ROLL.ui)ROLL.ui();}
+function rChanged(){const L=rollLen();ROLL.notes=ROLL.notes.filter(n=>n.t<L&&n.n>=0&&n.n<=127);for(const k in ROLL.lanes)ROLL.lanes[k]=(ROLL.lanes[k]||[]).filter(p=>p.t<L);for(const n of ROLL.notes)n.d=clamp(n.d,1,L-n.t);if(!ROLL.vspan||ROLL.vspan>L)ROLL.vspan=L;ROLL.vx=clamp(ROLL.vx,0,L-ROLL.vspan);if(ROLL.ui)ROLL.ui();}
 function rollFitV(){const all=rRowsAll(),rows=ROLL.rows;if(!ROLL.notes.length){ROLL.top=84;return;}let lo=127,hi=0;for(const n of ROLL.notes){lo=Math.min(lo,n.n);hi=Math.max(hi,n.n);}const c=(lo+hi)/2;let i=all.findIndex(p=>p<=c);if(i<0)i=all.length-1;ROLL.top=all[clamp(i-Math.floor(rows/2),0,Math.max(0,all.length-rows))];}
 function rollFit(){ROLL.vx=0;ROLL.vspan=rollLen();rollFitV();}
-function rollSet(notes,bars,name){rPush();rollStop();ROLL.notes=notes.map(n=>({t:n.t,d:n.d,n:n.n,v:n.v}));ROLL.bars=clamp(bars,1,8);ROLL.name=name||'';ROLL.cursor=0;rChanged();rollFit();}
+function rollSet(notes,bars,name){rPush();if(!ROLL.chain)rollStop();ROLL.notes=notes.map(n=>({t:n.t,d:n.d,n:n.n,v:n.v}));ROLL.bars=clamp(bars,1,8);ROLL.name=name||'';ROLL.cursor=0;rChanged();rollFit();}
 function rollFromFlat(f,bars,name){const a=[];for(let i=0;i+3<f.length;i+=4)a.push({t:f[i],d:f[i+1],n:f[i+2],v:f[i+3]});rollSet(a,bars,name);}
 /* edits: on the selected notes, or on all notes when none is selected */
 function rEdit(fn){rPush();fn();rChanged();}
@@ -51,16 +62,22 @@ const RED={
   chord:()=>rEdit(()=>{const add=[];for(const n of rTargets()){let m=n.n;for(let k=0;k<2;k++){m=rStep(rStep(m,1),1);if(!ROLL.scale.on)m=n.n+(k?7:3);add.push({t:n.t,d:n.d,n:clamp(m,0,127),v:n.v,s:n.s});}}ROLL.notes.push(...add);})};
 const REDMENU=[['Undo','Ctrl+Z',rUndo],['Redo','Ctrl+Shift+Z',rRedo],null,['Cut','Ctrl+X',RED.cut],['Copy','Ctrl+C',RED.copy],['Paste','Ctrl+V',RED.paste],['Duplicate','Ctrl+D',RED.dup],['Delete','Del',RED.del],['Select all','Ctrl+A',RED.all],null,
   ['Quantize','Q',RED.quant],['Legato','L',RED.legato],['Reverse','',RED.rev],['Stretch x2','',()=>RED.stretch(2)],['Stretch x0.5','',()=>RED.stretch(.5)],['Humanize','H',RED.human],['Fit to scale','',RED.fit],['Add chord (3 notes in the scale)','',RED.chord],null,
+  ['Copy slot to next empty slot','',()=>{rSlotSave();const j=[...Array(8).keys()].find(i=>i!==ROLL.cur&&!rSlotFull(i));if(j===undefined){toast('All 8 slots are in use');return;}ROLL.slots[j]=JSON.parse(JSON.stringify(ROLL.slots[ROLL.cur]));rSlotLoad(j);toast('Copied to slot '+RSLOTN[j]);}],
+  ['Clear this automation lane','',()=>{if(ROLL.lane==='vel'){toast('Pick an automation lane first (Lane menu)');return;}rEdit(()=>{ROLL.lanes[ROLL.lane]=[];});}],null,
   ['Transpose +1','Up',()=>RED.tr(1)],['Transpose -1','Down',()=>RED.tr(-1)],['Octave up','Shift+Up',()=>RED.tr(1,1)],['Octave down','Shift+Down',()=>RED.tr(-1,1)],['Velocity +10','',()=>RED.vel(10)],['Velocity -10','',()=>RED.vel(-10)]];
 /* player: a 6 ms timer here, sample-timed in the plugin */
-function rollStop(){if(ROLL.timer){clearInterval(ROLL.timer);ROLL.timer=0;}for(const x of ROLL.held)noteOff(x.n);ROLL.held=[];ROLL.playing=false;ROLL.pos=0;if(ROLL.ui)ROLL.ui();}
+function rollStop(){if(ROLL.timer){clearInterval(ROLL.timer);ROLL.timer=0;}for(const x of ROLL.held)noteOff(x.n);ROLL.held=[];ROLL.playing=false;ROLL.pos=0;ROLL.pend=-1;if(ROLL.lastLv.bend!==undefined)send({t:'bend',v:0});ROLL.lastLv={};if(ROLL.ui)ROLL.ui();}
 function rollPlay(){if(ROLL.playing){return;}if(!ROLL.notes.length){toast('The roll is empty. Draw notes, pick a pattern, or press Generate');return;}
-  startAudio().then(()=>{ROLL.playing=true;ROLL.acc=0;ROLL.last=-1;ROLL.nowT=performance.now();ROLL.timer=setInterval(rollTick,6);if(ROLL.ui)ROLL.ui();});}
+  startAudio().then(()=>{ROLL.playing=true;ROLL.acc=0;ROLL.last=-1;ROLL.kOff=0;ROLL.nowT=performance.now();ROLL.timer=setInterval(rollTick,6);if(ROLL.ui)ROLL.ui();});}
 function rollTick(){const now=performance.now(),tl=60000/rollBpm()/RT;ROLL.acc+=(now-ROLL.nowT)/tl;ROLL.nowT=now;const L=rollLen();const cur=Math.floor(ROLL.acc);
-  for(let k=ROLL.last+1;k<=cur;k++){if(k>=L&&!ROLL.loop){rollStop();return;}const t=k%L;
+  for(let k=ROLL.last+1;k<=cur;k++){
+    if(!ROLL.chain&&ROLL.pend>=0&&(k-(ROLL.kOff||0))%96===0){const p=ROLL.pend;ROLL.pend=-1;rSlotLoad(p);ROLL.kOff=k;} // a slot picked while playing starts at the next bar
+    let [si,t]=rSlotAt(k);if(ROLL.chain&&si!==ROLL.cur)rSlotLoad(si);const Lc=rollLen();if(!ROLL.chain&&k-(ROLL.kOff||0)>=Lc&&!ROLL.loop){rollStop();return;}
     ROLL.held=ROLL.held.filter(x=>{if(x.end<=k){noteOff(x.n);return false;}return true;});
+    for(const [nm] of RLANES.slice(1)){const v=rLaneAt(ROLL.lanes[nm],t);if(v===null||v===ROLL.lastLv[nm])continue;ROLL.lastLv[nm]=v;
+      if(nm==='wheel')send({t:'wheel',v});else if(nm==='bend')send({t:'bend',v:v*2-1});else if(nm==='at')send({t:'at',v});else send({t:'rlane',k:nm==='ra'?0:1,v});}
     for(const n of ROLL.notes)if(n.t===t){if(ROLL.held.some(x=>x.n===n.n)){noteOff(n.n);ROLL.held=ROLL.held.filter(x=>x.n!==n.n);}noteOn(n.n,n.v/127);ROLL.held.push({n:n.n,end:k+Math.max(1,n.d)});}}
-  ROLL.last=cur;ROLL.pos=cur%L;}
+  ROLL.last=cur;ROLL.pos=rSlotAt(cur)[1];}
 /* MIDI files */
 function rollMidi(){const PPQ=480,k=PPQ/RT,L=rollLen();const vl=v=>{const o=[v&127];while((v>>=7))o.unshift((v&127)|128);return o;};const E=[];
   for(const n of ROLL.notes){const a=Math.round(n.t*k),e=Math.min(L*k,a+Math.max(1,Math.round(n.d*k)));E.push([a,1,n.n,clamp(n.v|0,1,127)]);E.push([Math.max(a+1,e),0,n.n,0]);}
@@ -102,7 +119,9 @@ function rollPanel(){
   edit.onchange=()=>{const m=REDMENU[+edit.value];edit.value='';if(m)m[2]();cv.focus();};
   const quant=btn('Quantize','Moves the selected notes (or all) onto the Snap grid (Q).',RED.quant);
   const file=h('input',{type:'file',accept:'.mid,.midi,audio/midi',hidden:true});file.onchange=()=>{if(file.files[0])rollImport(file.files[0]);file.value='';};
-  const row1=h('div',{class:'row',style:'align-items:center;gap:6px'},[h('h3',{text:'PIANO ROLL',style:'margin:0 6px 0 0'}),play,stop,loop,h('span',{class:'cap',text:'BPM'}),bpm,sync,h('span',{class:'cap',text:'Bars'}),bars,h('span',{class:'cap',text:'Snap'}),snap,tool,undo,redo,edit,quant,h('span',{class:'sp'}),
+  const slotSeg=h('div',{class:'seg tight','data-tip':'Pattern slots A to H: 8 patterns in one roll. Click one to edit it; while playing it starts at the next bar. Filled slots are bright. Chain plays the filled slots one after the other (a little song).'},[...RSLOTN].map((c,i)=>h('b',{text:c,onclick:()=>{if(i===ROLL.cur)return;if(ROLL.playing&&!ROLL.chain){ROLL.pend=i;ROLL.ui();toast('Slot '+c+' starts at the next bar');}else rSlotLoad(i);cv.focus();}})));
+  const chain=btn('Chain','Plays the filled slots A to H one after the other, each once, then starts again.',()=>{ROLL.chain=!ROLL.chain;ROLL.pend=-1;ROLL.ui();});
+  const row1=h('div',{class:'row',style:'align-items:center;gap:6px'},[h('h3',{text:'PIANO ROLL',style:'margin:0 6px 0 0'}),play,stop,loop,h('span',{class:'cap',text:'BPM'}),bpm,sync,h('span',{class:'cap',text:'Bars'}),bars,h('span',{class:'cap',text:'Snap'}),snap,tool,undo,redo,edit,quant,h('span',{class:'cap',text:'Slot'}),slotSeg,chain,h('span',{class:'sp'}),
     btn('Import MIDI','Load a .mid file into the roll (drums on channel 10 are skipped, at most 8 bars).',()=>file.click()),btn('Export MIDI','Save the roll as a .mid file for your DAW.',rollExport),btn('Clear','Remove all notes (Undo brings them back).',()=>rollSet([],ROLL.bars,'')),file]);
   const scl=btn('Scale','Scale mode: rows in the key and scale are lit, the root rows are marked, and new or moved notes land on scale notes. Arrow keys step through the scale.',()=>{ROLL.scale.on=!ROLL.scale.on;ROLL.ui();cv.focus();});
   const root=sel(RNN,'Key (root note) of the scale. The generator writes in this key too.',i=>{ROLL.scale.root=i;ROLL.ui();});
@@ -115,11 +134,16 @@ function rollPanel(){
   const style=sel(window.JPGen?JPGen.STYLE_NAMES:['Any'],'Rhythm family of the generated melody.',i=>{ROLL.style=i;});
   const seed=h('input',{type:'text',class:'txt',style:'width:72px','data-tip':'Seed of the last melody. Type a number and press Enter to get that melody again.',value:'1'});seed.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')rollGenerate(clamp(parseInt(seed.value)||1,1,16777215));};
   const gen=btn('Generate','Writes a new 8 bar uplifting trance melody (the JPurrr-8000 generator) in the key and scale on the left. Same seed, key, scale and style give the same notes.',()=>{rollGenerate(0);seed.value=ROLL.seed;},'on');
-  const row2=h('div',{class:'row',style:'align-items:center;gap:6px'},[h('span',{class:'cap',text:'Key'}),scl,root,stype,fold,h('span',{class:'cap',text:'Zoom'}),zo,zi,zf,lib,status,h('span',{class:'cap',text:'Generate'}),style,seed,gen]);
+  const laneSel=sel(RLANES.map(x=>x[1]),'What the bottom lane shows and edits: note velocity, or an automation lane drawn over time. Mod wheel, pitch bend and aftertouch play into the synth (and out of the plugin with MIDI out); Lane A and B are modulation sources (Roll lane A and B on the Matrix page). Click and drag to draw, right click to delete a point.',i=>{ROLL.lane=RLANES[i][0];});
+  const mout=btn('MIDI out','The plugin sends the notes of the roll and of the arp (and the roll mod wheel, pitch bend and aftertouch) out to your DAW, to record them or to play another instrument. Turn on the MIDI output of this track in your DAW. (Only in the plugin, not in this web page.)',()=>{ROLL.midiOut=ROLL.midiOut?0:1;ROLL.ui();});
+  const drag=h('span',{class:'btn sm',draggable:'true',text:'Drag MIDI','data-tip':'Drag this onto a track in your DAW (or onto the desktop) to drop the slot shown as a .mid clip.',style:'cursor:grab'});
+  drag.addEventListener('dragstart',e=>{const u8=rollMidi();let b='';for(const x of u8)b+=String.fromCharCode(x);const nm=(ROLL.name||'whiskerwave-roll').replace(/[^A-Za-z0-9#\- ]+/g,' ').trim().slice(0,60)+'.mid';
+    e.dataTransfer.setData('DownloadURL','audio/midi:'+nm+':data:audio/midi;base64,'+btoa(b));e.dataTransfer.effectAllowed='copy';});
+  const row2=h('div',{class:'row',style:'align-items:center;gap:6px'},[h('span',{class:'cap',text:'Key'}),scl,root,stype,fold,h('span',{class:'cap',text:'Zoom'}),zo,zi,zf,lib,h('span',{class:'cap',text:'Lane'}),laneSel,mout,drag,status,h('span',{class:'cap',text:'Generate'}),style,seed,gen]);
   const wrap=h('div',{style:'flex:1;min-height:0;position:relative'},[cv]);pn.append(row1,row2,wrap);
   const ui=()=>{play.textContent=ROLL.playing?'Pause':'Play';loop.classList.toggle('on',ROLL.loop);sync.classList.toggle('on',ROLL.sync);bpm.disabled=ROLL.sync;if(document.activeElement!==bpm)bpm.value=ROLL.sync?Math.round(S.p.bpm||140):ROLL.bpm;bpm.style.opacity=ROLL.sync?.5:1;
     [...bars.children].forEach(b=>b.classList.toggle('on',+b.textContent===ROLL.bars));[...tool.children].forEach((b,i)=>b.classList.toggle('on',i===ROLL.tool));scl.classList.toggle('on',ROLL.scale.on);fold.classList.toggle('on',ROLL.fold);
-    root.value=ROLL.scale.root;stype.value=ROLL.scale.type;undo.disabled=!ROLL.undo.length;redo.disabled=!ROLL.redo.length;const ns=rSel().length;
+    root.value=ROLL.scale.root;stype.value=ROLL.scale.type;[...slotSeg.children].forEach((b,i)=>{b.classList.toggle('on',i===ROLL.cur);b.classList.toggle('dim',!rSlotFull(i)&&i!==ROLL.cur);b.classList.toggle('pend',i===ROLL.pend);});chain.classList.toggle('on',ROLL.chain);mout.classList.toggle('on',!!ROLL.midiOut);laneSel.value=RLANES.findIndex(x=>x[0]===ROLL.lane);undo.disabled=!ROLL.undo.length;redo.disabled=!ROLL.redo.length;const ns=rSel().length;
     status.textContent=(ROLL.hover>=0?rName(ROLL.hover)+'   ':'')+(ROLL.notes.length?ROLL.notes.length+' notes'+(ns?', '+ns+' selected':''):'')+(ROLL.name?'   '+ROLL.name:'');};ROLL.ui=ui;ui();
   /* geometry: KW keys, RH ruler, VH velocity lane; time view vx..vx+vspan ticks */
   const KW=44,RH=16,VH=40;let W=0,H=0,ctx=cv.getContext('2d'),vis=[];
@@ -150,9 +174,12 @@ function rollPanel(){
       if(g.rh>=11&&w>26){ctx.fillStyle='#06080a';ctx.fillText(rName(n.n),x+3,y+g.rh/2);}}
     if(ROLL.box){const b=ROLL.box;ctx.fillStyle='rgba(255,212,0,.10)';ctx.strokeStyle=gold;const x=Math.min(b.x0,b.x1),y=Math.min(b.y0,b.y1);ctx.fillRect(x,y,Math.abs(b.x1-b.x0),Math.abs(b.y1-b.y0));ctx.strokeRect(x+.5,y+.5,Math.abs(b.x1-b.x0),Math.abs(b.y1-b.y0));}
     ctx.fillStyle='#06080a';ctx.fillRect(g.gx,g.vy,g.gw,g.vh);ctx.strokeStyle=line;ctx.strokeRect(g.gx+.5,g.vy+.5,g.gw-1,g.vh-1);
-    for(const n of ROLL.notes){const x=tx(g,n.t),h2=g.vh*n.v/127;if(x<g.gx||x>g.gx+g.gw)continue;ctx.fillStyle=n.s?gold:pur;ctx.fillRect(x,g.vy+g.vh-h2,3,h2);ctx.fillRect(x,g.vy+g.vh-h2,7,2);}
+    if(ROLL.lane==='vel'){for(const n of ROLL.notes){const x=tx(g,n.t),h2=g.vh*n.v/127;if(x<g.gx||x>g.gx+g.gw)continue;ctx.fillStyle=n.s?gold:pur;ctx.fillRect(x,g.vy+g.vh-h2,3,h2);ctx.fillRect(x,g.vy+g.vh-h2,7,2);}}
+    else{const pts=ROLL.lanes[ROLL.lane]||[],ly=v=>g.vy+g.vh-v*g.vh;if(ROLL.lane==='bend'){ctx.fillStyle='rgba(255,255,255,.18)';ctx.fillRect(g.gx,ly(.5),g.gw,1);}
+      if(pts.length){ctx.strokeStyle=gold;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(g.gx,ly(pts[0].v));for(const p of pts)ctx.lineTo(tx(g,p.t),ly(p.v));ctx.lineTo(g.gx+g.gw,ly(pts[pts.length-1].v));ctx.stroke();ctx.fillStyle=gold;for(const p of pts){const x=tx(g,p.t);if(x>=g.gx-3&&x<=g.gx+g.gw+3)ctx.fillRect(x-2,ly(p.v)-2,4,4);}}
+      else{ctx.fillStyle=dim;ctx.font='10px "JetBrains Mono",monospace';ctx.fillText('Draw '+RLANES.find(x=>x[0]===ROLL.lane)[1].toLowerCase()+' here',g.gx+8,g.vy+g.vh/2);}}
     if(ROLL.playing){const x=tx(g,ROLL.pos);if(x>=g.gx&&x<=g.gx+g.gw){ctx.fillStyle='#ff1383';ctx.fillRect(x,g.gy,2,g.gh+VH);}}
-    ctx.restore();ctx.fillStyle=dim;ctx.font='10px "JetBrains Mono",monospace';ctx.fillText('VEL',4,g.vy+g.vh/2);};
+    ctx.restore();ctx.fillStyle=dim;ctx.font='10px "JetBrains Mono",monospace';ctx.fillText({vel:'VEL',wheel:'MOD',bend:'BEND',at:'AT',ra:'A',rb:'B'}[ROLL.lane],4,g.vy+g.vh/2);};
   ROLL.redraw=paint;animators.push({draw:paint});
   /* mouse */
   const P=e=>{const r=cv.getBoundingClientRect(),sc=r.width/Math.max(1,cv.clientWidth);return {x:(e.clientX-r.left)/sc,y:(e.clientY-r.top)/sc};};
@@ -160,12 +187,14 @@ function rollPanel(){
   const edge=(g,n,x)=>{const a=tx(g,n.t),b=tx(g,n.t+n.d);return b-a>14&&x<a+5?'left':x>b-6?'size':'move';};
   const aud=n=>{noteOn(n,.8);setTimeout(()=>noteOff(n),140);};
   let dr=null;cv.addEventListener('contextmenu',e=>e.preventDefault());
+  const laneAt=(g,x,y,erase)=>{const a=(ROLL.lanes[ROLL.lane]=ROLL.lanes[ROLL.lane]||[]);if(erase){const i=a.findIndex(p=>Math.abs(tx(g,p.t)-x)<6);if(i>=0)a.splice(i,1);return;}
+    const t=clamp(Math.round(xt(g,x)/ROLL.snap)*ROLL.snap,0,rollLen()-1),v=clamp(Math.round((1-(y-g.vy)/g.vh)*100)/100,0,1);const i=a.findIndex(p=>p.t===t);if(i>=0)a[i].v=v;else{a.push({t,v});a.sort((p,q)=>p.t-q.t);}};
   const velAt=(g,x,y,base)=>{let b=-1,bd=1e9;ROLL.notes.forEach((n,i)=>{const d=Math.abs(tx(g,n.t)-x);if(d<bd){bd=d;b=i;}});if(b<0||bd>=12)return;const n=ROLL.notes[b],v=clamp(Math.round((1-(y-g.vy)/g.vh)*127),1,127);
     if(n.s&&base&&rSel().length>1){const dv=v-(base.get(n)??n.v);for(const m of rSel())m.v=clamp((base.get(m)??m.v)+dv,1,127);}else n.v=v;};
   cv.addEventListener('pointerdown',e=>{cv.focus();const {x,y}=P(e),g=geo();cv.setPointerCapture(e.pointerId);
     if(x<g.gx&&y>=g.gy&&y<g.gy+g.gh){aud(rowAt(g,y));return;}
     if(y<g.gy&&x>=g.gx){dr={k:'ruler',x0:x,vx0:ROLL.vx,moved:false};return;}
-    if(y>=g.vy&&x>=g.gx){rPush();const base=new Map(ROLL.notes.map(n=>[n,n.v]));dr={k:'vel',base};velAt(g,x,y,base);return;}
+    if(y>=g.vy&&x>=g.gx){rPush();if(ROLL.lane!=='vel'){dr={k:'lane',erase:e.button===2};laneAt(g,x,y,dr.erase);return;}const base=new Map(ROLL.notes.map(n=>[n,n.v]));dr={k:'vel',base};velAt(g,x,y,base);return;}
     if(x<g.gx||y<g.gy||y>g.gy+g.gh)return;const i=hit(g,x,y);
     if(e.button===2){dr={k:'erase',pushed:i>=0};if(i>=0){rPush();const n=ROLL.notes[i];ROLL.notes=n.s?ROLL.notes.filter(m=>!m.s):ROLL.notes.filter(m=>m!==n);rChanged();}return;}
     if(i>=0){const n=ROLL.notes[i];if(e.shiftKey){n.s=!n.s;ROLL.ui();return;}if(!n.s){for(const m of ROLL.notes)m.s=false;n.s=true;}
@@ -179,7 +208,7 @@ function rollPanel(){
     if(!dr){const i=x>=g.gx&&y>=g.gy&&y<g.gy+g.gh?hit(g,x,y):-1;cv.style.cursor=i>=0?(edge(g,ROLL.notes[i],x)==='move'?'grab':'ew-resize'):y<g.gy?'ew-resize':x<g.gx?'pointer':ROLL.tool?'default':'crosshair';
       const hv=y>=g.gy&&y<g.gy+g.gh?rowAt(g,y):-1;if(hv!==ROLL.hover){ROLL.hover=hv;ROLL.ui();}return;}
     if(dr.k==='ruler'){if(Math.abs(x-dr.x0)>3)dr.moved=true;if(dr.moved)ROLL.vx=clamp(dr.vx0-(x-dr.x0)/g.gw*ROLL.vspan,0,rollLen()-ROLL.vspan);return;}
-    if(dr.k==='vel'){velAt(g,x,y,dr.base);return;}
+    if(dr.k==='vel'){velAt(g,x,y,dr.base);return;}if(dr.k==='lane'){laneAt(g,x,y,dr.erase);return;}
     if(dr.k==='erase'){const i=hit(g,x,y);if(i>=0){if(!dr.pushed){rPush();dr.pushed=true;}ROLL.notes.splice(i,1);rChanged();}return;}
     if(dr.k==='box'){ROLL.box.x1=x;ROLL.box.y1=y;return;}
     const L=rollLen(),q=e.altKey?1:ROLL.snap,sn=t=>Math.round(t/q)*q,dt=xt(g,x)-xt(g,dr.x0);

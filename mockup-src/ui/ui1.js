@@ -11,7 +11,7 @@ const mem={}; // fallback when storage is blocked
 /* ---------- state ---------- */
 const S={p:{},slots:[],chains:D.defaultChains(),tabs:{a:'Sine to Saw',b:'Sine to Saw',c:'Sine to Saw',d:'Sine to Saw',e:'Sine to Saw',f:'Sine to Saw'},say:{a:'hello world',b:'hello world',c:'hello world',d:'hello world',e:'hello world',f:'hello world'},user:{},frames:{},seq:{len:16,on:[],vel:[],semi:[],rat:[]},draw:{0:[],1:[],2:[],3:[],4:[],5:[],6:[],7:[],8:[],9:[],10:[],11:[],12:[],13:[],14:[],15:[]},mnames:['Macro 1','Macro 2','Macro 3','Macro 4','Macro 5','Macro 6','Macro 7','Macro 8'],custom:[],page:'sound',theme:'b',tips:true,sel:{bus:'mst',node:null},idx:{},knobs:new Set(),binds:{},muted:{},solo:{},V:null,name:'Init',pid:null,hist:[]};
 for(const k in PR)S.p[k]=PR[k].d;
-for(let i=0;i<16;i++){S.seq.on.push(1);S.seq.vel.push(1);S.seq.semi.push(0);S.seq.rat.push(1);}
+S.seq=D.seqNew?D.seqNew():S.seq;
 for(let i=0;i<32;i++){for(const j of [0,1,2,4,5,6,7])S.draw[j].push(Math.exp(-i/8));S.draw[3].push(i/31);}
 for(let j=0;j<20;j++){const a=[];for(let i=0;i<32;i++)a.push(Math.sin(i/32*Math.PI*2));S.custom.push(a);} // 0-3 LFO 1-4, 4+n custom shape of modulator slot n (slots 2 to 16 use 5 to 19)
 function reindex(){S.idx={};const w=l=>{for(const n of l){S.idx[n.id]=n;if(n.bands)for(const b of n.bands)w(b);}};for(const k in S.chains)w(S.chains[k]);}

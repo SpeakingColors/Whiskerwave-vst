@@ -29,7 +29,10 @@ static int srcIdxOf(const juce::String& id) { for (int i = 0; i < kNumSrc; ++i) 
 // a Path Y source (y1..y16) is listed only when its modulator is in Path mode or a route already uses it
 static bool srcShown(WhiskerwaveProcessor& P, int i)
 {
-    const juce::String id = srcId(i); if (! id.startsWithChar('y')) return true; const int n = id.substring(1).getIntValue();
+    const juce::String id = srcId(i); for (auto& s : P.slots) if (s.s == id) return true;
+    if (id.startsWithChar('q') && id.length() == 2) { const int k = id.getTrailingIntValue() - 1; for (int j = 0; j < 64; ++j) if (P.seq.lane[k][j] != 0) return true; return false; } // a lane shows once it has values
+    if (id.startsWithChar('r') && id.length() == 2 && id != "rnd") return P.rollLaneHas[id.getTrailingIntValue() - 1].load();
+    if (! id.startsWithChar('y')) return true; const int n = id.substring(1).getIntValue();
     if ((int) P.paramValue(idx().env[juce::jlimit(1, 16, n) - 1].mode) == 5) return true; for (auto& s : P.slots) if (s.s == id) return true; return false;
 }
 #include "EditorShape.inc"
@@ -775,6 +778,7 @@ struct Ed::MatrixPage : public juce::Component
 #include "EditorWave.inc"
 #include "EditorPresets.inc"
 #include "EditorRoll.inc"
+#include "EditorSeq.inc"
 
 // ================================================================= the stage: static look of the mockup plus the live controls
 struct Ed::Stage : public juce::Component
@@ -802,16 +806,16 @@ struct Ed::Stage : public juce::Component
         if (!polyArea().contains(e.position) || w.deltaY == 0) return; wheelAcc += w.deltaY; if (std::abs(wheelAcc) < .12f) return; stepPoly(wheelAcc > 0 ? 1 : -1); wheelAcc = 0; // trackpads send many small steps: add them up
     }
     void mouseMove(const juce::MouseEvent& e) override { setMouseCursor(polyArea().contains(e.position) ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::NormalCursor); }
-    Ed& ed; juce::OwnedArray<Widget> widgets; std::unique_ptr<juce::Drawable> logo; std::unique_ptr<Keyboard> kb; std::unique_ptr<FxPage> fx; std::unique_ptr<MatrixPage> matrix; std::unique_ptr<WavePage> wave; std::unique_ptr<PresetBrowser> pbrowser; std::unique_ptr<RollPanel> roll; std::unique_ptr<Overlay> over;
+    Ed& ed; juce::OwnedArray<Widget> widgets; std::unique_ptr<juce::Drawable> logo; std::unique_ptr<Keyboard> kb; std::unique_ptr<FxPage> fx; std::unique_ptr<MatrixPage> matrix; std::unique_ptr<WavePage> wave; std::unique_ptr<PresetBrowser> pbrowser; std::unique_ptr<RollPanel> roll; std::unique_ptr<SeqPanel> seqp; std::unique_ptr<Overlay> over;
     explicit Stage(Ed& e) : ed(e)
     {
         setBounds(0, 0, (int) kW, (int) kH); setOpaque(true); logo = juce::Drawable::createFromImageData(WhiskerBinary::logo_svg, (size_t) WhiskerBinary::logo_svgSize);
         for (int i = 0; i < kNumCtls; ++i) { auto* w = widgets.add(new Widget(ed, &kCtls[i])); addChildComponent(w); }
-        kb = std::make_unique<Keyboard>(ed); addAndMakeVisible(*kb); fx = std::make_unique<FxPage>(ed); addChildComponent(*fx); matrix = std::make_unique<MatrixPage>(ed); addChildComponent(*matrix); wave = std::make_unique<WavePage>(ed); addChildComponent(*wave); pbrowser = std::make_unique<PresetBrowser>(ed); addChildComponent(*pbrowser); roll = std::make_unique<RollPanel>(ed); addChildComponent(*roll); over = std::make_unique<Overlay>(ed); addChildComponent(*over);
+        kb = std::make_unique<Keyboard>(ed); addAndMakeVisible(*kb); fx = std::make_unique<FxPage>(ed); addChildComponent(*fx); matrix = std::make_unique<MatrixPage>(ed); addChildComponent(*matrix); wave = std::make_unique<WavePage>(ed); addChildComponent(*wave); pbrowser = std::make_unique<PresetBrowser>(ed); addChildComponent(*pbrowser); roll = std::make_unique<RollPanel>(ed); addChildComponent(*roll); seqp = std::make_unique<SeqPanel>(ed); addChildComponent(*seqp); over = std::make_unique<Overlay>(ed); addChildComponent(*over);
         showPage();
     }
     void syncVars() { for (auto* w : widgets) w->setVisible((w->c->page < 0 || w->c->page == ed.page) && ed.varOn(w->c->var, w->c->grp)); repaint(); }
-    void showPage() { for (auto* w : widgets) w->setVisible((w->c->page < 0 || w->c->page == ed.page) && ed.varOn(w->c->var, w->c->grp)); fx->setVisible(ed.page == 3); matrix->setVisible(ed.page == 2); matrix->toFront(false); wave->setVisible(ed.page == 6); roll->setVisible(ed.page == 5); if (ed.page == 3) fx->rebuild(); repaint(); }
+    void showPage() { for (auto* w : widgets) w->setVisible((w->c->page < 0 || w->c->page == ed.page) && ed.varOn(w->c->var, w->c->grp)); fx->setVisible(ed.page == 3); matrix->setVisible(ed.page == 2); matrix->toFront(false); wave->setVisible(ed.page == 6); roll->setVisible(ed.page == 5); seqp->setVisible(ed.page == 5); if (ed.page == 3) fx->rebuild(); repaint(); }
     bool dimmed(int grp) const { return grp >= 1 && grp <= 3 && ed.proc.paramValue(pidx(std::string(1, "abcdef"[ed.oscOf(grp)]) + ".on")) < .5f; }
     void paint(juce::Graphics& g) override
     {

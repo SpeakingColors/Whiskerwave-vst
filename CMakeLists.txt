@@ -14,7 +14,7 @@ juce_add_plugin(Whiskerwave
     PLUGIN_CODE Whwv
     FORMATS VST3 Standalone
     PRODUCT_NAME "WhiskerWave"
-    IS_SYNTH TRUE NEEDS_MIDI_INPUT TRUE)
+    IS_SYNTH TRUE NEEDS_MIDI_INPUT TRUE NEEDS_MIDI_OUTPUT TRUE)
 
 # the 41 wavetables (data/ww_tables.bin, made by tools/export_tables.js) are compiled into the plugin
 juce_add_binary_data(WhiskerBinary NAMESPACE WhiskerBinary HEADER_NAME WhiskerBinary.h SOURCES data/ww_tables.bin data/presets.json data/fxui.json data/demos.json data/rolllib.json data/uiextra.json data/logo.svg

@@ -54,9 +54,9 @@ for(let i=1;i<=16;i++){
 LISTS.emode=['ADSR','Draw','LFO','Random','Komplex','Path'];LISTS.pth=['Circle','Figure 8','Lissajous','Square','Triangle','Star','Spiral','Manual XY'];LISTS.kcurve=['Step','Linear','Smooth','Saw','Curve'];LISTS.etb=['ms','BPM'];LISTS.ltrig=['Retrig','Env'];LISTS.eem=['Digital','Analog','PPG'];LISTS.elp=['Off','AD loop','ADSR loop'];LISTS.rshape=['S&H','Smooth','Steps 4','Steps 8','Slew','Walk','Noise','Gate','Ramp'];G.RSHAPE=[5,6,8,9,10,11,12,13,14];LISTS.esync=['Off','1/16','1/8','1/4','1/2','1 bar','2 bars','4 bars','8 bars'];LISTS.eloop=['Once (envelope)','Loop','Hold at marker','Loop markers'];G.ESYNCB=[0,.25,.5,1,2,4,8,16,32];LISTS.envsel=[];for(let i=1;i<=16;i++)LISTS.envsel.push('Env '+i);LISTS.fenvsel=['None'].concat(LISTS.envsel);
 for(const k in PR){if(/^(e(1[0-6]|[1-9])|l[1-4])\.(a|h|d|s|r|c|ca|rate|ph|fade|sm|len|lr|lph|lsm|lfd)$/.test(k))PR[k].vo=true;}
 for(const k of ['glide'])PR[k].vo=false;
-const SRCS=['e1','e2','e3','e4','e5','e6','e7','e8','e9','e10','e11','e12','e13','e14','e15','e16','l1','l2','l3','l4','m1','m2','m3','m4','m5','m6','m7','m8','vel','key','wheel','bend','at','rnd','out','y1','y2','y3','y4','y5','y6','y7','y8','y9','y10','y11','y12','y13','y14','y15','y16'];
-const SRCNAME={e9:'Env 9',e10:'Env 10',e11:'Env 11',e12:'Env 12',e13:'Env 13',e14:'Env 14',e15:'Env 15',e16:'Env 16',e1:'Env 1',e2:'Env 2',e3:'Env 3',e4:'Env 4',e5:'Env 5',e6:'Env 6',e7:'Env 7',e8:'Env 8',l1:'LFO 1',l2:'LFO 2',l3:'LFO 3',l4:'LFO 4',m1:'Macro 1',m2:'Macro 2',m3:'Macro 3',m4:'Macro 4',m5:'Macro 5',m6:'Macro 6',m7:'Macro 7',m8:'Macro 8',vel:'Velocity',key:'Key',wheel:'Mod Wheel',bend:'Pitch Bend',at:'Aftertouch',rnd:'Random',out:'Audio Out'};for(let i=1;i<=16;i++)SRCNAME['y'+i]='Mod '+i+' Y';
-const SRCGLOBAL={l1:1,l2:1,l3:1,l4:1,m1:1,m2:1,m3:1,m4:1,m5:1,m6:1,m7:1,m8:1,vel:1,key:1,wheel:1,bend:1,at:1,out:1};
+const SRCS=['e1','e2','e3','e4','e5','e6','e7','e8','e9','e10','e11','e12','e13','e14','e15','e16','l1','l2','l3','l4','m1','m2','m3','m4','m5','m6','m7','m8','vel','key','wheel','bend','at','rnd','out','y1','y2','y3','y4','y5','y6','y7','y8','y9','y10','y11','y12','y13','y14','y15','y16','q1','q2','q3','q4','r1','r2'];
+const SRCNAME={e9:'Env 9',e10:'Env 10',e11:'Env 11',e12:'Env 12',e13:'Env 13',e14:'Env 14',e15:'Env 15',e16:'Env 16',e1:'Env 1',e2:'Env 2',e3:'Env 3',e4:'Env 4',e5:'Env 5',e6:'Env 6',e7:'Env 7',e8:'Env 8',l1:'LFO 1',l2:'LFO 2',l3:'LFO 3',l4:'LFO 4',m1:'Macro 1',m2:'Macro 2',m3:'Macro 3',m4:'Macro 4',m5:'Macro 5',m6:'Macro 6',m7:'Macro 7',m8:'Macro 8',vel:'Velocity',key:'Key',wheel:'Mod Wheel',bend:'Pitch Bend',at:'Aftertouch',rnd:'Random',out:'Audio Out'};for(let i=1;i<=16;i++)SRCNAME['y'+i]='Mod '+i+' Y';for(let i=1;i<=4;i++)SRCNAME['q'+i]='Seq lane '+i;SRCNAME.r1='Roll lane A';SRCNAME.r2='Roll lane B';
+const SRCGLOBAL={q1:1,q2:1,q3:1,q4:1,r1:1,r2:1,l1:1,l2:1,l3:1,l4:1,m1:1,m2:1,m3:1,m4:1,m5:1,m6:1,m7:1,m8:1,vel:1,key:1,wheel:1,bend:1,at:1,out:1};
 G.SRCS=SRCS;G.SRCNAME=SRCNAME;G.SRCGLOBAL=SRCGLOBAL;
 
 const g_=(x,k)=>Math.abs(k)<1e-3?x:(1-Math.exp(-k*x))/(1-Math.exp(-k));
@@ -285,7 +285,7 @@ class Voice{
       if(pv[k+'mode']===1){this.sv['l'+(i+1)]=E.gl[i];}
       else{const lf=this.lfo[i];lf.os=pv[k+'mode']===2;lf.dl=R(k+'dly');this.sv['l'+(i+1)]=lf.tick(dt,rate,R(k+'shape'),R(k+'sm'),R(k+'fade'),E.custom[i]);}}
     for(let i=1;i<=8;i++)this.sv['m'+i]=R('m'+i);
-    this.sv.vel=this.vel;this.sv.key=clamp((this.note-36)/60,0,1);this.sv.wheel=E.wheel;this.sv.bend=E.bend;this.sv.at=E.at;this.sv.rnd=this.rnd;this.sv.out=E.outLev||0;
+    this.sv.vel=this.vel;this.sv.key=clamp((this.note-36)/60,0,1);this.sv.wheel=E.wheel;this.sv.bend=E.bend;this.sv.at=E.at;this.sv.rnd=this.rnd;this.sv.out=E.outLev||0;this.sv.q1=E.qv[0];this.sv.q2=E.qv[1];this.sv.q3=E.qv[2];this.sv.q4=E.qv[3];this.sv.r1=E.rv[0];this.sv.r2=E.rv[1];
     this.evP=this.ev;this.ev=this.env[0].v;
     if(!this.envV){this.envV=new Float64Array(16);this.envP=new Float64Array(16);}
     for(let i=0;i<16;i++){this.envP[i]=this.envV[i];this.envV[i]=this.sv['e'+(i+1)];}

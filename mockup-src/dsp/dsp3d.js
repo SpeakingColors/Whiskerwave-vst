@@ -43,6 +43,16 @@ const TNAMES=['t0','t1','t2','t3','t4','t5','t6','t7'];const GMODKEY=/^(bus\.[a-
 /* voice stack (better than a plain unison): every stacked voice is a whole voice (all oscillators, filters, envelopes).
    Notes: which interval each stacked voice plays. Detune: spread in cents, centre voices closer (curve). Width: alternating pan.
    Vintage: each stacked voice gets its own small fixed offsets in pitch, level and pan, new for every note, from a hash, so it is the same in the plugin. */
+/* step sequencer: up to 64 steps, each with on, velocity, semitones, ratchet, and 4 lanes of values (0..1) that are modulation sources (Seq lane 1 to 4) */
+G.seqNew=()=>{const q={len:16,on:[],vel:[],semi:[],rat:[],lane:[[],[],[],[]]};for(let i=0;i<64;i++){q.on.push(1);q.vel.push(1);q.semi.push(0);q.rat.push(1);for(const l of q.lane)l.push(0);}return q;};
+G.seqFix=q=>{const d=G.seqNew();if(!q)return d;d.len=Math.max(1,Math.min(64,q.len|0||16));for(const k of ['on','vel','semi','rat'])if(q[k])for(let i=0;i<64;i++)if(q[k][i]!==undefined)d[k][i]=+q[k][i];
+  if(q.lane)for(let l=0;l<4;l++)if(q.lane[l])for(let i=0;i<64;i++)d.lane[l][i]=+q.lane[l][i]||0;return d;};
+/* arp rhythms: 16 steps, 1 plays, 0 rests (our own set); Euclid n: n hits spread evenly */
+const ARPRHY=['1111111111111111','1010101010101010','0101010101010101','1001001001001001','1001001001001000','1001001010010010','1001001000101000','0010100010010010','1011101110111011','1101110111011101','1110111011101110','1011011010110110','1101101101101101','1100110011001100','0111011101110111','1111000011110000','1000100010001000','1010010100101001','0110011001100110'];
+function arpRhy(r,i){i&=15;if(r<=0)return 1;if(r<ARPRHY.length)return ARPRHY[r][i]==='1'?1:0;const k=[5,7,9,11,13][Math.min(4,r-ARPRHY.length)];return (i*k)%16<k?1:0;}
+function arpIdx(mode,idx,len){if(len<=1)return 0;if(mode===6){const per=2*len,p=idx%per;return p<len?p:per-1-p;}
+  if(mode===7||mode===8){let p=idx%len;if(mode===8)p=len-1-p;return p%2===0?p/2:len-1-(p-1)/2;}
+  if(mode===10||mode===11){const p=idx%(2*(len-1));if(mode===10)return p%2===0?0:1+(p-1)/2;return p%2===0?len-1:(p-1)/2;}return idx%len;}
 const STKIV=[[0],[0,12],[0,7],[0,12,7,19],[0,-12],[0,12,24,36],[0,7,12,19,24],[0,-12,12],[0,7,-12],[0,5,12,17],[0,12,-12,24]];
 /* chord invert: octave offset for the note at place r (0 = lowest) of the chord; Shuffle orders 2 to 4 are our own */
 const CINVSH=[[1,2,3],[2,1,3],[3,1,2],[1,3,2]];
@@ -70,7 +80,7 @@ class Engine{
     this.meter={};for(const b of [...TNAMES,'x1','x2','fx','mst'])this.meter[b]={l:0,r:0};
     this.bg={};for(const b of [...TNAMES,'x1','x2','fx','mst'])this.bg[b]={l:0,r:0,init:false};
     this.held=[];this.mstack=[];this.down=0;this.evq=[];this.nextStep=0;this.si=0;this.arpWas=false;this.lastVel=.6;this.lastKey=.5;this.lastRnd=0;this.lastNote=60;this.curPitch=60;
-    this.seq={len:16,on:[],vel:[],semi:[],rat:[]};for(let i=0;i<16;i++){this.seq.on.push(1);this.seq.vel.push(1);this.seq.semi.push(0);this.seq.rat.push(1);}
+    this.seq=G.seqNew();this.qv=[0,0,0,0];this.rv=[0,0];this.rvT=[0,0];
     this.scope=new Float32Array(2048);this.sp=0;
     this.ml=new Float32Array(BLK);this.mr=new Float32Array(BLK);
     const r=G.RECIPES&&G.RECIPES[0];if(r){const t=G.makeTable(r[0],32);if(t){t.build(0,0);this.tab=[t,t,t,t,t,t];}}
@@ -116,7 +126,7 @@ class Engine{
   gsrc(id){let v=0;
       switch(id){case 'l1':case 'l2':case 'l3':case 'l4':v=this.gl[+id[1]-1];break;
         case 'm1':case 'm2':case 'm3':case 'm4':case 'm5':case 'm6':case 'm7':case 'm8':v=this.pv[id];break;case 'wheel':v=this.wheel;break;case 'bend':v=this.bend;break;case 'at':v=this.at;break;
-        case 'vel':v=this.lastVel;break;case 'key':v=this.lastKey;break;case 'rnd':v=this.lastRnd;break;case 'out':v=this.outLev||0;break;
+        case 'q1':case 'q2':case 'q3':case 'q4':v=this.qv[+id[1]-1];break;case 'r1':case 'r2':v=this.rv[+id[1]-1];break;case 'vel':v=this.lastVel;break;case 'key':v=this.lastKey;break;case 'rnd':v=this.lastRnd;break;case 'out':v=this.outLev||0;break;
         case 'e1':case 'e2':case 'e3':case 'e4':case 'e5':case 'e6':case 'e7':case 'e8':case 'e9':case 'e10':case 'e11':case 'e12':case 'e13':case 'e14':case 'e15':case 'e16':{let mx=0;for(const vo of this.voices)if(vo.active&&vo.sv[id]>mx)mx=vo.sv[id];v=mx;break;}
         default:if(id[0]==='y'){let mx=0;for(const vo of this.voices)if(vo.active&&vo.sv[id]>mx)mx=vo.sv[id];v=mx;}}
       return v;}
@@ -160,19 +170,19 @@ class Engine{
     this.untrigger(note);}
   panic(){for(const v of this.voices)v.kill();this.held=[];this.mstack=[];this.evq=[];this.down=0;this.sus=0;for(const id in this.rt){const r=this.rt[id];if(r.reset)r.reset();else delete this.rt[id];}} // also clears every effect tail (reverb, delay ...)
   arpNotes(){const pv=this.pv,oc=pv['arp.oct'];let base=this.held.map(x=>x.n);const vel={};for(const x of this.held)vel[x.n]=x.v;
-    if(pv['arp.mode']!==4)base=base.slice().sort((a,b)=>a-b);
+    if(pv['arp.mode']===9)base=base.slice().sort((a,b)=>vel[b]-vel[a]||a-b);else if(pv['arp.mode']!==4)base=base.slice().sort((a,b)=>a-b);
     const out=[];for(let o=0;o<oc;o++)for(const n of base)out.push({n:n+12*o,v:vel[n]});return out;}
   tickArp(bb){const pv=this.pv,div=[1,.5,.25,.125,1/3,1/6][pv['arp.rate']],end=this.beat+bb;
     if(!this.arpWas){this.arpWas=true;this.si=Math.ceil(this.beat/div);this.nextStep=this.si*div;}
     while(this.nextStep<end){
       const t=this.nextStep,list=this.arpNotes();
-      if(list.length){const L=this.seq.len,i=this.si%L,mode=pv['arp.mode'],ty=pv['arp.type']|0,Q=this.seq,son=ty===0?1:Q.on[i],svel=ty===0?1:Q.vel[i],ssemi=ty===0?0:Q.semi[i],srat=ty===0?1:(Q.rat[i]||1); // Plays: 0 Arp (grid ignored), 1 Sequencer (grid from the lowest key), 2 Both
+      if(list.length){const L=this.seq.len,i=this.si%L,mode=pv['arp.mode'],ty=pv['arp.type']|0,Q=this.seq,son=(ty===0?1:Q.on[i])&&arpRhy(pv['arp.rhy']|0,this.si),svel=ty===0?1:Q.vel[i],ssemi=ty===0?0:Q.semi[i],srat=ty===0?1:(Q.rat[i]||1); // Plays: 0 Arp (grid ignored), 1 Sequencer (grid from the lowest key), 2 Both
         if(son){const swing=(this.si%2)?pv['arp.swing']*div:0;let notes=[];
           if(ty===1){let lo=list[0];for(const x of list)if(x.n<lo.n)lo=x;notes=[lo];}
           else if(mode===5)notes=list;
           else{const len=list.length;let idx=this.si;
             if(mode===0||mode===4)idx=idx%len;else if(mode===1)idx=len-1-(idx%len);
-            else if(mode===2){const per=Math.max(1,2*len-2),p=idx%per;idx=p<len?p:per-p;}else idx=Math.floor(Math.random()*len);
+            else if(mode===2){const per=Math.max(1,2*len-2),p=idx%per;idx=p<len?p:per-p;}else if(mode===3)idx=Math.floor(Math.random()*len);else idx=arpIdx(mode,idx,len);
             notes=[list[idx]];}
           const r=srat,sub=div/r,gl=sub*pv['arp.gate'];
           for(let k=0;k<r;k++)for(const nt of notes){const n=nt.n+ssemi,v=clamp(nt.v*svel,.05,1),t0=t+swing+k*sub;
@@ -187,6 +197,8 @@ class Engine{
   block(m){const pv=this.pv,sr=this.sr,dt=m/sr,bb=m*pv.bpm/60/sr;
     for(const k in this.psm){const q=this.psm[k];q.left--;if(q.left<=0){this.setParam(k,q.v);delete this.psm[k];}else{const nn=this.bn[k]+q.d;this.bn[k]=nn;this.pv[k]=fromN(k,nn);}}
     {const kk=1-Math.exp(-dt/.008);this.wheel+=(this.wheelT-this.wheel)*kk;this.bend+=(this.bendT-this.bend)*kk;this.at+=(this.atT-this.at)*kk;} // 8 ms smoothing on wheel, bend and aftertouch
+    {const Q=this.seq,div=[1,.5,.25,.125,1/3,1/6][pv['arp.rate']|0],L=Math.max(1,Q.len|0);let st=Math.floor(this.beat/div)%L;if(st<0)st+=L;this.qStep=st;const kk=1-Math.exp(-dt/.005); // sequencer lanes: one value per step at the arp rate, always running with the tempo; 5 ms glide so steps never click
+      for(let k=0;k<4;k++){const ln=Q.lane&&Q.lane[k];this.qv[k]+=((ln?+ln[st]||0:0)-this.qv[k])*kk;}for(let k=0;k<2;k++)this.rv[k]+=(this.rvT[k]-this.rv[k])*kk;}
     if(pv['arp.on'])this.tickArp(bb);else if(this.arpWas){this.arpWas=false;for(const e of this.evq)if(!e.on)this.untrigger(e.n);this.evq=[];for(const v of this.voices)if(v.active&&v.gate)v.release();this.held=[];this.down=0;}
     for(let i=0;i<4;i++){const k='l'+(i+1)+'.',sy=pv[k+'sync'];const rate=sy>0?pv.bpm/60/SYNCDIV[sy]:pv[k+'rate'];
       this.gl[i]=this.glfo[i].tick(dt,rate,pv[k+'shape'],pv[k+'sm'],pv[k+'fade'],this.custom[i]);}
@@ -244,15 +256,15 @@ class Engine{
     const sc=new Float32Array(2048);for(let i=0;i<2048;i++)sc[i]=this.scope[(this.sp+i)&2047];
     return {meter:this.meter,lgr:this.limGR||0,nodes:this.nodeMeter,bands:this.bandMeter,fxv:this.nodeVis,gl:this.gl.slice(),nv,
       env:(()=>{const a=[];for(let i=1;i<=16;i++)a.push(nw?nw.sv['e'+i]:0);return a;})(),lfo:nw?[nw.sv.l1,nw.sv.l2,nw.sv.l3,nw.sv.l4]:this.gl.slice(),
-      sen:nw?Array.from(nw.senV):[0,0,0,0,0,0,0,0],pos:nw&&nw.pcache?nw.pcache.map(c=>c.pos):[0,0,0,0,0,0],steps:this.si%(this.seq.len||16),scope:sc};}
+      sen:nw?Array.from(nw.senV):[0,0,0,0,0,0,0,0],pos:nw&&nw.pcache?nw.pcache.map(c=>c.pos):[0,0,0,0,0,0],steps:this.si%(this.seq.len||16),qstep:this.qStep|0,qv:this.qv.slice(),scope:sc};}
   msg(m){switch(m.t){
     case 'on':this.noteOn(m.n,m.v);break;case 'off':this.noteOff(m.n);break;case 'panic':this.panic();break;
     case 'set':this.setSmooth(m.k,m.v);break;case 'setm':for(const k in m.p)this.setParam(k,m.p[k]);break;
     case 'slots':this.setSlots(m.s);break;case 'chains':this.setChains(m.c);break;
-    case 'wheel':this.wheelT=m.v;break;case 'bend':this.bendT=m.v;break;case 'at':this.atT=m.v;break;
+    case 'wheel':this.wheelT=m.v;break;case 'rlane':this.rvT[m.k]=m.v;break;case 'bend':this.bendT=m.v;break;case 'at':this.atT=m.v;break;
     case 'table':this.setTable(m.o,m.name,m.sw,m.sk);break;case 'frames':this.setFrames(m.o,m.name,m.frames,m.sw,m.sk);break;case 'say':this.setSay(m.o,m.text);break;
     case 'sample':this.smp[m.o]={d:m.d instanceof Float32Array?m.d:Float32Array.from(m.d),sr:m.sr};break;
-    case 'draw':this.draw[m.i]=m.pts;break;case 'custom':this.custom[m.i]=m.pts;break;case 'seq':Object.assign(this.seq,m.seq);break;
+    case 'draw':this.draw[m.i]=m.pts;break;case 'custom':this.custom[m.i]=m.pts;break;case 'seq':this.seq=G.seqFix(m.seq);break;
     case 'beat':this.beat=m.v;break;}}
 }
 G.Engine=Engine;

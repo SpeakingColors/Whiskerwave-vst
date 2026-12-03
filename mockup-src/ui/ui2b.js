@@ -2,7 +2,7 @@
    panel are gone; the modulators on the Sound page do LFO, ADSR, drawn and random shapes. Global LFO routes in old presets still work. ===== */
 const MSRC=()=>D.SRCS.filter(id=>(!/^l\d$/.test(id)||S.slots.some(s=>s.s===id))&&srcShown(id));
 /* a Path Y source (y1..y16) is listed only when its modulator is in Path mode or a route already uses it */
-function srcShown(id){if(id[0]!=='y')return true;return (S.p['e'+id.slice(1)+'.mode']|0)===5||S.slots.some(s=>s.s===id);}
+function srcShown(id){if(S.slots.some(s=>s.s===id))return true;if(/^q\d$/.test(id)){const l=S.seq.lane&&S.seq.lane[+id[1]-1];return !!(l&&l.some(v=>v));}if(/^r\d$/.test(id))return typeof rollLaneHas==='function'&&rollLaneHas(+id[1]-1);if(id[0]!=='y')return true;return (S.p['e'+id.slice(1)+'.mode']|0)===5||S.slots.some(s=>s.s===id);}
 const MSRCGRP=()=>{const g=[['Modulators',[]],['Macros',[]],['Playing',[]],['Old global LFOs',[]]];for(const id of MSRC()){const k=/^e\d/.test(id)?0:/^m\d/.test(id)?1:/^l\d/.test(id)?3:2;g[k][1].push(id);}return g.filter(x=>x[1].length);};
 function srcSelect(cur,onch){const s=h('select',{class:'sel msrcsel'});for(const [gn,ids] of MSRCGRP()){const og=h('optgroup',{label:gn});for(const id of ids)og.appendChild(h('option',{value:id,text:SRCNAME[id]}));s.appendChild(og);}
   s.value=cur;s.style.borderLeft='4px solid '+srcColor(cur);s.onchange=()=>{s.style.borderLeft='4px solid '+srcColor(s.value);onch(s.value);};return s;}

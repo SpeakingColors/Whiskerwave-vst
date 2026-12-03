@@ -20,7 +20,7 @@ public:
     bool hasEditor() const override { return true; }
     const juce::String getName() const override { return "WhiskerWave"; }
     bool acceptsMidi() const override { return true; }
-    bool producesMidi() const override { return false; }
+    bool producesMidi() const override { return true; } // MIDI out: the piano roll and the arp, when MIDI out is on
     double getTailLengthSeconds() const override { return 12.0; }
     int getNumPrograms() override { return juce::jmax(1, numFactory()); }
     int getCurrentProgram() override { return program; }
@@ -62,12 +62,12 @@ public:
     std::vector<Demo> demos; std::atomic<int> demoSel { 0 }; std::atomic<bool> demoOn { false };
     // ---- piano roll (ARP page): notes in 24 ticks per beat, played sample-timed at the Tempo of the ARP page; the notes go to the sound like played keys
     struct RollNote { int t = 0, d = 6, n = 60, v = 100; };
-    void setRoll(const std::vector<RollNote>& notes, int bars); // message thread
     std::atomic<bool> rollOn { false }, rollLoop { true }; std::atomic<int> rollPos { 0 }; // rollPos: the tick being played, for the playhead
     // own tempo, or Sync: the DAW tempo, and while the DAW plays the roll plays locked to its bars (rollHost tells the editor)
-    std::atomic<float> rollBpm { 140.f }; std::atomic<bool> rollSync { false }, rollHost { false };
+    std::atomic<float> rollBpm { 140.f }; std::atomic<bool> rollLaneHas[2] {}; /* roll lanes A and B have points (then they show as sources) */ std::atomic<bool> rollSync { false }, rollHost { false };
     juce::var rollState; std::atomic<int> rollStateGen { 0 }; // the whole roll (notes, bars, tempo, key, scale...) saved with the session; message thread
     void setRollState(const juce::var& v, bool fromEditor); // message thread
+    std::atomic<int> seqStepUi { -1 }, laneStepUi { -1 }; std::atomic<int> rollCur { 0 }, rollPend { -1 }, rollPlaySlot { 0 }, rollMidiOut { 0 }; std::atomic<bool> rollChain { false }; // slot shown and played, slot to start at the next bar, slot sounding now; MIDI out on
     // ---- undo history (message thread)
     struct Hist { juce::String label, time, name; juce::var st; juce::int64 key = 0; };
     std::vector<Hist> hist; int histPos = -1;
@@ -122,8 +122,11 @@ private:
     bool sustain = false, keyDown[128] = {}, keySus[128] = {}; // sustain pedal (CC 64)
     std::atomic<const whisker::Sample*> smpPtr[6] {}; std::vector<std::pair<std::shared_ptr<whisker::Sample>, uint64_t>> smpGrave;
     int busOfParam[whisker::kNumParams]; juce::MidiBuffer blockMidi; juce::AudioFormatManager formats;
-    juce::SpinLock rollLock; RollNote rollN[1024]; int nRoll = 0, rollBars = 2; // written by the message thread under the lock, read by the audio thread
-    bool rollWas = false, rollHostWas = false; int rollK = 0, nRollHeld = 0, rollHostK = -1000000; double rollLeft = 0; void rollTick(int k, int at, int L); void rollBlock(int num);
+    struct RollPt { int t = 0; float v = 0; };
+    struct RollSlotData { RollNote n[512]; int nN = 0, bars = 2; RollPt lane[5][128]; int nL[5] = {}; bool full = false; };
+    juce::SpinLock rollLock; RollSlotData rollS[8]; int rollKOff = 0; float rollLastLv[5] = { -1, -1, -1, -1, -1 }; // written by the message thread under the lock, read by the audio thread
+    juce::MidiBuffer midiOutBuf; void rollEmit(const juce::MidiMessage& m, int at); void rollSlotAt(int k, int& slot, int& t) const;
+    bool rollWas = false, rollHostWas = false; int rollK = 0, nRollHeld = 0, rollHostK = -1000000; double rollLeft = 0; bool rollTick(int k, int at, bool host); void rollBlock(int num);
 public: juce::String rollSelfTest(); private: struct RollHeld { int n, end; } rollHeld[64];
     bool demoWas = false; int demoStep = 0, demoCur = -1, nDemoHeld = 0; double demoLeft = 0; struct DemoHeld { int n, end; } demoHeld[64];
     bool histBusy = false;

@@ -60,7 +60,7 @@ const LISTS={
  vmode:['Poly','Mono','Legato'],cinv:['Off','Oct 1:1','Oct 1:2','Oct 1:3','Oct 1:4','Oct 1:5','Oct 1:6','Oct 1:7','Oct 2:1','Oct 2:2','Oct 2:3','Oct 2:4','Oct 2:5','Oct 2:6','Oct 2:7','Even 1:1','Even 1:2','Even 1:3','Even 1:4','Odd 1:1','Odd 1:2','Odd 1:3','Odd 1:4','Shuffle 1','Shuffle 2','Shuffle 3','Shuffle 4'],stki:['Unison','Octave up','Fifth','Octave and fifth','Octave down','Octaves up (1, 2, 3)','Fifths and octaves','Octave down and up','Power (fifth, sub)','Fourths and octaves','Wide octaves'],
  subw:['Sine','Triangle','Square','Saw','Pulse','Half Sine','Soft Square','Organ','Parabola'],
  nzt:['White','Pink','Brown','Crackle','Blue','Violet','Dust','Sample and Hold','Vinyl','Wind','Chaos','Geiger','Digital','8-bit','Static','Rain','Fire','Hum'],
- arpm:['Up','Down','Up/Down','Random','As Played','Chord'],
+ arpm:['Up','Down','Up/Down','Random','As Played','Chord','Up/Down (repeat ends)','Converge','Diverge','Velocity','Thumb','Pinky'],arpy:['Straight','Every 2nd','Offbeat','Every 3rd','Dotted 8ths','Tresillo','Clave 3-2','Clave 2-3','Gallop','Reverse gallop','Skip one','Trance 1','Trance 2','Bounce','Push','Stutter','Halftime','Syncopated','Hard offbeat','Euclid 5','Euclid 7','Euclid 9','Euclid 11','Euclid 13'],
  arpr:['1/4','1/8','1/16','1/32','1/8T','1/16T'],
  arpt:['Arp','Sequencer','Both'],
  dest:['Master','Aux 1','Aux 2'],
@@ -208,13 +208,14 @@ def('flm','Link mode',0,2,0,{k:'list',list:'flm',tip:'How ALL moves the other fi
 for(let i=1;i<=8;i++)def('m'+i,'Macro '+i,0,1,0,{vo:true,tip:'Macro '+i+': a fast control. Drag its circle onto any knobs, then turn this one knob to move them all.'});
 // arp
 def('arp.on','Arp',0,1,0,{k:'int',tip:'Turn the arpeggiator on or off.'});
-def('arp.mode','Mode',0,5,0,{k:'list',list:'arpm',tip:'Arp note order.'});
+def('arp.mode','Mode',0,11,0,{k:'list',list:'arpm',tip:'Arp note order. Converge: outside notes inwards. Diverge: middle notes outwards. Velocity: loudest key first. Thumb: the lowest note between every other note. Pinky: the highest note between every other note.'});
 def('arp.rate','Rate',0,5,2,{k:'list',list:'arpr',tip:'Arp step length.'});
 def('arp.oct','Octaves',1,4,1,{k:'int',tip:'Octave range.'});
 def('arp.gate','Gate',0.05,1,.6,{tip:'Note length inside the step.'});
 def('arp.swing','Swing',0,.5,0,{tip:'Delays every second step.'});
 def('arp.hold','Hold',0,1,0,{k:'int',tip:'Keep playing after keys are released.'});
 def('arp.type','Plays',0,2,2,{k:'list',list:'arpt',tip:'Arp: steps through the held keys (Mode, Octaves), the step grid is ignored. Sequencer: plays the step grid from the lowest held key (each step: on, velocity, semitones, ratchet), like a mono step sequencer you transpose with the keys. Both: the arp steps through the keys and the grid shapes every step.'});
+def('arp.rhy','Rhythm',0,23,0,{k:'list',list:'arpy',tip:'Rhythm pattern over 16 arp steps: steps with a rest are skipped. Straight plays every step. Euclid n spreads n hits as evenly as possible over 16 steps.'});
 def('cinv','Chord invert',0,26,0,{k:'list',list:'cinv',tip:'Chord invert (Poly only): moves notes of the chord you play up by octaves, by their place from the lowest note. Oct 1:n raises the lowest n notes one octave (classic inversions). Oct 2:n raises the lowest n notes two octaves and the others one. Even 1:n and Odd 1:n raise the lowest n even or odd notes (2nd, 4th... or 1st, 3rd...). Shuffle 1 to 4 spread the notes over up to three octaves in different orders. Notes played within 30 ms count as one chord; notes you already hold keep their pitch.'});
 // mixer buses
 for(const b of ['t0','t1','t2','t3','t4','t5','t6','t7','x1','x2','fx','mst']){ // one channel per oscillator, sub and noise (t3 is the sub, t7 the noise), the two FX buses, FX out and master

@@ -21,7 +21,7 @@ inline double toNorm(int k, double v) {
   const double d = (double)p.mx - p.mn; return (v - p.mn) / (d == 0 ? 1 : d);
 }
 // sources: e1..e16, l1..l4, m1..m8, vel, key, wheel, bend, at, rnd
-enum Src { S_E1 = 0, S_L1 = 16, S_M1 = 20, S_VEL = 28, S_KEY, S_WHEEL, S_BEND, S_AT, S_RND, S_OUT, S_Y1, kNumSrc = S_Y1 + 16 }; // S_Y1..: the Y output of modulators in Path mode // S_OUT: Audio Out, the synth's own output level
+enum Src { S_E1 = 0, S_L1 = 16, S_M1 = 20, S_VEL = 28, S_KEY, S_WHEEL, S_BEND, S_AT, S_RND, S_OUT, S_Y1, S_Q1 = S_Y1 + 16, S_R1 = S_Q1 + 4, kNumSrc = S_R1 + 2 }; // S_Q1..: step sequencer lanes 1 to 4; S_R1..: piano roll lanes A and B // S_Y1..: the Y output of modulators in Path mode // S_OUT: Audio Out, the synth's own output level
 // mixer: kNTk channels t0..t7 (A, B, C, Sub, D, E, F, Noise); FX chains 0..7 = channels, 8 = FX 1, 9 = FX 2, 10 = master
 constexpr int kNTk = 8, kNChain = 11;
 struct Slot { int src = 0, dst = -1; double amt = 0; int uni = 0, curve = 0; double sm = 0; int via = -1; }; // via: a second source that scales the amount (-1 none) // uni: 0 both ways, 1 up only, 2 down only
@@ -43,7 +43,7 @@ struct Shared {
   Slot slots[64]; int nSlots = 0;
   float custom[20][256] = {}; int customN[20] = {}; float draw[16][512] = {}; int drawN[16] = {};
   const Table* tab[6] = {}; const Sample* smp[6] = {}; const ClickBank* clicks = nullptr;
-  double wheel = 0, bend = 0, at = 0, gl[4] = {0, 0, 0, 0}, outLev = 0;
+  double wheel = 0, bend = 0, at = 0, gl[4] = {0, 0, 0, 0}, outLev = 0, qv[4] = {0, 0, 0, 0}, rv[2] = {0, 0};
   Track tk[kNTk]; int serial = 0; bool hasGlide = false; double glideFrom = 0;
   Shared() {
     for (int k = 0; k < kNumParams; k++) { pv[k] = kParams[k].def; bn[k] = toNorm(k, pv[k]); }
@@ -292,7 +292,7 @@ inline bool Voice::control(int n) {
     if (pv[x.mode] == 1) sv[S_L1 + i] = E.gl[i]; else { lfo[i].os = pv[x.mode] == 2; lfo[i].dl = x.dly >= 0 ? R(x.dly) : 0; sv[S_L1 + i] = lfo[i].tick(dt, rate, (int)R(x.shape), R(x.sm), R(x.fade), E.custom[i], E.customN[i]); }
   }
   for (int i = 0; i < 8; i++) sv[S_M1 + i] = R(I.m[i]);
-  sv[S_VEL] = vel; sv[S_KEY] = clampd((note - 36) / 60.0, 0, 1); sv[S_WHEEL] = E.wheel; sv[S_BEND] = E.bend; sv[S_AT] = E.at; sv[S_RND] = rnd; sv[S_OUT] = E.outLev;
+  sv[S_VEL] = vel; sv[S_KEY] = clampd((note - 36) / 60.0, 0, 1); sv[S_WHEEL] = E.wheel; sv[S_BEND] = E.bend; sv[S_AT] = E.at; sv[S_RND] = rnd; sv[S_OUT] = E.outLev; for (int k = 0; k < 4; k++) sv[S_Q1 + k] = E.qv[k]; sv[S_R1] = E.rv[0]; sv[S_R1 + 1] = E.rv[1];
   evP = ev; ev = env[0].v;
   for (int i = 0; i < 16; i++) { envP[i] = envV[i]; envV[i] = sv[S_E1 + i]; }
   // liveness
