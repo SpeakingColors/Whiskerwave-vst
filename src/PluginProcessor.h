@@ -120,6 +120,10 @@ private:
     juce::CriticalSection cfgLock; Config cfg; std::atomic<bool> cfgDirty { false }, wantHard { false }, wantPanic { false };
     juce::MidiBuffer uiNotes; juce::SpinLock uiLock;
     double sampleRate = 44100.0; int lastLatency = -1;
+public: // sound quality: 0 Normal (same as the mockup), 1 High (the synth runs at twice the rate, then a half-band filter), 2 High only when the DAW renders offline
+    std::atomic<int> quality { 0 }; void setQuality(int q);
+private:
+    int osNow = 1, maxBlock = 0; whisker::HalfbandDown dec; std::vector<float> hiL, hiR; float dlyL[16] = {}, dlyR[16] = {}; int dlyP = 0; void applyRate();
     bool sustain = false, keyDown[128] = {}, keySus[128] = {}; // sustain pedal (CC 64)
     std::atomic<const whisker::Sample*> smpPtr[6] {}; std::vector<std::pair<std::shared_ptr<whisker::Sample>, uint64_t>> smpGrave;
     int busOfParam[whisker::kNumParams]; juce::MidiBuffer blockMidi; juce::AudioFormatManager formats;
@@ -128,7 +132,7 @@ private:
     juce::SpinLock rollLock; RollSlotData rollS[8]; int rollKOff = 0; float rollLastLv[5] = { -1, -1, -1, -1, -1 }; // written by the message thread under the lock, read by the audio thread
     juce::MidiBuffer midiOutBuf; void rollEmit(const juce::MidiMessage& m, int at); void rollSlotAt(int k, int& slot, int& t) const;
     bool rollWas = false, rollHostWas = false; int rollK = 0, nRollHeld = 0, rollHostK = -1000000; double rollLeft = 0; bool rollTick(int k, int at, bool host); void rollBlock(int num);
-public: juce::String rollSelfTest(); juce::String smpSelfTest(); private: struct RollHeld { int n, end; } rollHeld[64];
+public: juce::String rollSelfTest(); juce::String smpSelfTest(); juce::String hqSelfTest(const juce::String& dir); private: struct RollHeld { int n, end; } rollHeld[64];
     bool demoWas = false; int demoStep = 0, demoCur = -1, nDemoHeld = 0; double demoLeft = 0; struct DemoHeld { int n, end; } demoHeld[64];
     bool histBusy = false;
     std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);

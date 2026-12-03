@@ -917,6 +917,7 @@ Ed::WhiskerwaveEditor(WhiskerwaveProcessor& p) : juce::AudioProcessorEditor(&p),
         for (auto* t : { "2^3^2", "-2^2", "10%3", "-7%3", "min(3,max(1,2))", "clamp(5,0,1)", "tri(0.25)", "saw(0)", "sqr(0.75)", "1/0", "frac(-0.25)", "2*pi", "sign(-3)" }) { WfExpr E; E.parse(t); out << t << " = " << juce::String(E.ev(E.root, 0, 0), 12) << "\n"; }
         std::cout << out << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); });
     }
+    if (juce::SystemStats::getEnvironmentVariable("WW_HQTEST", {}).isNotEmpty()) { const auto r = proc.hqSelfTest(juce::SystemStats::getEnvironmentVariable("WW_HQTEST", {})); std::cout << r << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
     if (juce::SystemStats::getEnvironmentVariable("WW_SMPTEST", {}).isNotEmpty()) { const auto r = proc.smpSelfTest(); std::cout << r << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
     if (juce::SystemStats::getEnvironmentVariable("WW_ROLLTEST", {}).isNotEmpty()) { const auto r = proc.rollSelfTest(); std::cout << r << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
     const auto snapDir = juce::SystemStats::getEnvironmentVariable("WW_SNAPSHOT_DIR", {});
@@ -1155,10 +1156,11 @@ void Ed::historyMenu(juce::Component* at)
 void Ed::settingsMenu(juce::Component* at)
 {
     juce::PopupMenu m, th; auto& T = Theme::get(); for (int i = 0; i < T.names.size(); ++i) th.addItem(100 + i, T.names[i], true, i == T.cur);
-    m.addSubMenu("Colour theme", th); m.addItem(1, "Info bubbles when you hover a control", true, proc.tipsOn()); m.addItem(2, "Window: back to the default size"); m.addItem(3, "Open my presets folder"); m.addItem(4, "Clear the undo history"); m.addItem(5, "Computer keys play notes (A to L, Z and X change octave)", true, proc.qwertyOn());
+    juce::PopupMenu qm; const int q = proc.quality.load(); qm.addItem(200, "Normal (light, same as the mockup)", true, q == 0); qm.addItem(201, "High (2x inside: cleaner warps on high notes, about twice the CPU, 12 samples latency)", true, q == 1); qm.addItem(202, "High only when the DAW renders (light while you play)", true, q == 2);
+    m.addSubMenu("Colour theme", th); m.addSubMenu("Sound quality", qm); m.addItem(1, "Info bubbles when you hover a control", true, proc.tipsOn()); m.addItem(2, "Window: back to the default size"); m.addItem(3, "Open my presets folder"); m.addItem(4, "Clear the undo history"); m.addItem(5, "Computer keys play notes (A to L, Z and X change octave)", true, proc.qwertyOn());
     juce::Component::SafePointer<Ed> self(this);
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(at), [self](int r) { if (self == nullptr || r <= 0) return; auto& e = *self;
-        if (r >= 100) e.setTheme(Theme::get().ids[r - 100]); else if (r == 1) { e.proc.setSetting("tips", !e.proc.tipsOn()); e.tip.setMillisecondsBeforeTipAppears(e.proc.tipsOn() ? 500 : 100000000); e.tip.hideTip(); }
+        if (r >= 200) e.proc.setQuality(r - 200); else if (r >= 100) e.setTheme(Theme::get().ids[r - 100]); else if (r == 1) { e.proc.setSetting("tips", !e.proc.tipsOn()); e.tip.setMillisecondsBeforeTipAppears(e.proc.tipsOn() ? 500 : 100000000); e.tip.hideTip(); }
         else if (r == 2) e.defaultSize(); else if (r == 3) { e.proc.userPresetDir().createDirectory(); e.proc.userPresetDir().revealToUser(); } else if (r == 4) { e.proc.hist.clear(); e.proc.histPos = -1; e.proc.histCommit("Start"); } else if (r == 5) e.proc.setSetting("qwerty", !e.proc.qwertyOn()); });
 }
 void Ed::shapesMenu(juce::Component* at, const juce::String& key)

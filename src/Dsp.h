@@ -9,6 +9,20 @@
 namespace whisker {
 constexpr double kPi = 3.14159265358979323846, kTau = 2.0 * kPi;
 inline double clampd(double x, double a, double b) { return x < a ? a : (x > b ? b : x); }
+// Half-band low-pass for the High sound quality: the synth runs at twice the rate and this brings it back down.
+// 49 taps, Kaiser window (beta 7); delay 24 samples at the high rate = 12 at the host rate. Only every other tap is not zero.
+struct HalfbandDown {
+  static constexpr int T = 49; double h[T]; float buf[2][2 * T] = {}; int p = 0;
+  HalfbandDown() { auto I0 = [](double x) { double s = 1, t = 1; for (int k = 1; k < 30; k++) { t *= (x / (2 * k)) * (x / (2 * k)); s += t; } return s; }; const double b = 7.0; double sum = 0;
+    for (int i = 0; i < T; i++) { const int n = i - T / 2; const double r = (double)n / (T / 2), w = I0(b * std::sqrt(std::max(0.0, 1 - r * r))) / I0(b); h[i] = (n == 0 ? .5 : (n % 2 ? std::sin(kPi * n / 2) / (kPi * n) : 0)) * w; sum += h[i]; }
+    for (double& x : h) x /= sum; }
+  void reset() { std::memset(buf, 0, sizeof buf); p = 0; }
+  // in: 2n samples per channel at the high rate; out: n samples
+  void process(const float* inL, const float* inR, float* outL, float* outR, int n) {
+    for (int m = 0; m < n; m++) {
+      for (int j = 0; j < 2; j++) { p = (p + 1) % T; buf[0][p] = buf[0][p + T] = inL[2 * m + j]; buf[1][p] = buf[1][p + T] = inR[2 * m + j]; }
+      double a = 0, b = 0; const float* l = &buf[0][p + 1]; const float* r = &buf[1][p + 1]; for (int k = 0; k < T; k++) { a += h[k] * l[k]; b += h[k] * r[k]; } outL[m] = (float)a; outR[m] = (float)b; } }
+};
 inline double fastTanh(double x) {
   if (x > 3) return 1; if (x < -3) return -1;
   const double x2 = x * x; return x * (27 + x2) / (27 + 9 * x2);

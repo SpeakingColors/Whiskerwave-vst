@@ -1,3 +1,7 @@
+## Next (on main, not released)
+- **Sound quality** in the gear menu: Normal (same as the mockup), High (the synth runs at twice the rate inside: measured 5 to 17 dB less aliasing on Fold, Clip, Bend, PWM, Sine Fold and Sync warps on high notes; plain wavetables, FM and the filter were already clean; about twice the CPU, 12 samples latency), or High only when the DAW renders.
+- **Wave Lab import choice**: Auto, Whole file = 1 frame, One cycle = 1 frame, or samples per frame, for Load WAV, Audio to wavetable and Sample to wavetable. Single-cycle files stay one wave; the mockup reads WAV at its own sample rate.
+
 ## WhiskerWave VST3 test build
 
 Free and open source wavetable synth by Studio 87. This is a **test build**: the sound engine is complete and matches the web mockup in automated comparisons, but nothing has been judged by ear yet, and it has not been tried in a real DAW or on a real Mac or Windows PC by a person. It passes the automatic plugin checks (pluginval) on Linux.

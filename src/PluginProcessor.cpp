@@ -52,7 +52,7 @@ void WhiskerwaveProcessor::timerCallback()
 {
     refreshTables(); if (engine) engine->ensureVoices((int) rawP[(size_t) idx().poly]->load() * juce::jmax(1, (int) rawP[(size_t) idx().stk]->load())); // more voices are made here, never on the audio thread
     // the master limiter looks 5 ms ahead: tell the host, from here and not from the audio thread
-    const int lat = rawP[(size_t) idx().lim]->load() != 0.f ? engine->mlim->latency() : 0;
+    const int lat = (rawP[(size_t) idx().lim]->load() != 0.f ? engine->mlim->latency() / osNow : 0) + (quality.load() > 0 ? 12 : 0); // High adds the half-band filter: 12 samples (also in High-for-renders while playing live, so the delay never changes)
     if (lat != lastLatency) { lastLatency = lat; setLatencySamples(lat); }
 }
 void WhiskerwaveProcessor::applyPendingConfig()
@@ -64,9 +64,16 @@ void WhiskerwaveProcessor::applyPendingConfig()
     std::memcpy(S.custom, cfg.custom, sizeof S.custom); std::memcpy(S.customN, cfg.customN, sizeof S.customN); std::memcpy(S.draw, cfg.draw, sizeof S.draw); std::memcpy(S.drawN, cfg.drawN, sizeof S.drawN);
     engine->seq = cfg.seq; cfgDirty = false;
 }
-void WhiskerwaveProcessor::prepareToPlay(double sr, int)
+void WhiskerwaveProcessor::applyRate() // the engine runs at the host rate, or twice it for High; called with processing stopped
 {
-    sampleRate = sr; engine->setSampleRate(sr); engine->panic(); fx->setSampleRate(sr);
+    const int q = quality.load(); osNow = (q == 1 || (q == 2 && isNonRealtime())) ? 2 : 1;
+    hiL.assign((size_t) std::max(maxBlock, 8192) * 2, 0.f); hiR.assign(hiL.size(), 0.f); dec.reset(); std::memset(dlyL, 0, sizeof dlyL); std::memset(dlyR, 0, sizeof dlyR); dlyP = 0;
+    engine->setSampleRate(sampleRate * osNow); engine->panic(); fx->setSampleRate(sampleRate * osNow); fx->wantReset = true; syncParams(true);
+}
+void WhiskerwaveProcessor::setQuality(int q) { q = juce::jlimit(0, 2, q); if (q == quality.load()) return; suspendProcessing(true); quality = q; applyRate(); suspendProcessing(false); }
+void WhiskerwaveProcessor::prepareToPlay(double sr, int spb)
+{
+    sampleRate = sr; maxBlock = spb; applyRate();
     refreshTables(); syncParams(true); cfgDirty = true;
 }
 void WhiskerwaveProcessor::syncParams(bool all)
@@ -116,8 +123,8 @@ void WhiskerwaveProcessor::processBlock(juce::AudioBuffer<float>& buf, juce::Mid
     const auto& I = idx();
     if (auto* ph = getPlayHead()) if (auto pi = ph->getPosition()) if (auto bpm = pi->getBpm()) if (*bpm > 20) engine->S.pv[I.bpm] = *bpm;
     auto* L = buf.getWritePointer(0); auto* R = buf.getWritePointer(1);
-    int pos = 0;
-    auto renderTo = [&](int end) { if (end > pos) { engine->outBase = pos; engine->process(L + pos, R + pos, end - pos); pos = end; } };
+    int pos = 0; const int os = (osNow == 2 && (size_t) num * 2 <= hiL.size()) ? 2 : 1; // a block longer than prepared stays at the host rate (never allocate here)
+    auto renderTo = [&](int end) { if (end > pos) { if (os == 2) { engine->outBase = pos * 2; engine->process(hiL.data() + pos * 2, hiR.data() + pos * 2, (end - pos) * 2); } else { engine->outBase = pos; engine->process(L + pos, R + pos, end - pos); } pos = end; } };
     for (const auto meta : blockMidi)
     {
         renderTo(juce::jmin(num, meta.samplePosition));
@@ -132,8 +139,10 @@ void WhiskerwaveProcessor::processBlock(juce::AudioBuffer<float>& buf, juce::Mid
         else if (m.isChannelPressure()) engine->atT = m.getChannelPressureValue() / 127.0;
     }
     renderTo(num);
+    if (os == 2) dec.process(hiL.data(), hiR.data(), L, R, num);
+    else if (quality.load() == 2) for (int i = 0; i < num; ++i) { const int rd = (dlyP + 4) & 15; dlyL[dlyP] = L[i]; dlyR[dlyP] = R[i]; L[i] = dlyL[rd]; R[i] = dlyR[rd]; dlyP = (dlyP + 1) & 15; } // live play in High-for-renders: same 12 sample delay as the filter
     { // MIDI out: the roll (added as it plays) and the arp notes as they fired; nothing else goes out
-        if (rollMidiOut.load()) for (int i = 0; i < engine->nOut; ++i) { const auto& e = engine->outEv[i]; midiOutBuf.addEvent(e.on ? juce::MidiMessage::noteOn(1, juce::jlimit(0, 127, e.n), (float) juce::jlimit(0.01, 1.0, e.v)) : juce::MidiMessage::noteOff(1, juce::jlimit(0, 127, e.n)), juce::jlimit(0, num - 1, e.pos)); }
+        if (rollMidiOut.load()) for (int i = 0; i < engine->nOut; ++i) { const auto& e = engine->outEv[i]; midiOutBuf.addEvent(e.on ? juce::MidiMessage::noteOn(1, juce::jlimit(0, 127, e.n), (float) juce::jlimit(0.01, 1.0, e.v)) : juce::MidiMessage::noteOff(1, juce::jlimit(0, 127, e.n)), juce::jlimit(0, num - 1, e.pos / os)); }
         engine->nOut = 0; midi.swapWith(midiOutBuf); midiOutBuf.clear();
     }
     outL = juce::jmax(outL.load() * .9f, buf.getMagnitude(0, 0, num)); outR = juce::jmax(outR.load() * .9f, buf.getMagnitude(1, 0, num)); limGr = (float) engine->limGR;
@@ -535,6 +544,24 @@ void WhiskerwaveProcessor::rollBlock(int num)
 
 // Development aid (WW_ROLLTEST): plays the roll offline with a fake DAW and lists the notes it sends, so timing and sync can be checked without a host
 // Development aid (WW_SMPTEST): file-name notes, then each built-in instrument played at a few keys with the pitch of the output measured
+// Development aid (WW_HQTEST=<dir>): the whole plugin renders one held high note with fold warp in Normal, High and High-for-renders (live), writes raw floats for analysis, prints levels and latency
+juce::String WhiskerwaveProcessor::hqSelfTest(const juce::String& dir)
+{
+    juce::String out;
+    for (int q : { 0, 1, 2, 3 }) // 3: High-for-renders while the host renders offline
+    {
+        WhiskerwaveProcessor P; P.setQuality(q == 3 ? 2 : q); if (q == 3) P.setNonRealtime(true); P.prepareToPlay(48000, 512);
+        for (auto kv : { std::pair<const char*, float> { "a_uv", 1.f }, { "a_w1", 9.f }, { "a_w1a", .7f }, { "a_anl", 0.f }, { "a_rnd", 0.f }, { "lim", 0.f } }) P.setParamValue(kv.first, kv.second);
+        P.syncParams(true); P.timerCallback();
+        juce::AudioBuffer<float> b(2, 512); std::vector<float> all; juce::MidiBuffer m;
+        for (int k = 0; k < 188; ++k) { m.clear(); if (k == 0) m.addEvent(juce::MidiMessage::noteOn(1, 96, (juce::uint8) 100), 100); P.processBlock(b, m); for (int i = 0; i < 512; ++i) all.push_back(b.getSample(0, i)); }
+        int first = 0; while (first < (int) all.size() && std::abs(all[(size_t) first]) < 1e-4f) ++first;
+        double e = 0; for (size_t i = 24000; i < all.size(); ++i) e += (double) all[i] * all[i];
+        out << "quality " << q << ": latency " << P.getLatencySamples() << ", first sound at sample " << first << ", rms " << juce::String(10 * std::log10(e / (all.size() - 24000) + 1e-30), 2) << " dB\n";
+        juce::File(dir).getChildFile("hq" + juce::String(q) + ".f32").replaceWithData(all.data(), all.size() * sizeof(float));
+    }
+    return out;
+}
 juce::String WhiskerwaveProcessor::smpSelfTest()
 {
     juce::String out;
@@ -634,7 +661,7 @@ void WhiskerwaveProcessor::setRollState(const juce::var& v, bool fromEditor)
 juce::AudioProcessorEditor* WhiskerwaveProcessor::createEditor() { return new WhiskerwaveEditor(*this); }
 void WhiskerwaveProcessor::getStateInformation(juce::MemoryBlock& d)
 {
-    auto* o = new juce::DynamicObject(); juce::var v(o); o->setProperty("format", "whiskerwave"); o->setProperty("program", program); o->setProperty("name", patchName); o->setProperty("state", capturePatch()); if (rollState.isObject()) o->setProperty("roll", rollState);
+    auto* o = new juce::DynamicObject(); juce::var v(o); o->setProperty("format", "whiskerwave"); o->setProperty("quality", quality.load()); o->setProperty("program", program); o->setProperty("name", patchName); o->setProperty("state", capturePatch()); if (rollState.isObject()) o->setProperty("roll", rollState);
     juce::MemoryOutputStream os(d, false); os.writeString(juce::JSON::toString(v, true));
 }
 void WhiskerwaveProcessor::setStateInformation(const void* d, int s)
@@ -642,6 +669,7 @@ void WhiskerwaveProcessor::setStateInformation(const void* d, int s)
     juce::MemoryInputStream is(d, (size_t) s, false); const auto v = juce::JSON::parse(is.readString());
     if (v.isObject() && v["state"].isObject())
     {
+        if (v.hasProperty("quality") && (int) v["quality"] != quality.load()) { const int q = juce::jlimit(0, 2, (int) v["quality"]); if (juce::MessageManager::getInstance()->isThisTheMessageThread()) setQuality(q); else { auto ok = alive; juce::MessageManager::callAsync([this, ok, q] { if (ok->load()) setQuality(q); }); } }
         if (v["roll"].isObject()) { if (juce::MessageManager::getInstance()->isThisTheMessageThread()) setRollState(v["roll"], false); else { auto ok = alive; const auto r = v["roll"]; juce::MessageManager::callAsync([this, ok, r] { if (ok->load()) setRollState(r, false); }); } }
         // some hosts restore state from another thread: the patch model belongs to the message thread, so apply it there
         if (juce::MessageManager::getInstance()->isThisTheMessageThread()) { program = juce::jlimit(0, juce::jmax(0, numFactory() - 1), (int) v["program"]); applyPatch(v["state"], v["name"].toString()); }
