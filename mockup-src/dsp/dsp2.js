@@ -207,7 +207,7 @@ class Voice{
     this.acc={};this.msm=[];
     const S6=[0,1,2,3,4,5];this.ph=S6.map(()=>new Float64Array(16));this.inc=S6.map(()=>new Float64Array(16));
     this.gl=S6.map(()=>new Float64Array(16));this.gr=S6.map(()=>new Float64Array(16));
-    this.nU=[1,1,1,1,1,1];this.last=new Float64Array(8);this.fbs=new Float64Array(6);this.oh=[];this.ow=[];this.olp=[];for(let o=0;o<6;o++){this.olp.push(new Float64Array(16));this.oh.push(new Float64Array(16*32));this.ow.push(new Int32Array(16));}
+    this.nU=[1,1,1,1,1,1];this.last=new Float64Array(8);this.mpv=new Float64Array(6);this.wst={x:new Float64Array(6*16*2),h:new Uint8Array(6*16*2)};this.fbs=new Float64Array(6);this.oh=[];this.ow=[];this.olp=[];for(let o=0;o<6;o++){this.olp.push(new Float64Array(16));this.oh.push(new Float64Array(16*32));this.ow.push(new Int32Array(16));}
     this.diveT=[0,0,0,0,0,0];this.dive=[0,0,0,0,0,0];
     this.spos=S6.map(()=>new Float64Array(16));this.sdir=S6.map(()=>new Float64Array(16).fill(1));this.sz=new Int32Array(6);this.ckp=new Float64Array(6).fill(-1);this.ckr=new Float64Array(6).fill(1);this.ckz=new Float64Array(6);this.ckb=[null,null,null,null,null,null];
     this.grains=S6.map(()=>[]);this.gacc=[0,0,0,0,0,0];
@@ -241,17 +241,17 @@ class Voice{
   fadeKill(ms){if(!this.active)return;this.kfd=1/Math.max(1,this.E.sr*(ms||6)/1000);if(!this.kf)this.kf=1;}
   release(){this.gate=false;for(const e of this.env)e.off();for(const e of this.sen)e.off();}
   kill(){if(this.jps)this.jps.fill(0);this.active=false;this.gate=false;this.kfd=0;this.kf=1;for(const e of this.env){e.st=0;e.v=0;e.rf=0;}for(const e of this.sen){e.st=0;e.v=0;}
-    for(const f of this.flt){f[0].reset();f[1].reset();f[2].reset();}this.last.fill(0);}
+    for(const f of this.flt){f[0].reset();f[1].reset();f[2].reset();}this.last.fill(0);this.mpv.fill(0);this.wst.h.fill(0);}
   /* one oscillator sample at phase p including FM, feedback, warp and AM/ring (used by the 2x path) */
-  oscS(o,c,p,msrc){let q=p;
+  oscS(o,c,p,msrc,u){let q=p;const ad=u!==undefined&&u>=0; /* u: the unison voice, for the anti-aliased folds */
     if(c.mm===1)q+=c.mai*msrc*.8;
     if(c.fb>0)q+=c.fbi*this.fbs[o]*.5;
     q-=Math.floor(q);const q0=q;
     if(wIsPh(c.w1))q=wph(c.w1,c.a1i,q);
     if(wIsPh(c.w2))q=wph(c.w2,c.a2i,q);
     let s=this.tableRead(o,q);
-    if(wIsAmp(c.w1))s=wamp(c.w1,c.a1i,s,q);
-    if(wIsAmp(c.w2))s=wamp(c.w2,c.a2i,s,q);
+    if(wIsAmp(c.w1))s=ad&&wAdaa(c.w1)?wampAdaa(c.w1,c.a1i,s,this.wst,(o*16+u)*2):wamp(c.w1,c.a1i,s,q);
+    if(wIsAmp(c.w2))s=ad&&wAdaa(c.w2)?wampAdaa(c.w2,c.a2i,s,this.wst,(o*16+u)*2+1):wamp(c.w2,c.a2i,s,q);
     if(c.w1===19||c.w2===19)s*=wwin(c.w1,c.a1i,q0)*wwin(c.w2,c.a2i,q0);
     if(c.mm===2)s*=(1-c.mai)+c.mai*(msrc*.5+.5);else if(c.mm===3)s*=(1-c.ma)+c.mai*msrc;
     return s;}
@@ -341,7 +341,7 @@ class Voice{
         const q=tp[o],u=tr>=4?wenv(pv,k,q,tr===5):tr===1?q-Math.floor(q):tr===2?Math.min(1,q):(q%2<1?q%2:2-q%2);c.pos=tr===1?(c.pos+u)%1:c.pos+u*(1-c.pos);}}c.w1=pv[k+'.w1'];c.w1a=R(k+'.w1a');c.w2=pv[k+'.w2'];c.w2a=R(k+'.w2a');c.lvl=R(k+'.lvl');
       c.ckl=pv[k+'.ckl'];c.ckk=1-Math.exp(-TAU*pv[k+'.ckt']/E.sr);c.ckhk=1-Math.exp(-TAU*(pv[k+'.ckh']||20)/E.sr);c.mm=pv[k+'.mm'];c.ms=pv[k+'.ms'];c.ma=R(k+'.ma');c.fb=R(k+'.fb');c.eng=eng;c.os=eng===0&&((c.w1>0&&c.w1a>0)||(c.w2>0&&c.w2a>0)||(c.mm>0&&c.ma>0)||c.fb>0);c.fmax=this.inc[o][0]*E.sr;if(eng===3){c.alg=pv[k+'.alg']|0;c.ash=R(k+'.ash');c.amd=R(k+'.amd');if(this.alg&&this.alg[o])algCtl(this.alg[o],c.alg,c.ash,c.amd,c.fmax,E.sr);}
       if(c.posP===undefined||this.pfresh){c.posP=c.pos;c.w1aP=c.w1a;c.w2aP=c.w2a;c.maP=c.ma;c.fbP=c.fb;c.lvlP=c.lvl;}
-      let fm=0;for(let u=0;u<nU;u++)fm=Math.max(fm,this.inc[o][u]*E.sr);c.fmax=fm;if(eng===0){const sy=(w,a,b)=>w===1||w===19?1+Math.max(a,b)*7:1;c.fmax*=sy(c.w1,c.w1a,c.w1aP)*sy(c.w2,c.w2a,c.w2aP);} /* Sync and Formant read the wave up to 8 times faster: band-limit for that speed */
+      let fm=0;for(let u=0;u<nU;u++)fm=Math.max(fm,this.inc[o][u]*E.sr);c.fmax=fm;if(eng===0){const f0=Math.max(c.fmax,1e-9);const sy=(w,a,b)=>w===1||w===19?1+Math.max(a,b)*7:1;c.fmax*=sy(c.w1,c.w1a,c.w1aP)*sy(c.w2,c.w2a,c.w2aP);if(c.mm===1){const so=c.ms<3?c.ms:c.ms>=5?c.ms-2:-1,fmod=so>=0?this.inc[so][0]*E.sr:f0;c.fmax*=1+2*Math.PI*.8*Math.max(c.ma,c.maP)*fmod/f0;}} /* Sync and Formant read the wave up to 8 times faster: band-limit for that speed */
       c.jp=eng===0&&us===2&&nU>1;if(c.jp){const fh=Math.min(.45*E.sr,mtof(base));c.jg=Math.tan(PI*fh/E.sr);}
       c.gp=R(k+'.gp');c.gs=R(k+'.gs');c.gd=R(k+'.gd');c.gj=pv[k+'.gj'];c.root=pv[k+'.sroot'];c.loop=pv[k+'.sloop']|0;c.sst=pv[k+'.sst']||0;c.sen=pv[k+'.sen']===undefined?1:pv[k+'.sen'];c.sls=pv[k+'.sls']||0;c.sle=pv[k+'.sle']===undefined?1:pv[k+'.sle'];c.sxf=pv[k+'.sxf']||0;c.skt=pv[k+'.skt']===undefined?1:pv[k+'.skt'];c.pr=Math.pow(2,(base-c.root)/12);
     }
@@ -414,15 +414,15 @@ class Voice{
         const nU=this.nU[o];if(nU===0)continue;const sl_=SLOT[o];const c=this.pcache[o];
         c.pi=c.posP+(c.pos-c.posP)*t;c.a1i=c.w1aP+(c.w1a-c.w1aP)*t;c.a2i=c.w2aP+(c.w2a-c.w2aP)*t;c.mai=c.maP+(c.ma-c.maP)*t;c.fbi=c.fbP+(c.fb-c.fbP)*t;c.lvi=c.lvlP+(c.lvl-c.lvlP)*t;
         let sumL=0,sumR=0;const ph=this.ph[o],inc=this.inc[o],gL=this.gl[o],gR=this.gr[o];
-        const msrc=c.mm>0?this.last[MSL[c.ms]]:0;
+        const msrc=c.mm>0?this.last[MSL[c.ms]]:0,mprev=this.mpv[o];this.mpv[o]=msrc; /* the modulator moves smoothly across the 4 sub-samples */
         if(c.eng===0&&c.os){
           // warp, FM, AM, ring or feedback make harmonics above Nyquist: render at 4x and decimate with a 31-tap windowed-sinc low-pass
           const H=this.oh[o],W=this.ow[o],LP=this.olp[o],sy=c.w1===1||c.w2===1;
           for(let u=0;u<nU;u++){
             let p=ph[u]+inc[u];if(p>=1)p-=1;ph[u]=p;
             const b=u*32;let w=W[u],lp=LP[u];
-            for(let k=3;k>=0;k--){let pk=p-inc[u]*k*.25;if(pk<0)pk+=1;let s=this.oscS(o,c,pk,msrc);
-              if(sy&&pk<lp&&inc[u]>0){const t=pk/(inc[u]*.25);if(t<1){const J=this.oscS(o,c,0,msrc)-this.oscS(o,c,.999999999,msrc);s-=J*(1-t)*(1-t)*.5;H[b+((w-1)&31)]+=J*t*t*.5;}} // Sync: the wave restarts when the main cycle does; smooth that jump over two samples (polyBLEP) so it does not alias
+            for(let k=3;k>=0;k--){let pk=p-inc[u]*k*.25;if(pk<0)pk+=1;const mk=mprev+(msrc-mprev)*(1-k*.25);let s=this.oscS(o,c,pk,mk,u);
+              if(sy&&pk<lp&&inc[u]>0){const t=pk/(inc[u]*.25);if(t<1){const J=this.oscS(o,c,0,mk)-this.oscS(o,c,.999999999,mk);s-=J*(1-t)*(1-t)*.5;H[b+((w-1)&31)]+=J*t*t*.5;}} // Sync: the wave restarts when the main cycle does; smooth that jump over two samples (polyBLEP) so it does not alias
               H[b+w]=s;w=(w+1)&31;lp=pk;}
             LP[u]=lp;W[u]=w;let sm=0;for(let j=0;j<31;j++)sm+=FIR4[j]*H[b+((w-2-j)&31)]; // one sub-sample behind, so the correction of the previous sub-sample is always in time
             sumL+=sm*gL[u];sumR+=sm*gR[u];}
@@ -545,6 +545,12 @@ function pathXY(sh,q,px,py){const f=q-Math.floor(q);let x=.5,y=.5;
   PXY[0]=x;PXY[1]=y;return PXY;}
 G.pathXY=pathXY;
 function wIsAmp(id){return id>=9&&id<=16;}
+/* Fold and Clip with first-order antiderivative anti-aliasing (ADAA): the average of the shaper over the step from the previous input. Same as wampAdaa in the plugin */
+function foldTri(x){let m=(x+1)%4;if(m<0)m+=4;return m<2?m-1:3-m;}
+function foldInt(x){let m=(x+1)%4;if(m<0)m+=4;return m<2?m*m*.5-m:3*(m-2)-(m*m-4)*.5;}
+function wAdaa(id){return id===9||id===10;}
+function wampAdaa(id,a,s,st,i){const x=id===9?s*(1+a*6):s*(1+a*8),k=id===9?1:1-.3*a;const f=v=>id===9?foldTri(v):clamp(v,-1,1),F=v=>id===9?foldInt(v):(Math.abs(v)<=1?v*v*.5:Math.abs(v)-.5);
+  if(!st.h[i]){st.h[i]=1;st.x[i]=x;return f(x)*k;}const xp=st.x[i],d=x-xp,y=Math.abs(d)>1e-5?(F(x)-F(xp))/d:f((x+xp)*.5);st.x[i]=x;return y*k;}
 function wamp(id,a,s,p){
   switch(id){
     case 9:{let y=s*(1+a*6);let n=0;while((y>1||y<-1)&&n++<8)y=y>1?2-y:-2-y;return y;}

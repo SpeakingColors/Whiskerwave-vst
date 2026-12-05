@@ -133,7 +133,7 @@ private:
     juce::SpinLock rollLock; RollSlotData rollS[8]; int rollKOff = 0; float rollLastLv[5] = { -1, -1, -1, -1, -1 }; // written by the message thread under the lock, read by the audio thread
     juce::MidiBuffer midiOutBuf; void rollEmit(const juce::MidiMessage& m, int at); void rollSlotAt(int k, int& slot, int& t) const;
     bool rollWas = false, rollHostWas = false; int rollK = 0, nRollHeld = 0, rollHostK = -1000000; double rollLeft = 0; bool rollTick(int k, int at, bool host); void rollBlock(int num);
-public: juce::String rollSelfTest(); juce::String smpSelfTest(); juce::String hqSelfTest(const juce::String& dir); private: struct RollHeld { int n, end; } rollHeld[64];
+public: juce::String rollSelfTest(); juce::String smpSelfTest(); juce::String seedSelfTest(); juce::String presetMeasure(const juce::String& filter, const juce::String& dir); juce::String hqSelfTest(const juce::String& dir); private: struct RollHeld { int n, end; } rollHeld[64];
     bool demoWas = false; int demoStep = 0, demoCur = -1, nDemoHeld = 0; double demoLeft = 0; struct DemoHeld { int n, end; } demoHeld[64];
     bool histBusy = false;
     std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);

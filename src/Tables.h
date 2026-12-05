@@ -179,6 +179,18 @@ inline double wph(int id, double a, double p)
         default: return p;
     }
 }
+// Fold and Clip with first-order antiderivative anti-aliasing (ADAA): the output is the average of the shaper over the step
+// from the previous input to this one, which removes most of the aliasing a hard fold makes. Same as wampAdaa in the mockup.
+inline double foldTri(double x) { double m = std::fmod(x + 1, 4.0); if (m < 0) m += 4; return m < 2 ? m - 1 : 3 - m; }
+inline double foldInt(double x) { double m = std::fmod(x + 1, 4.0); if (m < 0) m += 4; return m < 2 ? m * m * .5 - m : 3 * (m - 2) - (m * m - 4) * .5; }
+inline bool wAdaa(int id) { return id == 9 || id == 10; }
+inline double wampAdaa(int id, double a, double s, double& xp, unsigned char& has)
+{
+    const double x = id == 9 ? s * (1 + a * 6) : s * (1 + a * 8), k = id == 9 ? 1.0 : 1 - .3 * a;
+    auto f = [id](double v) { return id == 9 ? foldTri(v) : clampd(v, -1, 1); }; auto F = [id](double v) { return id == 9 ? foldInt(v) : (std::abs(v) <= 1 ? v * v * .5 : std::abs(v) - .5); };
+    if (!has) { has = 1; xp = x; return f(x) * k; }
+    const double d = x - xp, y = std::abs(d) > 1e-5 ? (F(x) - F(xp)) / d : f((x + xp) * .5); xp = x; return y * k;
+}
 inline double wamp(int id, double a, double s, double p)
 {
     switch (id)

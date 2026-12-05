@@ -1,4 +1,6 @@
 // Renders factory preset <i> with the JS engine and writes the same preset as a flat text file for tests/preset_parity.cpp.
+// the same random numbers as the plugin (src/Mod.h Rng: xorshift64 from the same seed)
+{ let st = 0x9E3779B97F4A7C15n; const M = (1n << 64n) - 1n; Math.random = () => { st ^= (st << 13n) & M; st ^= st >> 7n; st ^= (st << 17n) & M; return Number(st >> 11n) / 9007199254740992; }; }
 // Usage: node tools/preset_parity_js.js ww-dsp.js data/presets.json <i> <flat out>
 const fs = require('fs'); const G = {}; new Function('G', fs.readFileSync(process.argv[2], 'utf8') + ';WWMAKE(G);')(G);
 const P = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'))[+process.argv[4]]; const TN = fs.readFileSync('src/TableNames.h', 'utf8').split('kTableNames[kNumTables] = {')[1].split('};')[0].match(/"[^"]+"/g).map(s => JSON.parse(s));

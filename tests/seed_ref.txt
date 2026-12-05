@@ -1,0 +1,346 @@
+seed 1
+cat Pad
+p a.lvl 0.644149 s0
+p a.pos 0.612839 s0
+p a.ud 0.248655 s2
+p a.us 0.000000 s2
+p a.usp 0.953422 s2
+p a.uv 5.000000 s2
+p b.eng 2.000000 s0
+p b.gp 0.327636 s0
+p b.lvl 0.347758 s0
+p b.on 1.000000 s0
+p bendr 2.000000 s11
+p bus.t0.s1 0.553020 s9
+p bus.t0.s2 0.097699 s9
+p bus.t1.s1 0.596282 s9
+p bus.t2.s1 0.415492 s9
+p c.lvl 0.230899 s0
+p c.on 1.000000 s0
+p c.semi 12.000000 s0
+p e1.a 955.489992 s5
+p e1.c -0.400000 s5
+p e1.d 1330.162429 s5
+p e1.r 1091.091597 s5
+p e1.s 0.903377 s5
+p e2.a 1409.062708 s6
+p e2.d 1285.569894 s6
+p e2.r 2973.724190 s6
+p e2.s 0.662248 s6
+p f1.cut 5153.140846 s4
+p f1.env 0.051367 s4
+p f1.kt 0.500000 s4
+p f1.res 0.153204 s4
+p f1.type 29.000000 s4
+p glide 0.000000 s11
+p l1.rate 0.656376 s7
+p l1.shape 0.000000 s7
+p l2.rate 0.086733 s7
+p l2.shape 0.000000 s7
+p master -6.000000 s0
+p poly 32.000000 s11
+p s.nl 0.068464 s3
+p s.nt 1.000000 s3
+p s.nz 1.000000 s3
+tab a Sine to Saw
+tab c Vowel Choir
+smp b Aah Stab
+fx mst wider mode=4.000000 width=1.438607
+fx x1 verb damp=7000.000000 decay=2.600000 diff=0.600000 early=0.600000 lc=120.000000 mix=1.000000 mod=0.500000 pre=15.000000 shim=0.500000 size=0.500000 type=2.000000 width=1.000000
+fx x2 delay fb=0.350000 hc=6000.000000 lc=200.000000 mix=1.000000 mode=1.000000 syncl=11.000000 syncr=11.000000
+mod l1 a.pos 0.317831
+mod l1 f1.cut 0.114617
+seed 5
+cat Keys
+p a.lvl 0.781124 s0
+p a.pos 0.366483 s0
+p a.ud 0.071886 s2
+p a.usp 0.450228 s2
+p a.uv 1.000000 s2
+p b.lvl 0.282112 s0
+p b.on 1.000000 s0
+p b.semi 0.000000 s0
+p bendr 2.000000 s11
+p bus.t0.s1 0.138617 s9
+p bus.t0.s2 0.177289 s9
+p e1.a 0.500000 s5
+p e1.c -0.400000 s5
+p e1.d 861.620662 s5
+p e1.r 690.829111 s5
+p e1.s 0.156656 s5
+p e2.a 0.500000 s6
+p e2.d 419.476798 s6
+p e2.r 237.269038 s6
+p e2.s 0.181786 s6
+p f1.cut 2730.774412 s4
+p f1.env 0.317045 s4
+p f1.kt 0.500000 s4
+p f1.res 0.188824 s4
+p f1.type 52.000000 s4
+p glide 0.000000 s11
+p l1.rate 5.945168 s7
+p l1.shape 0.000000 s7
+p master -6.000000 s0
+p poly 32.000000 s11
+tab a Harmonic Stack
+tab b Sine to Saw
+fx mst chorus mix=0.297147 mode=2.000000
+fx x1 verb damp=7000.000000 decay=2.600000 diff=0.600000 early=0.600000 lc=120.000000 mix=1.000000 mod=0.500000 pre=15.000000 shim=0.500000 size=0.500000 type=2.000000 width=1.000000
+fx x2 delay fb=0.350000 hc=6000.000000 lc=200.000000 mix=1.000000 mode=1.000000 syncl=11.000000 syncr=11.000000
+seed 42
+cat Pad
+p a.lvl 0.624949 s0
+p a.pos 0.273228 s0
+p a.ud 0.275182 s2
+p a.us 1.000000 s2
+p a.usp 0.937322 s2
+p a.uv 6.000000 s2
+p bendr 2.000000 s11
+p bus.t0.s1 0.323329 s9
+p bus.t0.s2 0.110726 s9
+p bus.t1.s1 0.508517 s9
+p bus.t2.s1 0.457613 s9
+p c.lvl 0.349148 s0
+p c.on 1.000000 s0
+p c.semi 19.000000 s0
+p e1.a 178.475569 s5
+p e1.c -0.400000 s5
+p e1.d 697.371408 s5
+p e1.r 1878.359294 s5
+p e1.s 0.913419 s5
+p e2.a 215.243396 s6
+p e2.d 716.488624 s6
+p e2.r 1315.427214 s6
+p e2.s 0.705613 s6
+p f1.cut 3282.975440 s4
+p f1.env 0.066739 s4
+p f1.kt 0.500000 s4
+p f1.res 0.061038 s4
+p f1.type 2.000000 s4
+p glide 0.000000 s11
+p l1.rate 0.148202 s7
+p l1.shape 10.000000 s7
+p l2.rate 0.033924 s7
+p l2.shape 0.000000 s7
+p master -6.000000 s0
+p poly 32.000000 s11
+p s.nl 0.105360 s3
+p s.nt 2.000000 s3
+p s.nz 1.000000 s3
+tab a Formant Sweep
+tab c Sine to Saw
+fx mst chorus mix=0.321052 mode=3.000000
+fx mst wider mode=4.000000 width=1.429930
+fx x1 verb damp=7000.000000 decay=2.600000 diff=0.600000 early=0.600000 lc=120.000000 mix=1.000000 mod=0.500000 pre=15.000000 shim=0.500000 size=0.500000 type=2.000000 width=1.000000
+fx x2 delay fb=0.350000 hc=6000.000000 lc=200.000000 mix=1.000000 mode=1.000000 syncl=11.000000 syncr=11.000000
+mod e3 b.pos 0.173552
+seed 631422
+cat Pluck
+p a.lvl 0.654324 s0
+p a.pos 0.233517 s0
+p a.ub 0.433452 s2
+p a.ud 0.248170 s2
+p a.usp 0.691575 s2
+p a.uv 3.000000 s2
+p b.lvl 0.414979 s0
+p b.on 1.000000 s0
+p b.pos 0.818875 s0
+p b.semi 24.000000 s0
+p bendr 2.000000 s11
+p bus.t0.s1 0.157188 s9
+p bus.t0.s2 0.250605 s9
+p bus.t1.s2 0.222560 s9
+p e1.a 0.500000 s5
+p e1.c -0.400000 s5
+p e1.d 374.426881 s5
+p e1.r 303.751649 s5
+p e1.s 0.002002 s5
+p e2.a 0.500000 s6
+p e2.d 435.241605 s6
+p e2.r 147.119517 s6
+p e2.s 0.021832 s6
+p f1.cut 474.594890 s4
+p f1.drv 0.182222 s4
+p f1.env 0.538667 s4
+p f1.kt 0.500000 s4
+p f1.res 0.183590 s4
+p f1.type 49.000000 s4
+p glide 0.000000 s11
+p l1.rate 0.306540 s7
+p l1.shape 0.000000 s7
+p master -6.000000 s0
+p poly 32.000000 s11
+tab a Harmonic Stack
+tab b Organ Drawbars
+fx mst chorus mix=0.275347 mode=2.000000
+fx mst wider mode=1.000000 width=1.080526
+fx x1 verb damp=7000.000000 decay=2.600000 diff=0.600000 early=0.600000 lc=120.000000 mix=1.000000 mod=0.500000 pre=15.000000 shim=0.500000 size=0.500000 type=2.000000 width=1.000000
+fx x2 delay fb=0.350000 hc=6000.000000 lc=200.000000 mix=1.000000 mode=1.000000 syncl=11.000000 syncr=11.000000
+seed 999999999
+cat Arp
+p a.lvl 0.649148 s0
+p a.pos 0.880312 s0
+p a.ud 0.154558 s2
+p a.uv 1.000000 s2
+p arp.gate 0.329446 s10
+p arp.mode 7.000000 s10
+p arp.oct 2.000000 s10
+p arp.on 1.000000 s10
+p arp.rate 1.000000 s10
+p arp.rhy 1.000000 s10
+p bendr 2.000000 s11
+p bus.t0.s1 0.112865 s9
+p bus.t0.s2 0.308500 s9
+p e1.a 0.500000 s5
+p e1.c -0.400000 s5
+p e1.d 340.556895 s5
+p e1.r 288.454482 s5
+p e1.s 0.181951 s5
+p e2.a 0.500000 s6
+p e2.d 229.761355 s6
+p e2.s 0.063809 s6
+p f1.cut 1173.567273 s4
+p f1.env 0.305732 s4
+p f1.kt 0.500000 s4
+p f1.res 0.376227 s4
+p f1.type 21.000000 s4
+p glide 0.000000 s11
+p l1.shape 2.000000 s7
+p l1.sync 1.000000 s7
+p master -6.000000 s0
+p poly 32.000000 s11
+tab a Harmonic Stack
+fx x1 verb damp=7000.000000 decay=2.600000 diff=0.600000 early=0.600000 lc=120.000000 mix=1.000000 mod=0.500000 pre=15.000000 shim=0.500000 size=0.500000 type=2.000000 width=1.000000
+fx x2 delay fb=0.350000 hc=6000.000000 lc=200.000000 mix=1.000000 mode=1.000000 syncl=11.000000 syncr=11.000000
+mod l1 f1.cut -0.248731
+seed 123456789
+cat Pluck
+p a.lvl 0.603307 s0
+p a.pos 0.427608 s0
+p a.ub 0.613429 s2
+p a.ud 0.169087 s2
+p a.usp 0.710149 s2
+p a.uv 6.000000 s2
+p b.lvl 0.294270 s0
+p b.on 1.000000 s0
+p b.pos 0.567489 s0
+p b.semi 0.000000 s0
+p bendr 2.000000 s11
+p bus.t0.s1 0.136356 s9
+p bus.t0.s2 0.154582 s9
+p bus.t1.s2 0.105983 s9
+p e1.a 0.500000 s5
+p e1.c -0.400000 s5
+p e1.d 508.469028 s5
+p e1.r 297.284291 s5
+p e1.s 0.034667 s5
+p e2.a 0.500000 s6
+p e2.d 377.389457 s6
+p e2.r 344.996396 s6
+p e2.s 0.028588 s6
+p f1.cut 690.407749 s4
+p f1.drv 0.118283 s4
+p f1.env 0.519942 s4
+p f1.kt 0.500000 s4
+p f1.res 0.361811 s4
+p f1.type 2.000000 s4
+p glide 0.000000 s11
+p l1.rate 0.473695 s7
+p l1.shape 0.000000 s7
+p master -6.000000 s0
+p poly 32.000000 s11
+tab a Harmonic Stack
+tab b Glass Bell
+fx x1 verb damp=7000.000000 decay=2.600000 diff=0.600000 early=0.600000 lc=120.000000 mix=1.000000 mod=0.500000 pre=15.000000 shim=0.500000 size=0.500000 type=2.000000 width=1.000000
+fx x2 delay fb=0.350000 hc=6000.000000 lc=200.000000 mix=1.000000 mode=1.000000 syncl=11.000000 syncr=11.000000
+seed 77
+cat Bass
+p a.lvl 0.756799 s0
+p a.pos 0.806519 s0
+p a.semi -12.000000 s0
+p a.ud 0.086432 s2
+p a.usp 0.016107 s2
+p a.uv 3.000000 s2
+p b.fine 12.276877 s0
+p b.lvl 0.445980 s0
+p b.on 1.000000 s0
+p b.semi -12.000000 s0
+p bendr 2.000000 s11
+p bus.t0.s1 0.000000 s9
+p bus.t0.s2 0.020725 s9
+p e1.a 0.929389 s5
+p e1.c -0.400000 s5
+p e1.d 319.044922 s5
+p e1.r 55.521929 s5
+p e1.s 0.603920 s5
+p e2.a 0.500000 s6
+p e2.d 81.342229 s6
+p e2.r 92.528425 s6
+p e2.s 0.244688 s6
+p f1.cut 481.590913 s4
+p f1.drv 0.215299 s4
+p f1.env 0.175886 s4
+p f1.kt 0.500000 s4
+p f1.res 0.490619 s4
+p f1.type 16.000000 s4
+p glide 44.914338 s11
+p l1.shape 1.000000 s7
+p l1.sync 5.000000 s7
+p master -6.000000 s0
+p poly 1.000000 s11
+p s.sl 0.368708 s3
+p s.so -1.000000 s3
+p s.sub 1.000000 s3
+p s.sw 0.000000 s3
+tab a FM Growl 1:2
+tab b Saw to Square
+fx mst subx amount=0.412922 freq=67.745599
+fx mst comp att=10.061821 ratio=4.199145 rel=61.642820 thr=-20.331318
+fx x1 verb damp=7000.000000 decay=2.600000 diff=0.600000 early=0.600000 lc=120.000000 mix=1.000000 mod=0.500000 pre=15.000000 shim=0.500000 size=0.500000 type=2.000000 width=1.000000
+fx x2 delay fb=0.350000 hc=6000.000000 lc=200.000000 mix=1.000000 mode=1.000000 syncl=11.000000 syncr=11.000000
+seed 2026
+cat Bass
+p a.lvl 0.760282 s0
+p a.pos 0.646288 s0
+p a.semi -12.000000 s0
+p a.ud 0.084737 s2
+p a.usp 0.276260 s2
+p a.uv 1.000000 s2
+p a.w1 9.000000 s1
+p a.w1a 0.171798 s1
+p b.fine -13.002369 s0
+p b.lvl 0.454895 s0
+p b.on 1.000000 s0
+p b.semi -12.000000 s0
+p bendr 2.000000 s11
+p bus.t0.s1 0.000000 s9
+p bus.t0.s2 0.003264 s9
+p e1.a 3.347448 s5
+p e1.c -0.400000 s5
+p e1.d 411.766599 s5
+p e1.r 74.560390 s5
+p e1.s 0.637048 s5
+p e2.a 0.500000 s6
+p e2.d 142.538290 s6
+p e2.r 155.205718 s6
+p e2.s 0.199134 s6
+p f1.cut 283.260605 s4
+p f1.drv 0.476881 s4
+p f1.env 0.579032 s4
+p f1.kt 0.500000 s4
+p f1.res 0.411221 s4
+p f1.type 14.000000 s4
+p glide 77.386856 s11
+p l1.shape 0.000000 s7
+p l1.sync 8.000000 s7
+p master -6.000000 s0
+p poly 32.000000 s11
+p s.sl 0.350433 s3
+p s.so -1.000000 s3
+p s.sub 1.000000 s3
+p s.sw 1.000000 s3
+tab a Growl Bass
+tab b Saw to Square
+fx mst wider bass=224.195392 mode=1.000000 width=1.118472
+fx x1 verb damp=7000.000000 decay=2.600000 diff=0.600000 early=0.600000 lc=120.000000 mix=1.000000 mod=0.500000 pre=15.000000 shim=0.500000 size=0.500000 type=2.000000 width=1.000000
+fx x2 delay fb=0.350000 hc=6000.000000 lc=200.000000 mix=1.000000 mode=1.000000 syncl=11.000000 syncr=11.000000

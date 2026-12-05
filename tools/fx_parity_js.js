@@ -1,4 +1,6 @@
 // JS side of the FX parity check. Usage: node tools/fx_parity_js.js ww-dsp.js <type> "key=value;..." [seconds]
+// the same random numbers as the plugin (src/Mod.h Rng: xorshift64 from the same seed)
+{ let st = 0x9E3779B97F4A7C15n; const M = (1n << 64n) - 1n; Math.random = () => { st ^= (st << 13n) & M; st ^= st >> 7n; st ^= (st << 17n) & M; return Number(st >> 11n) / 9007199254740992; }; }
 const fs = require('fs'); const G = {}; new Function('G', fs.readFileSync(process.argv[2], 'utf8') + ';WWMAKE(G);')(G);
 const type = process.argv[3], def = G.FXDEF[type]; const E = new G.Engine(44100); E.pv.bpm = 120;
 const node = G.newNode(type); for (const kv of (process.argv[4] || '').split(';')) { const [k, v] = kv.split('='); if (k) node.p[k] = +v; }

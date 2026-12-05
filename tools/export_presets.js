@@ -25,7 +25,9 @@ for (const f of FACT) {
   const pd = {}; for (const k in p) if (p[k] !== PR[k].d) pd[k] = p[k];
   // stable node ids so presets are the same on every export
   let nid = 0; const walk = l => { for (const n of l) { n.id = 'p' + (++nid); if (n.bands) n.bands.forEach(walk); } }; for (const bus in chains) walk(chains[bus]);
-  out.push({ name: f.name, type: f.type, genre: f.genre, start: !!f.start, v: 6, p: pd, slots: (f.slots || []).map(s => ({ s: s.s, d: s.d, a: s.a, u: s.u || 0 })), chains, tabs });
+  const o = { name: f.name, type: f.type, genre: f.genre, start: !!f.start, v: 6, p: pd, slots: (f.slots || []).map(s => ({ s: s.s, d: s.d, a: s.a, u: s.u || 0 })), chains, tabs };
+  if (f.smpb && Object.keys(f.smpb).length) o.smpb = f.smpb; // built-in samples by name
+  out.push(o);
 }
 fs.mkdirSync('data', { recursive: true });
 fs.writeFileSync('data/presets.json', JSON.stringify(out));

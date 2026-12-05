@@ -1,5 +1,7 @@
 // JS reference for tests/parity_render.cpp. Usage: node tools/parity_js.js /path/to/ww-dsp.js init|wonder
 const fs = require('fs'); const G = {};
+// the same random numbers as the plugin (src/Mod.h Rng: xorshift64 from the same seed), so random features compare exactly
+{ let st = 0x9E3779B97F4A7C15n; const M = (1n << 64n) - 1n; Math.random = () => { st ^= (st << 13n) & M; st ^= st >> 7n; st ^= (st << 17n) & M; return Number(st >> 11n) / 9007199254740992; }; }
 new Function('G', fs.readFileSync(process.argv[2], 'utf8') + ';WWMAKE(G);')(G);
 const ov = process.argv[3] || '';
 const e = new G.Engine(44100);

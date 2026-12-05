@@ -3,6 +3,7 @@
 #include "PluginEditor.h"
 #include "WhiskerBinary.h"
 #include "SampleFormats.h"
+#include "SeedGen.h"
 
 using namespace whisker;
 namespace {
@@ -225,6 +226,8 @@ void WhiskerwaveProcessor::applyPatch(const juce::var& st, const juce::String& n
     for (int i = 0; i < kNumParams; ++i) { const auto& ps = kParams[i]; float v = ps.def; if (po != nullptr && po->hasProperty(ps.key)) v = (float) (double) po->getProperty(ps.key); setParamValue(ps.id, v); }
     for (int o = 0; o < 6; ++o) { const auto k = juce::String("abcdef").substring(o, o + 1); setParamValue(k + "_tab", (float) tableIndex(st["tabs"].getProperty(juce::Identifier(k), "Sine to Saw").toString())); }
     for (int o = 0; o < 6; ++o) setSay(o, st["say"].getProperty(juce::Identifier(juce::String("abcdef").substring(o, o + 1)), "hello world").toString()); // Speech words
+    for (int o = 0; o < 6; ++o) { const auto nm = st["smpb"].getProperty(juce::Identifier(juce::String("abcdef").substring(o, o + 1)), {}).toString(); // a built-in sample the preset names
+        if (nm.isNotEmpty() && smpPath[o] != "builtin:" + nm) { if (juce::MessageManager::getInstance()->isThisTheMessageThread()) loadBuiltinSample(o, nm); else { auto ok = alive; juce::MessageManager::callAsync([this, ok, o, nm] { if (ok->load()) loadBuiltinSample(o, nm); }); } } }
     // modulation routes
     slots.clear();
     if (auto* a = st["slots"].getArray()) for (auto& s : *a) { SlotDesc d; d.s = s["s"].toString(); d.d = s["d"].toString(); d.a = (double) s["a"]; d.u = juce::jlimit(0, 2, (int) s["u"]); d.c = s.hasProperty("c") ? juce::jlimit(0, 3, (int) s["c"]) : 0; d.sm = s.hasProperty("sm") ? juce::jlimit(0.0, 2000.0, (double) s["sm"]) : 0.0; d.b = s.hasProperty("b") && (int) s["b"] != 0; d.v = s.hasProperty("v") ? s["v"].toString() : juce::String(); slots.push_back(d); }
@@ -610,6 +613,41 @@ juce::String WhiskerwaveProcessor::sfSelfTest(const juce::String& dir)
     }
     for (auto ext : { "wav", "aiff", "flac", "ogg", "mp3" }) { std::unique_ptr<juce::AudioFormatReader> rd(formats.createReaderFor(d.getChildFile("formats/t." + juce::String(ext)))); out << "format " << ext << ": " << (rd ? "ok" : "no") << "\n"; }
     return out;
+}
+// Development aid (WW_SEEDTEST): the seed targets, compared with seedDump in the mockup
+// Development aid (WW_PMEASURE=<name filter or *>, WW_PMDIR=<dir for .f32 renders>): renders factory presets through the whole plugin
+// (samples, FX chains, mixer, limiter) and prints level and balance numbers used to check that presets are mix ready.
+juce::String WhiskerwaveProcessor::presetMeasure(const juce::String& filter, const juce::String& dir)
+{
+    juce::String out; const double sr = 48000; const int B = 512;
+    struct BQ { double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1 = 0, z2 = 0; double run(double x) { const double y = b0 * x + z1; z1 = b1 * x - a1 * y + z2; z2 = b2 * x - a2 * y; return y; } };
+    auto mk = [&](int t, double f, double q) { BQ b; const double w = 2 * juce::MathConstants<double>::pi * f / sr, c = std::cos(w), al = std::sin(w) / (2 * q), a0 = 1 + al;
+        if (t == 0) { b.b0 = (1 - c) / 2 / a0; b.b1 = (1 - c) / a0; b.b2 = b.b0; } else { b.b0 = (1 + c) / 2 / a0; b.b1 = -(1 + c) / a0; b.b2 = b.b0; } b.a1 = -2 * c / a0; b.a2 = (1 - al) / a0; return b; };
+    for (int i = 0; i < numFactory(); ++i)
+    {
+        const auto nm = factory[i]["name"].toString(), ty = factory[i]["type"].toString();
+        if (filter != "*" && !juce::StringArray::fromTokens(filter, "|", "").contains(nm)) continue;
+        WhiskerwaveProcessor P; P.prepareToPlay(sr, B); P.loadFactory(i); P.syncParams(true); P.timerCallback();
+        std::vector<int> notes; if (ty == "Bass") notes = { 36 }; else if (ty == "Lead") notes = { 64, 67, 72 }; else notes = { 60, 64, 67 };
+        const int hold = (int) (2.0 * sr / B), total = (int) (3.5 * sr / B); juce::AudioBuffer<float> b(2, B); juce::MidiBuffer m; std::vector<float> L, R;
+        for (int k = 0; k < total; ++k) { m.clear(); b.clear(); for (int n : notes) { if (k == 0) m.addEvent(juce::MidiMessage::noteOn(1, n, (juce::uint8) 100), 0); if (k == hold) m.addEvent(juce::MidiMessage::noteOff(1, n), 0); }
+            P.processBlock(b, m); for (int j = 0; j < B; ++j) { L.push_back(b.getSample(0, j)); R.push_back(b.getSample(1, j)); } }
+        BQ lpM = mk(0, 120, .707), lpS = mk(0, 120, .707), lpM2 = mk(0, 120, .707), lpS2 = mk(0, 120, .707), lpM3 = mk(0, 120, .707), lpS3 = mk(0, 120, .707), lp80 = mk(0, 80, .707), hpH = mk(1, 10000, .707), bp1 = mk(1, 2000, .707), bp2 = mk(0, 5000, .707), hp150 = mk(1, 150, .707);
+        double pk = 0, eAll = 0, eS = 0, eLowM = 0, eLowS = 0, e80 = 0, eHi = 0, eHarsh = 0, eBody = 0; int bad = 0; const size_t N = L.size();
+        for (size_t j = 0; j < N; ++j) { const double l = L[j], r = R[j]; if (!std::isfinite(l) || !std::isfinite(r)) { ++bad; continue; } pk = std::max(pk, std::max(std::abs(l), std::abs(r)));
+            const double M = (l + r) * .5, S = (l - r) * .5; eAll += M * M + S * S; eS += S * S; const double lm = lpM3.run(lpM2.run(lpM.run(M))), ls = lpS3.run(lpS2.run(lpS.run(S))); eLowM += lm * lm; eLowS += ls * ls;
+            const double a = lp80.run(M); e80 += a * a; const double h = hpH.run(M); eHi += h * h; const double hb = bp2.run(bp1.run(M)); eHarsh += hb * hb; const double bo = hp150.run(M); eBody += bo * bo; }
+        auto db = [](double x) { return juce::String(10 * std::log10(x + 1e-30), 1); };
+        out << nm << " [" << ty << "] peak " << juce::String(20 * std::log10(pk + 1e-30), 1) << " dBFS, rms " << db(eAll / N) << " dB, side/total " << db(eS / (eAll + 1e-30))
+            << " dB, low side/mid <120 " << db(eLowS / (eLowM + 1e-30)) << " (side lows/total " << db(eLowS / (eAll + 1e-30)) << ")" << " dB, <80 share " << db(e80 / (eAll + 1e-30)) << ", 2-5k share " << db(eHarsh / (eAll + 1e-30))
+            << ", >10k share " << db(eHi / (eAll + 1e-30)) << ", bad " << bad << "\n";
+        if (dir.isNotEmpty()) { std::vector<float> st; st.reserve(N * 2); for (size_t j = 0; j < N; ++j) { st.push_back(L[j]); st.push_back(R[j]); } juce::File(dir).getChildFile(nm.replaceCharacters(" /", "__") + ".f32").replaceWithData(st.data(), st.size() * sizeof(float)); }
+    }
+    return out;
+}
+juce::String WhiskerwaveProcessor::seedSelfTest()
+{
+    juce::String o; for (uint32_t sd : { 1u, 5u, 42u, 631422u, 999999999u, 123456789u, 77u, 2026u }) o << "seed " << (int) sd << "\n" << seedgen::dump(seedgen::build(sd)); return o;
 }
 juce::String WhiskerwaveProcessor::smpSelfTest()
 {

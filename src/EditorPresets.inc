@@ -5,9 +5,9 @@ struct Ed::PresetBrowser : public juce::Component, private juce::ChangeListener,
     Ed& ed; WhiskerwaveProcessor& proc;
     struct Hit { juce::Rectangle<float> r; std::function<void()> fn; bool inList = false; };
     std::vector<Hit> hits; std::vector<Row> all, vis;
-    juce::TextEditor search, nameE, genreE, tagE, noteE, genE; juce::ComboBox typeC; juce::Slider amt;
+    juce::TextEditor search, nameE, genreE, tagE, noteE, genE, seedE; juce::ComboBox typeC; juce::Slider amt;
     juce::String fType, fGenre, fTag, fShow, status; int minR = 0, sortI = 0; bool favOnly = false; std::map<juce::String, bool> more; float scroll = 0, contentH = 0;
-    bool grp[5] = { true, true, true, false, false }; juce::var undoState; juce::String undoName; std::unique_ptr<juce::FileChooser> fc;
+    int mask = (1 << kNumSeedSections) - 1; uint32_t lastSeed = 0; juce::var undoState; juce::String undoName; std::unique_ptr<juce::FileChooser> fc; // mask: the sections Randomize may change (any mix); lastSeed: the last seed sound
     const juce::StringArray kTypes { "Lead", "Pluck", "Bass", "Keys", "Pad", "Arp", "FX" };
     const juce::StringArray kTagList { "Bright", "Dark", "Warm", "Wide", "Mono", "Soft", "Aggressive", "Evolving", "Plucky", "Sub", "Rhythmic", "Spacey", "Echo", "Vocal", "Lo-Fi", "Cinematic", "Vintage", "Digital", "Metallic", "Punchy", "Clean", "Gritty" };
 
@@ -26,14 +26,14 @@ struct Ed::PresetBrowser : public juce::Component, private juce::ChangeListener,
     explicit PresetBrowser(Ed& e) : ed(e), proc(e.proc)
     {
         setBounds(0, 0, (int) kW, (int) kH); setVisible(false); setWantsKeyboardFocus(true);
-        styleEd(search); styleEd(nameE); styleEd(genreE); styleEd(tagE); styleEd(noteE, true); styleEd(genE);
+        styleEd(search); styleEd(nameE); styleEd(genreE); styleEd(tagE); styleEd(noteE, true); styleEd(genE); styleEd(seedE); seedE.setInputRestrictions(9, "0123456789"); seedE.setTextToShowWhenEmpty("Seed: 1 to 999999999", cDim); seedE.onReturnKey = [this] { seedMake((uint32_t) seedE.getText().getLargeIntValue()); };
         search.setFont(font(15)); search.setTextToShowWhenEmpty("name, type, genre or tag", cDim); tagE.setTextToShowWhenEmpty("Add a tag, press Enter", cDim); noteE.setTextToShowWhenEmpty("Notes: what it is for, how to play it", cDim); genE.setTextToShowWhenEmpty("Describe it: dark wobble bass", cDim);
         search.onTextChange = [this] { scroll = 0; repaint(); };
         search.setBounds(R(387, 97, 446, 40).toNearestInt()); nameE.setBounds(R(855, 111, 300, 28).toNearestInt()); typeC.setBounds(R(855, 145, 140, 28).toNearestInt()); genreE.setBounds(R(1003, 145, 152, 28).toNearestInt());
-        tagE.setBounds(R(855, 284, 300, 28).toNearestInt()); noteE.setBounds(R(855, 318, 300, 64).toNearestInt()); genE.setBounds(R(855, 624, 220, 28).toNearestInt());
+        tagE.setBounds(R(855, 284, 300, 28).toNearestInt()); noteE.setBounds(R(855, 318, 300, 64).toNearestInt()); genE.setBounds(R(855, 614, 220, 28).toNearestInt()); seedE.setBounds(R(855, 546, 160, 28).toNearestInt());
         for (auto& t : kTypes) typeC.addItem(t, typeC.getNumItems() + 1); typeC.setColour(juce::ComboBox::backgroundColourId, cDisp); typeC.setColour(juce::ComboBox::textColourId, cText); typeC.setColour(juce::ComboBox::outlineColourId, cLine); typeC.setColour(juce::ComboBox::arrowColourId, cDim); addChildComponent(typeC);
         amt.setSliderStyle(juce::Slider::LinearHorizontal); amt.setTextBoxStyle(juce::Slider::NoTextBox, true, 0, 0); amt.setRange(5, 100, 1); amt.setValue(50, juce::dontSendNotification); amt.setColour(juce::Slider::trackColourId, cAcc); amt.setColour(juce::Slider::thumbColourId, cAcc); amt.setColour(juce::Slider::backgroundColourId, cLine);
-        amt.setBounds(R(925, 494, 200, 20).toNearestInt()); amt.onValueChange = [this] { repaint(); }; addChildComponent(amt);
+        amt.setBounds(R(995, 466, 128, 20).toNearestInt()); amt.onValueChange = [this] { repaint(); }; addChildComponent(amt);
         nameE.onReturnKey = nameE.onFocusLost = [this] { if (auto* c = cur(); c != nullptr && c->user) { const auto n = nameE.getText().trim(); if (n.isNotEmpty() && n != c->name) { if (proc.renameUserPreset(c->name, n)) refresh(); else say("Could not rename (name taken)"); } } };
         genreE.onReturnKey = genreE.onFocusLost = [this] { if (auto* c = cur()) { const auto v = genreE.getText().trim(); if (v.isNotEmpty() && v != c->genre) { proc.setMetaProp(c->name, "genre", v); refresh(); } } };
         typeC.onChange = [this] { if (auto* c = cur()) { const auto v = typeC.getText(); if (v.isNotEmpty() && v != c->type) { proc.setMetaProp(c->name, "type", v); refresh(); } } };
@@ -53,7 +53,7 @@ struct Ed::PresetBrowser : public juce::Component, private juce::ChangeListener,
     {
         const auto* c = cur(); const bool on = isVisible() && c != nullptr;
         for (auto* w : std::initializer_list<juce::Component*> { &nameE, &typeC, &genreE, &tagE, &noteE }) w->setVisible(on);
-        amt.setVisible(isVisible()); genE.setVisible(isVisible()); search.setVisible(isVisible());
+        amt.setVisible(isVisible()); genE.setVisible(isVisible()); seedE.setVisible(isVisible()); search.setVisible(isVisible());
         if (c == nullptr) return;
         nameE.setText(c->name, false); nameE.setReadOnly(! c->user); typeC.setText(c->type, juce::dontSendNotification); if (typeC.getText() != c->type) typeC.setSelectedId(0, juce::dontSendNotification);
         genreE.setText(c->genre, false); noteE.setText(c->note, false);
@@ -154,20 +154,30 @@ struct Ed::PresetBrowser : public juce::Component, private juce::ChangeListener,
     void finishGen(const juce::String& name, const juce::String& msg) { proc.patchName = name; proc.commitChains(); proc.commitSlots(); proc.histCommit("Generate"); proc.patchChanged.sendChangeMessage(); ed.rebindAll(); say(msg); }
     int ft(const char* n) const { for (int i = 0; i < kNumFilterTypes; ++i) if (juce::String(kFilterNames[i]) == n) return i; return -1; }
     void addFx(const char* type) { if (auto n = proc.makeNode(type)) proc.chains[0].push_back(n); }
+    // seed sounds and the section randomizer: the same rules and random numbers as the mockup (SeedGen.h)
+    juce::var seedPatch(uint32_t seed) const
+    {
+        const auto g = seedgen::build(seed); auto* o = new juce::DynamicObject(); juce::var v(o); o->setProperty("v", 6);
+        auto* p = new juce::DynamicObject(); for (auto& kv : g.p) p->setProperty(juce::Identifier(kv.first), kv.second); o->setProperty("p", juce::var(p));
+        auto* tb = new juce::DynamicObject(); for (auto k : { "a", "b", "c", "d", "e", "f" }) tb->setProperty(k, "Sine to Saw"); for (auto& kv : g.tabs) tb->setProperty(juce::Identifier(kv.first), kv.second); o->setProperty("tabs", juce::var(tb));
+        auto* sb = new juce::DynamicObject(); for (auto& kv : g.smpb) sb->setProperty(juce::Identifier(kv.first), kv.second); o->setProperty("smpb", juce::var(sb));
+        auto* ch = new juce::DynamicObject(); for (auto& kv : g.chains) { juce::Array<juce::var> l; for (auto& n : kv.second) l.add(seedgen::nodeVar(n)); ch->setProperty(juce::Identifier(kv.first), l); } o->setProperty("chains", juce::var(ch));
+        o->setProperty("slots", seedgen::slotsVar(g)); o->setProperty("type", g.cat); return v;
+    }
+    void seedMake(uint32_t seed)
+    {
+        if (seed < 1 || seed > 999999999u) { say("A seed is a whole number from 1 to 999999999"); return; }
+        snap(); const auto pv = seedPatch(seed); proc.applyPatch(pv, "Seed " + juce::String((int) seed)); lastSeed = seed; seedE.setText(juce::String((int) seed), false);
+        finishGen("Seed " + juce::String((int) seed), "Seed " + juce::String((int) seed) + ": " + pv["type"].toString());
+    }
     void randomize(bool mutate)
     {
-        snap(); auto& r = juce::Random::getSystemRandom(); const float a = mutate ? juce::jmin((float) amt.getValue() / 100.f, .35f) * .6f : (float) amt.getValue() / 100.f;
-        if (grp[0]) for (int o = 0; o < 6; ++o) { const juce::String k = juce::String("abcdef").substring(o, o + 1); if (getV(k + ".on", 0) > .5f) for (auto* x : { "pos", "w1a", "w2a", "sw", "sk", "ud", "ub", "usp", "ph", "fb", "ma" }) rndAround(k + "." + x, a); }
-        if (grp[1]) { for (auto* k : { "f1.cut", "f1.res", "f1.env", "f1.drv", "f1.kt" }) rndAround(k, a); if (a > .45f) { static const int good[] = { 2, 3, 14, 15, 16, 21, 22, 8, 9, 23, 29, 30, 43, 44, 45 }; setV("f1.type", (float) good[r.nextInt(15)]); } }
-        if (grp[2]) for (auto* k : { "e1.a", "e1.d", "e1.s", "e1.r", "e2.a", "e2.d", "e2.s", "e2.r" }) rndAround(k, a);
-        if (grp[0] && a > .55f && ! mutate) for (int o = 0; o < 2; ++o) if (getV(juce::String("ab").substring(o, o + 1) + ".on", 0) > .5f) { proc.clearUserTable(o); setV(juce::String("ab").substring(o, o + 1) + "_tab", (float) r.nextInt(kNumTables)); }
-        if (grp[3] && ! mutate) { static const char* pool[] = { "chorus", "delay", "verb", "phaser", "dist", "crush", "trem", "flanger" }; if (proc.chains[0].size() > 1) proc.chains[0].resize(1); for (int i = 0, n = 1 + r.nextInt(2); i < n; ++i) addFx(pool[r.nextInt(8)]); }
-        if (grp[4] && ! mutate)
-        {
-            while (proc.slots.size() > 6) proc.slots.pop_back(); static const char* src[] = { "l1", "l2", "l3", "e3", "wheel", "vel" }; static const char* dst[] = { "a.pos", "a.w1a", "f1.cut", "a.sw", "a.ud", "b.pos", "a.w2a" };
-            for (int i = 0, n = 1 + r.nextInt(3); i < n; ++i) { SlotDesc s; s.s = src[r.nextInt(6)]; s.d = dst[r.nextInt(7)]; s.a = (r.nextBool() ? -1 : 1) * (.2 + r.nextDouble() * .5); if (pidx(s.d.toStdString()) >= 0) { bool has = false; for (auto& q : proc.slots) if (q.s == s.s && q.d == s.d) has = true; if (! has) proc.slots.push_back(s); } }
-        }
-        finishGen((mutate ? "Mutation " : "Random ") + juce::String(100 + r.nextInt(900)), mutate ? "Mutated. Undo is below" : "Randomized");
+        const uint32_t seed = 1u + (uint32_t) juce::Random::getSystemRandom().nextInt(999999999); const double a = mutate ? juce::jmin(amt.getValue() / 100.0, .35) * .6 : amt.getValue() / 100.0;
+        if (mask == (1 << kNumSeedSections) - 1 && a >= 1) { seedMake(seed); return; }
+        snap(); const auto* c = cur(); const auto g = seedgen::build(seed, c != nullptr ? c->type : juce::String()); const auto merged = seedgen::merge(proc.capturePatch(), g, mask, a);
+        proc.applyPatch(merged, "Random " + juce::String((int) seed)); lastSeed = seed;
+        juce::StringArray on; for (int i = 0; i < kNumSeedSections; ++i) if (mask & (1 << i)) on.add(kSeedSections[i]);
+        finishGen("Random " + juce::String((int) seed), (mutate ? "Mutated (" : "Randomized (") + on.joinIntoString(", ") + ")");
     }
     void undoGen() { if (! undoState.isObject()) { say("Nothing to undo"); return; } const auto s = undoState; const auto n = undoName; undoState = juce::var(); proc.applyPatch(s, n); refresh(); say("Restored"); }
     void generateFromText(const juce::String& txt)
@@ -272,11 +282,16 @@ struct Ed::PresetBrowser : public juce::Component, private juce::ChangeListener,
         place(usr ? "Save sound" : "Save as new", true, [this] { saveSound(); }, 392); if (usr) place("Save as new", false, [this] { savePrompt("Save preset", [this](const juce::String& n) { saveAsNew(n); }); }, 392); place("Duplicate", false, [this] { duplicate(); }, 392);
         bx = X3; if (usr) place("Delete", false, [this] { deleteCur(); }, 424); place("Export", false, [this] { exportCur(); }, 424); place("Import", false, [this] { importFile(); }, 424);
         // generate
-        paintText(g, "GENERATE", R(X3, 462, 300, 22), cText, font(15, 700, false, .5f), juce::Justification::centredLeft);
-        paintText(g, "AMOUNT", R(X3, 494, 60, 20), cDim, font(10, 600, false, 1.f), juce::Justification::centredLeft); paintText(g, juce::String((int) amt.getValue()) + "%", R(1130, 494, 40, 20), cText, font(13), juce::Justification::centredRight);
-        { static const char* gn[] = { "Oscillators", "Filter", "Envelope", "FX", "Modulation" }; bx = X3; float yy = 528; for (int i = 0; i < 5; ++i) { const float w2 = tw(gn[i], font(11.5f)) + 22; if (bx + w2 > X3 + 300) { bx = X3; yy += 30; } btn(gn[i], R(bx, yy, w2, 26), grp[i], [this, i] { grp[i] = ! grp[i]; repaint(); }); bx += w2 + 6; } }
-        btn("Randomize", R(X3, 590, 90, 26), true, [this] { randomize(false); }); btn("Mutate", R(X3 + 96, 590, 70, 26), false, [this] { randomize(true); }); btn("Undo", R(X3 + 172, 590, 60, 26), false, [this] { undoGen(); });
-        btn("Generate", R(X3 + 226, 624, 74, 28), true, [this] { generateFromText(genE.getText()); });
+        paintText(g, "GENERATE", R(X3, 462, 120, 22), cText, font(15, 700, false, .5f), juce::Justification::centredLeft);
+        paintText(g, "AMOUNT", R(X3 + 84, 462, 56, 22), cDim, font(10, 600, false, 1.f), juce::Justification::centredRight); paintText(g, juce::String((int) amt.getValue()) + "%", R(1124, 462, 40, 22), cText, font(12), juce::Justification::centredRight);
+        { // the sections, any mix (same chips as the mockup)
+            bx = X3; float yy = 490; auto chip = [&](const juce::String& t, bool on, std::function<void()> fn) { const float w2 = tw(t, font(10.5f)) + 14; if (bx + w2 > X3 + 300) { bx = X3; yy += 25; } const auto rr = R(bx, yy, w2, 22); paintBox(g, rr, on ? cSelBg : cBtn, on ? cLilac : cLine); paintText(g, t, rr, on ? cMist : cText, font(10.5f)); hits.push_back({ rr, fn, false }); bx += w2 + 3; };
+            for (int i = 0; i < kNumSeedSections; ++i) chip(kSeedSections[i], (mask & (1 << i)) != 0, [this, i] { mask ^= 1 << i; repaint(); });
+            chip("All / none", false, [this] { mask = mask ? 0 : (1 << kNumSeedSections) - 1; repaint(); });
+        }
+        btn("Randomize", R(X3, 582, 90, 26), true, [this] { randomize(false); }); btn("Mutate", R(X3 + 96, 582, 70, 26), false, [this] { randomize(true); }); btn("Undo", R(X3 + 172, 582, 60, 26), false, [this] { undoGen(); });
+        btn("Make", R(X3 + 166, 546, 60, 28), true, [this] { seedMake((uint32_t) seedE.getText().getLargeIntValue()); }); btn("Copy", R(X3 + 232, 546, 68, 28), false, [this] { if (lastSeed) { juce::SystemClipboard::copyTextToClipboard(juce::String((int) lastSeed)); say("Seed " + juce::String((int) lastSeed) + " copied"); } });
+        btn("Generate", R(X3 + 226, 614, 74, 28), true, [this] { generateFromText(genE.getText()); });
         // footer
         g.setColour(cLine); g.fillRect(R(0, 672, 1180, 1)); paintText(g, juce::String((int) vis.size()) + " sounds", R(24, 684, 200, 24), cDim, font(12, 500, false, 1.f), juce::Justification::centredLeft);
         if (status.isNotEmpty()) paintText(g, status, R(200, 684, 520, 24), cAcc, font(12), juce::Justification::centredLeft);

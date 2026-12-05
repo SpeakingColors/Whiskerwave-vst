@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "SeedGen.h"
 #include <juce_dsp/juce_dsp.h>
 #include <set>
 #include <iostream>
@@ -921,6 +922,8 @@ Ed::WhiskerwaveEditor(WhiskerwaveProcessor& p) : juce::AudioProcessorEditor(&p),
     }
     if (juce::SystemStats::getEnvironmentVariable("WW_HQTEST", {}).isNotEmpty()) { const auto r = proc.hqSelfTest(juce::SystemStats::getEnvironmentVariable("WW_HQTEST", {})); std::cout << r << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
     if (juce::SystemStats::getEnvironmentVariable("WW_SFTEST", {}).isNotEmpty()) { const auto r = proc.sfSelfTest(juce::SystemStats::getEnvironmentVariable("WW_SFTEST", {})); std::cout << r << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
+    if (juce::SystemStats::getEnvironmentVariable("WW_PMEASURE", {}).isNotEmpty()) { const auto r = proc.presetMeasure(juce::SystemStats::getEnvironmentVariable("WW_PMEASURE", {}), juce::SystemStats::getEnvironmentVariable("WW_PMDIR", {})); std::cout << r << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
+    if (juce::SystemStats::getEnvironmentVariable("WW_SEEDTEST", {}).isNotEmpty()) { const auto r = proc.seedSelfTest(); std::cout << r << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
     if (juce::SystemStats::getEnvironmentVariable("WW_SMPTEST", {}).isNotEmpty()) { const auto r = proc.smpSelfTest(); std::cout << r << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
     if (juce::SystemStats::getEnvironmentVariable("WW_ROLLTEST", {}).isNotEmpty()) { const auto r = proc.rollSelfTest(); std::cout << r << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
     const auto snapDir = juce::SystemStats::getEnvironmentVariable("WW_SNAPSHOT_DIR", {});

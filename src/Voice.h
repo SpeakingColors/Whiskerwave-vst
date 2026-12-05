@@ -176,7 +176,7 @@ public:
   double sv[kNumSrc] = {};
   double ph[6][16] = {}, inc[6][16] = {}, gl[6][16] = {}, gr[6][16] = {}, spos[6][16] = {}, sdir[6][16] = {}; int sz[6] = {}; int nU[6] = {1, 1, 1, 1, 1, 1};
   AlgState alg[6]; SpVoice sp[6]; double ckp[6] = {-1, -1, -1, -1, -1, -1}, ckr[6] = {1, 1, 1, 1, 1, 1}, ckz[6] = {}, ckh[6] = {}, trp[6] = {}, kph[16] = {}; const std::vector<float>* ckb[6] = {};
-  double last[8] = {}, fbs[6] = {}, oh[6][512] = {}, olp[6][16] = {}; int ow[6][16] = {};
+  double wxp[6][16][2] = {}; unsigned char whas[6][16][2] = {}; double last[8] = {}, mpv[6] = {}, fbs[6] = {}, oh[6][512] = {}, olp[6][16] = {}; int ow[6][16] = {};
   double diveT[6] = {};
   Grain grains[6][24]; int ngr[6] = {}; double gacc[6] = {};
   double subph = 0, subph2 = .31, subph3 = .67, punch = 0, rnd = 0;
@@ -224,9 +224,9 @@ public:
   void kill() {
     std::memset(jps, 0, sizeof jps); active = false; gate = false; kfd = 0; kf = 1;
     for (auto& e : env) { e.st = 0; e.v = 0; e.rf = 0; } for (auto& e : sen) { e.st = 0; e.v = 0; }
-    for (auto& f : flt) { f[0].reset(); f[1].reset(); } std::memset(last, 0, sizeof last); for (auto& b : srcIdle) b = true;
+    for (auto& f : flt) { f[0].reset(); f[1].reset(); } std::memset(last, 0, sizeof last); std::memset(mpv, 0, sizeof mpv); std::memset(whas, 0, sizeof whas); for (auto& b : srcIdle) b = true;
   }
-  double oscS(int o, const OscCache& c, double p, double msrc) {
+  double oscS(int o, const OscCache& c, double p, double msrc, int u = -1) { // u: the unison voice, for the anti-aliased folds (-1: a one-off read)
     double q = p;
     if (c.mm == 1) q += c.mai * msrc * .8;
     if (c.fb > 0) q += c.fbi * fbs[o] * .5;
@@ -234,8 +234,8 @@ public:
     if (wIsPh(c.w1)) q = wph(c.w1, c.a1i, q);
     if (wIsPh(c.w2)) q = wph(c.w2, c.a2i, q);
     double s = tableRead(o, q);
-    if (wIsAmp(c.w1)) s = wamp(c.w1, c.a1i, s, q);
-    if (wIsAmp(c.w2)) s = wamp(c.w2, c.a2i, s, q);
+    if (wIsAmp(c.w1)) s = u >= 0 && wAdaa(c.w1) ? wampAdaa(c.w1, c.a1i, s, wxp[o][u][0], whas[o][u][0]) : wamp(c.w1, c.a1i, s, q);
+    if (wIsAmp(c.w2)) s = u >= 0 && wAdaa(c.w2) ? wampAdaa(c.w2, c.a2i, s, wxp[o][u][1], whas[o][u][1]) : wamp(c.w2, c.a2i, s, q);
     if (c.w1 == 19 || c.w2 == 19) s *= wwin(c.w1, c.a1i, q0) * wwin(c.w2, c.a2i, q0);
     if (c.mm == 2) s *= (1 - c.mai) + c.mai * (msrc * .5 + .5); else if (c.mm == 3) s *= (1 - c.ma) + c.mai * msrc;
     return s;
@@ -392,7 +392,9 @@ inline bool Voice::control(int n) {
     c.os = eng == 0 && ((c.w1 > 0 && c.w1a > 0) || (c.w2 > 0 && c.w2a > 0) || (c.mm > 0 && c.ma > 0) || c.fb > 0);
     if (!c.init || pfresh) { c.posP = c.pos; c.w1aP = c.w1a; c.w2aP = c.w2a; c.maP = c.ma; c.fbP = c.fb; c.lvlP = c.lvl; c.init = true; }
     double fm = 0; for (int u = 0; u < nu; u++) fm = std::max(fm, inc[o][u] * sr); c.fmax = fm; if (eng == 3) { c.alg = (int) pv[x.alg]; c.ash = R(x.ash); c.amd = R(x.amd); alg[o].ctl(c.alg, c.ash, c.amd, c.fmax, E.sr); }
-    if (eng == 0) { auto sy = [](int w, double a, double b) { return w == 1 || w == 19 ? 1 + std::max(a, b) * 7 : 1.0; }; fm *= sy(c.w1, c.w1a, c.w1aP) * sy(c.w2, c.w2a, c.w2aP); c.fmax = fm; } // Sync and Formant read the wave up to 8 times faster: pick the table level for that speed so its top harmonics stay under Nyquist
+    if (eng == 0) { const double f0 = std::max(fm, 1e-9); auto sy = [](int w, double a, double b) { return w == 1 || w == 19 ? 1 + std::max(a, b) * 7 : 1.0; }; fm *= sy(c.w1, c.w1a, c.w1aP) * sy(c.w2, c.w2a, c.w2aP);
+      if (c.mm == 1) { const int so = c.ms < 3 ? c.ms : c.ms >= 5 ? c.ms - 2 : -1; const double fmod = so >= 0 ? inc[so][0] * sr : f0; fm *= 1 + 2 * kPi * .8 * std::max(c.ma, c.maP) * fmod / f0; } // FM: the wave runs up to this much faster at the peak of the deviation, so band-limit for it
+      c.fmax = fm; } // Sync and Formant read the wave up to 8 times faster: pick the table level for that speed so its top harmonics stay under Nyquist
     { const int maxH = std::max(1, (int)std::floor(sr * .5 / fm)); c.mip = maxH < 1024 ? std::min(10, (int)std::ceil(std::log2(1024.0 / maxH))) : 0; }
     c.jp = eng == 0 && us == 2 && nu > 1; if (c.jp) { const double fh = std::min(.45 * sr, mtof(base)); c.jg = std::tan(kPi * fh / sr); }
     c.gp = R(x.gp); c.gs = R(x.gs); c.gd = R(x.gd); c.gj = pv[x.gj]; c.root = pv[x.sroot]; c.loop = (int)pv[x.sloop]; c.sst = pv[x.sst]; c.sen = pv[x.sen]; c.sls = pv[x.sls]; c.sle = pv[x.sle]; c.sxf = pv[x.sxf]; c.skt = (int)pv[x.skt]; c.pr = std::pow(2.0, (base - c.root) / 12);
@@ -440,14 +442,14 @@ inline void Voice::render(int n) {
       const int nu = nU[o]; if (nu == 0) continue; const int sl_ = SLOT[o]; OscCache& c = pc[o];
       c.pi = c.posP + (c.pos - c.posP) * t; c.a1i = c.w1aP + (c.w1a - c.w1aP) * t; c.a2i = c.w2aP + (c.w2a - c.w2aP) * t; c.mai = c.maP + (c.ma - c.maP) * t; c.fbi = c.fbP + (c.fb - c.fbP) * t; c.lvi = c.lvlP + (c.lvl - c.lvlP) * t;
       double sumL = 0, sumR = 0; double* phh = ph[o]; double* inc_ = inc[o]; double* gL = gl[o]; double* gR = gr[o];
-      const double msrc = c.mm > 0 ? last[MSL[c.ms]] : 0;
+      const double msrc = c.mm > 0 ? last[MSL[c.ms]] : 0, mprev = mpv[o]; mpv[o] = msrc; // the modulator moves smoothly across the 4 sub-samples instead of in steps
       if (c.eng == 0 && c.os) {
         double* H = oh[o]; int* W = ow[o]; double* LP = olp[o]; const bool sy = c.w1 == 1 || c.w2 == 1;
         for (int u = 0; u < nu; u++) {
           double p = phh[u] + inc_[u]; if (p >= 1) p -= 1; phh[u] = p;
           const int b = u * 32; int w = W[u]; double lp = LP[u];
-          for (int k = 3; k >= 0; k--) { double pk = p - inc_[u] * k * .25; if (pk < 0) pk += 1; double s = oscS(o, c, pk, msrc);
-            if (sy && pk < lp && inc_[u] > 0) { const double t = pk / (inc_[u] * .25); if (t < 1) { const double J = oscS(o, c, 0, msrc) - oscS(o, c, .999999999, msrc); s -= J * (1 - t) * (1 - t) * .5; H[b + ((w - 1) & 31)] += J * t * t * .5; } } // Sync: smooth the restart jump over two samples (polyBLEP)
+          for (int k = 3; k >= 0; k--) { double pk = p - inc_[u] * k * .25; if (pk < 0) pk += 1; const double mk = mprev + (msrc - mprev) * (1 - k * .25); double s = oscS(o, c, pk, mk, u);
+            if (sy && pk < lp && inc_[u] > 0) { const double t = pk / (inc_[u] * .25); if (t < 1) { const double J = oscS(o, c, 0, mk) - oscS(o, c, .999999999, mk); s -= J * (1 - t) * (1 - t) * .5; H[b + ((w - 1) & 31)] += J * t * t * .5; } } // Sync: smooth the restart jump over two samples (polyBLEP)
             H[b + w] = s; w = (w + 1) & 31; lp = pk; }
           LP[u] = lp; W[u] = w; double sm = 0; for (int j = 0; j < 31; j++) sm += FIR[j] * H[b + ((w - 2 - j) & 31)]; // one sub-sample behind, so the correction is always in time
           sumL += sm * gL[u]; sumR += sm * gR[u];
