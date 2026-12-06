@@ -1,4 +1,5 @@
 ## Next (on main, not released)
+- **Two "AH" hardcore leads**: Stick Figure Ah Lead (four detuned saws at about ±4 and ±13 cents plus a centre square, 2 ms attack, 90 ms decay to -8 dB, filter closing from about 7 kHz to 1.8 kHz, 3/16 ping-pong delay, short reverb) and Stick Figure Ah Lead 2 (fitted to a reference clip: saws, an octave-up saw layer, a narrow pulse, a touch of "ah" vowel, formant lifts at 960 Hz and 1.6 kHz; its first 12 harmonics are within 2.5 dB of the clip on average).
 - **Piano roll Keep playing** (on by default): loading new MIDI (a pattern, an import, Generate, Clear) swaps the notes while the roll keeps playing in time; turn it off to stop instead.
 - **Arrow keys step lists**: in the mockup, Up and Down on a focused list (key, scale, any menu) keep stepping it; before, the focus jumped away after one step and the arrows moved the roll notes instead.
 - **Matrix +**: a + button right under the last route (at the top while the list is empty) and in an empty grid cell, next to the existing Add route buttons.
