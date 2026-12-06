@@ -629,7 +629,7 @@ struct Ed::MatrixPage : public juce::Component
     static juce::String srcLabel(const juce::String& id) { for (int i = 0; i < kNumSrc; ++i) if (id == srcId(i)) return srcName(i); return id; }
     bool list() const { return ed.matrixList; }
     juce::Rectangle<float> segR(int k) const { return rc(getWidth() - 330.f + k * 62, 8, 60, 20); }
-    juce::Rectangle<float> addR() const { return rc(getWidth() - 196.f, 8, 92, 20); } juce::Rectangle<float> plusR() const { return rc(14, 40, 26, 20); } juce::Rectangle<float> clrR() const { return rc(getWidth() - 98.f, 8, 86, 20); }
+    juce::Rectangle<float> addR() const { return rc(getWidth() - 196.f, 8, 92, 20); } juce::Rectangle<float> plusR() const { return plusRect; } juce::Rectangle<float> plusRect; juce::Rectangle<float> clrR() const { return rc(getWidth() - 98.f, 8, 86, 20); }
     // ---- parameters of a source, by key ("e2.mode")
     juce::RangedAudioParameter* prm(const juce::String& k) const { return ed.proc.apvts.getParameter(k.replaceCharacter('.', '_')); }
     double pv(const juce::String& k) const { const int i = pidx(k.toStdString()); return i >= 0 ? (double) ed.proc.paramValue(i) : 0.0; }
@@ -707,9 +707,11 @@ struct Ed::MatrixPage : public juce::Component
         paintText(g, juce::String((int) sl.size()) + " / 64", rc(getWidth() - 400.f, 8, 64, 20), cDim, font(11, 400, true)); paintBox(g, addR(), cSelBg, cLilac); paintText(g, "+ Add route", addR(), cMist, font(11)); paintBox(g, clrR(), cBtn, cLine); paintText(g, "Clear all", clrR(), cText, font(11));
         if (list())
         {
-            paintBox(g, plusR(), cSelBg, cLilac); paintText(g, "+", plusR(), cMist, font(14, 700)); // + on the left too (user, 2026-12-06)
-            if (sl.empty()) { shown.clear(); paintText(g, "No routes yet. Press +, or drag a modulator circle onto any knob.", rc(48, 40, 700, 20), cDim, font(12), juce::Justification::centredLeft); return; }
-            std::vector<int> ks; for (int k = first; k < (int) sl.size(); ++k) ks.push_back(k); layoutRows(ks, rc(14, 66, getWidth() - 28.f, getHeight() - 92.f), 2);
+            // + sits under the last route (at the top while the list is empty), as in the mockup (user, 2026-12-06)
+            if (sl.empty()) { shown.clear(); plusRect = rc(14, 40, 26, 20); paintBox(g, plusR(), cSelBg, cLilac); paintText(g, "+", plusR(), cMist, font(14, 700)); paintText(g, "No routes yet. Press +, or drag a modulator circle onto any knob.", rc(48, 40, 700, 20), cDim, font(12), juce::Justification::centredLeft); return; }
+            std::vector<int> ks; for (int k = first; k < (int) sl.size(); ++k) ks.push_back(k); layoutRows(ks, rc(14, 40, getWidth() - 28.f, getHeight() - 90.f), 2);
+            plusRect = {}; for (auto& [k, r] : shown) if (k == (int) sl.size() - 1) plusRect = rc(r.getX(), r.getBottom() + 4, 26, 20);
+            if (! plusRect.isEmpty()) { paintBox(g, plusR(), cSelBg, cLilac); paintText(g, "+", plusR(), cMist, font(14, 700)); }
             for (auto& [k, r] : shown) paintRoute(g, r, k, true);
             if (first > 0 || (int) shown.size() < (int) sl.size() - first) paintText(g, "Scroll for more routes (" + juce::String(first + 1) + " to " + juce::String(first + (int) shown.size()) + " of " + juce::String((int) sl.size()) + ")", rc(14, getHeight() - 22.f, 400, 16), cDim, font(10), juce::Justification::centredLeft);
             return;
@@ -785,7 +787,7 @@ struct Ed::MatrixPage : public juce::Component
     {
         const auto p = e.position; auto& sl = ed.proc.slots; dragHit = -1;
         for (int k = 0; k < 2; ++k) if (segR(k).contains(p)) { ed.matrixList = k == 0; repaint(); return; }
-        if (addR().contains(p) || (list() && plusR().contains(p))) { if (sl.size() < 64) { SlotDesc s; s.s = "e2"; s.d = "f1.cut"; s.a = .5; sl.push_back(s); ed.matrixList = true; first = juce::jmax(0, (int) sl.size() - 16); commit(); } return; }
+        if (addR().contains(p) || (list() && ! plusR().isEmpty() && plusR().contains(p))) { if (sl.size() < 64) { SlotDesc s; s.s = "e2"; s.d = "f1.cut"; s.a = .5; sl.push_back(s); ed.matrixList = true; first = juce::jmax(0, (int) sl.size() - 16); commit(); } return; }
         if (clrR().contains(p)) { sl.clear(); open.clear(); first = 0; selR = selC = -1; commit(); return; }
         const int hi = hitAt(p); if (hi >= 0) { dragHit = hi; dragY0 = p.y; const auto& h = hits[(size_t) hi]; if (h.kind == Hit::Knob) { const auto bk = bindParam(ed.proc, h.key); dragV0 = bk.valid() ? (float) bk.toN(bk.get()) : 0.f; if (auto* q = prm(h.key)) q->beginChangeGesture(); } else applyHit(h, e); return; }
         if (!list())

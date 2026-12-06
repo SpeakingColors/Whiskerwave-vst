@@ -1,7 +1,7 @@
 ## Next (on main, not released)
 - **Piano roll Keep playing** (on by default): loading new MIDI (a pattern, an import, Generate, Clear) swaps the notes while the roll keeps playing in time; turn it off to stop instead.
 - **Arrow keys step lists**: in the mockup, Up and Down on a focused list (key, scale, any menu) keep stepping it; before, the focus jumped away after one step and the arrows moved the roll notes instead.
-- **Matrix +**: a + button at the top left of the route list and in an empty grid cell, next to the existing Add route buttons.
+- **Matrix +**: a + button right under the last route (at the top while the list is empty) and in an empty grid cell, next to the existing Add route buttons.
 - **Renaming**: Enter saves and Escape cancels in every mockup dialog; macro names can now be renamed in the plugin too (double click the name).
 - **Aah Stab sample fixed**: the built-in Aah Stab has a messy stretch 0.12 to 0.20 s in (tone blips at about 620 Hz, 1 kHz and 280 Hz, 12 to 25 dB above the sound around them, part of the source sample), heard as a click in Rave Choir Stab. A spectral repair of only that stretch takes them out; the rest of the sample is unchanged.
 
