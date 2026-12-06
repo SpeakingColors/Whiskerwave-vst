@@ -1,5 +1,5 @@
 ## Next (on main, not released)
-- **Aah Stab sample fixed**: a short 620 Hz blip 150 ms into the built-in Aah Stab (part of the source sample, 10 to 17 dB above the sound around it) is removed by a spectral repair of only those 40 ms; heard as a click in Rave Choir Stab and every preset using the sample. The rest of the sample is unchanged.
+- **Aah Stab sample fixed**: the built-in Aah Stab has a messy stretch 0.12 to 0.20 s in (tone blips at about 620 Hz, 1 kHz and 280 Hz, 12 to 25 dB above the sound around them, part of the source sample), heard as a click in Rave Choir Stab. A spectral repair of only that stretch takes them out; the rest of the sample is unchanged.
 
 ## WhiskerWave VST3 test build
 

@@ -630,7 +630,11 @@ juce::String WhiskerwaveProcessor::presetMeasure(const juce::String& filter, con
         WhiskerwaveProcessor P; P.prepareToPlay(sr, B); P.loadFactory(i); P.syncParams(true); P.timerCallback();
         std::vector<int> notes; if (ty == "Bass") notes = { 36 }; else if (ty == "Lead") notes = { 64, 67, 72 }; else notes = { 60, 64, 67 };
         const int hold = (int) (2.0 * sr / B), total = (int) (3.5 * sr / B); juce::AudioBuffer<float> b(2, B); juce::MidiBuffer m; std::vector<float> L, R;
-        for (int k = 0; k < total; ++k) { m.clear(); b.clear(); for (int n : notes) { if (k == 0) m.addEvent(juce::MidiMessage::noteOn(1, n, (juce::uint8) 100), 0); if (k == hold) m.addEvent(juce::MidiMessage::noteOff(1, n), 0); }
+        // optional pattern WW_PMSEQ = "note,start ms,length ms;..." (replaces the held chord)
+        struct Ev { int n; long on, off; }; std::vector<Ev> seq; for (auto& e : juce::StringArray::fromTokens(juce::SystemStats::getEnvironmentVariable("WW_PMSEQ", {}), ";", "")) { auto f = juce::StringArray::fromTokens(e, ",", ""); if (f.size() == 3) seq.push_back({ f[0].getIntValue(), (long) (f[1].getDoubleValue() * sr / 1000), (long) ((f[1].getDoubleValue() + f[2].getDoubleValue()) * sr / 1000) }); }
+        for (int k = 0; k < total; ++k) { m.clear(); b.clear(); const long s0 = (long) k * B;
+            if (! seq.empty()) { for (auto& e : seq) { if (e.on >= s0 && e.on < s0 + B) m.addEvent(juce::MidiMessage::noteOn(1, e.n, (juce::uint8) 100), (int) (e.on - s0)); if (e.off >= s0 && e.off < s0 + B) m.addEvent(juce::MidiMessage::noteOff(1, e.n), (int) (e.off - s0)); } }
+            else for (int n : notes) { if (k == 0) m.addEvent(juce::MidiMessage::noteOn(1, n, (juce::uint8) 100), 0); if (k == hold) m.addEvent(juce::MidiMessage::noteOff(1, n), 0); }
             P.processBlock(b, m); for (int j = 0; j < B; ++j) { L.push_back(b.getSample(0, j)); R.push_back(b.getSample(1, j)); } }
         BQ lpM = mk(0, 120, .707), lpS = mk(0, 120, .707), lpM2 = mk(0, 120, .707), lpS2 = mk(0, 120, .707), lpM3 = mk(0, 120, .707), lpS3 = mk(0, 120, .707), lp80 = mk(0, 80, .707), hpH = mk(1, 10000, .707), bp1 = mk(1, 2000, .707), bp2 = mk(0, 5000, .707), hp150 = mk(1, 150, .707);
         double pk = 0, eAll = 0, eS = 0, eLowM = 0, eLowS = 0, e80 = 0, eHi = 0, eHarsh = 0, eBody = 0; int bad = 0; const size_t N = L.size();
