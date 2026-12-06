@@ -12,7 +12,7 @@ struct Ed::RollPanel : public juce::Component, public juce::TooltipClient, priva
     Ed& ed; WhiskerwaveProcessor& proc; std::vector<EN> notes; int bars = 2, snap = 6, top = 84, rowPx = 11, rows = 20, style = 0, seed = 1, tool = 0, lastLen = 6, cursor = 0, hover = -1, root = 0, stype = 1, seenGen = -1;
     SlotD slots[8]; Lane lanes[5]; int cur = 0, lane = 0; bool chain = false, midiOut = false; // lane: 0 velocity, 1 mod wheel, 2 pitch bend, 3 aftertouch, 4 lane A, 5 lane B
     static inline const char* LN[5] = { "wheel", "bend", "at", "ra", "rb" }; static inline const char* LNAME[6] = { "Velocity", "Mod wheel", "Pitch bend", "Aftertouch", "Lane A", "Lane B" };
-    bool scaleOn = false, fold = false, follow = true; double vx = 0, vspan = 0; std::vector<Snap> undoS, redoS; Clip clip; std::vector<int> vis;
+    bool scaleOn = false, fold = false, follow = true, keepPlay = true; double vx = 0, vspan = 0; std::vector<Snap> undoS, redoS; Clip clip; std::vector<int> vis;
     juce::String name, status; juce::var lib; juce::TextEditor seedE, bpmE; std::unique_ptr<juce::FileChooser> fc; bool wasOn = false;
     struct Hit { juce::Rectangle<float> r; std::function<void()> fn; juce::String label; }; std::vector<Hit> hits;
     struct Base { int i, t, d, n; };
@@ -44,7 +44,7 @@ struct Ed::RollPanel : public juce::Component, public juce::TooltipClient, priva
             so->setProperty("notes", a); so->setProperty("bars", S.bars); so->setProperty("name", S.name); auto* lo = new juce::DynamicObject(); for (int l = 0; l < 5; ++l) if (! S.l[l].empty()) { juce::Array<juce::var> pa; for (auto& pt : S.l[l]) { pa.add(pt.first); pa.add((double) pt.second); } lo->setProperty(LN[l], pa); }
             so->setProperty("lanes", juce::var(lo)); sl.add(juce::var(so)); }
         o->setProperty("slots", sl); o->setProperty("cur", cur); o->setProperty("chain", chain); o->setProperty("midiOut", midiOut ? 1 : 0); o->setProperty("bars", bars); o->setProperty("bpm", (double) proc.rollBpm.load()); o->setProperty("sync", proc.rollSync.load()); o->setProperty("loop", proc.rollLoop.load()); o->setProperty("snap", snap);
-        o->setProperty("root", root); o->setProperty("scale", stype); o->setProperty("scaleOn", scaleOn); o->setProperty("fold", fold); o->setProperty("follow", follow); o->setProperty("name", name); o->setProperty("style", style); o->setProperty("seed", seed); o->setProperty("lastLen", lastLen); return v;
+        o->setProperty("root", root); o->setProperty("scale", stype); o->setProperty("scaleOn", scaleOn); o->setProperty("fold", fold); o->setProperty("follow", follow); o->setProperty("keepPlay", keepPlay); o->setProperty("name", name); o->setProperty("style", style); o->setProperty("seed", seed); o->setProperty("lastLen", lastLen); return v;
     }
     void load()
     {
@@ -53,7 +53,7 @@ struct Ed::RollPanel : public juce::Component, public juce::TooltipClient, priva
             S.bars = juce::jlimit(1, 8, o.hasProperty("bars") ? (int) o["bars"] : 2); S.name = o["name"].toString(); for (int l = 0; l < 5; ++l) if (auto* a = o["lanes"][LN[l]].getArray()) for (int i = 0; i + 1 < a->size(); i += 2) S.l[l].push_back({ (int) a->getReference(i), (float) (double) a->getReference(i + 1) }); };
         if (auto* sl = v["slots"].getArray()) for (int i = 0; i < 8; ++i) { if (i < sl->size()) parse((*sl)[i], slots[i]); else slots[i] = SlotD(); } else { parse(v, slots[0]); for (int i = 1; i < 8; ++i) slots[i] = SlotD(); }
         auto gi = [&](const char* k, int d) { return v.hasProperty(k) ? (int) v[k] : d; }; cur = juce::jlimit(0, 7, gi("cur", 0)); chain = (bool) v["chain"]; midiOut = gi("midiOut", 0) != 0; takeSlot(cur); snap = gi("snap", 6); root = juce::jlimit(0, 11, gi("root", 0)); stype = juce::jlimit(0, 17, gi("scale", 1));
-        scaleOn = (bool) v["scaleOn"]; fold = (bool) v["fold"]; follow = v.hasProperty("follow") ? (bool) v["follow"] : true; style = juce::jlimit(0, 5, gi("style", 0)); seed = gi("seed", 1); lastLen = juce::jmax(1, gi("lastLen", 6)); seedE.setText(juce::String(seed), false); fitAll();
+        scaleOn = (bool) v["scaleOn"]; fold = (bool) v["fold"]; follow = v.hasProperty("follow") ? (bool) v["follow"] : true; keepPlay = v.hasProperty("keepPlay") ? (bool) v["keepPlay"] : true; style = juce::jlimit(0, 5, gi("style", 0)); seed = gi("seed", 1); lastLen = juce::jmax(1, gi("lastLen", 6)); seedE.setText(juce::String(seed), false); fitAll();
     }
     void putSlot() { slots[cur].n = notes; slots[cur].bars = bars; slots[cur].name = name; for (int l = 0; l < 5; ++l) slots[cur].l[l] = lanes[l]; }
     void takeSlot(int i) { cur = i; notes = slots[i].n; bars = slots[i].bars; name = slots[i].name; for (int l = 0; l < 5; ++l) lanes[l] = slots[i].l[l]; }
@@ -160,7 +160,7 @@ struct Ed::RollPanel : public juce::Component, public juce::TooltipClient, priva
     // ---- loading, playing
     void fitV() { const auto all = rowsAll(); if (notes.empty()) { top = 84; return; } int lo = 127, hi = 0; for (auto& n : notes) { lo = juce::jmin(lo, n.n); hi = juce::jmax(hi, n.n); } const double c = (lo + hi) / 2.0; int i = 0; while (i < (int) all.size() - 1 && all[(size_t) i] > c) ++i; top = all[(size_t) juce::jlimit(0, juce::jmax(0, (int) all.size() - rows), i - rows / 2)]; }
     void fitAll() { vx = 0; vspan = len(); fitV(); }
-    void setAll(std::vector<EN> n, int b, const juce::String& nm) { pushUndo(); if (! chain) stop(); notes = std::move(n); bars = juce::jlimit(1, 8, b); name = nm; cursor = 0; clean(); fitAll(); push(); }
+    void setAll(std::vector<EN> n, int b, const juce::String& nm) { pushUndo(); if (! chain) { if (keepPlay && (proc.rollOn.load() || proc.rollHost.load())) proc.rollFlush.store(true); else stop(); } notes = std::move(n); bars = juce::jlimit(1, 8, b); name = nm; cursor = 0; clean(); fitAll(); push(); }
     void stop() { proc.rollOn.store(false); repaint(); }
     void play() { if (proc.rollOn.load()) { stop(); return; } if (notes.empty()) { say("The roll is empty. Draw notes, pick a pattern, or press Generate"); return; } push(); proc.rollOn.store(true); repaint(); }
     void loadPattern(int g, int i)
@@ -275,7 +275,7 @@ struct Ed::RollPanel : public juce::Component, public juce::TooltipClient, priva
             paintBox(g, r, on ? cSelBg : cBtn, on ? cLilac : cLine, 0); paintText(g, c, r, on ? cMist : full ? cText : cDim.withAlpha(.5f), font(11)); if (i == proc.rollPend.load()) { g.setColour(cGold); g.drawRect(r.reduced(1), 1.f); }
             hits.push_back({ r, [this, i] { if (i == cur) return; if ((proc.rollOn.load() || proc.rollHost.load()) && ! chain) { proc.setRollState(toVar(), true); proc.rollPend.store(i); say(juce::String("Slot ") + juce::String::charToString((juce::juce_wchar) ('A' + i)) + " starts at the next bar"); } else gotoSlot(i, true); }, "slot" }); x += w;
         }
-        x += 6; x = btn(g, "Chain", x, 8, chain, [this] { chain = ! chain; proc.rollPend.store(-1); push(); });
+        x += 6; x = btn(g, "Chain", x, 8, chain, [this] { chain = ! chain; proc.rollPend.store(-1); push(); }); x += 6; x = btn(g, "Keep playing", x, 8, keepPlay, [this] { keepPlay = ! keepPlay; push(); });
         float rx = 1512 - 10; auto rb = [&](const juce::String& t, std::function<void()> fn) { const float w = tw(t) + 22; rx -= w; btn(g, t, rx, 8, false, fn); rx -= 6; };
         rb("Clear", [this] { setAll({}, bars, {}); }); rb("Export MIDI", [this] { exportMidi(); }); rb("Import MIDI", [this] { importMidi(); });
         // row 2: key and scale, zoom, patterns, status; generator on the right
@@ -441,6 +441,7 @@ struct Ed::RollPanel : public juce::Component, public juce::TooltipClient, priva
         if (l == "Quantize") return "Moves the selected notes (or all) onto the Snap grid (Q).";
         if (l == "Import MIDI") return "Load a .mid file into the roll (drums on channel 10 are skipped, at most 8 bars)."; if (l == "Export MIDI") return "Save the roll as a .mid file for your DAW."; if (l == "Clear") return "Remove all notes (Undo brings them back).";
         if (l == "Scale") return "Scale mode: rows in the key and scale are lit, the root rows are marked, and new or moved notes land on scale notes. Arrow keys step through the scale.";
+        if (l == "Keep playing") return "Keep playing: new MIDI (a pattern, an import, Generate, Clear) replaces the notes while the roll keeps playing in time. Off: loading new MIDI stops the roll.";
         if (l == "Follow") return "Follow: when you change the key or the scale, the notes move with it (by scale step, all slots), so you can browse keys and scales and hear the same melody in each. Notes outside the scale stay outside. Undo, or pick the old key, to go back.";
         if (l == "Find key") return "Reads the notes and sets the key and scale they fit best (also done when you import a MIDI file or load a pattern).";
         if (l == "Fold") return "Show only the rows of the scale (turns Scale on)."; if (l == "-" || l == "+") return "Zoom in time (Ctrl + mouse wheel). Shift + wheel or drag the ruler to scroll."; if (l == "Fit") return "Show the whole roll and centre the notes.";

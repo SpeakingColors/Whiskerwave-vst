@@ -629,7 +629,7 @@ struct Ed::MatrixPage : public juce::Component
     static juce::String srcLabel(const juce::String& id) { for (int i = 0; i < kNumSrc; ++i) if (id == srcId(i)) return srcName(i); return id; }
     bool list() const { return ed.matrixList; }
     juce::Rectangle<float> segR(int k) const { return rc(getWidth() - 330.f + k * 62, 8, 60, 20); }
-    juce::Rectangle<float> addR() const { return rc(getWidth() - 196.f, 8, 92, 20); } juce::Rectangle<float> clrR() const { return rc(getWidth() - 98.f, 8, 86, 20); }
+    juce::Rectangle<float> addR() const { return rc(getWidth() - 196.f, 8, 92, 20); } juce::Rectangle<float> plusR() const { return rc(14, 40, 26, 20); } juce::Rectangle<float> clrR() const { return rc(getWidth() - 98.f, 8, 86, 20); }
     // ---- parameters of a source, by key ("e2.mode")
     juce::RangedAudioParameter* prm(const juce::String& k) const { return ed.proc.apvts.getParameter(k.replaceCharacter('.', '_')); }
     double pv(const juce::String& k) const { const int i = pidx(k.toStdString()); return i >= 0 ? (double) ed.proc.paramValue(i) : 0.0; }
@@ -699,6 +699,7 @@ struct Ed::MatrixPage : public juce::Component
     juce::Rectangle<float> cellR(int row, int col, int nc) const { const auto G = gridR(); const float cw = (G.getWidth() - 96) / nc; return rc(G.getX() + 96 + col * cw + 1, G.getY() + 18 + row * 20.f + 1, cw - 2, 18); }
     juce::Rectangle<float> cellEdR() const { const auto G = gridR(); return rc(14, G.getBottom() + 10, getWidth() - 28.f, getHeight() - G.getBottom() - 24); }
     juce::Rectangle<float> cellAddR() const { const auto c = cellEdR(); return rc(c.getRight() - 140, c.getY() + 6, 132, 20); }
+    juce::Rectangle<float> cellPlusR() const { const auto c = cellEdR(); return rc(c.getX() + 8, c.getY() + 32, 26, 20); }
     void paint(juce::Graphics& g) override
     {
         hits.clear(); paintBox(g, getLocalBounds().toFloat().withTrimmedTop(4), cPanel, cLine, 7); paintText(g, "MATRIX", rc(14, 8, 120, 20), cMist, font(13, 700, false, 1.f), juce::Justification::centredLeft);
@@ -706,8 +707,9 @@ struct Ed::MatrixPage : public juce::Component
         paintText(g, juce::String((int) sl.size()) + " / 64", rc(getWidth() - 400.f, 8, 64, 20), cDim, font(11, 400, true)); paintBox(g, addR(), cSelBg, cLilac); paintText(g, "+ Add route", addR(), cMist, font(11)); paintBox(g, clrR(), cBtn, cLine); paintText(g, "Clear all", clrR(), cText, font(11));
         if (list())
         {
-            if (sl.empty()) { shown.clear(); paintText(g, "No routes yet. Press Add route, or drag a modulator circle onto any knob.", rc(14, 40, 700, 20), cDim, font(12), juce::Justification::centredLeft); return; }
-            std::vector<int> ks; for (int k = first; k < (int) sl.size(); ++k) ks.push_back(k); layoutRows(ks, rc(14, 40, getWidth() - 28.f, getHeight() - 66.f), 2);
+            paintBox(g, plusR(), cSelBg, cLilac); paintText(g, "+", plusR(), cMist, font(14, 700)); // + on the left too (user, 2026-12-06)
+            if (sl.empty()) { shown.clear(); paintText(g, "No routes yet. Press +, or drag a modulator circle onto any knob.", rc(48, 40, 700, 20), cDim, font(12), juce::Justification::centredLeft); return; }
+            std::vector<int> ks; for (int k = first; k < (int) sl.size(); ++k) ks.push_back(k); layoutRows(ks, rc(14, 66, getWidth() - 28.f, getHeight() - 92.f), 2);
             for (auto& [k, r] : shown) paintRoute(g, r, k, true);
             if (first > 0 || (int) shown.size() < (int) sl.size() - first) paintText(g, "Scroll for more routes (" + juce::String(first + 1) + " to " + juce::String(first + (int) shown.size()) + " of " + juce::String((int) sl.size()) + ")", rc(14, getHeight() - 22.f, 400, 16), cDim, font(10), juce::Justification::centredLeft);
             return;
@@ -731,7 +733,7 @@ struct Ed::MatrixPage : public juce::Component
         paintText(g, srcLabel(S[selC]) + "  >  " + groupName(selR), rc(ce.getX() + 10, ce.getY() + 6, 400, 20), srcColour(S[selC]), font(12, 700), juce::Justification::centredLeft); paintBox(g, cellAddR(), cSelBg, cLilac); paintText(g, "+ Add route here", cellAddR(), cMist, font(11));
         std::vector<int> ks; for (int k = 0; k < (int) sl.size(); ++k) if (sl[(size_t) k].s == S[selC] && Ed::rowOf(sl[(size_t) k].d) == selR) ks.push_back(k);
         layoutRows(ks, rc(ce.getX() + 8, ce.getY() + 32, ce.getWidth() - 16, ce.getHeight() - 36), 1); for (auto& [k, r] : shown) paintRoute(g, r, k, false);
-        if (ks.empty()) paintText(g, "No route yet: press Add route here.", rc(ce.getX() + 8, ce.getY() + 32, 400, kRowH), cDim, font(11), juce::Justification::centredLeft);
+        if (ks.empty()) { paintBox(g, cellPlusR(), cSelBg, cLilac); paintText(g, "+", cellPlusR(), cMist, font(14, 700)); paintText(g, "No route yet: press + or Add route here.", rc(ce.getX() + 42, ce.getY() + 32, 400, kRowH), cDim, font(11), juce::Justification::centredLeft); }
     }
     int hitRoute(juce::Point<float> p, juce::Rectangle<float>& r) const { for (auto& [k, rr] : shown) if (rr.withHeight(kRowH).contains(p)) { r = rr.withHeight(kRowH); return k; } return -1; }
     void commit() { ed.proc.commitSlots(); repaint(); if (auto* pr = getParentComponent()) pr->repaint(); }
@@ -783,13 +785,14 @@ struct Ed::MatrixPage : public juce::Component
     {
         const auto p = e.position; auto& sl = ed.proc.slots; dragHit = -1;
         for (int k = 0; k < 2; ++k) if (segR(k).contains(p)) { ed.matrixList = k == 0; repaint(); return; }
-        if (addR().contains(p)) { if (sl.size() < 64) { SlotDesc s; s.s = "e2"; s.d = "f1.cut"; s.a = .5; sl.push_back(s); ed.matrixList = true; first = juce::jmax(0, (int) sl.size() - 16); commit(); } return; }
+        if (addR().contains(p) || (list() && plusR().contains(p))) { if (sl.size() < 64) { SlotDesc s; s.s = "e2"; s.d = "f1.cut"; s.a = .5; sl.push_back(s); ed.matrixList = true; first = juce::jmax(0, (int) sl.size() - 16); commit(); } return; }
         if (clrR().contains(p)) { sl.clear(); open.clear(); first = 0; selR = selC = -1; commit(); return; }
         const int hi = hitAt(p); if (hi >= 0) { dragHit = hi; dragY0 = p.y; const auto& h = hits[(size_t) hi]; if (h.kind == Hit::Knob) { const auto bk = bindParam(ed.proc, h.key); dragV0 = bk.valid() ? (float) bk.toN(bk.get()) : 0.f; if (auto* q = prm(h.key)) q->beginChangeGesture(); } else applyHit(h, e); return; }
         if (!list())
         {
             const auto S = srcs(); for (int r = 0; r < 15; ++r) for (int c = 0; c < S.size(); ++c) if (cellR(r, c, S.size()).contains(p)) { selR = r; selC = c; repaint(); return; }
-            if (selR >= 0 && cellAddR().contains(p) && sl.size() < 64) { const auto src = S[selC]; juce::StringArray used; for (auto& s : sl) if (s.s == src && Ed::rowOf(s.d) == selR) used.add(s.d); juce::String d;
+            bool emptyCell = true; if (selR >= 0) for (auto& s : sl) if (s.s == S[selC] && Ed::rowOf(s.d) == selR) emptyCell = false;
+            if (selR >= 0 && (cellAddR().contains(p) || (emptyCell && cellPlusR().contains(p))) && sl.size() < 64) { const auto src = S[selC]; juce::StringArray used; for (auto& s : sl) if (s.s == src && Ed::rowOf(s.d) == selR) used.add(s.d); juce::String d;
                 for (int i = 0; i < kNumParams && d.isEmpty(); ++i) if (kParams[i].kind != PK::List && Ed::rowOf(kParams[i].key) == selR && !used.contains(kParams[i].key)) d = kParams[i].key;
                 if (d.isNotEmpty()) { SlotDesc s; s.s = src; s.d = d; s.a = .5; sl.push_back(s); commit(); } else if (selR == 12) { SlotDesc s; s.s = src; s.d = "f1.cut"; s.a = .5; sl.push_back(s); commit(); pickDest((int) sl.size() - 1, 12); } return; }
         }
@@ -846,6 +849,22 @@ struct Ed::Stage : public juce::Component, public juce::FileDragAndDropTarget
     static juce::Rectangle<float> arrowArea(bool up) { const char* want = up ? "\xe2\x96\xb2" : "\xe2\x96\xbc"; for (int i = 0; i < kNumTexts; ++i) if (kTexts[i].page < 0 && std::strcmp(kTexts[i].s, want) == 0) return rc(kTexts[i].x - 8, kTexts[i].y - 3, kTexts[i].w + 16, kTexts[i].h + 6); return {}; }
     void stepPoly(int d) { const auto& L = polys(); const int cur = (int) ed.proc.paramValue(idx().poly); int i = 0; while (i + 1 < (int) L.size() && L[(size_t) i] < cur) ++i; if (L[(size_t) i] > cur && d < 0) --i; i += d > 0 ? 1 : -1; if (i >= 0 && L[(size_t) juce::jlimit(0, (int) L.size() - 1, i)] == cur) i += d > 0 ? 1 : -1; setPoly(L[(size_t) juce::jlimit(0, (int) L.size() - 1, i)]); }
     float wheelAcc = 0, polyY = 0; bool polyDrag = false, polyMoved = false;
+    // double click a macro name (bottom left) to rename it, as in the mockup: Enter saves, Escape cancels
+    void mouseDoubleClick(const juce::MouseEvent& e) override
+    {
+        for (const auto& t : kTexts)
+        {
+            const juce::String s = juce::String::fromUTF8(t.s); if (t.page >= 0 || ! s.startsWith("Macro ") || s.length() != 7) continue;
+            if (! juce::Rectangle<float>(t.x - 4, t.y - 2, juce::jmax(t.w, 70.f) + 8, t.h + 4).contains(e.position)) continue;
+            const int mi = s.getLastCharacter() - '1'; if (mi < 0 || mi >= ed.proc.macroNames.size()) return;
+            auto* aw = new juce::AlertWindow("Name for fast control " + juce::String(mi + 1), {}, juce::MessageBoxIconType::NoIcon, this); aw->addTextEditor("n", ed.proc.macroNames[mi]);
+            aw->addButton("Save", 1, juce::KeyPress(juce::KeyPress::returnKey)); aw->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+            juce::Component::SafePointer<Stage> self(this);
+            aw->enterModalState(true, juce::ModalCallbackFunction::create([self, aw, mi](int r) { if (self != nullptr && r == 1) { const auto n = aw->getTextEditorContents("n").trim().substring(0, 14); if (n.isNotEmpty()) { self->ed.proc.macroNames.set(mi, n); self->ed.proc.updateHostDisplay(); self->repaint(); } } }), true);
+            if (auto* te = aw->getTextEditor("n")) { te->selectAll(); te->grabKeyboardFocus(); }
+            return;
+        }
+    }
     void mouseDown(const juce::MouseEvent& e) override
     {
         polyDrag = polyArea().contains(e.position); polyMoved = false; polyY = e.position.y; // press and drag up or down changes polyphony; a press without dragging opens the list

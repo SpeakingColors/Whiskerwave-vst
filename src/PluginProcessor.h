@@ -64,7 +64,7 @@ public:
     std::vector<Demo> demos; std::atomic<int> demoSel { 0 }; std::atomic<bool> demoOn { false };
     // ---- piano roll (ARP page): notes in 24 ticks per beat, played sample-timed at the Tempo of the ARP page; the notes go to the sound like played keys
     struct RollNote { int t = 0, d = 6, n = 60, v = 100; };
-    std::atomic<bool> rollOn { false }, rollLoop { true }; std::atomic<int> rollPos { 0 }; // rollPos: the tick being played, for the playhead
+    std::atomic<bool> rollOn { false }, rollLoop { true }, rollFlush { false }; std::atomic<int> rollPos { 0 }; // rollPos: the tick being played, for the playhead
     // own tempo, or Sync: the DAW tempo, and while the DAW plays the roll plays locked to its bars (rollHost tells the editor)
     std::atomic<float> rollBpm { 140.f }; std::atomic<bool> rollLaneHas[2] {}; /* roll lanes A and B have points (then they show as sources) */ std::atomic<bool> rollSync { false }, rollHost { false };
     juce::var rollState; std::atomic<int> rollStateGen { 0 }; // the whole roll (notes, bars, tempo, key, scale...) saved with the session; message thread

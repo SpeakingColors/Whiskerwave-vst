@@ -538,6 +538,7 @@ void WhiskerwaveProcessor::rollBlock(int num)
         if (auto* ph = getPlayHead()) if (auto pi = ph->getPosition()) { if (auto b = pi->getBpm()) hostBpm = *b; hostPlay = pi->getIsPlaying(); if (auto q = pi->getPpqPosition()) { ppq = *q; hasPpq = true; } }
         const bool sync = rollSync.load(), drive = sync && hostPlay && hasPpq && hostBpm > 20;
         auto releaseAll = [this](int at) { for (int k = 0; k < nRollHeld; ++k) rollEmit(juce::MidiMessage::noteOff(1, rollHeld[k].n), at); nRollHeld = 0; if (rollLastLv[1] >= 0 && std::abs(rollLastLv[1] - .5f) > 1.0e-4f) rollEmit(juce::MidiMessage::pitchWheel(1, 8192), at); for (auto& x : rollLastLv) x = -1; };
+        if (rollFlush.exchange(false)) { for (int k = 0; k < nRollHeld; ++k) rollEmit(juce::MidiMessage::noteOff(1, rollHeld[k].n), 0); nRollHeld = 0; } // new MIDI while playing (Keep playing)
         if (!drive && rollHostWas) { releaseAll(0); rollPos.store(0); rollHostK = -1000000; }
         const bool on = rollOn.load() && !drive;
         if (!on && rollWas) { releaseAll(0); if (!drive) rollPos.store(0); rollPend.store(-1); }

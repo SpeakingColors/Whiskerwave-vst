@@ -23,4 +23,4 @@ addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey)return;const
 setTimeout(()=>{if(!HIST.stack.length)histCommit('Start');},900);
 /* arrow keys step through any dropdown without opening it */
 addEventListener('keydown',e=>{const t=e.target;if(!t||t.tagName!=='SELECT'||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;e.preventDefault();
-  const d=e.key==='ArrowDown'?1:-1;let i=t.selectedIndex;do{i+=d;}while(i>=0&&i<t.options.length&&t.options[i].disabled);if(i<0||i>=t.options.length)return;t.selectedIndex=i;t.dispatchEvent(new Event('change',{bubbles:true}));},true);
+  const d=e.key==='ArrowDown'?1:-1;let i=t.selectedIndex;do{i+=d;}while(i>=0&&i<t.options.length&&t.options[i].disabled);if(i<0||i>=t.options.length)return;t.selectedIndex=i;window.kbChange=true;try{t.dispatchEvent(new Event('change',{bubbles:true}));}finally{window.kbChange=false;}},true);

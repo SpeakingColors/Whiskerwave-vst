@@ -46,12 +46,14 @@ let cellSel=null,cellEl=null;
 function cellDialog(src,grp){cellSel={src,grp};drawCellEd();}
 function drawCellEd(){if(!cellEl)return;cellEl.innerHTML='';if(!cellSel){cellEl.appendChild(h('span',{class:'cap',style:'text-transform:none',text:'Click a cell to edit its routes here. Scroll a coloured cell to change its amount.'}));return;}
   const {src,grp}=cellSel,mine=S.slots.filter(x=>x.s===src&&groupOf(x.d)===grp);
+  const addHere=()=>{if(S.slots.length>=64){toast('Matrix is full');return;}const opts=[];for(const g of destOptions())for(const o of g[1])if(groupOf(o[0])===grp)opts.push(o);const used=new Set(mine.map(x=>x.d)),d=opts.find(o=>!used.has(o[0]))||opts[0];if(!d)return;S.slots.push({s:src,d:d[0],a:.5,u:0});sendSlots();refreshAll();buildMatrix();};
   cellEl.appendChild(h('div',{class:'row',style:'align-items:center;gap:8px'},[h('b',{text:SRCNAME[src]+'  >  '+grp,style:'color:'+srcColor(src)}),h('span',{class:'sp'}),
-    h('button',{class:'btn sm on',text:'+ Add route here',onclick:()=>{if(S.slots.length>=64){toast('Matrix is full');return;}const opts=[];for(const g of destOptions())for(const o of g[1])if(groupOf(o[0])===grp)opts.push(o);const used=new Set(mine.map(x=>x.d)),d=opts.find(o=>!used.has(o[0]))||opts[0];if(!d)return;S.slots.push({s:src,d:d[0],a:.5,u:0});sendSlots();refreshAll();buildMatrix();}})]));
-  for(const sl of mine)cellEl.appendChild(routeRow(sl,{noSrc:true,only:grp,re:()=>{buildGrid();drawCellEd();}}));if(!mine.length)cellEl.appendChild(h('span',{class:'cap',style:'text-transform:none',text:'No route yet: press Add route here.'}));}
+    h('button',{class:'btn sm on',text:'+ Add route here',onclick:()=>addHere()})]));
+  for(const sl of mine)cellEl.appendChild(routeRow(sl,{noSrc:true,only:grp,re:()=>{buildGrid();drawCellEd();}}));if(!mine.length)cellEl.appendChild(h('div',{class:'row',style:'align-items:center;gap:8px'},[h('button',{class:'btn sm on mplus',text:'+','data-tip':'Add a route from this source to this group.',onclick:()=>addHere()}),h('span',{class:'cap',style:'text-transform:none',text:'No route yet: press + or Add route here.'})]));}
 function buildMatrix(){if(!matrixEl)return;matrixEl.innerHTML='';const cols=[h('div',{class:'col',style:'flex:1;gap:3px;min-width:0'}),h('div',{class:'col',style:'flex:1;gap:3px;min-width:0'})];
+  const plus=h('button',{class:'btn sm on mplus',text:'+','data-tip':'Add a route: Env 2 to Filter 1 cutoff. Change both in its row.',onclick:()=>{if(S.slots.length>=64){toast('Matrix is full');return;}S.slots.push({s:'e2',d:'f1.cut',a:.5,u:0});sendSlots();refreshAll();buildMatrix();}});
+  cols[0].appendChild(h('div',{class:'row',style:'align-items:center;gap:8px'},[plus].concat(S.slots.length?[]:[h('span',{class:'cap',style:'text-transform:none',text:'No routes yet. Press +, or drag a modulator circle onto any knob.'})])));
   S.slots.forEach((s,i)=>cols[i<Math.max(8,Math.ceil(S.slots.length/2))?0:1].appendChild(routeRow(s)));
-  if(!S.slots.length)cols[0].appendChild(h('span',{class:'cap',style:'text-transform:none',text:'No routes yet. Press Add route, or drag a modulator circle onto any knob.'}));
   matrixEl.append(...cols);const cnt=$('#slotcount');if(cnt)cnt.textContent=S.slots.length+' / 64';buildGrid();drawCellEd();}
 setRebuildMatrix(buildMatrix);
 function matrixPanel(){matrixEl=h('div',{class:'row mlist',style:'gap:12px;align-items:flex-start'});gridEl=h('div',{class:'mgrid'});cellEl=h('div',{class:'col mcell'});

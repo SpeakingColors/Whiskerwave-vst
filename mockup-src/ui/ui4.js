@@ -459,7 +459,7 @@ let qOct=4,qVel=.8;const qDown={};
 const noteName=n=>['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'][n%12]+(Math.floor(n/12)-1);
 /* a slider or menu you just used must not keep the computer keyboard: play notes right after moving any control */
 const typingIn=t=>t&&((t.tagName==='INPUT'&&!/^(range|checkbox|button|radio)$/.test(t.type))||t.tagName==='TEXTAREA');
-addEventListener('change',e=>{const t=e.target;if(t&&(t.tagName==='SELECT'||(t.tagName==='INPUT'&&t.type==='range')))setTimeout(()=>t.blur(),0);},true);
+addEventListener('change',e=>{if(window.kbChange)return;const t=e.target;if(t&&(t.tagName==='SELECT'||(t.tagName==='INPUT'&&t.type==='range')))setTimeout(()=>t.blur(),0);},true); // a list stepped with the arrow keys keeps the focus
 addEventListener('pointerup',e=>{const t=e.target;if(t&&t.tagName==='INPUT'&&t.type==='range')setTimeout(()=>t.blur(),0);},true);
 addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;const t=e.target;if(typingIn(t))return;if(t&&t.tagName==='SELECT'){if(!/^Key/.test(e.code))return;e.preventDefault();t.blur();}
   const c=e.code;
@@ -536,7 +536,7 @@ function boot(){const tt=store.get('ww_theme');if(tt)S.theme=tt;S.tips=store.get
   const first=()=>{startAudio();document.removeEventListener('pointerdown',first,true);};
   document.addEventListener('pointerdown',first,true);}
 
-addEventListener('change',e=>{if(e.target&&e.target.tagName==='SELECT')e.target.blur();}); // no leftover focus ring after picking from a menu
+addEventListener('change',e=>{if(!window.kbChange&&e.target&&e.target.tagName==='SELECT')e.target.blur();}); // no leftover focus ring after picking from a menu
 
 /* main oscilloscope: steady trigger on a rising zero crossing, fine grid, glow, filled area, right channel ghost, peak readout in dB */
 let scopePk=0,scopePkT=0;

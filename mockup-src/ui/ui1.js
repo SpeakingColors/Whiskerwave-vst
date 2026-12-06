@@ -71,7 +71,10 @@ document.addEventListener('pointerover',e=>{const t=e.target.closest&&e.target.c
 document.addEventListener('pointerdown',()=>{clearTimeout(tipT);tipEl().style.display='none';},true);
 document.addEventListener('pointerout',e=>{if(e.target.closest&&e.target.closest('[data-tip]')){clearTimeout(tipT);tipEl().style.display='none';}});
 let toastT=null;function toast(msg){const t=$('#toast');t.textContent=msg;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',1800);}
-function dialog(title,body,buttons){const d=$('#dlg');d.innerHTML='';const box=h('div',null,[h('h2',{text:title}),body,h('div',{class:'row',style:'justify-content:flex-end'},(buttons||[['Close']]).map(b=>h('button',{class:'btn'+(b[2]?' on':''),text:b[0],onclick:()=>{const r=b[1]?b[1]():true;if(r!==false)d.classList.remove('on');}})))]);
+function dialog(title,body,buttons){const d=$('#dlg');d.innerHTML='';const foot=h('div',{class:'row',style:'justify-content:flex-end'},(buttons||[['Close']]).map(b=>h('button',{class:'btn'+(b[2]?' on':''),text:b[0],onclick:()=>{const r=b[1]?b[1]():true;if(r!==false)d.classList.remove('on');}})));const box=h('div',null,[h('h2',{text:title}),body,foot]);
+  /* Enter = the main button (Save, OK...), Escape = close without changes, like the plugin's dialogs */
+  box.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();d.classList.remove('on');return;}
+    if(e.key==='Enter'&&!e.shiftKey&&e.target.tagName!=='TEXTAREA'&&e.target.tagName!=='BUTTON'){const bs=[...foot.querySelectorAll('button')],pb=foot.querySelector('button.on')||bs[bs.length-1];if(pb){e.preventDefault();e.stopPropagation();pb.click();}}});
   d.appendChild(box);d.classList.add('on');d.onclick=e=>{if(e.target===d)d.classList.remove('on');};return box;}
 function closeDlg(){$('#dlg').classList.remove('on');}
 /* ---------- canvases ---------- */
