@@ -1,3 +1,6 @@
+## Next (on main, not released)
+- **Aah Stab sample fixed**: a short 620 Hz blip 150 ms into the built-in Aah Stab (part of the source sample, 10 to 17 dB above the sound around it) is removed by a spectral repair of only those 40 ms; heard as a click in Rave Choir Stab and every preset using the sample. The rest of the sample is unchanged.
+
 ## WhiskerWave VST3 test build
 
 Free and open source wavetable synth by Studio 87. This is a **test build**: the sound engine is complete and matches the web mockup in automated comparisons, but nothing has been judged by ear yet, and it has not been tried in a real DAW or on a real Mac or Windows PC by a person. It passes the automatic plugin checks (pluginval) on Linux.

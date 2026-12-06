@@ -37,8 +37,11 @@ for ins, bl in zip(j['instruments'], blobs):
 wav = open(os.path.join(src, 'assets/samples/choir_stab_classic.wav'), 'rb').read()
 outI.append({'name': 'Aah Stab', 'zones': [{'len': 144000, 'root': 66, 'tune': 0, 'ls': 0, 'le': 0, 'lo': 0, 'hi': 127, 'vlo': 0, 'vhi': 127}]})
 outB.append(to_mono_flac(wav, peak=0.64))  # the source peaks at +2.9 dBFS; 0.64 brings it to about -1 dBFS
+# remove the 620 Hz blip at 150 ms (tools/sample_repair.py); run tools/repair_samples.py on the written pack
+REPAIR_AFTER = True
 js = json.dumps({'instruments': outI}, separators=(',', ':')).encode()
 with open(out, 'wb') as f:
     f.write(b'S87I' + struct.pack('<II', 1, len(js)) + js)
     for b in outB: f.write(struct.pack('<I', len(b)) + b)
 print(out, os.path.getsize(out), [(i['name'], len(i['zones'])) for i in outI])
+if REPAIR_AFTER: subprocess.run([sys.executable, os.path.join(os.path.dirname(__file__), 'repair_samples.py'), out], check=True)
