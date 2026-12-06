@@ -57,6 +57,8 @@ jobs:
           diff /tmp/sf.txt tests/sf_ref.txt
           mkdir -p /tmp/hq; WW_HQTEST=/tmp/hq timeout 60 xvfb-run -a "$app" > /tmp/hq.txt 2>/dev/null || true; cat /tmp/hq.txt
           grep -q "quality 0: latency 0" /tmp/hq.txt && grep -q "quality 1: latency 12" /tmp/hq.txt && grep -q "quality 3: latency 12" /tmp/hq.txt
+          WW_KEYTEST=1 timeout 60 xvfb-run -a "$app" 2>/dev/null | grep -v ALSA | sed '/^$/d' > /tmp/key.txt || true
+          diff /tmp/key.txt tests/key_ref.txt
           WW_SEEDTEST=1 timeout 60 xvfb-run -a "$app" 2>/dev/null | grep -v ALSA > /tmp/seed.txt || true
           diff <(sed '/^$/d' /tmp/seed.txt) <(sed '/^$/d' tests/seed_ref.txt)
           WW_PMEASURE='90s House Piano|Trance Pizz|Rave Choir Stab|Choir Grain Pad' timeout 120 xvfb-run -a "$app" 2>/dev/null | grep -v ALSA > /tmp/pm.txt || true; cat /tmp/pm.txt

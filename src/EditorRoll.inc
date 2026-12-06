@@ -12,7 +12,7 @@ struct Ed::RollPanel : public juce::Component, public juce::TooltipClient, priva
     Ed& ed; WhiskerwaveProcessor& proc; std::vector<EN> notes; int bars = 2, snap = 6, top = 84, rowPx = 11, rows = 20, style = 0, seed = 1, tool = 0, lastLen = 6, cursor = 0, hover = -1, root = 0, stype = 1, seenGen = -1;
     SlotD slots[8]; Lane lanes[5]; int cur = 0, lane = 0; bool chain = false, midiOut = false; // lane: 0 velocity, 1 mod wheel, 2 pitch bend, 3 aftertouch, 4 lane A, 5 lane B
     static inline const char* LN[5] = { "wheel", "bend", "at", "ra", "rb" }; static inline const char* LNAME[6] = { "Velocity", "Mod wheel", "Pitch bend", "Aftertouch", "Lane A", "Lane B" };
-    bool scaleOn = false, fold = false; double vx = 0, vspan = 0; std::vector<Snap> undoS, redoS; Clip clip; std::vector<int> vis;
+    bool scaleOn = false, fold = false, follow = true; double vx = 0, vspan = 0; std::vector<Snap> undoS, redoS; Clip clip; std::vector<int> vis;
     juce::String name, status; juce::var lib; juce::TextEditor seedE, bpmE; std::unique_ptr<juce::FileChooser> fc; bool wasOn = false;
     struct Hit { juce::Rectangle<float> r; std::function<void()> fn; juce::String label; }; std::vector<Hit> hits;
     struct Base { int i, t, d, n; };
@@ -44,7 +44,7 @@ struct Ed::RollPanel : public juce::Component, public juce::TooltipClient, priva
             so->setProperty("notes", a); so->setProperty("bars", S.bars); so->setProperty("name", S.name); auto* lo = new juce::DynamicObject(); for (int l = 0; l < 5; ++l) if (! S.l[l].empty()) { juce::Array<juce::var> pa; for (auto& pt : S.l[l]) { pa.add(pt.first); pa.add((double) pt.second); } lo->setProperty(LN[l], pa); }
             so->setProperty("lanes", juce::var(lo)); sl.add(juce::var(so)); }
         o->setProperty("slots", sl); o->setProperty("cur", cur); o->setProperty("chain", chain); o->setProperty("midiOut", midiOut ? 1 : 0); o->setProperty("bars", bars); o->setProperty("bpm", (double) proc.rollBpm.load()); o->setProperty("sync", proc.rollSync.load()); o->setProperty("loop", proc.rollLoop.load()); o->setProperty("snap", snap);
-        o->setProperty("root", root); o->setProperty("scale", stype); o->setProperty("scaleOn", scaleOn); o->setProperty("fold", fold); o->setProperty("name", name); o->setProperty("style", style); o->setProperty("seed", seed); o->setProperty("lastLen", lastLen); return v;
+        o->setProperty("root", root); o->setProperty("scale", stype); o->setProperty("scaleOn", scaleOn); o->setProperty("fold", fold); o->setProperty("follow", follow); o->setProperty("name", name); o->setProperty("style", style); o->setProperty("seed", seed); o->setProperty("lastLen", lastLen); return v;
     }
     void load()
     {
@@ -53,7 +53,7 @@ struct Ed::RollPanel : public juce::Component, public juce::TooltipClient, priva
             S.bars = juce::jlimit(1, 8, o.hasProperty("bars") ? (int) o["bars"] : 2); S.name = o["name"].toString(); for (int l = 0; l < 5; ++l) if (auto* a = o["lanes"][LN[l]].getArray()) for (int i = 0; i + 1 < a->size(); i += 2) S.l[l].push_back({ (int) a->getReference(i), (float) (double) a->getReference(i + 1) }); };
         if (auto* sl = v["slots"].getArray()) for (int i = 0; i < 8; ++i) { if (i < sl->size()) parse((*sl)[i], slots[i]); else slots[i] = SlotD(); } else { parse(v, slots[0]); for (int i = 1; i < 8; ++i) slots[i] = SlotD(); }
         auto gi = [&](const char* k, int d) { return v.hasProperty(k) ? (int) v[k] : d; }; cur = juce::jlimit(0, 7, gi("cur", 0)); chain = (bool) v["chain"]; midiOut = gi("midiOut", 0) != 0; takeSlot(cur); snap = gi("snap", 6); root = juce::jlimit(0, 11, gi("root", 0)); stype = juce::jlimit(0, 17, gi("scale", 1));
-        scaleOn = (bool) v["scaleOn"]; fold = (bool) v["fold"]; style = juce::jlimit(0, 5, gi("style", 0)); seed = gi("seed", 1); lastLen = juce::jmax(1, gi("lastLen", 6)); seedE.setText(juce::String(seed), false); fitAll();
+        scaleOn = (bool) v["scaleOn"]; fold = (bool) v["fold"]; follow = v.hasProperty("follow") ? (bool) v["follow"] : true; style = juce::jlimit(0, 5, gi("style", 0)); seed = gi("seed", 1); lastLen = juce::jmax(1, gi("lastLen", 6)); seedE.setText(juce::String(seed), false); fitAll();
     }
     void putSlot() { slots[cur].n = notes; slots[cur].bars = bars; slots[cur].name = name; for (int l = 0; l < 5; ++l) slots[cur].l[l] = lanes[l]; }
     void takeSlot(int i) { cur = i; notes = slots[i].n; bars = slots[i].bars; name = slots[i].name; for (int l = 0; l < 5; ++l) lanes[l] = slots[i].l[l]; }
@@ -75,6 +75,56 @@ struct Ed::RollPanel : public juce::Component, public juce::TooltipClient, priva
     }
     // ---- scale
     bool inScale(int n) const { const int pc = ((n - root) % 12 + 12) % 12; const auto& s = SC[stype]; for (int i = 0; i < s.n; ++i) if (s.s[i] == pc) return true; return false; }
+    // key detection and key change (same integer maths as rDetectKey and rMapNote in the mockup, ui_roll.js)
+    static std::pair<int, int> detectKey(const std::vector<EN>& v)
+    {
+        if (v.empty()) return { -1, -1 }; long long dur[12] = {}, tot = 0; for (auto& n : v) { dur[((n.n % 12) + 12) % 12] += n.d; tot += n.d; }
+        static const int KM[12] = { 635, 223, 348, 233, 438, 409, 252, 519, 239, 366, 229, 288 }, KN[12] = { 633, 268, 352, 538, 260, 353, 254, 475, 398, 269, 334, 317 };
+        long long PM[12], PN[12], sm = 0, sn = 0; for (int i = 0; i < 12; ++i) { sm += KM[i]; sn += KN[i]; } for (int i = 0; i < 12; ++i) { PM[i] = 12 * KM[i] - sm; PN[i] = 12 * KN[i] - sn; }
+        long long best = std::numeric_limits<long long>::min(); int br = 0, bt = 1;
+        for (int t = 0; t < 17; ++t)
+        {
+            const bool maj = t == 0 || t == 4 || t == 5 || t == 11 || t == 14; const long long* P = maj ? PM : PN;
+            for (int r = 0; r < 12; ++r)
+            {
+                long long sc = maj ? 0 : 600 * tot;
+                for (int pc = 0; pc < 12; ++pc) { const int rel = (pc - r + 12) % 12; bool in = false; for (int k = 0; k < SC[t].n; ++k) if (SC[t].s[k] == rel) in = true; sc += (in ? 10000 : -15000) * dur[pc] + 3 * P[rel] * dur[pc]; }
+                if (sc > best) { best = sc; br = r; bt = t; }
+            }
+        }
+        return { br, bt };
+    }
+    static int mapNote(int n, int r0, int t0, int r1, int t1)
+    {
+        const auto& S = SC[t0]; const auto& T = SC[t1]; const int L = S.n, M = T.n; int sh = ((r1 - r0) % 12 + 12) % 12; if (sh > 6) sh -= 12;
+        if (L == 12 || M == 12) return juce::jlimit(0, 127, n + sh);
+        const int rel = n - r0, oct = (int) std::floor(rel / 12.0), pc = rel - oct * 12; int i = L - 1; while (i > 0 && S.s[i] > pc) --i; const int off = pc - S.s[i];
+        int j = (2 * i * M + L) / (2 * L), o = oct; if (j >= M) { j -= M; ++o; } return juce::jlimit(0, 127, r0 + sh + o * 12 + T.s[j] + off);
+    }
+    // WW_KEYTEST: detection and key moves over the whole pattern library, compared in CI with the mockup (tests/key_ref.txt)
+    static juce::String keyTest()
+    {
+        const auto lib = juce::JSON::parse(juce::String::fromUTF8(WhiskerBinary::rolllib_json, (size_t) WhiskerBinary::rolllib_jsonSize)); juce::String out; const auto gs = lib["groups"];
+        for (int gi = 0; gi < gs.size(); ++gi) { const auto its = gs[gi]["items"]; for (int i = 0; i < its.size(); ++i)
+        {
+            std::vector<EN> v; if (auto* a = its[i][3].getArray()) for (int k = 0; k + 3 < a->size(); k += 4) v.push_back({ (int) a->getReference(k), (int) a->getReference(k + 1), (int) a->getReference(k + 2), (int) a->getReference(k + 3), false });
+            const auto k = detectKey(v); if (k.first < 0) continue; int r = k.first, t = k.second; long long sum = 0; const int path[4][2] = { { 5, 0 }, { 2, 12 }, { 11, 7 }, { 0, 17 } };
+            for (auto& p : path) { const int r1 = (r + p[0]) % 12, t1 = p[1]; for (auto& n : v) { n.n = mapNote(n.n, r, t, r1, t1); sum = sum * 31 % 1000000007 + n.n; } r = r1; t = t1; }
+            out << gi << "." << i << " " << k.first << " " << k.second << " " << (int) sum << "\n";
+        } }
+        return out;
+    }
+    void setKey(int r, int t)
+    {
+        if (r == root && t == stype) return; const int r0 = root, t0 = stype;
+        if (follow) edit([&] { for (auto& n : notes) n.n = mapNote(n.n, r0, t0, r, t); for (int i = 0; i < 8; ++i) if (i != cur) for (auto& n : slots[i].n) n.n = mapNote(n.n, r0, t0, r, t); root = r; stype = t; });
+        else { root = r; stype = t; push(); }
+    }
+    juce::String findKey(bool quiet)
+    {
+        const auto k = detectKey(notes); if (k.first < 0) { if (! quiet) say("No notes to read the key from"); return {}; }
+        root = k.first; stype = k.second; scaleOn = true; push(); const juce::String t = juce::String("key ") + NN[root] + " " + SC[stype].name; if (! quiet) say("Found " + t); return t;
+    }
     int snapPitch(int n, bool force = false) const { if (! scaleOn && ! force) return n; for (int d = 0; d < 12; ++d) { if (n + d <= 127 && inScale(n + d)) return n + d; if (n - d >= 0 && inScale(n - d)) return n - d; } return n; }
     int stepPitch(int n, int dir) const { if (! scaleOn) return juce::jlimit(0, 127, n + dir); int m = n; do m += dir; while (m >= 0 && m <= 127 && ! inScale(m)); return (m < 0 || m > 127) ? n : m; }
     int genMode() const { const juce::String t = SC[stype].name; if (t == "Chromatic") return 2; return ((t.contains("Major") || t.contains("Lydian") || t.contains("Mixolydian") || t.contains("Whole")) && ! t.contains("Minor")) ? 1 : 0; }
@@ -116,7 +166,7 @@ struct Ed::RollPanel : public juce::Component, public juce::TooltipClient, priva
     void loadPattern(int g, int i)
     {
         const auto it = lib["groups"][g]["items"][i]; const auto f = it[3]; std::vector<EN> v; if (auto* a = f.getArray()) for (int k = 0; k + 3 < a->size(); k += 4) v.push_back({ (int) a->getReference(k), (int) a->getReference(k + 1), (int) a->getReference(k + 2), (int) a->getReference(k + 3), false });
-        setAll(v, (int) it[2], it[0].toString()); setBpm((int) it[1]); say("Loaded " + it[0].toString() + " at " + juce::String((int) it[1]) + " BPM");
+        setAll(v, (int) it[2], it[0].toString()); setBpm((int) it[1]); const auto kt = findKey(true); say("Loaded " + it[0].toString() + " at " + juce::String((int) it[1]) + " BPM" + (kt.isEmpty() ? juce::String() : ", " + kt));
     }
     void generate(int s)
     {
@@ -165,7 +215,7 @@ struct Ed::RollPanel : public juce::Component, public juce::TooltipClient, priva
             }
             if (v.empty()) { P.say("No notes found in that file (drums on channel 10 are skipped)"); return; }
             const int nb = juce::jmax(1, (end + 95) / 96), cut = juce::jmin(8, nb); v.erase(std::remove_if(v.begin(), v.end(), [cut](const EN& n) { return n.t >= cut * 96; }), v.end());
-            P.setAll(v, cut, f.getResult().getFileNameWithoutExtension()); if (bpm > 0) P.setBpm(std::round(bpm)); P.say("Loaded " + juce::String((int) v.size()) + " notes" + (nb > 8 ? " (first 8 bars)" : ""));
+            P.setAll(v, cut, f.getResult().getFileNameWithoutExtension()); if (bpm > 0) P.setBpm(std::round(bpm)); const auto kt = P.findKey(true); P.say("Loaded " + juce::String((int) v.size()) + " notes" + (nb > 8 ? " (first 8 bars)" : "") + (kt.isEmpty() ? juce::String() : ", " + kt));
         });
     }
     // ---- geometry: KW keys, RH ruler, VH velocity lane; time view vx .. vx + vspan ticks
@@ -230,8 +280,9 @@ struct Ed::RollPanel : public juce::Component, public juce::TooltipClient, priva
         rb("Clear", [this] { setAll({}, bars, {}); }); rb("Export MIDI", [this] { exportMidi(); }); rb("Import MIDI", [this] { importMidi(); });
         // row 2: key and scale, zoom, patterns, status; generator on the right
         x = cap(g, "KEY", 10, 36); x = btn(g, "Scale", x, 36, scaleOn, [this] { scaleOn = ! scaleOn; push(); });
-        x = btn(g, NN[root], x, 36, false, [this] { juce::PopupMenu m; for (int i = 0; i < 12; ++i) m.addItem(i + 1, NN[i], true, i == root); menu(m, [this](int r) { root = r - 1; push(); }); }, true);
-        x = btn(g, SC[stype].name, x, 36, false, [this] { juce::PopupMenu m; for (int i = 0; i < 18; ++i) m.addItem(i + 1, SC[i].name, true, i == stype); menu(m, [this](int r) { stype = r - 1; push(); }); }, true);
+        x = btn(g, NN[root], x, 36, false, [this] { juce::PopupMenu m; for (int i = 0; i < 12; ++i) m.addItem(i + 1, NN[i], true, i == root); menu(m, [this](int r) { setKey(r - 1, stype); }); }, true);
+        x = btn(g, SC[stype].name, x, 36, false, [this] { juce::PopupMenu m; for (int i = 0; i < 18; ++i) m.addItem(i + 1, SC[i].name, true, i == stype); menu(m, [this](int r) { setKey(root, r - 1); }); }, true);
+        x = btn(g, "Follow", x, 36, follow, [this] { follow = ! follow; push(); }); x = btn(g, "Find key", x, 36, false, [this] { findKey(false); });
         x = btn(g, "Fold", x, 36, fold, [this] { fold = ! fold; if (fold) scaleOn = true; fitV(); push(); });
         x = cap(g, "ZOOM", x, 36); x = btn(g, "-", x, 36, false, [this] { zoom(1.5); }); x = btn(g, "+", x, 36, false, [this] { zoom(1 / 1.5); }); x = btn(g, "Fit", x, 36, false, [this] { fitAll(); repaint(); });
         x = btn(g, "Pattern library...", x, 36, false, [this] { juce::PopupMenu m; const auto gs = lib["groups"]; for (int gi = 0; gi < gs.size(); ++gi) { juce::PopupMenu sub; const auto its = gs[gi]["items"]; for (int i = 0; i < its.size(); ++i) sub.addItem(gi * 1000 + i + 1, its[i][0].toString()); m.addSubMenu(gs[gi]["name"].toString(), sub); } menu(m, [this](int r) { loadPattern((r - 1) / 1000, (r - 1) % 1000); }); }, true);
@@ -390,6 +441,8 @@ struct Ed::RollPanel : public juce::Component, public juce::TooltipClient, priva
         if (l == "Quantize") return "Moves the selected notes (or all) onto the Snap grid (Q).";
         if (l == "Import MIDI") return "Load a .mid file into the roll (drums on channel 10 are skipped, at most 8 bars)."; if (l == "Export MIDI") return "Save the roll as a .mid file for your DAW."; if (l == "Clear") return "Remove all notes (Undo brings them back).";
         if (l == "Scale") return "Scale mode: rows in the key and scale are lit, the root rows are marked, and new or moved notes land on scale notes. Arrow keys step through the scale.";
+        if (l == "Follow") return "Follow: when you change the key or the scale, the notes move with it (by scale step, all slots), so you can browse keys and scales and hear the same melody in each. Notes outside the scale stay outside. Undo, or pick the old key, to go back.";
+        if (l == "Find key") return "Reads the notes and sets the key and scale they fit best (also done when you import a MIDI file or load a pattern).";
         if (l == "Fold") return "Show only the rows of the scale (turns Scale on)."; if (l == "-" || l == "+") return "Zoom in time (Ctrl + mouse wheel). Shift + wheel or drag the ruler to scroll."; if (l == "Fit") return "Show the whole roll and centre the notes.";
         if (l == "Pattern library...") return "Load a ready made pattern: generic melody grids and the SupurrSaw patterns (chords, riffs, basslines). The roll tempo follows the pattern.";
         if (l == "Generate") return "Writes a new 8 bar uplifting trance melody (the JPurrr-8000 generator) in the key and scale on the left. Same seed, key, scale and style give the same notes.";

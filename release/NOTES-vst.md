@@ -1,4 +1,13 @@
-## Next (on main, not released)
+## WhiskerWave VST3 test build
+
+Free and open source wavetable synth by Studio 87. This is a **test build**: the sound engine is complete and matches the web mockup in automated comparisons, but nothing has been judged by ear yet, and it has not been tried in a real DAW or on a real Mac or Windows PC by a person. It passes the automatic plugin checks (pluginval) on Linux.
+
+**Download the one zip below.** Inside: installers for Windows (.exe), macOS (.pkg) and Linux (Flatpak extensions and a plain .vst3), the PDF manual with a numbered tour of every page, INSTALL.txt and SHA-256 sums. Everything works offline. It collects nothing.
+
+### In this build (v0.7.1)
+- **Piano roll Follow and Find key**: change the key or scale and the notes move with it (by scale step, every slot), to browse keys and scales; Find key reads the notes and sets the key and scale (also on MIDI import and pattern load; right about 72 percent of the time on 167 known patterns, most misses are the relative major or minor). Same results in the plugin and the mockup (checked in CI).
+- **Rave vault**: 100 original rave melodies in the pattern library (trance, hardcore and makina, eurodance and hardstyle, donk and house, phonk, synthwave, DnB and more).
+- **10 more presets**: six donk basses (3:1, 4:1, 5:1 and 2:1 FM knocks with fast FM envelopes and pitch knocks), Commurrce Lead (2000s hands-up lead: hypersaw, pulse, square sub, saturation, 1.4 kHz edge, legato glide), JP Super Lead, JP Super Pluck and Dust Storm Pad (JP-8000 supersaw curves).
 - **Seed codes**: Generate, type any number 1 to 999999999, Make: the same code always gives the same sound (plugin and mockup are checked to match). Copy shares the code.
 - **Randomize by section**: 12 sections (Osc, Warp, Unison, Sub+Noise, Filter, Amp env, Mod env, LFO, Matrix, FX, Arp, Pitch) in any mix, an Amount slider, Mutate and Undo.
 - **16 new factory presets**: 12 use the built-in samples (house, rave, happy hardcore and liquid pianos, trance and eurodance pizz, rave choir stab, grain choir pad), plus Mix Ready Supersaw, Split Reese, Strings Hall and Disperser Hard Bass. Chains follow genre mixing research: low cuts, tamed 2 to 5 kHz, mid/side and band split processing, sends with low cut. All bass presets now keep the lows below 150 Hz mono (measured side lows were up to -7 dB, now -30 dB or lower).
@@ -9,13 +18,7 @@
 - **Cleaner Sync warp**: the restart of each cycle is smoothed (polyBLEP) and the wave is band-limited for the sync speed: measured about 30 dB less aliasing on high notes, in Normal quality too.
 - **Wave Lab import choice**: Auto, Whole file = 1 frame, One cycle = 1 frame, or samples per frame, for Load WAV, Audio to wavetable and Sample to wavetable. Single-cycle files stay one wave; the mockup reads WAV at its own sample rate.
 
-## WhiskerWave VST3 test build
-
-Free and open source wavetable synth by Studio 87. This is a **test build**: the sound engine is complete and matches the web mockup in automated comparisons, but nothing has been judged by ear yet, and it has not been tried in a real DAW or on a real Mac or Windows PC by a person. It passes the automatic plugin checks (pluginval) on Linux.
-
-**Download the one zip below.** Inside: installers for Windows (.exe), macOS (.pkg) and Linux (Flatpak extensions and a plain .vst3), the PDF manual with a numbered tour of every page, INSTALL.txt and SHA-256 sums. Everything works offline. It collects nothing.
-
-### In this build (v0.7.0)
+### Earlier (v0.7.0)
 - **Piano roll edits like a DAW**: select (click, Shift click, box), move and resize groups (both edges), Alt drag to copy, right drag to erase, cut, copy, paste, duplicate, undo and redo (200 steps), quantize, legato, reverse, stretch, humanize, transpose by scale step or octave, velocity of many notes at once, zoom and scroll, Draw and Select tools, an Edit menu with the shortcuts.
 - **Roll tempo and Sync**: its own BPM, or Sync: the DAW tempo, and while the DAW plays the roll plays with it, locked to its bars (it starts, stops and jumps with the DAW). Checked offline in CI with a simulated DAW.
 - **Key and scale** like Ableton Live: 18 scales, lit scale rows, root marks, Fold to the scale, new and moved notes snap to the scale, Fit to scale, Add chord; the generator writes in the key and scale you pick.

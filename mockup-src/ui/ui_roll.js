@@ -2,7 +2,7 @@
    Same rules in the plugin (src/EditorRoll.inc and the processor): 24 ticks per beat, 4/4, 1 to 8 bars.
    Tempo: its own BPM, or Sync: the DAW tempo, and while the DAW plays the roll plays locked to its bars (in this web page Sync follows the Tempo knob). */
 const ROLL={bars:2,notes:[],loop:true,snap:6,playing:false,pos:0,top:84,rowPx:11,rows:20,name:'',seed:1,style:0,held:[],acc:0,last:0,timer:0,
-  bpm:140,sync:false,tool:0,cur:0,pend:-1,chain:false,midiOut:0,lane:'vel',lanes:{},slots:[],lastLv:{},scale:{on:false,root:0,type:1},fold:false,vx:0,vspan:0,cursor:0,lastLen:6,undo:[],redo:[],clip:null,box:null,hover:-1};
+  bpm:140,sync:false,tool:0,cur:0,pend:-1,chain:false,midiOut:0,lane:'vel',lanes:{},slots:[],lastLv:{},scale:{on:false,root:0,type:1},follow:true,fold:false,vx:0,vspan:0,cursor:0,lastLen:6,undo:[],redo:[],clip:null,box:null,hover:-1};
 const RT=24,RSNAP=[['1/4',24],['1/8',12],['1/16',6],['1/32',3],['1/16 triplet',4],['1/8 triplet',8]];
 const RNN=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const RSCALES=[['Major',[0,2,4,5,7,9,11]],['Minor',[0,2,3,5,7,8,10]],['Dorian',[0,2,3,5,7,9,10]],['Phrygian',[0,1,3,5,7,8,10]],['Lydian',[0,2,4,6,7,9,11]],['Mixolydian',[0,2,4,5,7,9,10]],['Locrian',[0,1,3,5,6,8,10]],
@@ -13,6 +13,24 @@ const rIn=n=>RSCALES[ROLL.scale.type][1].includes((((n-ROLL.scale.root)%12)+12)%
 function rSnapPitch(n,force){if(!ROLL.scale.on&&!force)return n;for(let d=0;d<12;d++){if(n+d<=127&&rIn(n+d))return n+d;if(n-d>=0&&rIn(n-d))return n-d;}return n;}
 function rStep(n,dir){if(!ROLL.scale.on)return clamp(n+dir,0,127);let m=n;do m+=dir;while(m>=0&&m<=127&&!rIn(m));return m<0||m>127?n:m;}
 function rGenMode(){const t=RSCALES[ROLL.scale.type][0];return t==='Chromatic'?2:(/Major|Lydian|Mixolydian|Whole/.test(t)&&!/Minor/.test(t))?1:0;}
+/* key detection (same integer maths as RollPanel::detectKey in the plugin): every scale except Chromatic and every root is scored by how long the notes sit
+   in the scale, plus the Krumhansl-Kessler key profile (major profile for major-like scales, minor profile for the rest) and a small minor-key lean,
+   tuned on 167 patterns with a known key (72 percent right; the misses are mostly the relative major or minor); ties keep the earlier scale and the lower root */
+const RKKM=[635,223,348,233,438,409,252,519,239,366,229,288],RKKN=[633,268,352,538,260,353,254,475,398,269,334,317],RMAJF=[0,4,5,11,14];
+function rDetectKey(notes){if(!notes.length)return null;const dur=new Array(12).fill(0);let tot=0;for(const n of notes){dur[((n.n%12)+12)%12]+=n.d;tot+=n.d;}
+  const cen=a=>{const s=a.reduce((x,y)=>x+y,0);return a.map(x=>12*x-s);},PM=cen(RKKM),PN=cen(RKKN);let best=-Infinity,br=0,bt=1;
+  for(let t=0;t<RSCALES.length-1;t++){const S=RSCALES[t][1],maj=RMAJF.includes(t),P=maj?PM:PN;for(let r=0;r<12;r++){let sc=maj?0:600*tot;
+    for(let pc=0;pc<12;pc++){const rel=(pc-r+12)%12;sc+=(S.includes(rel)?10000:-15000)*dur[pc]+3*P[rel]*dur[pc];}if(sc>best){best=sc;br=r;bt=t;}}}
+  return {root:br,type:bt};}
+/* move a note from one key and scale to another by scale degree (same maths as RollPanel::mapNote): the root moves the shortest way (-5 to +6),
+   degrees map by position when the scales differ in length, notes outside the old scale keep their distance to the degree below (colour notes stay colour notes) */
+function rMapNote(n,r0,t0,r1,t1){const S=RSCALES[t0][1],T=RSCALES[t1][1],L=S.length,M=T.length;let sh=((r1-r0)%12+12)%12;if(sh>6)sh-=12;
+  if(L===12||M===12)return clamp(n+sh,0,127);const rel=n-r0,oct=Math.floor(rel/12),pc=rel-oct*12;let i=L-1;while(i>0&&S[i]>pc)i--;const off=pc-S[i];
+  let j=Math.floor((2*i*M+L)/(2*L)),o=oct;if(j>=M){j-=M;o++;}return clamp(r0+sh+o*12+T[j]+off,0,127);}
+function rSetKey(root,type){const r0=ROLL.scale.root,t0=ROLL.scale.type;if(root===r0&&type===t0)return;
+  if(ROLL.follow){const mv=a=>{for(const n of a)n.n=rMapNote(n.n,r0,t0,root,type);};rEdit(()=>{mv(ROLL.notes);ROLL.slots.forEach((o,i)=>{if(o&&i!==ROLL.cur&&o.notes)mv(o.notes);});ROLL.scale.root=root;ROLL.scale.type=type;});}
+  else{ROLL.scale.root=root;ROLL.scale.type=type;}ROLL.ui();}
+function rFindKey(quiet){const k=rDetectKey(ROLL.notes);if(!k){if(!quiet)toast('No notes to read the key from');return;}ROLL.scale.root=k.root;ROLL.scale.type=k.type;ROLL.scale.on=true;if(ROLL.ui)ROLL.ui();const t='key '+RNN[k.root]+' '+RSCALES[k.type][0];if(!quiet)toast('Found '+t);return t;}
 function rRowsAll(){const a=[];for(let n=127;n>=0;n--)if(!(ROLL.fold&&ROLL.scale.on)||rIn(n))a.push(n);return a;}
 function rollLen(){return ROLL.bars*4*RT;}
 function rollBpm(){return ROLL.sync?(S.p.bpm||140):ROLL.bpm;}
@@ -97,7 +115,7 @@ function rollParseMidi(u){const be=(i,n)=>{let v=0;for(let k=0;k<n;k++)v=v*256+u
 function rollSetBpm(b){ROLL.bpm=clamp(Math.round(b),40,300);if(ROLL.ui)ROLL.ui();}
 function rollImport(file){const fr=new FileReader();fr.onload=()=>{try{const r=rollParseMidi(new Uint8Array(fr.result));if(!r.ev.length){toast('No notes found in that file (drums on channel 10 are skipped)');return;}
     let end=0;for(const e of r.ev)end=Math.max(end,e.t+e.d);const bars=Math.max(1,Math.ceil(end/96));const cut=Math.min(8,bars);rollSet(r.ev.filter(e=>e.t<cut*96),cut,file.name.replace(/\.[^.]+$/,''));
-    if(r.bpm)rollSetBpm(r.bpm);toast('Loaded '+r.ev.length+' notes'+(bars>8?' (first 8 bars)':''));}catch(e){toast('That is not a standard MIDI file');}};fr.readAsArrayBuffer(file);}
+    if(r.bpm)rollSetBpm(r.bpm);const kt=rFindKey(true);toast('Loaded '+r.ev.length+' notes'+(bars>8?' (first 8 bars)':'')+(kt?', '+kt:''));}catch(e){toast('That is not a standard MIDI file');}};fr.readAsArrayBuffer(file);}
 function rollExport(){wwSave((ROLL.name||'whiskerwave-roll').replace(/[^A-Za-z0-9#\- ]+/g,' ').trim().slice(0,60)+'.mid',rollMidi());}
 function rollGenerate(seed){if(!window.JPGen){toast('The generator is not in this build');return;}if(!seed)seed=1+Math.floor(Math.random()*16777214);ROLL.seed=seed;const g=JPGen.generate({seed,key:ROLL.scale.root,mode:rGenMode(),style:ROLL.style});if(!g||!g.ev){toast('No melody this time, try again');return;}
   rollSet(g.ev.map(e=>({t:Math.round(e[0]*RT),d:Math.max(1,Math.round(e[1]*RT)),n:e[2],v:e[3]})),Math.ceil(g.beats/4),g.name);rollSetBpm(g.bpm);toast(g.name);}
@@ -124,11 +142,13 @@ function rollPanel(){
   const row1=h('div',{class:'row',style:'align-items:center;gap:6px'},[h('h3',{text:'PIANO ROLL',style:'margin:0 6px 0 0'}),play,stop,loop,h('span',{class:'cap',text:'BPM'}),bpm,sync,h('span',{class:'cap',text:'Bars'}),bars,h('span',{class:'cap',text:'Snap'}),snap,tool,undo,redo,edit,quant,h('span',{class:'cap',text:'Slot'}),slotSeg,chain,h('span',{class:'sp'}),
     btn('Import MIDI','Load a .mid file into the roll (drums on channel 10 are skipped, at most 8 bars).',()=>file.click()),btn('Export MIDI','Save the roll as a .mid file for your DAW.',rollExport),btn('Clear','Remove all notes (Undo brings them back).',()=>rollSet([],ROLL.bars,'')),file]);
   const scl=btn('Scale','Scale mode: rows in the key and scale are lit, the root rows are marked, and new or moved notes land on scale notes. Arrow keys step through the scale.',()=>{ROLL.scale.on=!ROLL.scale.on;ROLL.ui();cv.focus();});
-  const root=sel(RNN,'Key (root note) of the scale. The generator writes in this key too.',i=>{ROLL.scale.root=i;ROLL.ui();});
-  const stype=sel(RSCALES.map(s=>s[0]),'Scale. The generator writes major for major scales, minor for the others, either for Chromatic.',i=>{ROLL.scale.type=i;ROLL.ui();});stype.value=1;
+  const root=sel(RNN,'Key (root note) of the scale. The generator writes in this key too. With Follow on, the notes move to the new key.',i=>{rSetKey(i,ROLL.scale.type);});
+  const stype=sel(RSCALES.map(s=>s[0]),'Scale. The generator writes major for major scales, minor for the others, either for Chromatic. With Follow on, the notes move to the new scale by scale step.',i=>{rSetKey(ROLL.scale.root,i);});stype.value=1;
+  const follow=btn('Follow','Follow: when you change the key or the scale, the notes move with it (by scale step, all slots), so you can browse keys and scales and hear the same melody in each. Notes outside the scale stay outside. Undo, or pick the old key, to go back.',()=>{ROLL.follow=!ROLL.follow;ROLL.ui();});
+  const fkey=btn('Find key','Reads the notes and sets the key and scale they fit best (also done when you import a MIDI file or load a pattern).',()=>rFindKey(false));
   const fold=btn('Fold','Show only the rows of the scale (needs Scale on).',()=>{ROLL.fold=!ROLL.fold;if(ROLL.fold&&!ROLL.scale.on)ROLL.scale.on=true;rollFitV();ROLL.ui();});
   const zo=btn('-','Zoom out in time (Ctrl + mouse wheel). Shift + wheel or drag the ruler to scroll.',()=>rZoom(1.5)),zi=btn('+','Zoom in in time (Ctrl + mouse wheel).',()=>rZoom(1/1.5)),zf=btn('Fit','Show the whole roll and centre the notes.',()=>{rollFit();});
-  const lib=h('select',{class:'sel',style:'max-width:190px','data-tip':'Load a ready made pattern: generic melody grids and the SupurrSaw patterns (chords, riffs, basslines). The roll tempo follows the pattern.',onchange:function(){if(!this.value)return;const [g,i]=this.value.split(',').map(Number);const it=ROLLLIB.groups[g].items[i];rollFromFlat(it[3],it[2],it[0]);rollSetBpm(it[1]);toast('Loaded '+it[0]+' at '+it[1]+' BPM');this.value='';cv.focus();}},
+  const lib=h('select',{class:'sel',style:'max-width:190px','data-tip':'Load a ready made pattern: generic melody grids and the SupurrSaw patterns (chords, riffs, basslines). The roll tempo follows the pattern.',onchange:function(){if(!this.value)return;const [g,i]=this.value.split(',').map(Number);const it=ROLLLIB.groups[g].items[i];rollFromFlat(it[3],it[2],it[0]);rollSetBpm(it[1]);const kt=rFindKey(true);toast('Loaded '+it[0]+' at '+it[1]+' BPM'+(kt?', '+kt:''));this.value='';cv.focus();}},
     [h('option',{value:'',text:'Pattern library...'})].concat(ROLLLIB.groups.map((g,gi)=>h('optgroup',{label:g.name},g.items.map((it,i)=>h('option',{value:gi+','+i,text:it[0]}))))));
   const status=h('span',{class:'cap',style:'flex:1;min-width:0;text-align:right;text-transform:none;color:var(--acc);overflow:hidden;white-space:nowrap;text-overflow:ellipsis'});
   const style=sel(window.JPGen?JPGen.STYLE_NAMES:['Any'],'Rhythm family of the generated melody.',i=>{ROLL.style=i;});
@@ -139,11 +159,11 @@ function rollPanel(){
   const drag=h('span',{class:'btn sm',draggable:'true',text:'Drag MIDI','data-tip':'Drag this onto a track in your DAW (or onto the desktop) to drop the slot shown as a .mid clip.',style:'cursor:grab'});
   drag.addEventListener('dragstart',e=>{const u8=rollMidi();let b='';for(const x of u8)b+=String.fromCharCode(x);const nm=(ROLL.name||'whiskerwave-roll').replace(/[^A-Za-z0-9#\- ]+/g,' ').trim().slice(0,60)+'.mid';
     e.dataTransfer.setData('DownloadURL','audio/midi:'+nm+':data:audio/midi;base64,'+btoa(b));e.dataTransfer.effectAllowed='copy';});
-  const row2=h('div',{class:'row',style:'align-items:center;gap:6px'},[h('span',{class:'cap',text:'Key'}),scl,root,stype,fold,h('span',{class:'cap',text:'Zoom'}),zo,zi,zf,lib,h('span',{class:'cap',text:'Lane'}),laneSel,mout,drag,status,h('span',{class:'cap',text:'Generate'}),style,seed,gen]);
+  const row2=h('div',{class:'row',style:'align-items:center;gap:6px'},[h('span',{class:'cap',text:'Key'}),scl,root,stype,follow,fkey,fold,h('span',{class:'cap',text:'Zoom'}),zo,zi,zf,lib,h('span',{class:'cap',text:'Lane'}),laneSel,mout,drag,status,h('span',{class:'cap',text:'Generate'}),style,seed,gen]);
   const wrap=h('div',{style:'flex:1;min-height:0;position:relative'},[cv]);pn.append(row1,row2,wrap);
   const ui=()=>{play.textContent=ROLL.playing?'Pause':'Play';loop.classList.toggle('on',ROLL.loop);sync.classList.toggle('on',ROLL.sync);bpm.disabled=ROLL.sync;if(document.activeElement!==bpm)bpm.value=ROLL.sync?Math.round(S.p.bpm||140):ROLL.bpm;bpm.style.opacity=ROLL.sync?.5:1;
     [...bars.children].forEach(b=>b.classList.toggle('on',+b.textContent===ROLL.bars));[...tool.children].forEach((b,i)=>b.classList.toggle('on',i===ROLL.tool));scl.classList.toggle('on',ROLL.scale.on);fold.classList.toggle('on',ROLL.fold);
-    root.value=ROLL.scale.root;stype.value=ROLL.scale.type;[...slotSeg.children].forEach((b,i)=>{b.classList.toggle('on',i===ROLL.cur);b.classList.toggle('dim',!rSlotFull(i)&&i!==ROLL.cur);b.classList.toggle('pend',i===ROLL.pend);});chain.classList.toggle('on',ROLL.chain);mout.classList.toggle('on',!!ROLL.midiOut);laneSel.value=RLANES.findIndex(x=>x[0]===ROLL.lane);undo.disabled=!ROLL.undo.length;redo.disabled=!ROLL.redo.length;const ns=rSel().length;
+    root.value=ROLL.scale.root;stype.value=ROLL.scale.type;follow.classList.toggle('on',ROLL.follow);[...slotSeg.children].forEach((b,i)=>{b.classList.toggle('on',i===ROLL.cur);b.classList.toggle('dim',!rSlotFull(i)&&i!==ROLL.cur);b.classList.toggle('pend',i===ROLL.pend);});chain.classList.toggle('on',ROLL.chain);mout.classList.toggle('on',!!ROLL.midiOut);laneSel.value=RLANES.findIndex(x=>x[0]===ROLL.lane);undo.disabled=!ROLL.undo.length;redo.disabled=!ROLL.redo.length;const ns=rSel().length;
     status.textContent=(ROLL.hover>=0?rName(ROLL.hover)+'   ':'')+(ROLL.notes.length?ROLL.notes.length+' notes'+(ns?', '+ns+' selected':''):'')+(ROLL.name?'   '+ROLL.name:'');};ROLL.ui=ui;ui();
   /* geometry: KW keys, RH ruler, VH velocity lane; time view vx..vx+vspan ticks */
   const KW=44,RH=16,VH=40;let W=0,H=0,ctx=cv.getContext('2d'),vis=[];

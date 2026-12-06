@@ -36,6 +36,25 @@ for x in g:
             elif t == '-' and ev: ev[-1][1] += .25
         bi += 1
     add('Melody grids', pretty(x['id']) + ' (' + x['key'] + ' ' + x['scale'] + ')', x['bpm'], ev)
+# Rave vault: 100 original melodies the user supplied (music/data/melody-grids-rave-vault.json). Only the neutral names go out; the private inspiration field stays in the repo.
+rv = os.path.join(root, 'music/data/melody-grids-rave-vault.json')
+if os.path.exists(rv):
+    FAM = [('Rave vault: trance and progressive', r'^(Trance|Prog|Acid|GoaPsytrance|HiTechPsy|Psytrance|90sEuroTrance|MelodicHouse)'),
+           ('Rave vault: hardcore and makina', r'^(Makina|UKHC|HappyHC|Gabber|Frenchcore|MillenniumHC)'),
+           ('Rave vault: eurodance, hands up and hardstyle', r'^(Eurodance|90sEurodance|HandsUp|Hardstyle|EarlyHardstyle|Neorave|BigRoom)'),
+           ('Rave vault: donk, house and bass', r'^(Donk|Hardbass|SpeedHouse|BassHouse|TechHouse|UKG|UKBounce|ColorBass|ModernHouse|ModernUKG|ModernTechHouse|ModernAfroHouse|ModernStutterHouse)'),
+           ('Rave vault: phonk, synthwave, DnB and more', r'.')]
+    def spaced(g): return re.sub(r'(?<=[a-z0-9])(?=[A-Z])', ' ', g).replace('U K', 'UK')
+    for x in json.load(open(rv))['grids']:
+        ev = []; held = False
+        for bi, bar in enumerate(x['bars']):
+            for i, t in enumerate(bar.split()):
+                p = pitch(t)
+                if p is not None: ev.append([bi*4 + i*.25, .25, p, 100]); held = True
+                elif t == '-' and ev and held: ev[-1][1] += .25
+                else: held = False
+        grp = next(n for n, rx in FAM if re.match(rx, x['genre']))
+        add(grp, spaced(x['genre']) + ' ' + x['name'] + ' (' + x['key'] + ' ' + x['scale'] + ')', x['bpm'], ev)
 order = sorted(groups, key=lambda k: (not k.startswith('Melody'), k))
 lib = {'groups': [{'name': k, 'items': groups[k]} for k in order]}
 json.dump(lib, open(outj, 'w'), separators=(',', ':'))
