@@ -39,7 +39,7 @@ inline SmpRegion smpRegion(const SZone& Z, double sst, double sen, double sls, d
   const double bl = (double)Z.d.size(), st = clampd(sst, 0, 1) * (bl - 1), en = std::max(st + 16, clampd(sen, 0, 1) * (bl - 1)); double ls, le;
   if (Z.le > Z.ls + 16 && sls <= 0 && sle >= 1) { ls = std::max(st, Z.ls); le = std::min(en, Z.le); } else { ls = st + clampd(sls, 0, 1) * (en - st); le = st + clampd(sle, 0, 1) * (en - st); }
   return {st, std::min(bl - 1, en), ls, le, !Z.nl && le - ls >= 16}; }
-inline double smpRead(const std::vector<float>& d, double p) { const int i0 = (int)p; const double fq = p - i0; return d[(size_t)i0] * (1 - fq) + d[(size_t)std::min((int)d.size() - 1, i0 + 1)] * fq; }
+inline double smpRead(const std::vector<float>& d, double p) { const int n = (int)d.size(); if (n == 0 || !(p >= 0)) return n ? d[0] : 0; if (p >= n - 1) return d[(size_t)(n - 1)]; const int i0 = (int)p; const double fq = p - i0; return d[(size_t)i0] * (1 - fq) + d[(size_t)(i0 + 1)] * fq; } // never reads past the buffer (a voice can hold a position from a longer sound)
 // pitch of a sound (YIN, 40 ms after the attack); same steps as smpDetect in the mockup. Returns a MIDI note with cents, or -1
 inline double smpDetect(const float* d, int n, double sr)
 {

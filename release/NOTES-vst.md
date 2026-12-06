@@ -1,4 +1,7 @@
 ## Next (on main, not released)
+- **Fixed: sample voices could read past the end of a sound** (found with AddressSanitizer). It happened now and then on long notes with the Aah Stab and gave a loud low rumble after the release. Sample reads are now always inside the sound.
+- **Choir Lead**: the AH saw lead layered with the Hardcore Aah Hit choir sample (played once, with its own drive split).
+- **Sleepless Pizz**: the classic mid-90s trance pizzicato riff sound, built from the pizz sample plus a detuned-saw pluck and a soft triangle layer in a big hall.
 - **Two "AH" hardcore leads**: Stick Figure Ah Lead (four detuned saws at about ±4 and ±13 cents plus a centre square, 2 ms attack, 90 ms decay to -8 dB, filter closing from about 7 kHz to 1.8 kHz, 3/16 ping-pong delay, short reverb) and Stick Figure Ah Lead 2 (fitted to a reference clip: saws, an octave-up saw layer, a narrow pulse, a touch of "ah" vowel, formant lifts at 960 Hz and 1.6 kHz; its first 12 harmonics are within 2.5 dB of the clip on average).
 - **Piano roll Keep playing** (on by default): loading new MIDI (a pattern, an import, Generate, Clear) swaps the notes while the roll keeps playing in time; turn it off to stop instead.
 - **Arrow keys step lists**: in the mockup, Up and Down on a focused list (key, scale, any menu) keep stepping it; before, the focus jumped away after one step and the arrows moved the roll notes instead.

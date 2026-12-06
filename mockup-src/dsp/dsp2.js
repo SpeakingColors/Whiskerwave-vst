@@ -194,7 +194,7 @@ const FIR4=(()=>{const k=new Float64Array(31);let sm=0;for(let j=0;j<31;j++){con
 function smpRegion(Z,c){const bl=Z.d.length,st=clamp(c.sst,0,1)*(bl-1),en=Math.max(st+16,clamp(c.sen,0,1)*(bl-1));let ls,le;
   if(Z.le>Z.ls+16&&c.sls<=0&&c.sle>=1){ls=Math.max(st,Z.ls);le=Math.min(en,Z.le);}else{ls=st+clamp(c.sls,0,1)*(en-st);le=st+clamp(c.sle,0,1)*(en-st);}
   return {st,en:Math.min(bl-1,en),ls,le,lp:!Z.nl&&le-ls>=16};} /* nl: a SoundFont or SFZ zone that is set not to loop */
-function smpRead(d,p){const i0=p|0,fq=p-i0;return d[i0]*(1-fq)+d[Math.min(d.length-1,i0+1)]*fq;}
+function smpRead(d,p){const n=d.length;if(!n||!(p>=0))return n?d[0]:0;if(p>=n-1)return d[n-1];const i0=p|0,fq=p-i0;return d[i0]*(1-fq)+d[i0+1]*fq;} // never reads past the buffer, same as Voice.h
 /* which zone plays a note: the one whose key and velocity ranges hold it, else the nearest root */
 function smpZone(b,note,vel){if(!b||!b.z||b.z.length<2)return 0;const v=Math.round(vel*127);let best=0,bd=1e9;
   for(let i=0;i<b.z.length;i++){const z=b.z[i];if(note>=z.lo&&note<=z.hi&&v>=z.vlo&&v<=z.vhi)return i;const dd=Math.abs(note-z.root)*4+(v<z.vlo?z.vlo-v:v>z.vhi?v-z.vhi:0)/32;if(dd<bd){bd=dd;best=i;}}return best;}

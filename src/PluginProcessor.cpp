@@ -628,7 +628,7 @@ juce::String WhiskerwaveProcessor::presetMeasure(const juce::String& filter, con
     {
         const auto nm = factory[i]["name"].toString(), ty = factory[i]["type"].toString();
         if (filter != "*" && !juce::StringArray::fromTokens(filter, "|", "").contains(nm)) continue;
-        WhiskerwaveProcessor P; P.prepareToPlay(sr, B); P.loadFactory(i); P.syncParams(true); P.timerCallback();
+        WhiskerwaveProcessor P; P.prepareToPlay(sr, B); P.loadFactory(i); for (auto& kv : juce::StringArray::fromTokens(juce::SystemStats::getEnvironmentVariable("WW_PMSET", {}), ",", "")) { auto f = juce::StringArray::fromTokens(kv, "=", ""); if (f.size() == 2) P.setParamValue(f[0], f[1].getFloatValue()); } P.syncParams(true); for (int w = 0; w < 6; ++w) { P.timerCallback(); juce::Thread::sleep(100); } P.timerCallback(); // let built-in samples finish loading
         std::vector<int> notes; if (ty == "Bass") notes = { 36 }; else if (ty == "Lead") notes = { 64, 67, 72 }; else notes = { 60, 64, 67 };
         const int hold = (int) (2.0 * sr / B), total = (int) (3.5 * sr / B); juce::AudioBuffer<float> b(2, B); juce::MidiBuffer m; std::vector<float> L, R;
         // optional pattern WW_PMSEQ = "note,start ms,length ms;..." (replaces the held chord)
@@ -643,6 +643,7 @@ juce::String WhiskerwaveProcessor::presetMeasure(const juce::String& filter, con
             const double M = (l + r) * .5, S = (l - r) * .5; eAll += M * M + S * S; eS += S * S; const double lm = lpM3.run(lpM2.run(lpM.run(M))), ls = lpS3.run(lpS2.run(lpS.run(S))); eLowM += lm * lm; eLowS += ls * ls;
             const double a = lp80.run(M); e80 += a * a; const double h = hpH.run(M); eHi += h * h; const double hb = bp2.run(bp1.run(M)); eHarsh += hb * hb; const double bo = hp150.run(M); eBody += bo * bo; }
         auto db = [](double x) { return juce::String(10 * std::log10(x + 1e-30), 1); };
+        if (juce::SystemStats::getEnvironmentVariable("WW_PMDEBUG", {}).isNotEmpty()) for (int o = 0; o < 6; ++o) if (P.smp[o]) out << "  osc " << o << " sample " << P.smpPath[o] << "\n";
         out << nm << " [" << ty << "] peak " << juce::String(20 * std::log10(pk + 1e-30), 1) << " dBFS, rms " << db(eAll / N) << " dB, side/total " << db(eS / (eAll + 1e-30))
             << " dB, low side/mid <120 " << db(eLowS / (eLowM + 1e-30)) << " (side lows/total " << db(eLowS / (eAll + 1e-30)) << ")" << " dB, <80 share " << db(e80 / (eAll + 1e-30)) << ", 2-5k share " << db(eHarsh / (eAll + 1e-30))
             << ", >10k share " << db(eHi / (eAll + 1e-30)) << ", bad " << bad << "\n";
