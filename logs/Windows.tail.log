@@ -25,8 +25,8 @@ Call Stack (most recent call first):
   CMakeLists.txt:11 (juce_add_plugin)
 
 
--- Configuring done (145.9s)
--- Generating done (0.2s)
+-- Configuring done (92.4s)
+-- Generating done (0.1s)
 CMake Warning (unused-cli):
   Manually-specified variables were not used by the project:
 
@@ -48,7 +48,7 @@ MSBuild version 18.12.3-1.26559.12+8df097b6f for .NET Framework
   -- Check for working CXX compiler: C:/Program Files/Microsoft Visual Studio/18/Enterprise/VC/Tools/MSVC/14.52.37025/bin/Hostx64/x64/cl.exe - skipped
   -- Detecting CXX compile features
   -- Detecting CXX compile features - done
-  -- Configuring done (1.8s)
+  -- Configuring done (1.2s)
   -- Generating done (0.0s)
   -- Build files have been written to: D:/a/Whiskerwave-vst/Whiskerwave-vst/build/vst3_helpers/Whiskerwave
   MSBuild version 18.12.3-1.26559.12+8df097b6f for .NET Framework
@@ -123,11 +123,6 @@ D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Voice.h(452,62): warning C4456: declara
       D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Voice.h(437,18):
       see declaration of 't'
   
-D:\a\Whiskerwave-vst\Whiskerwave-vst\src\FxDyn.h(64,41): warning C4458: declaration of 'gr' hides class member [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
-  (compiling source file '../src/PluginProcessor.cpp')
-      D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Fx.h(28,57):
-      see declaration of 'whisker::FxInst::gr'
-  
 D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(101,36): warning C4458: declaration of 'si' hides class member [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
   (compiling source file '../src/PluginEditor.cpp')
       D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(35,55):
@@ -142,6 +137,11 @@ D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(123,202): warning C4456: decla
   (compiling source file '../src/PluginEditor.cpp')
       D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Engine.h(120,9):
       see declaration of 'j'
+  
+D:\a\Whiskerwave-vst\Whiskerwave-vst\src\FxDyn.h(64,41): warning C4458: declaration of 'gr' hides class member [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
+  (compiling source file '../src/PluginProcessor.cpp')
+      D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Fx.h(28,57):
+      see declaration of 'whisker::FxInst::gr'
   
 D:\a\Whiskerwave-vst\Whiskerwave-vst\src\FxDyn.h(64,41): warning C4458: declaration of 'gr' hides class member [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
   (compiling source file '../src/PluginEditor.cpp')
@@ -205,14 +205,14 @@ D:\a\Whiskerwave-vst\Whiskerwave-vst\src\SampleFormats.h(23,74): warning C4244: 
 D:\a\Whiskerwave-vst\Whiskerwave-vst\src\SampleFormats.h(23,74): warning C4244: 'initializing': conversion from 'juce::int64' to 'const double', possible loss of data [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
   (compiling source file '../src/PluginProcessor.cpp')
   
+D:\a\Whiskerwave-vst\Whiskerwave-vst\src\PluginEditor.cpp(266,15): warning C4458: declaration of 'pk' hides class member [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
+      D:\a\Whiskerwave-vst\Whiskerwave-vst\src\PluginEditor.cpp(46,111):
+      see declaration of 'WhiskerwaveEditor::Widget::pk'
+  
 D:\a\Whiskerwave-vst\Whiskerwave-vst\src\SeedGen.h(70,143): warning C4456: declaration of 'a' hides previous local declaration [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
   (compiling source file '../src/PluginProcessor.cpp')
       D:\a\Whiskerwave-vst\Whiskerwave-vst\src\SeedGen.h(34,19):
       see declaration of 'a'
-  
-D:\a\Whiskerwave-vst\Whiskerwave-vst\src\PluginEditor.cpp(266,15): warning C4458: declaration of 'pk' hides class member [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
-      D:\a\Whiskerwave-vst\Whiskerwave-vst\src\PluginEditor.cpp(46,111):
-      see declaration of 'WhiskerwaveEditor::Widget::pk'
   
 D:\a\Whiskerwave-vst\Whiskerwave-vst\src\PluginEditor.cpp(426,24): warning C4458: declaration of 'c' hides class member [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
       D:\a\Whiskerwave-vst\Whiskerwave-vst\src\PluginEditor.cpp(45,24):
