@@ -1,4 +1,5 @@
 ## Next (on main, not released)
+- **Gabber Choir**: the sampled "aah" choir of 90s hardcore, rebuilt from formant tables, a vowel choir layer, breath noise and EQ; fitted to a reference clip (about 5 dB mean difference). Plays chords, fast attack, no glide.
 - **Ah Choir Lead, Music Box, Rave Clap**: a choir-like AH lead (no glide, plays chords too; soft attack, "ah" formant near 600 Hz, fitted to a second reference clip within 2.8 dB over 16 harmonics), a ringing music box (near-pure tones with a tine ping) and a hand clap from filtered noise with a short flutter delay and gated room.
 - **Fixed: sample voices could read past the end of a sound** (found with AddressSanitizer). It happened now and then on long notes with the Aah Stab and gave a loud low rumble after the release. Sample reads are now always inside the sound.
 - **Choir Lead**: the AH saw lead layered with the Hardcore Aah Hit choir sample (played once, with its own drive split).
