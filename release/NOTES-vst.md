@@ -1,4 +1,5 @@
 ## Next (on main, not released)
+- **Ah Glide Lead, Music Box, Rave Clap**: a legato AH lead with 90 ms glides (soft attack, "ah" formant near 600 Hz, fitted to a second reference clip within 2.8 dB over 16 harmonics), a ringing music box (near-pure tones with a tine ping) and a hand clap from filtered noise with a short flutter delay and gated room.
 - **Fixed: sample voices could read past the end of a sound** (found with AddressSanitizer). It happened now and then on long notes with the Aah Stab and gave a loud low rumble after the release. Sample reads are now always inside the sound.
 - **Choir Lead**: the AH saw lead layered with the Hardcore Aah Hit choir sample (played once, with its own drive split).
 - **Sleepless Pizz**: the classic mid-90s trance pizzicato riff sound, built from the pizz sample plus a detuned-saw pluck and a soft triangle layer in a big hall.
