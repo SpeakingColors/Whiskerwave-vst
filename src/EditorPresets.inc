@@ -6,7 +6,7 @@ struct Ed::PresetBrowser : public juce::Component, private juce::ChangeListener,
     struct Hit { juce::Rectangle<float> r; std::function<void()> fn; bool inList = false; };
     std::vector<Hit> hits; std::vector<Row> all, vis;
     juce::TextEditor search, nameE, genreE, tagE, noteE, genE, seedE; juce::ComboBox typeC; juce::Slider amt;
-    juce::String fType, fGenre, fTag, fShow, status; int minR = 0, sortI = 0; bool favOnly = false; std::map<juce::String, bool> more; float scroll = 0, contentH = 0;
+    juce::String fType, fGenre, fTag, fShow, status; int minR = 0, sortI = 0; bool favOnly = false; std::map<juce::String, bool> more; float scroll = 0, contentH = 0, scroll2 = 0, midH = 0, midTop = 0; // scroll2: the filter column (type, genre, tags...) scrolls with the wheel when it is taller than the window
     int mask = (1 << kNumSeedSections) - 1; uint32_t lastSeed = 0; juce::var undoState; juce::String undoName; std::unique_ptr<juce::FileChooser> fc; // mask: the sections Randomize may change (any mix); lastSeed: the last seed sound
     const juce::StringArray kTypes { "Lead", "Pluck", "Bass", "Keys", "Pad", "Arp", "FX" };
     const juce::StringArray kTagList { "Bright", "Dark", "Warm", "Wide", "Mono", "Soft", "Aggressive", "Evolving", "Plucky", "Sub", "Rhythmic", "Spacey", "Echo", "Vocal", "Lo-Fi", "Cinematic", "Vintage", "Digital", "Metallic", "Punchy", "Clean", "Gritty" };
@@ -27,18 +27,19 @@ struct Ed::PresetBrowser : public juce::Component, private juce::ChangeListener,
     {
         setBounds(0, 0, (int) kW, (int) kH); setVisible(false); setWantsKeyboardFocus(true);
         styleEd(search); styleEd(nameE); styleEd(genreE); styleEd(tagE); styleEd(noteE, true); styleEd(genE); styleEd(seedE); seedE.setInputRestrictions(9, "0123456789"); seedE.setTextToShowWhenEmpty("Seed: 1 to 999999999", cDim); seedE.onReturnKey = [this] { seedMake((uint32_t) seedE.getText().getLargeIntValue()); };
-        search.setFont(font(15)); search.setTextToShowWhenEmpty("name, type, genre or tag", cDim); tagE.setTextToShowWhenEmpty("Add a tag, press Enter", cDim); noteE.setTextToShowWhenEmpty("Notes: what it is for, how to play it", cDim); genE.setTextToShowWhenEmpty("Describe it: dark wobble bass", cDim);
+        search.setFont(font(15)); search.setTextToShowWhenEmpty("name, type, genre or tag", cDim); tagE.setTextToShowWhenEmpty("Add a tag: type, pick a suggestion or press Enter", cDim); genreE.setTooltip("Genre: type one and press Enter. Upper or lower case does not matter: an existing genre keeps its spelling."); tagE.setTooltip("Type a tag and press Enter, or click a suggestion below. Click a tag above to remove it. Upper or lower case does not matter."); noteE.setTextToShowWhenEmpty("Notes: what it is for, how to play it", cDim); genE.setTextToShowWhenEmpty("Describe it: dark wobble bass", cDim);
         search.onTextChange = [this] { scroll = 0; repaint(); };
         search.setBounds(R(387, 97, 446, 40).toNearestInt()); nameE.setBounds(R(855, 111, 300, 28).toNearestInt()); typeC.setBounds(R(855, 145, 140, 28).toNearestInt()); genreE.setBounds(R(1003, 145, 152, 28).toNearestInt());
-        tagE.setBounds(R(855, 284, 300, 28).toNearestInt()); noteE.setBounds(R(855, 318, 300, 64).toNearestInt()); genE.setBounds(R(855, 614, 220, 28).toNearestInt()); seedE.setBounds(R(855, 546, 160, 28).toNearestInt());
+        tagE.setBounds(R(855, 284, 300, 28).toNearestInt()); noteE.setBounds(R(855, 346, 300, 40).toNearestInt()); genE.setBounds(R(855, 614, 220, 28).toNearestInt()); seedE.setBounds(R(855, 546, 160, 28).toNearestInt());
         for (auto& t : kTypes) typeC.addItem(t, typeC.getNumItems() + 1); typeC.setColour(juce::ComboBox::backgroundColourId, cDisp); typeC.setColour(juce::ComboBox::textColourId, cText); typeC.setColour(juce::ComboBox::outlineColourId, cLine); typeC.setColour(juce::ComboBox::arrowColourId, cDim); addChildComponent(typeC);
         amt.setSliderStyle(juce::Slider::LinearHorizontal); amt.setTextBoxStyle(juce::Slider::NoTextBox, true, 0, 0); amt.setRange(5, 100, 1); amt.setValue(50, juce::dontSendNotification); amt.setColour(juce::Slider::trackColourId, cAcc); amt.setColour(juce::Slider::thumbColourId, cAcc); amt.setColour(juce::Slider::backgroundColourId, cLine);
         amt.setBounds(R(995, 466, 128, 20).toNearestInt()); amt.onValueChange = [this] { repaint(); }; addChildComponent(amt);
         nameE.onReturnKey = nameE.onFocusLost = [this] { if (auto* c = cur(); c != nullptr && c->user) { const auto n = nameE.getText().trim(); if (n.isNotEmpty() && n != c->name) { if (proc.renameUserPreset(c->name, n)) refresh(); else say("Could not rename (name taken)"); } } };
-        genreE.onReturnKey = genreE.onFocusLost = [this] { if (auto* c = cur()) { const auto v = genreE.getText().trim(); if (v.isNotEmpty() && v != c->genre) { proc.setMetaProp(c->name, "genre", v); refresh(); } } };
+        genreE.onReturnKey = genreE.onFocusLost = [this] { if (auto* c = cur()) { const auto v = canon(genreE.getText().trim(), false); if (v.isNotEmpty() && v != c->genre) { proc.setMetaProp(c->name, "genre", v); refresh(); } } };
         typeC.onChange = [this] { if (auto* c = cur()) { const auto v = typeC.getText(); if (v.isNotEmpty() && v != c->type) { proc.setMetaProp(c->name, "type", v); refresh(); } } };
         noteE.onFocusLost = noteE.onEscapeKey = [this] { if (auto* c = cur()) if (noteE.getText() != c->note) proc.setMetaProp(c->name, "note", noteE.getText()); };
-        tagE.onReturnKey = [this] { if (auto* c = cur()) { auto t = c->tags; const auto v = tagE.getText().trim(); if (v.isNotEmpty() && ! t.contains(v)) { t.add(v); setTags(*c, t); } tagE.clear(); } };
+        tagE.onReturnKey = [this] { if (auto* c = cur()) { auto t = c->tags; const auto sug = tagSuggest(); const auto v = sug.isEmpty() ? canon(tagE.getText().trim(), true) : sug[0]; if (v.isNotEmpty() && ! t.contains(v, true)) { t.add(v); setTags(*c, t); } tagE.clear(); } };
+        tagE.onTextChange = [this] { repaint(); };
         genE.onReturnKey = [this] { generateFromText(genE.getText()); };
         proc.patchChanged.addChangeListener(this);
     }
@@ -47,6 +48,10 @@ struct Ed::PresetBrowser : public juce::Component, private juce::ChangeListener,
     // ------------------------------------------------------------ data
     const Row* cur() const { const Row* f = nullptr; for (auto& r : all) if (r.name == proc.patchName) { if (r.user) return &r; if (f == nullptr) f = &r; } return f; }
     void refresh() { all = proc.allPresets(); syncDetail(); repaint(); }
+    juce::String canon(const juce::String& v, bool tag) const // an existing spelling wins, so Hardstyle and hardstyle stay one; a new one starts with a capital
+    { if (v.isEmpty()) return v; for (auto& r : all) { if (tag) { for (auto& t : r.tags) if (t.equalsIgnoreCase(v)) return t; } else if (r.genre.equalsIgnoreCase(v)) return r.genre; } return v.substring(0, 1).toUpperCase() + v.substring(1); }
+    juce::StringArray tagSuggest() const // tags already used that start with (or contain) what is typed, best first, not already on this preset
+    { const auto q = tagE.getText().trim().toLowerCase(); juce::StringArray a, b; if (q.isEmpty()) return a; const auto* c = cur(); for (auto& r : all) for (auto& t : r.tags) { if (a.contains(t, true) || b.contains(t, true) || (c && c->tags.contains(t, true))) continue; const auto l = t.toLowerCase(); if (l.startsWith(q)) a.add(t); else if (l.contains(q)) b.add(t); } a.sortNatural(); b.sortNatural(); a.addArray(b); a.removeRange(4, a.size()); return a; }
     void setTags(const Row& r, const juce::StringArray& t) { juce::Array<juce::var> a; for (auto& s : t) a.add(s); proc.setMetaProp(r.name, "tags", a); refresh(); }
     void setRating(const Row& r, int n) { proc.setMetaProp(r.name, "rating", r.rating == n ? 0 : n); refresh(); }
     void syncDetail()
@@ -62,7 +67,7 @@ struct Ed::PresetBrowser : public juce::Component, private juce::ChangeListener,
     bool match(const Row& r) const
     {
         const auto q = search.getText(); if (q.isNotEmpty() && ! wordsIn(q, (r.name + " " + r.type + " " + r.genre + " " + r.tags.joinIntoString(" ") + " " + r.note).toLowerCase())) return false;
-        if (fType.isNotEmpty() && r.type != fType) return false; if (fGenre.isNotEmpty() && r.genre != fGenre) return false; if (fTag.isNotEmpty() && ! r.tags.contains(fTag)) return false;
+        if (fType.isNotEmpty() && r.type != fType) return false; if (fGenre.isNotEmpty() && ! r.genre.equalsIgnoreCase(fGenre)) return false; if (fTag.isNotEmpty() && ! r.tags.contains(fTag, true)) return false;
         if (r.rating < minR) return false; if (fShow == "My presets" && ! r.user) return false; if (fShow == "Factory" && r.user) return false; if (favOnly && ! r.fav) return false; return true;
     }
     struct Item { bool header = false; juce::String text; Row r; };
@@ -249,7 +254,9 @@ struct Ed::PresetBrowser : public juce::Component, private juce::ChangeListener,
         auto cap = [&](const juce::String& t) { paintText(g, t, R(X, y, W, 14), cAcc, font(10, 700, false, 2.f), juce::Justification::centredLeft); y += 20; };
         cap("SEARCH"); y += 40 + 16;
         cap("SORT"); { const auto ab = R(X, y, 0, 0).getTopLeft(); y = chips(g, ab.x, ab.y, W, { "Groups", "Name", "Rating", "Newest" }, [this](int i) { return sortI == i; }, [this](int i) { sortI = i; scroll = 0; repaint(); }) - box().getY() + 16; }
-        auto countOf = [&](std::function<juce::StringArray(const Row&)> f) { std::map<juce::String, int> m; for (auto& r : all) for (auto& v : f(r)) ++m[v]; std::vector<std::pair<juce::String, int>> v(m.begin(), m.end()); std::sort(v.begin(), v.end(), [](auto& a, auto& b) { return a.second != b.second ? a.second > b.second : a.first.compareIgnoreCase(b.first) < 0; }); return v; };
+        const float midTop0 = y; midTop = midTop0; g.saveState(); g.reduceClipRegion(R(X - 4, midTop0 - 2, W + 8, 662 - midTop0).toNearestInt()); y -= scroll2; const size_t h0 = hits.size();
+        auto countOf = [&](std::function<juce::StringArray(const Row&)> f) { std::map<juce::String, int> m; std::map<juce::String, std::map<juce::String, int>> sp; for (auto& r : all) for (auto& v : f(r)) { const auto k = v.trim().toLowerCase(); if (k.isEmpty()) continue; ++m[k]; ++sp[k][v.trim()]; } // upper and lower case count as one
+            std::vector<std::pair<juce::String, int>> v; for (auto& kv : m) { juce::String best; int bn = -1; for (auto& s2 : sp[kv.first]) if (s2.second > bn || (s2.second == bn && s2.first < best)) { best = s2.first; bn = s2.second; } v.push_back({ best, kv.second }); } std::sort(v.begin(), v.end(), [](auto& a, auto& b) { return a.second != b.second ? a.second > b.second : a.first.compareIgnoreCase(b.first) < 0; }); return v; };
         auto row = [&](const juce::String& label, juce::StringArray vals, const juce::String& key, juce::String* sel, int lim, bool favChip)
         {
             if (vals.isEmpty() || (vals.size() < 2 && ! favChip)) { if (! favChip) return; }
@@ -266,6 +273,8 @@ struct Ed::PresetBrowser : public juce::Component, private juce::ChangeListener,
         { juce::StringArray v; bool u = false, f = false; for (auto& r : all) { u = u || r.user; f = f || ! r.user; } if (u) v.add("My presets"); if (f) v.add("Factory"); row("SHOW", v, "s", &fShow, 99, true); }
         if (! proc.recent.isEmpty()) { cap("HISTORY (CLICK TO GO BACK)"); const auto o = R(X, y, 0, 0).getTopLeft(); const auto rec = proc.recent; y = chips(g, o.x, o.y, W, rec, [](int) { return false; }, [this, rec](int i) { for (auto& r : all) if (r.name == rec[i]) { load(r); break; } }) - box().getY() + 16; }
         if (y + 52 < 660) { g.setColour(cDim); g.setFont(font(11)); g.drawFittedText("Click a sound to load it, use the arrow keys to step through the list, Enter to close. The heart marks your favorites. At the right: rate, tag, note, duplicate or delete the loaded preset, and Generate new sounds.", R(X, y, W, 52).toNearestInt(), juce::Justification::topLeft, 4, 1.f); }
+        midH = y + scroll2 - midTop0; g.restoreState(); { const auto clipR = R(X - 4, midTop0 - 2, W + 8, 662 - midTop0); hits.erase(std::remove_if(hits.begin() + (long) h0, hits.end(), [&](const Hit& h) { return ! clipR.intersects(h.r); }), hits.end()); }
+        if (midH > 662 - midTop0) { g.setColour(cDim); g.setFont(font(10)); g.drawText(scroll2 + 662 - midTop0 < midH ? juce::String(juce::CharPointer_UTF8("\xe2\x96\xbc more below (wheel)")) : juce::String(juce::CharPointer_UTF8("\xe2\x96\xb2 top above")), R(X + W - 140, 662, 140, 12), juce::Justification::centredRight, false); }
         // divider and details
         g.setColour(cLine); g.fillRect(R(843, 77, 1, 579)); const float X3 = 855; const auto* c = cur();
         paintText(g, "DETAILS", R(X3, 77, 300, 22), cText, font(15, 700, false, .5f), juce::Justification::centredLeft);
@@ -275,6 +284,8 @@ struct Ed::PresetBrowser : public juce::Component, private juce::ChangeListener,
             const Row r = *c; stars(g, R(X3, 185, 150, 26), r.rating, 22, [this, r](int n) { setRating(r, n); }, false);
             const auto hr = R(X3 + 170, 185, 30, 26); paintText(g, r.fav ? juce::String(juce::CharPointer_UTF8("\xe2\x99\xa5")) : juce::String(juce::CharPointer_UTF8("\xe2\x99\xa1")), hr, r.fav ? cPink : cDim, font(22)); hits.push_back({ hr, [this, r] { proc.toggleFav(r.name); refresh(); }, false });
             { const auto o = R(X3, 222, 0, 0).getTopLeft(); chips(g, o.x, o.y, 300, [&] { juce::StringArray t; for (auto& s : r.tags) t.add(s + " x"); return t; }(), [](int) { return true; }, [this, r](int i) { auto t = r.tags; t.remove(i); setTags(r, t); }); }
+            { const auto sug = tagSuggest(); if (sug.isEmpty() && r.tags.size() > 0 && tagE.getText().isEmpty()) paintText(g, "Click a tag to remove it.", R(X3, 314, 300, 26), cDim, font(10.5f), juce::Justification::centredLeft);
+              else if (! sug.isEmpty()) { const auto o = R(X3, 316, 0, 0).getTopLeft(); juce::StringArray lab; for (auto& t : sug) lab.add("+ " + t); chips(g, o.x, o.y, 300, lab, [](int) { return false; }, [this, r, sug](int i) { auto t = r.tags; if (! t.contains(sug[i], true)) { t.add(sug[i]); setTags(r, t); } tagE.clear(); }); } }
         }
         // buttons
         auto btn = [&](const juce::String& t, juce::Rectangle<float> rr, bool on, std::function<void()> fn) { paintBox(g, rr, on ? cSelBg : cBtn, on ? cLilac : cLine); paintText(g, t, rr, on ? cMist : cText, font(11.5f)); hits.push_back({ rr, fn, false }); };
@@ -305,5 +316,5 @@ struct Ed::PresetBrowser : public juce::Component, private juce::ChangeListener,
         for (int i = (int) hits.size() - 1; i >= 0; --i) if (hits[(size_t) i].r.contains(e.position) && (! hits[(size_t) i].inList || listR().contains(e.position))) { auto fn = hits[(size_t) i].fn; if (fn) fn(); return; }
         grabKeyboardFocus();
     }
-    void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override { if (listR().contains(e.position)) { scroll = juce::jlimit(0.f, juce::jmax(0.f, contentH - listR().getHeight()), scroll - w.deltaY * 220.f); repaint(); } }
+    void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override { if (R(383, midTop, 454, 662 - midTop).contains(e.position)) { scroll2 = juce::jlimit(0.f, juce::jmax(0.f, midH - (662 - midTop)), scroll2 - w.deltaY * 220.f); repaint(); return; } if (listR().contains(e.position)) { scroll = juce::jlimit(0.f, juce::jmax(0.f, contentH - listR().getHeight()), scroll - w.deltaY * 220.f); repaint(); } }
 };

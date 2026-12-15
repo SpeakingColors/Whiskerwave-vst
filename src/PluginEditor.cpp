@@ -1142,8 +1142,19 @@ void Ed::action(int id, int grp)
         case 2: proc.setCurrentProgram((proc.getCurrentProgram() + 1) % proc.getNumPrograms()); break;
         case 3:
         {
-            auto* aw = new juce::AlertWindow("Save preset", "Name of your preset:", juce::MessageBoxIconType::NoIcon, this); aw->addTextEditor("n", proc.patchName); aw->addButton("Save", 1, juce::KeyPress(juce::KeyPress::returnKey)); aw->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
-            juce::Component::SafePointer<Ed> self(this); aw->enterModalState(true, juce::ModalCallbackFunction::create([self, aw](int r) { if (r == 1 && self != nullptr) { const auto nm = aw->getTextEditorContents("n").trim(); if (nm.isNotEmpty()) self->proc.saveUserPreset(nm); } }), true); break;
+            auto* aw = new juce::AlertWindow("Save preset", "Name, type, genre, tags and notes. You can change all of them later in the preset browser.", juce::MessageBoxIconType::NoIcon, this);
+            const auto ex = proc.allPresets(); juce::String cty = "Lead", cge = "My preset", cno; juce::StringArray ctg; for (auto& r : ex) if (r.name == proc.patchName) { cty = r.type; cge = r.genre; ctg = r.tags; cno = r.note; if (r.user) break; }
+            juce::StringArray tys { "Lead", "Pluck", "Bass", "Keys", "Pad", "Arp", "FX" }; juce::StringArray gens; for (auto& r : ex) if (r.genre.isNotEmpty() && ! gens.contains(r.genre, true)) gens.add(r.genre); gens.sortNatural();
+            aw->addTextEditor("n", proc.patchName, "Name"); aw->addComboBox("t", tys, "Type"); if (auto* cb = aw->getComboBoxComponent("t")) cb->setText(tys.contains(cty) ? cty : "Lead", juce::dontSendNotification);
+            aw->addTextEditor("g", cge, "Genre (type a new one, or one of: " + gens.joinIntoString(", ").substring(0, 160) + (gens.joinIntoString(", ").length() > 160 ? "..." : "") + ")");
+            aw->addTextEditor("tg", ctg.joinIntoString(", "), "Tags, separated by commas (upper or lower case does not matter)"); aw->addTextEditor("no", cno, "Notes");
+            aw->addButton("Save", 1, juce::KeyPress(juce::KeyPress::returnKey)); aw->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+            juce::Component::SafePointer<Ed> self(this); aw->enterModalState(true, juce::ModalCallbackFunction::create([self, aw](int r) { if (r != 1 || self == nullptr) return; auto& P = self->proc; const auto nm = aw->getTextEditorContents("n").trim(); if (nm.isEmpty()) return;
+                if (! P.saveUserPreset(nm)) return; const auto all = P.allPresets();
+                auto canon = [&all](const juce::String& v, bool tag) { for (auto& r : all) { if (tag) { for (auto& t : r.tags) if (t.equalsIgnoreCase(v)) return t; } else if (r.genre.equalsIgnoreCase(v)) return r.genre; } return v.substring(0, 1).toUpperCase() + v.substring(1); };
+                if (auto* cb = aw->getComboBoxComponent("t")) P.setMetaProp(nm, "type", cb->getText()); const auto g = aw->getTextEditorContents("g").trim(); if (g.isNotEmpty()) P.setMetaProp(nm, "genre", canon(g, false));
+                juce::StringArray tg; for (auto t : juce::StringArray::fromTokens(aw->getTextEditorContents("tg"), ",", "")) { t = t.trim(); if (t.isNotEmpty()) { t = canon(t, true); if (! tg.contains(t, true)) tg.add(t); } }
+                juce::Array<juce::var> a; for (auto& t : tg) a.add(t); P.setMetaProp(nm, "tags", a); P.setMetaProp(nm, "note", aw->getTextEditorContents("no")); }), true); break;
         }
         case 4:
             juce::AlertWindow::showAsync(juce::MessageBoxOptions().withIconType(juce::MessageBoxIconType::NoIcon).withTitle("WhiskerWave").withMessage(juce::String("Version ") + JucePlugin_VersionString + "\nWavetable synth by Studio 87.\n\nFree and open source (AGPL-3.0-or-later).\nCollects nothing: no telemetry, no accounts, no network use.\n\nIf you like it, you can leave a tip on Ko-fi.").withButton("Open Ko-fi").withButton("Close").withAssociatedComponent(this),

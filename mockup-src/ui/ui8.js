@@ -8,7 +8,7 @@ function browserPopup(c){
   const esc=e=>{if(e.key==='Escape'&&d.classList.contains('on')){close();e.stopPropagation();}};
   const match=it=>{
     if(st.q){const t=(it.name+' '+(it.sub||'')+' '+Object.values(it.cats||{}).join(' ')+' '+(it.tags||[]).join(' ')).toLowerCase();for(const w of st.q.toLowerCase().split(/\s+/).filter(Boolean))if(!t.includes(w))return false;}
-    for(const k in st.f)if(st.f[k]!=null&&![].concat((it.cats||{})[k]||[]).includes(st.f[k]))return false;
+    for(const k in st.f)if(st.f[k]!=null&&![].concat((it.cats||{})[k]||[]).some(v=>String(v).toLowerCase()===String(st.f[k]).toLowerCase()))return false;
     if(st.fav&&!it.fav)return false;return true;};
   const row=it=>{const r=h('div',{class:'pbr'+(it.sel&&it.sel()?' on':''),onclick:()=>{c.pick(it);redraw();}},[]);if(it.tip)r.setAttribute('data-tip',it.tip);
     if(c.setFav)r.appendChild(h('span',{class:'hrt'+(it.fav?' on':''),text:it.fav?'♥':'♡','data-tip':'Favorite',onclick:e=>{e.stopPropagation();c.setFav(it,!it.fav);redraw();}}));
@@ -25,7 +25,7 @@ function browserPopup(c){
   const drawRight=all=>{right.innerHTML='';
     right.append(h('div',{},[h('div',{class:'pbcap',text:'SEARCH'}),q]));
     if(c.sorts)right.append(h('div',{},[h('div',{class:'pbcap',text:'SORT'}),h('div',{class:'pbchips'},c.sorts.map((s,i)=>chip(s.label,st.sort===i,()=>{st.sort=i;redraw();})))]));
-    for(const r of (c.rows||[])){const m={};for(const it of all)for(const v of [].concat((it.cats||{})[r.key]||[]))m[v]=(m[v]||0)+1;
+    for(const r of (c.rows||[])){const m={},sp={};for(const it of all)for(const v0 of [].concat((it.cats||{})[r.key]||[])){const k=String(v0).toLowerCase();sp[k]=sp[k]||{};sp[k][v0]=(sp[k][v0]||0)+1;}for(const k in sp){const b=Object.keys(sp[k]).sort((a,c)=>sp[k][c]-sp[k][a]||a.localeCompare(c))[0];m[b]=Object.values(sp[k]).reduce((a,c)=>a+c,0);}
       let vals=Object.keys(m).sort((a,b)=>r.order?(r.order.indexOf(a)<0?99:r.order.indexOf(a))-(r.order.indexOf(b)<0?99:r.order.indexOf(b)):m[b]-m[a]||a.localeCompare(b));
       if(!r.fav&&(!vals.length||(vals.length<2&&!r.always)))continue;const lim=r.max||99,ex=st.more[r.key];const shown=ex?vals:vals.slice(0,lim);
       const chips=shown.map(v=>chip(v,st.f[r.key]===v,()=>{st.f[r.key]=st.f[r.key]===v?null:v;redraw();}));
