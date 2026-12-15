@@ -70,3 +70,58 @@ fx('thick','Thickener','Dynamics','Makes a sound fuller and more solid while it 
  ['silk','Silk',0,1,.2,{tip:'Softens the very top so the extra density never gets harsh.'}],
  ['out','Output',-12,12,0,{u:' dB',tip:'Output level.'}]
 ],FxThick,1);
+
+/* ================= LapCat 2A Opto (port of the Studio 87 LapCat2A core v1.0, LA-2A class behaviour model) =================
+   Same maths as plugins/LapCat2A/src/core/LapCat2A.h: T4 cell with memory (feedback side-chain), cubic cell distortion,
+   Gain up to 40 dB, 4x or 8x oversampled tube stage, transformer low end. Latency 30 samples; the dry path of Mix is delayed to match. */
+const LAP={osT4:121,osM4:60,osT8:241,osM8:120,lat:30,tubeA:.3,cellK:.8,xfK:.5,emphFc:500};
+LAP.fir=(taps,mid,fc)=>{const I0=x=>{let s=1,t=1;for(let k=1;k<80;k++){t*=(x/(2*k))*(x/(2*k));s+=t;}return s;};const f=new Float64Array(taps);let s=0;const b=7.9;
+  for(let n=0;n<taps;n++){const k=n-mid,sn=k===0?2*fc:Math.sin(2*Math.PI*fc*k)/(Math.PI*k),r=k/mid,w=I0(b*Math.sqrt(Math.max(0,1-r*r)))/I0(b);f[n]=sn*w;s+=f[n];}for(let n=0;n<taps;n++)f[n]/=s;return f;};
+LAP.cOf=(ov,lim)=>{const o=Math.min(Math.max(ov,0)/20,1),o2=Math.min(Math.max(ov,0)/10,1),c=.8+1.4*o,l=6+54*o2;return c+(l-c)*lim;};
+LAP.drive=(ov,lim)=>{const w=6+(3-6)*lim,sp=w*Math.log(1+Math.exp(Math.min(ov/w,40)));return Math.min(40,LAP.cOf(ov,lim)*sp);};
+LAP.dbl=db=>Math.pow(10,db*.05);LAP.ldb=x=>20*Math.log10(Math.max(x,1e-9));
+LAP.sat3=(x,e)=>x-e*x*x*x/(1+4*e*x*x);
+class FxLapCat{constructor(E){this.E=E;this.fir4=LAP.fir(LAP.osT4,LAP.osM4,.1245);this.fir8=LAP.fir(LAP.osT8,LAP.osM8,.1245/2);this.sr=0;this.gr=0;this.vb=[0,0];this.hq=false;
+    this.xu=[new Float64Array(31),new Float64Array(31)];this.zp=[new Float64Array(LAP.osT8),new Float64Array(LAP.osT8)];this.ad={l:new Float32Array(LAP.lat),r:new Float32Array(LAP.lat),w:0};}
+  prep(sr){this.sr=sr;const c=t=>1-Math.exp(-1/(t*sr));this.aLp=1-Math.exp(-2*Math.PI*LAP.emphFc/sr);this.cDetA=c(.005);this.cDetR=c(.010);this.cRelA=c(.042/Math.log(2));this.cAttB=c(.06);
+    this.cMemUp=c(3);this.cMemDn=c(15);this.cEnv=c(.03);this.aT=1-Math.exp(-2*Math.PI*70/sr);this.aDc=1-Math.exp(-2*Math.PI*3/sr);this.rl=Math.max(1,Math.round(.010*sr));
+    this.lp=[0,0];this.cell={det:0,detIn:0,a:0,b:0,mem:0,gr:0};this.cell2={det:0,detIn:0,a:0,b:0,mem:0,gr:0};this.tf=[0,0];this.dc=[0,0];this.env=0;this.rmp=null;
+    for(const a of this.xu)a.fill(0);for(const a of this.zp)a.fill(0);}
+  step(k,axIn,sRaw){k.detIn+=(axIn>k.detIn?this.cDetA:this.cDetR)*(axIn-k.detIn);const g=LAP.dbl(-k.gr),s=sRaw*g;k.det+=(s>k.det?this.cDetA:this.cDetR)*(s-k.det);
+    const lv=LAP.ldb(k.det),D=this.on?LAP.drive(lv-this.thr,this.limV):0,sr=this.sr;
+    const tauA=Math.min(.010,Math.max(.006,.010/(1+D/30)));k.a+=(D>k.a?1-Math.exp(-1/(tauA*sr)):this.cRelA)*(D-k.a);
+    const tb=.35+3.65*k.mem;k.b+=(D>k.b?this.cAttB:1-Math.exp(-1/(tb*sr)))*(D-k.b);const e=Math.min(1,D/18);k.mem+=(e>k.mem?this.cMemUp:this.cMemDn)*(e-k.mem);
+    const wb=.12+.28*k.mem;k.gr=(1-wb)*k.a+wb*k.b;if(!isFinite(k.gr)){k.det=k.detIn=k.a=k.b=k.mem=k.gr=0;}}
+  tube(u,B,tB,nrm){return (Math.tanh(LAP.tubeA*u+B)-tB)*nrm;}
+  tubeOs(c,y,B,tB,nrm){const hq=this.hq,L=hq?8:4,T=hq?LAP.osT8:LAP.osT4,XL=Math.floor(T/L)+1,fir=hq?this.fir8:this.fir4,x=this.xu[c],z=this.zp[c];
+    x.copyWithin(1,0,XL-1);x[0]=y;const zz=[0,0,0,0,0,0,0,0];
+    for(let p=0;p<L;p++){let acc=0;for(let q=0;L*q+p<T;q++)acc+=fir[L*q+p]*x[q];zz[p]=this.tube(L*acc,B,tB,nrm);}
+    let o=fir[0]*zz[0];for(let k=1;k<T;k++)o+=fir[k]*z[k-1];z.copyWithin(L,0,T-1-L);for(let j=0;j<L;j++)z[j]=zz[L-1-j];return o;}
+  proc(L,R,n,P){const sr=this.E.sr;if(sr!==this.sr)this.prep(sr);
+    const hq=P('quality')>.5;if(hq!==this.hq){this.hq=hq;for(const a of this.xu)a.fill(0);for(const a of this.zp)a.fill(0);}
+    const tgt=[P('peak'),P('gain'),P('mode'),P('emph')];if(!this.rmp)this.rmp=tgt.map(v=>({cur:v,tgt:v,inc:0,left:0}));
+    for(let j=0;j<4;j++){const r=this.rmp[j];if(tgt[j]!==r.tgt){r.tgt=tgt[j];r.left=this.rl;r.inc=(r.tgt-r.cur)/this.rl;}}
+    const link=P('link')>.5;const der=()=>{const r=this.rmp;this.thr=-.4*r[0].cur;this.on=r[0].cur>=.5;this.gl=LAP.dbl(r[1].cur*.4);this.limV=r[2].cur;this.kE=.85*r[3].cur/100;};der();
+    let gm=0;const k0=this.cell,k1=this.cell2;
+    for(let i=0;i<n;i++){let x0=L[i],x1=R[i];if(!isFinite(x0))x0=0;if(!isFinite(x1))x1=0;
+      let ch=false;for(const r of this.rmp)if(r.left>0){r.cur+=r.inc;if(--r.left===0)r.cur=r.tgt;ch=true;}if(ch)der();
+      const ax=Math.max(Math.abs(x0),Math.abs(x1));this.lp[0]+=this.aLp*(x0-this.lp[0]);this.lp[1]+=this.aLp*(x1-this.lp[1]);
+      const e0=Math.abs(x0-this.kE*this.lp[0]),e1=Math.abs(x1-this.kE*this.lp[1]);
+      if(link){this.step(k0,ax,Math.max(e0,e1));Object.assign(k1,k0);}else{this.step(k0,Math.abs(x0),e0);this.step(k1,Math.abs(x1),e1);}
+      const g0=k0.gr,g1=k1.gr;gm=Math.max(gm,g0,g1);
+      let y0=LAP.sat3(x0*LAP.dbl(-g0),LAP.cellK*g0)*this.gl,y1=LAP.sat3(x1*LAP.dbl(-g1),LAP.cellK*g1)*this.gl;
+      this.env+=this.cEnv*(Math.max(Math.abs(y0),Math.abs(y1))-this.env);const B=.025*Math.min(1.2,this.env/.3),tB=Math.tanh(B),nrm=1/(LAP.tubeA*(1-tB*tB));
+      y0=this.tubeOs(0,y0,B,tB,nrm);y1=this.tubeOs(1,y1,B,tB,nrm);
+      this.tf[0]+=this.aT*(y0-this.tf[0]);this.tf[1]+=this.aT*(y1-this.tf[1]);y0-=this.tf[0]-LAP.sat3(this.tf[0],LAP.xfK);y1-=this.tf[1]-LAP.sat3(this.tf[1],LAP.xfK);
+      this.dc[0]+=this.aDc*(y0-this.dc[0]);this.dc[1]+=this.aDc*(y1-this.dc[1]);y0-=this.dc[0];y1-=this.dc[1];
+      if(!isFinite(y0))y0=0;if(!isFinite(y1))y1=0;L[i]=y0;R[i]=y1;}
+    this.gr=-gm;this.vb[0]=gm;this.vb[1]=this.thr;}
+  alignDry(L,R,n){const d=this.ad,M=LAP.lat;for(let i=0;i<n;i++){const w=d.w,l=L[i],r=R[i];L[i]=d.l[w];R[i]=d.r[w];d.l[w]=l;d.r[w]=r;d.w=(w+1)%M;}}}
+fx('lapcat','LapCat 2A Opto','Dynamics','The LapCat 2A opto leveller (LA-2A class): smooth, program dependent gain riding with a slow, musical release, tube warmth and a firm low end. Great for thick leads, pads and vocals.',[
+ ['peak','Peak reduction',0,100,35,{tip:'How much it levels. Turns the side-chain up: 0 is off, higher squeezes more. Attack is about 10 ms; the release starts fast and gets slower after long or deep levelling.'}],
+ ['gain','Gain',0,100,20,{tip:'Make-up gain after the leveller, 0 to 40 dB (each step is 0.4 dB). It does not change how much it levels.'}],
+ ['mode','Mode',0,1,0,{list:['Compress','Limit'],tip:'Compress: about 3 to 1, gentle. Limit: much higher ratio, holds the level firmly.'}],
+ ['emph','HF emphasis',0,100,0,{tip:'Makes the side-chain listen more to the highs, so bright parts are levelled more and the low end is left alone.'}],
+ ['link','Stereo link',0,1,1,{list:['Off','On'],tip:'On: one gain for both sides, the image stays put. Off: each side levels on its own.'}],
+ ['quality','Quality',0,1,0,{list:['4x','8x'],tip:'Oversampling around the tube stage. 8x is cleaner on bright sounds and uses a little more CPU. Same 30 sample latency.'}]
+],FxLapCat,1);

@@ -2,7 +2,7 @@
 #pragma once
 #include "ParamTable.h"
 namespace whisker {
-constexpr int kNumFxTypes = 59; constexpr int kMaxFxParams = 38;
+constexpr int kNumFxTypes = 60; constexpr int kMaxFxParams = 38;
 enum FxType : int {
   FX_eq = 0,
   FX_comp = 1,
@@ -52,17 +52,18 @@ enum FxType : int {
   FX_purr = 45,
   FX_sdelay = 46,
   FX_thick = 47,
-  FX_purrvc = 48,
-  FX_unison = 49,
-  FX_rotary = 50,
-  FX_xdelay = 51,
-  FX_vocal = 52,
-  FX_eqa = 53,
-  FX_eqd = 54,
-  FX_eqp = 55,
-  FX_dbdist = 56,
-  FX_dcol = 57,
-  FX_split = 58,
+  FX_lapcat = 48,
+  FX_purrvc = 49,
+  FX_unison = 50,
+  FX_rotary = 51,
+  FX_xdelay = 52,
+  FX_vocal = 53,
+  FX_eqa = 54,
+  FX_eqd = 55,
+  FX_eqp = 56,
+  FX_dbdist = 57,
+  FX_dcol = 58,
+  FX_split = 59,
 };
 struct FxParamSpec { const char* key; const char* label; float mn, mx, def; PK kind; const char* unit; const char* tip; const char* const* items; int nItems; };
 struct FxSpec { const char* type; const char* name; const char* cat; const char* tip; int np; const FxParamSpec* ps; int mixIdx; bool special; };
@@ -774,6 +775,20 @@ inline const FxParamSpec kFxPs_thick[] = {
   {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
   {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
 };
+inline const char* const kFxList_lapcat_mode[] = {"Compress", "Limit"};
+inline const char* const kFxList_lapcat_link[] = {"Off", "On"};
+inline const char* const kFxList_lapcat_quality[] = {"4x", "8x"};
+inline const FxParamSpec kFxPs_lapcat[] = {
+  {"peak", "Peak reduction", 0.0f, 100.0f, 35.0f, PK::Lin, "", "How much it levels. Turns the side-chain up: 0 is off, higher squeezes more. Attack is about 10 ms; the release starts fast and gets slower after long or deep levelling.", nullptr, 0},
+  {"gain", "Gain", 0.0f, 100.0f, 20.0f, PK::Lin, "", "Make-up gain after the leveller, 0 to 40 dB (each step is 0.4 dB). It does not change how much it levels.", nullptr, 0},
+  {"mode", "Mode", 0.0f, 1.0f, 0.0f, PK::List, "", "Compress: about 3 to 1, gentle. Limit: much higher ratio, holds the level firmly.", kFxList_lapcat_mode, 2},
+  {"emph", "HF emphasis", 0.0f, 100.0f, 0.0f, PK::Lin, "", "Makes the side-chain listen more to the highs, so bright parts are levelled more and the low end is left alone.", nullptr, 0},
+  {"link", "Stereo link", 0.0f, 1.0f, 1.0f, PK::List, "", "On: one gain for both sides, the image stays put. Off: each side levels on its own.", kFxList_lapcat_link, 2},
+  {"quality", "Quality", 0.0f, 1.0f, 0.0f, PK::List, "", "Oversampling around the tube stage. 8x is cleaner on bright sounds and uses a little more CPU. Same 30 sample latency.", kFxList_lapcat_quality, 2},
+  {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+};
 inline const char* const kFxList_purrvc_tube[] = {"Kit Cat 12AU7", "Tabby Tom 12AU7 aged", "Tuxedo 12AT7", "Old Tux 12AT7 aged", "Gold Cat 12AX7", "Meowlard 12AX7", "Bengal 12AX7", "Black Cat 12AX7", "Snowy 12AX7", "Alley Cat 12AX7 aged"};
 inline const char* const kFxList_purrvc_volt[] = {"Normal", "High"};
 inline const char* const kFxList_purrvc_match[] = {"Off", "On"};
@@ -975,6 +990,7 @@ inline const FxSpec kFx[kNumFxTypes] = {
   {"purr", "Purrrverb", "Reverb", "The reverb engine of our Purrrverb plugin: nine room types, two shimmer voices that feed a pitched copy of the tail back in, and the Lexicat hall engine that can run next to any type.", 23, kFxPs_purr, 20, false},
   {"sdelay", "Step Delay", "Delay", "A delay whose echoes run through two effect slots. Each slot has eight steps that move its effect in time with the song: filtered, panned, gated, crushed or ring modulated echoes that change from repeat to repeat.", 36, kFxPs_sdelay, 33, false},
   {"thick", "Thickener", "Dynamics", "Makes a sound fuller and more solid while it stays itself: an opto style leveller with a slow, smooth release, plus weight, density, body and silk. Turn it off for the open, transparent sound.", 11, kFxPs_thick, 8, false},
+  {"lapcat", "LapCat 2A Opto", "Dynamics", "The LapCat 2A opto leveller (LA-2A class): smooth, program dependent gain riding with a slow, musical release, tube warmth and a firm low end. Great for thick leads, pads and vocals.", 9, kFxPs_lapcat, 6, false},
   {"purrvc", "Purrr Voice Channel", "Drive", "The tube channel of our Purrr Voice Channel plugin: ten tubes, Gain drives the tube harder, Colour and Voicing shape it, a four band EQ and a compressor. The output follows the gain down so cranking it adds tube, not level.", 17, kFxPs_purrvc, 14, false},
   {"unison", "Unisoniser", "Modulation", "Turns any sound into a unison stack: two to eight pitch shifted copies, detuned and spread across the stereo field. Thickens leads, pads and even single voices.", 7, kFxPs_unison, 4, false},
   {"rotary", "Rotary", "Modulation", "Rotating speaker: a spinning horn for the highs and a slower drum for the lows, with the speed-up and slow-down of the real thing. Organs, keys, leads.", 8, kFxPs_rotary, 5, false},
@@ -1036,6 +1052,7 @@ namespace mbw { enum { p_x1 = 0, p_x2 = 1, p_wl = 2, p_wm = 3, p_wh = 4, p_st = 
 namespace purr { enum { p_type = 0, p_decay = 1, p_size = 2, p_pre = 3, p_damp = 4, p_mod = 5, p_color = 6, p_special = 7, p_shim = 8, p_spit = 9, p_shim2 = 10, p_spit2 = 11, p_lex = 12, p_lmode = 13, p_bass = 14, p_shape = 15, p_diff = 16, p_spin = 17, p_lc = 18, p_hc = 19, p_mix = 20, p_wmid = 21, p_wside = 22 }; }
 namespace sdelay { enum { p_time = 0, p_fb = 1, p_pp = 2, p_lc = 3, p_hc = 4, p_at = 5, p_aamt = 6, p_asp = 7, p_amd = 8, p_agl = 9, p_apre = 10, p_a1 = 11, p_a2 = 12, p_a3 = 13, p_a4 = 14, p_a5 = 15, p_a6 = 16, p_a7 = 17, p_a8 = 18, p_bt = 19, p_bamt = 20, p_bsp = 21, p_bmd = 22, p_bgl = 23, p_bpre = 24, p_b1 = 25, p_b2 = 26, p_b3 = 27, p_b4 = 28, p_b5 = 29, p_b6 = 30, p_b7 = 31, p_b8 = 32, p_mix = 33, p_wmid = 34, p_wside = 35 }; }
 namespace thick { enum { p_amount = 0, p_rel = 1, p_char = 2, p_weight = 3, p_density = 4, p_body = 5, p_silk = 6, p_out = 7, p_mix = 8, p_wmid = 9, p_wside = 10 }; }
+namespace lapcat { enum { p_peak = 0, p_gain = 1, p_mode = 2, p_emph = 3, p_link = 4, p_quality = 5, p_mix = 6, p_wmid = 7, p_wside = 8 }; }
 namespace purrvc { enum { p_tube = 0, p_gain = 1, p_colour = 2, p_voicing = 3, p_variation = 4, p_volt = 5, p_low = 6, p_lmid = 7, p_hmid = 8, p_high = 9, p_thr = 10, p_ratio = 11, p_match = 12, p_out = 13, p_mix = 14, p_wmid = 15, p_wside = 16 }; }
 namespace unison { enum { p_voices = 0, p_detune = 1, p_spread = 2, p_win = 3, p_mix = 4, p_wmid = 5, p_wside = 6 }; }
 namespace rotary { enum { p_speed = 0, p_accel = 1, p_drive = 2, p_horn = 3, p_width = 4, p_mix = 5, p_wmid = 6, p_wside = 7 }; }
@@ -1050,6 +1067,6 @@ namespace split { enum { p_x1 = 0, p_x2 = 1, p_x3 = 2, p_g1 = 3, p_g2 = 4, p_g3 
 }
 inline const char* const kFxCats[] = {"Drive", "EQ", "Dynamics", "Rhythm", "Filter", "Modulation", "Delay", "Reverb", "Width", "Pitch and texture", "Voice", "Tools"}; constexpr int kNumFxCats = 12;
 // families: the types of each family in menu order (first = what Add effect adds); kFxHidden: types that only load from old saves
-inline const char* const kFxFamTypes[] = {"fatcat dist dbdist mbdist dcol fat tape purrvc crush folder exciter", "eq eqa eqd eqp deq", "comp squeeze mbc dmaster thick maxi gate trans", "tgate pump stutter", "filt envf vowel", "chorus unison flanger phaser rotary trem ring fshift", "delay xdelay taps sdelay", "verb purr", "wider image mbw disp haas", "pitch gran freeze", "vocal voc talk tune", "util subx split"};
+inline const char* const kFxFamTypes[] = {"fatcat dist dbdist mbdist dcol fat tape purrvc crush folder exciter", "eq eqa eqd eqp deq", "comp squeeze mbc dmaster thick lapcat maxi gate trans", "tgate pump stutter", "filt envf vowel", "chorus unison flanger phaser rotary trem ring fshift", "delay xdelay taps sdelay", "verb purr", "wider image mbw disp haas", "pitch gran freeze", "vocal voc talk tune", "util subx split"};
 inline const char* const kFxHidden = "haas";
 }

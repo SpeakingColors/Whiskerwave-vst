@@ -20,6 +20,10 @@ Free and open source wavetable synth by Studio 87. This is a **test build**: the
 - **Trance Gate decay** is gradual over the whole knob (it barely changed from 60 to 100 percent).
 - **Envelope display** shows the attack as a straight vertical line when it is very short.
 - **Right-click an effect** in the rack or its list: on or off, presets, reset, move, remove.
+- **LapCat 2A Opto** (Dynamics): the Studio 87 LapCat2A leveller (LA-2A class, same maths as the LapCat2A plugin) with its presets, including Thicken Lead Gentle, Thicken Lead Heavy (the thick super lead), Thicken Pad Glue and Thicken Parallel Punch. 30 samples latency; Mix stays in time with the dry sound.
+- **New logo**: the Studio 87 cat head in WhiskerWave colours.
+- **Save preset dialog** now asks for type, genre, tags and notes. **Tags and genres ignore upper and lower case** (Hardstyle and hardstyle are one), the tag box suggests tags already used (click one, or press Enter), click a tag to remove it, and the filter column scrolls with the wheel instead of running off the window.
+- **Right-click knobs and faders**: Reset, Type a value, Copy value and Paste value (plus Modulate with on synth controls), on the mixer faders and FX knobs too.
 - **Famous Choir Lead and Famous Choir Lead 2**: a user-made sampled choir lead (Aah Stab plus pulse and vowel choir in a 16 voice stack); version 2 has a louder attack and sub.
 
 ### Earlier (v0.7.2)

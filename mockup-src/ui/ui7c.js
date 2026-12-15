@@ -96,4 +96,22 @@ add('thick',[['Transparent',{amount:.3,rel:1.4,char:0,weight:0,density:.2,body:0
  ['Vocal glue',{amount:.55,rel:1.6,char:1,weight:.15,density:.3,body:.8,silk:.3,out:0},'Evens out vocoder, talkbox and tune voices so every word sits at the same level.'],
  ['Heavy and dark',{amount:.7,rel:2,char:2,weight:.6,density:.5,body:2.5,silk:.5,out:-1},'A lot of everything: heavy, dense and dark. Use the Mix knob to blend it in.']]);
 Object.assign(FXG,{thick:[['Leveller','amount rel'],['Colour','char weight'],['Fill','density body silk'],['Out','out']]});
+add('lapcat',[['Default',{peak:35,gain:20,mode:0,emph:0,link:1,quality:0,mix:1},'The LapCat starting point: gentle levelling with about 8 dB of make-up.'],
+ ['Thicken Lead Gentle',{peak:42,gain:13,mode:0,mix:1},'Supersaw leads that are held: steadier and fuller without losing the attack.'],
+ ['Thicken Lead Heavy',{peak:58,gain:22,mode:1,mix:1},'The thick hard dance super lead: Limit mode holds every note at the same weight.'],
+ ['Thicken Pad Glue',{peak:55,gain:14,emph:15,mode:0,mix:1},'Supersaw pads glued into one solid sheet.'],
+ ['Thicken Parallel Punch',{peak:70,gain:37,mode:1,mix:.4},'Heavy levelling blended under the dry sound: stabs keep their punch and gain body.'],
+ ['Start Here',{peak:50,gain:14,mode:0,mix:1},'An even, all round setting to start from.'],
+ ['Hoover Leveler',{peak:52,gain:20,mode:1,emph:25,mix:1},'Hoovers and wide leads in hard dance: holds the level, listens more to the top.'],
+ ['Chord Stab Leveler',{peak:62,gain:7,mode:1,mix:1},'Chord stabs at one clear level, so every hit speaks.'],
+ ['Bass Glue',{peak:38,gain:9,mode:0,mix:1},'Bass lines get even without losing the low end.'],
+ ['Bass Hold',{peak:55,gain:25,mode:1,mix:1},'Long bass notes hold their level to the end.'],
+ ['Kick Leveler',{peak:50,gain:21,mode:1,mix:.7},'Synth kicks at one level, partly blended with the dry hit.'],
+ ['Piano Sustain',{peak:48,gain:7,mode:0,mix:1},'Keys and pianos ring out longer and smoother.'],
+ ['Vocal Leveler',{peak:45,gain:13,mode:0,mix:1},'Speech, vocoder and choir voices sit at one level.'],
+ ['Bright Vocal',{peak:40,gain:9,emph:35,mode:0,mix:1},'Levels the bright part more, so voices stay open but never sharp.'],
+ ['Parallel Squeeze',{peak:75,gain:46,mode:1,mix:.35},'Very heavy levelling blended in low: density without squashing.']]);
+Object.assign(FXG,{lapcat:[['Leveller','peak mode emph'],['Out','gain'],['Setup','link quality']]});
+FXCHAINS['Mix ready']['Thick super lead (LapCat)']={d:'The LapCat 2A opto holding a supersaw lead: thick and steady, the LA-2A way.',t0:[FXM('lapcat','Thicken Lead Heavy')]};
+
 FXCHAINS['Mix ready']['Thick and silky lead']={d:'The Thickener on the lead: full and solid, the silk keeps the top soft.',t0:[FXM('thick','Thick lead')]};})();

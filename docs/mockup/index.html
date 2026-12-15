@@ -3215,6 +3215,61 @@ fx('thick','Thickener','Dynamics','Makes a sound fuller and more solid while it 
  ['silk','Silk',0,1,.2,{tip:'Softens the very top so the extra density never gets harsh.'}],
  ['out','Output',-12,12,0,{u:' dB',tip:'Output level.'}]
 ],FxThick,1);
+
+/* ================= LapCat 2A Opto (port of the Studio 87 LapCat2A core v1.0, LA-2A class behaviour model) =================
+   Same maths as plugins/LapCat2A/src/core/LapCat2A.h: T4 cell with memory (feedback side-chain), cubic cell distortion,
+   Gain up to 40 dB, 4x or 8x oversampled tube stage, transformer low end. Latency 30 samples; the dry path of Mix is delayed to match. */
+const LAP={osT4:121,osM4:60,osT8:241,osM8:120,lat:30,tubeA:.3,cellK:.8,xfK:.5,emphFc:500};
+LAP.fir=(taps,mid,fc)=>{const I0=x=>{let s=1,t=1;for(let k=1;k<80;k++){t*=(x/(2*k))*(x/(2*k));s+=t;}return s;};const f=new Float64Array(taps);let s=0;const b=7.9;
+  for(let n=0;n<taps;n++){const k=n-mid,sn=k===0?2*fc:Math.sin(2*Math.PI*fc*k)/(Math.PI*k),r=k/mid,w=I0(b*Math.sqrt(Math.max(0,1-r*r)))/I0(b);f[n]=sn*w;s+=f[n];}for(let n=0;n<taps;n++)f[n]/=s;return f;};
+LAP.cOf=(ov,lim)=>{const o=Math.min(Math.max(ov,0)/20,1),o2=Math.min(Math.max(ov,0)/10,1),c=.8+1.4*o,l=6+54*o2;return c+(l-c)*lim;};
+LAP.drive=(ov,lim)=>{const w=6+(3-6)*lim,sp=w*Math.log(1+Math.exp(Math.min(ov/w,40)));return Math.min(40,LAP.cOf(ov,lim)*sp);};
+LAP.dbl=db=>Math.pow(10,db*.05);LAP.ldb=x=>20*Math.log10(Math.max(x,1e-9));
+LAP.sat3=(x,e)=>x-e*x*x*x/(1+4*e*x*x);
+class FxLapCat{constructor(E){this.E=E;this.fir4=LAP.fir(LAP.osT4,LAP.osM4,.1245);this.fir8=LAP.fir(LAP.osT8,LAP.osM8,.1245/2);this.sr=0;this.gr=0;this.vb=[0,0];this.hq=false;
+    this.xu=[new Float64Array(31),new Float64Array(31)];this.zp=[new Float64Array(LAP.osT8),new Float64Array(LAP.osT8)];this.ad={l:new Float32Array(LAP.lat),r:new Float32Array(LAP.lat),w:0};}
+  prep(sr){this.sr=sr;const c=t=>1-Math.exp(-1/(t*sr));this.aLp=1-Math.exp(-2*Math.PI*LAP.emphFc/sr);this.cDetA=c(.005);this.cDetR=c(.010);this.cRelA=c(.042/Math.log(2));this.cAttB=c(.06);
+    this.cMemUp=c(3);this.cMemDn=c(15);this.cEnv=c(.03);this.aT=1-Math.exp(-2*Math.PI*70/sr);this.aDc=1-Math.exp(-2*Math.PI*3/sr);this.rl=Math.max(1,Math.round(.010*sr));
+    this.lp=[0,0];this.cell={det:0,detIn:0,a:0,b:0,mem:0,gr:0};this.cell2={det:0,detIn:0,a:0,b:0,mem:0,gr:0};this.tf=[0,0];this.dc=[0,0];this.env=0;this.rmp=null;
+    for(const a of this.xu)a.fill(0);for(const a of this.zp)a.fill(0);}
+  step(k,axIn,sRaw){k.detIn+=(axIn>k.detIn?this.cDetA:this.cDetR)*(axIn-k.detIn);const g=LAP.dbl(-k.gr),s=sRaw*g;k.det+=(s>k.det?this.cDetA:this.cDetR)*(s-k.det);
+    const lv=LAP.ldb(k.det),D=this.on?LAP.drive(lv-this.thr,this.limV):0,sr=this.sr;
+    const tauA=Math.min(.010,Math.max(.006,.010/(1+D/30)));k.a+=(D>k.a?1-Math.exp(-1/(tauA*sr)):this.cRelA)*(D-k.a);
+    const tb=.35+3.65*k.mem;k.b+=(D>k.b?this.cAttB:1-Math.exp(-1/(tb*sr)))*(D-k.b);const e=Math.min(1,D/18);k.mem+=(e>k.mem?this.cMemUp:this.cMemDn)*(e-k.mem);
+    const wb=.12+.28*k.mem;k.gr=(1-wb)*k.a+wb*k.b;if(!isFinite(k.gr)){k.det=k.detIn=k.a=k.b=k.mem=k.gr=0;}}
+  tube(u,B,tB,nrm){return (Math.tanh(LAP.tubeA*u+B)-tB)*nrm;}
+  tubeOs(c,y,B,tB,nrm){const hq=this.hq,L=hq?8:4,T=hq?LAP.osT8:LAP.osT4,XL=Math.floor(T/L)+1,fir=hq?this.fir8:this.fir4,x=this.xu[c],z=this.zp[c];
+    x.copyWithin(1,0,XL-1);x[0]=y;const zz=[0,0,0,0,0,0,0,0];
+    for(let p=0;p<L;p++){let acc=0;for(let q=0;L*q+p<T;q++)acc+=fir[L*q+p]*x[q];zz[p]=this.tube(L*acc,B,tB,nrm);}
+    let o=fir[0]*zz[0];for(let k=1;k<T;k++)o+=fir[k]*z[k-1];z.copyWithin(L,0,T-1-L);for(let j=0;j<L;j++)z[j]=zz[L-1-j];return o;}
+  proc(L,R,n,P){const sr=this.E.sr;if(sr!==this.sr)this.prep(sr);
+    const hq=P('quality')>.5;if(hq!==this.hq){this.hq=hq;for(const a of this.xu)a.fill(0);for(const a of this.zp)a.fill(0);}
+    const tgt=[P('peak'),P('gain'),P('mode'),P('emph')];if(!this.rmp)this.rmp=tgt.map(v=>({cur:v,tgt:v,inc:0,left:0}));
+    for(let j=0;j<4;j++){const r=this.rmp[j];if(tgt[j]!==r.tgt){r.tgt=tgt[j];r.left=this.rl;r.inc=(r.tgt-r.cur)/this.rl;}}
+    const link=P('link')>.5;const der=()=>{const r=this.rmp;this.thr=-.4*r[0].cur;this.on=r[0].cur>=.5;this.gl=LAP.dbl(r[1].cur*.4);this.limV=r[2].cur;this.kE=.85*r[3].cur/100;};der();
+    let gm=0;const k0=this.cell,k1=this.cell2;
+    for(let i=0;i<n;i++){let x0=L[i],x1=R[i];if(!isFinite(x0))x0=0;if(!isFinite(x1))x1=0;
+      let ch=false;for(const r of this.rmp)if(r.left>0){r.cur+=r.inc;if(--r.left===0)r.cur=r.tgt;ch=true;}if(ch)der();
+      const ax=Math.max(Math.abs(x0),Math.abs(x1));this.lp[0]+=this.aLp*(x0-this.lp[0]);this.lp[1]+=this.aLp*(x1-this.lp[1]);
+      const e0=Math.abs(x0-this.kE*this.lp[0]),e1=Math.abs(x1-this.kE*this.lp[1]);
+      if(link){this.step(k0,ax,Math.max(e0,e1));Object.assign(k1,k0);}else{this.step(k0,Math.abs(x0),e0);this.step(k1,Math.abs(x1),e1);}
+      const g0=k0.gr,g1=k1.gr;gm=Math.max(gm,g0,g1);
+      let y0=LAP.sat3(x0*LAP.dbl(-g0),LAP.cellK*g0)*this.gl,y1=LAP.sat3(x1*LAP.dbl(-g1),LAP.cellK*g1)*this.gl;
+      this.env+=this.cEnv*(Math.max(Math.abs(y0),Math.abs(y1))-this.env);const B=.025*Math.min(1.2,this.env/.3),tB=Math.tanh(B),nrm=1/(LAP.tubeA*(1-tB*tB));
+      y0=this.tubeOs(0,y0,B,tB,nrm);y1=this.tubeOs(1,y1,B,tB,nrm);
+      this.tf[0]+=this.aT*(y0-this.tf[0]);this.tf[1]+=this.aT*(y1-this.tf[1]);y0-=this.tf[0]-LAP.sat3(this.tf[0],LAP.xfK);y1-=this.tf[1]-LAP.sat3(this.tf[1],LAP.xfK);
+      this.dc[0]+=this.aDc*(y0-this.dc[0]);this.dc[1]+=this.aDc*(y1-this.dc[1]);y0-=this.dc[0];y1-=this.dc[1];
+      if(!isFinite(y0))y0=0;if(!isFinite(y1))y1=0;L[i]=y0;R[i]=y1;}
+    this.gr=-gm;this.vb[0]=gm;this.vb[1]=this.thr;}
+  alignDry(L,R,n){const d=this.ad,M=LAP.lat;for(let i=0;i<n;i++){const w=d.w,l=L[i],r=R[i];L[i]=d.l[w];R[i]=d.r[w];d.l[w]=l;d.r[w]=r;d.w=(w+1)%M;}}}
+fx('lapcat','LapCat 2A Opto','Dynamics','The LapCat 2A opto leveller (LA-2A class): smooth, program dependent gain riding with a slow, musical release, tube warmth and a firm low end. Great for thick leads, pads and vocals.',[
+ ['peak','Peak reduction',0,100,35,{tip:'How much it levels. Turns the side-chain up: 0 is off, higher squeezes more. Attack is about 10 ms; the release starts fast and gets slower after long or deep levelling.'}],
+ ['gain','Gain',0,100,20,{tip:'Make-up gain after the leveller, 0 to 40 dB (each step is 0.4 dB). It does not change how much it levels.'}],
+ ['mode','Mode',0,1,0,{list:['Compress','Limit'],tip:'Compress: about 3 to 1, gentle. Limit: much higher ratio, holds the level firmly.'}],
+ ['emph','HF emphasis',0,100,0,{tip:'Makes the side-chain listen more to the highs, so bright parts are levelled more and the low end is left alone.'}],
+ ['link','Stereo link',0,1,1,{list:['Off','On'],tip:'On: one gain for both sides, the image stays put. Off: each side levels on its own.'}],
+ ['quality','Quality',0,1,0,{list:['4x','8x'],tip:'Oversampling around the tube stage. 8x is cleaner on bright sounds and uses a little more CPU. Same 30 sample latency.'}]
+],FxLapCat,1);
 /* Purrr Voice Channel engine, copied unchanged from SpeakingColors/purrrvoicechannel docs/mockup/index.html (same author, AGPL-3.0-or-later). The C++ twin is src/purrvc/VoiceDsp.h. */
 function VoiceDSP(sr) {
   var osr = sr * 4, i, j, SUB = 16, PI = Math.PI;
@@ -3656,7 +3711,7 @@ G.newNode=function(type,over){
   if(over)Object.assign(p,over);return node;};
 G.defaultChains=()=>({t0:[],t1:[],t2:[],t3:[],t4:[],t5:[],t6:[],t7:[],x1:[G.newNode('verb',{mix:1})],x2:[G.newNode('delay',{mix:1})],mst:[]});
 /* Effect families: Add effect lists one entry per family (its first type is the default); inside a module the Type menu switches to another type of the same family. */
-const FXFAM=[['Drive',['fatcat','dist','dbdist','mbdist','dcol','fat','tape','purrvc','crush','folder','exciter']],['EQ',['eq','eqa','eqd','eqp','deq']],['Dynamics',['comp','squeeze','mbc','dmaster','thick','maxi','gate','trans']],
+const FXFAM=[['Drive',['fatcat','dist','dbdist','mbdist','dcol','fat','tape','purrvc','crush','folder','exciter']],['EQ',['eq','eqa','eqd','eqp','deq']],['Dynamics',['comp','squeeze','mbc','dmaster','thick','lapcat','maxi','gate','trans']],
   ['Rhythm',['tgate','pump','stutter']],['Filter',['filt','envf','vowel']],['Modulation',['chorus','unison','flanger','phaser','rotary','trem','ring','fshift']],['Delay',['delay','xdelay','taps','sdelay']],['Reverb',['verb','purr']],
   ['Width',['wider','image','mbw','disp','haas']],['Pitch and texture',['pitch','gran','freeze']],['Voice',['vocal','voc','talk','tune']],['Tools',['util','subx','split']]];
 for(const [f,l] of FXFAM)for(const t of l)if(FXDEF[t])FXDEF[t].cat=f;
@@ -4127,6 +4182,13 @@ function fmtHz(f){return f>=1000?(f/1000).toFixed(f>=10000?0:1)+'k':Math.round(f
 function dbstr(x){return (x>-99?x.toFixed(1):'-inf')+' dB';}
 
 /* ---------- right click menu on any knob ---------- */
+const KCLIP={v:null}; // value copied with the right-click menu, shared by all knobs and faders
+function parseTyped(sp,t){t=String(t).trim().toLowerCase().replace(',','.');let m=1;const u=(sp.u||'').trim().toLowerCase();
+  if(t.endsWith('%')){t=t.slice(0,-1);if(!u||u==='%')m=u==='%'?1:.01;}else if(/k(hz)?$/.test(t)){t=t.replace(/k(hz)?$/,'');m=1000;}else if(t.endsWith('ms')){t=t.slice(0,-2);}else if(t.endsWith('s')&&u==='ms'){t=t.slice(0,-1);m=1000;}else t=t.replace(/[a-z ]+$/,'');
+  const v=parseFloat(t);return isFinite(v)?v*m:null;}
+function typeValueDialog(key){const sp=specOf(key);const inp=h('input',{type:'text',class:'txt',value:fmt(sp,getV(key)),style:'width:100%'});inp.onkeydown=e=>e.stopPropagation();
+  dialog('Type a value: '+nameOf(key),h('div',{class:'col'},[h('span',{class:'cap',style:'white-space:normal;text-transform:none',text:'Range '+fmt(sp,sp.min)+' to '+fmt(sp,sp.max)+'. You can write 2.5k, 40% or 1.2s.'}),inp]),
+    [['Cancel'],['Set',()=>{const v=parseTyped(sp,inp.value);if(v==null){toast('That is not a number');return false;}setV(key,clamp(v,Math.min(sp.min,sp.max),Math.max(sp.min,sp.max)));},1]]);setTimeout(()=>{inp.focus();inp.select();},30);}
 function knobMenu(key,x,y,el){const old=$('#kmenu');if(old)old.remove();const sp=specOf(key),sl=slotsFor(key);const m=h('div',{id:'kmenu'});
   const close=()=>{m.remove();document.removeEventListener('pointerdown',off,true);};const off=ev=>{if(!m.contains(ev.target))close();};
   const item=(t,fn,tip)=>h('div',{class:'kmi','data-tip':tip||'',onclick:()=>{fn();close();}},[h('span',{text:t})]);
@@ -4141,6 +4203,9 @@ function knobMenu(key,x,y,el){const old=$('#kmenu');if(old)old.remove();const sp
   if(modulatable(key)){const rs=h('select',{class:'sel',style:'width:100%','data-tip':'Pick a source to route to this control. You can also drag a source circle onto the knob.'},[h('option',{value:'',text:'Route a source here...'})].concat(D.SRCS.filter(id=>!sl.some(r=>r.s===id)&&(typeof srcShown!=='function'||srcShown(id))).map(id=>h('option',{value:id,text:SRCNAME[id]}))));
     rs.onchange=()=>{if(!rs.value)return;close();addSlot(rs.value,key);};m.appendChild(h('div',{class:'kmi',style:'padding:4px 8px'},[rs]));}
   m.appendChild(item('Reset to default ('+fmt(sp,sp.d)+')',()=>setV(key,sp.d)));
+  m.appendChild(item('Type a value...',()=>typeValueDialog(key),'Type the exact value with the keyboard: 250, 2.5k, 40%, 1.2s.'));
+  m.appendChild(item('Copy value',()=>{KCLIP.v=getV(key);toast('Copied '+fmt(sp,KCLIP.v));}));
+  if(KCLIP.v!=null)m.appendChild(item('Paste value ('+fmt(sp,clamp(KCLIP.v,Math.min(sp.min,sp.max),Math.max(sp.min,sp.max)))+')',()=>setV(key,clamp(KCLIP.v,Math.min(sp.min,sp.max),Math.max(sp.min,sp.max)))));
   document.body.appendChild(m);const w=m.offsetWidth,hh=m.offsetHeight;m.style.left=Math.max(4,Math.min(innerWidth-w-4,x))+'px';m.style.top=Math.max(4,Math.min(innerHeight-hh-4,y))+'px';
   setTimeout(()=>document.addEventListener('pointerdown',off,true),30);}
 /* hover readout on frequency displays: a thin line plus Hz and note at the mouse, only while hovering (scientific note names, C4 = MIDI 60) */
@@ -4967,7 +5032,7 @@ function faderEl(key){const sp=specOf(key),el=h('div',{class:'fader','data-p':ke
   for(const db of [6,0,-6,-12,-24,-36,-48,-60]){const y=(1-(db-sp.min)/(sp.max-sp.min))*100;tr.appendChild(h('i',{style:'top:'+y+'%'},[h('s',{text:db})]));}
   tr.appendChild(th);el.appendChild(tr);const upd=()=>{if(!alive(el))return false;th.style.top=(1-(getV(key)-sp.min)/(sp.max-sp.min))*100+'%';};bind(key,upd);upd();
   let d=false;const ed=e=>{const r=tr.getBoundingClientRect();setV(key,sp.min+(1-clamp((e.clientY-r.top)/r.height,0,1))*(sp.max-sp.min));};
-  el.addEventListener('pointerdown',e=>{d=true;el.setPointerCapture(e.pointerId);ed(e);});el.addEventListener('pointermove',e=>{if(d)ed(e);});el.addEventListener('pointerup',()=>d=false);el.addEventListener('dblclick',()=>setV(key,0));return el;}
+  el.addEventListener('pointerdown',e=>{if(e.button===2)return;d=true;el.setPointerCapture(e.pointerId);ed(e);});el.addEventListener('pointermove',e=>{if(d)ed(e);});el.addEventListener('pointerup',()=>d=false);el.addEventListener('dblclick',()=>setV(key,0));el.addEventListener('contextmenu',e=>{e.preventDefault();knobMenu(key,e.clientX,e.clientY,el);});return el;}
 function anySolo(){return Object.values(S.solo).some(Boolean);}
 function busSilent(b){return !!S.muted[b]||(anySolo()&&b[0]==='t'&&!S.solo[b]);}
 function applyMix(){for(const b of ['t0','t1','t2','t3','t4','t5','t6','t7','x1','x2','fx'])send({t:'set',k:'bus.'+b+'.vol',v:busSilent(b)?-60:S.p['bus.'+b+'.vol']});
@@ -5437,6 +5502,24 @@ add('thick',[['Transparent',{amount:.3,rel:1.4,char:0,weight:0,density:.2,body:0
  ['Vocal glue',{amount:.55,rel:1.6,char:1,weight:.15,density:.3,body:.8,silk:.3,out:0},'Evens out vocoder, talkbox and tune voices so every word sits at the same level.'],
  ['Heavy and dark',{amount:.7,rel:2,char:2,weight:.6,density:.5,body:2.5,silk:.5,out:-1},'A lot of everything: heavy, dense and dark. Use the Mix knob to blend it in.']]);
 Object.assign(FXG,{thick:[['Leveller','amount rel'],['Colour','char weight'],['Fill','density body silk'],['Out','out']]});
+add('lapcat',[['Default',{peak:35,gain:20,mode:0,emph:0,link:1,quality:0,mix:1},'The LapCat starting point: gentle levelling with about 8 dB of make-up.'],
+ ['Thicken Lead Gentle',{peak:42,gain:13,mode:0,mix:1},'Supersaw leads that are held: steadier and fuller without losing the attack.'],
+ ['Thicken Lead Heavy',{peak:58,gain:22,mode:1,mix:1},'The thick hard dance super lead: Limit mode holds every note at the same weight.'],
+ ['Thicken Pad Glue',{peak:55,gain:14,emph:15,mode:0,mix:1},'Supersaw pads glued into one solid sheet.'],
+ ['Thicken Parallel Punch',{peak:70,gain:37,mode:1,mix:.4},'Heavy levelling blended under the dry sound: stabs keep their punch and gain body.'],
+ ['Start Here',{peak:50,gain:14,mode:0,mix:1},'An even, all round setting to start from.'],
+ ['Hoover Leveler',{peak:52,gain:20,mode:1,emph:25,mix:1},'Hoovers and wide leads in hard dance: holds the level, listens more to the top.'],
+ ['Chord Stab Leveler',{peak:62,gain:7,mode:1,mix:1},'Chord stabs at one clear level, so every hit speaks.'],
+ ['Bass Glue',{peak:38,gain:9,mode:0,mix:1},'Bass lines get even without losing the low end.'],
+ ['Bass Hold',{peak:55,gain:25,mode:1,mix:1},'Long bass notes hold their level to the end.'],
+ ['Kick Leveler',{peak:50,gain:21,mode:1,mix:.7},'Synth kicks at one level, partly blended with the dry hit.'],
+ ['Piano Sustain',{peak:48,gain:7,mode:0,mix:1},'Keys and pianos ring out longer and smoother.'],
+ ['Vocal Leveler',{peak:45,gain:13,mode:0,mix:1},'Speech, vocoder and choir voices sit at one level.'],
+ ['Bright Vocal',{peak:40,gain:9,emph:35,mode:0,mix:1},'Levels the bright part more, so voices stay open but never sharp.'],
+ ['Parallel Squeeze',{peak:75,gain:46,mode:1,mix:.35},'Very heavy levelling blended in low: density without squashing.']]);
+Object.assign(FXG,{lapcat:[['Leveller','peak mode emph'],['Out','gain'],['Setup','link quality']]});
+FXCHAINS['Mix ready']['Thick super lead (LapCat)']={d:'The LapCat 2A opto holding a supersaw lead: thick and steady, the LA-2A way.',t0:[FXM('lapcat','Thicken Lead Heavy')]};
+
 FXCHAINS['Mix ready']['Thick and silky lead']={d:'The Thickener on the lead: full and solid, the silk keeps the top soft.',t0:[FXM('thick','Thick lead')]};})();
 
 /* ---------- FX rack v2 (v1.9.16): every effect of the chain is a rack strip, stacked and scrollable; controls sit in named groups; each effect has its own display ---------- */
@@ -5706,6 +5789,21 @@ FXDISP.thick=x=>{const {g,W,H,c}=x;c.dataset.tip='Level: how much the opto level
   c.draw=()=>{x.clear();const v=x.vis()||[0,0],x0=60,w=W-76;const bar=(y,db,rng,col,name)=>{g.fillStyle=cssv('--panel');g.fillRect(x0,y,w,12);g.fillStyle=cssv(col);g.fillRect(x0,y,w*clamp(db/rng,0,1),12);g.fillStyle=cssv('--dim');g.font='9px sans-serif';g.textAlign='left';g.fillText(name,8,y+10);g.textAlign='right';g.fillText(db.toFixed(1)+' dB',W-4,y-2);};
     bar(30,v[0]||0,18,'--pink','LEVEL');bar(58,Math.max(0,v[1]||0),12,'--acc','LIFT');g.fillStyle=cssv('--dim');g.textAlign='center';for(let k=0;k<=6;k++){const X=x0+w*k/6;g.fillRect(X,74,1,5);g.fillText(String(-k*3),X,88);}g.textAlign='left';
     x.cap('Thickener: opto leveller plus weight, density, body and silk');};};
+/* LapCat 2A Opto: steady state transfer curve (input level to output level, make-up included) and a live gain reduction meter, both in dB */
+function lapTarget(peak,lim,Lin){if(peak<.5)return 0;const T=-.4*peak,cOf=(ov)=>{const o=Math.min(Math.max(ov,0)/20,1),o2=Math.min(Math.max(ov,0)/10,1),c=.8+1.4*o,l=6+54*o2;return c+(l-c)*lim;},
+  drv=ov=>{const w=6+(3-6)*lim,sp=w*Math.log(1+Math.exp(Math.min(ov/w,40)));return Math.min(40,cOf(ov)*sp);};let lo=0,hi=45;for(let i=0;i<32;i++){const m=.5*(lo+hi);(m-drv(Lin-m-T)>0)?hi=m:lo=m;}return .5*(lo+hi);}
+FXDISP.lapcat=x=>{const {g,W,H,c}=x;c.dataset.tip='Left: the levelling curve, input level across, output level up (make-up gain included); the dashed line is no change. Right: gain reduction right now, in dB.';
+  c.draw=()=>{x.clear();const P=x.P,pk=P('peak'),lim=P('mode'),mk=P('gain')*.4,v=x.vis()||[0,0],gr=Math.max(0,v[0]||0);
+    const x0=34,x1=Math.round(W*.66),y0=16,y1=H-16,dbx=d=>x0+(d+48)/48*(x1-x0),dby=d=>y1-(d+48)/(48+24)*(y1-y0);
+    g.fillStyle=cssv('--grid');for(const d of [-48,-36,-24,-12,0]){g.fillRect(dbx(d),y0,1,y1-y0);}for(const d of [-48,-24,0,24]){g.fillRect(x0,dby(d),x1-x0,1);}
+    g.fillStyle=cssv('--dim');g.font='9px sans-serif';g.textAlign='right';for(const d of [-48,-24,0,24])g.fillText(String(d),x0-3,dby(d)+3);g.textAlign='center';for(const d of [-48,-36,-24,-12,0])g.fillText(String(d),dbx(d),H-4);
+    g.strokeStyle=cssv('--dim');g.setLineDash([3,3]);g.beginPath();g.moveTo(dbx(-48),dby(-48));g.lineTo(dbx(0),dby(0));g.stroke();g.setLineDash([]);
+    const thr=-.4*pk;if(pk>=.5){g.fillStyle=cssv('--acc4');g.fillRect(dbx(Math.max(-48,thr)),y0,1,y1-y0);}
+    g.strokeStyle=cssv('--acc');g.lineWidth=2;g.beginPath();for(let i=0;i<=96;i++){const Lin=-48+i/2,o=Math.min(24,Lin-lapTarget(pk,lim,Lin)+mk);const X=dbx(Lin),Y=Math.max(y0,dby(o));i?g.lineTo(X,Y):g.moveTo(X,Y);}g.stroke();g.lineWidth=1;
+    const mx=x1+28,mw=W-mx-30,mt=y0,mb=y1;g.fillStyle=cssv('--panel');g.fillRect(mx,mt,mw,mb-mt);g.fillStyle=cssv('--pink');const fr=Math.min(1,gr/20);g.fillRect(mx,mt,mw,(mb-mt)*fr);
+    g.fillStyle=cssv('--dim');g.textAlign='left';for(const d of [0,5,10,15,20]){const Y=mt+(mb-mt)*d/20;g.fillRect(mx+mw,Y,4,1);g.fillText('-'+d,mx+mw+6,Y+3);}
+    g.textAlign='center';g.fillStyle=cssv('--text');g.fillText(gr.toFixed(1)+' dB',mx+mw/2,mb+12>H?H-2:mb+12);g.textAlign='left';
+    x.cap('GR '+gr.toFixed(1)+' dB   make-up +'+mk.toFixed(1)+' dB   '+(lim>.5?'Limit':'Compress'));};};
 
 /* ---------- FX displays, part 2 (v0.6): every effect type has its own display; it follows the mode and the knobs ----------
    Drawn from the knob values and the time (no DSP state), so the native editor draws the same pictures (src/EditorFx.inc). When no sound is

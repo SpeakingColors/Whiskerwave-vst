@@ -234,6 +234,21 @@ void paintFxDisplay(juce::Graphics& g, juce::Rectangle<float> r, const NodeP& n,
                 g.setColour(col.withAlpha(on2 ? (cur ? 1.f : .55f) : .2f)); g.fillRect(X + 1.5f, bot - (float) v * (bot - top), bw - 3, std::max(2.f, (float) v * (bot - top))); if (cur) { g.setColour(cText); g.drawRect(X + 1.5f, top, bw - 3, bot - top, 1.f); } } }
         cap(juce::String("A: ") + sp.ps[q::p_at].items[PI(q::p_at)] + "    B: " + sp.ps[q::p_bt].items[PI(q::p_bt)] + "    drag the bars");
     }
+    else if (t == FX_lapcat)
+    {   // levelling curve (input across, output up, make-up included; dashed: no change) and the live gain reduction meter, all in dB (mockup: FXDISP.lapcat)
+        namespace q = fxp::lapcat; const double pk = P(q::p_peak), lim = P(q::p_mode), mk = P(q::p_gain) * .4; const float gr = std::max(0.f, st.vis[0].load());
+        const float x0 = X0 + 34, x1 = X0 + std::round(W * .66f), y0 = Y0 + 16, y1 = Y0 + H - 16; auto dbx = [&](double d) { return x0 + (float) ((d + 48) / 48) * (x1 - x0); }; auto dby = [&](double d) { return y1 - (float) ((d + 48) / 72) * (y1 - y0); };
+        g.setColour(cGrid); for (int d : { -48, -36, -24, -12, 0 }) g.fillRect(dbx(d), y0, 1.f, y1 - y0); for (int d : { -48, -24, 0, 24 }) g.fillRect(x0, dby(d), x1 - x0, 1.f);
+        for (int d : { -48, -24, 0, 24 }) dispText(g, juce::String(d), x0 - 27, dby(d), cDim, 24, juce::Justification::centredRight); for (int d : { -48, -36, -24, -12, 0 }) dispText(g, juce::String(d), dbx(d) - 12, Y0 + H - 7, cDim, 24, juce::Justification::centred);
+        { juce::Path dl; dl.startNewSubPath(dbx(-48), dby(-48)); dl.lineTo(dbx(0), dby(0)); juce::Path ds; const float dash[] = { 3.f, 3.f }; juce::PathStrokeType(1.f).createDashedStroke(ds, dl, dash, 2); g.setColour(cDim); g.fillPath(ds); }
+        if (pk >= .5) { g.setColour(cGold); g.fillRect(dbx(std::max(-48.0, -.4 * pk)), y0, 1.f, y1 - y0); }
+        juce::Path cv; for (int i = 0; i <= 96; ++i) { const double Lin = -48 + i / 2.0, o = std::min(24.0, Lin - lap::Curve::target(pk, lim, Lin) + mk); const float X = dbx(Lin), Y = std::max(y0, dby(o)); if (i) cv.lineTo(X, Y); else cv.startNewSubPath(X, Y); }
+        g.setColour(cAcc); g.strokePath(cv, juce::PathStrokeType(2.f));
+        const float mx = x1 + 28, mw = X0 + W - mx - 30; g.setColour(cPanel); g.fillRect(mx, y0, mw, y1 - y0); g.setColour(cPink); g.fillRect(mx, y0, mw, (y1 - y0) * juce::jmin(1.f, gr / 20.f));
+        for (int d : { 0, 5, 10, 15, 20 }) { const float Y = y0 + (y1 - y0) * d / 20.f; g.setColour(cDim); g.fillRect(mx + mw, Y, 4.f, 1.f); dispText(g, "-" + juce::String(d), mx + mw + 6, Y, cDim, 24); }
+        dispText(g, juce::String(gr, 1) + " dB", mx - 10, y1 + 8, cText, mw + 20, juce::Justification::centred);
+        cap("GR " + juce::String(gr, 1) + " dB   make-up +" + juce::String(mk, 1) + " dB   " + (lim > .5 ? "Limit" : "Compress"));
+    }
     else if (t == FX_thick)
     {   // gain reduction of the leveller and lift of the density stage, on a dB scale
         const float gr = st.vis[0].load(), lift = st.vis[1].load(); const float x0 = X0 + 40, w = W - 56; auto bar = [&](float y, float db, float rng, juce::Colour col, const char* name) { g.setColour(cPanel); g.fillRect(x0, y, w, 12.f); g.setColour(col); g.fillRect(x0, y, w * juce::jlimit(0.f, 1.f, db / rng), 12.f); dispText(g, name, X0 + 6, y + 6, cDim, 34); dispText(g, juce::String(db, 1) + " dB", x0 + w - 60, y + 6, cText, 58, juce::Justification::centredRight); };

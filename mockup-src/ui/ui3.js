@@ -154,7 +154,7 @@ function faderEl(key){const sp=specOf(key),el=h('div',{class:'fader','data-p':ke
   for(const db of [6,0,-6,-12,-24,-36,-48,-60]){const y=(1-(db-sp.min)/(sp.max-sp.min))*100;tr.appendChild(h('i',{style:'top:'+y+'%'},[h('s',{text:db})]));}
   tr.appendChild(th);el.appendChild(tr);const upd=()=>{if(!alive(el))return false;th.style.top=(1-(getV(key)-sp.min)/(sp.max-sp.min))*100+'%';};bind(key,upd);upd();
   let d=false;const ed=e=>{const r=tr.getBoundingClientRect();setV(key,sp.min+(1-clamp((e.clientY-r.top)/r.height,0,1))*(sp.max-sp.min));};
-  el.addEventListener('pointerdown',e=>{d=true;el.setPointerCapture(e.pointerId);ed(e);});el.addEventListener('pointermove',e=>{if(d)ed(e);});el.addEventListener('pointerup',()=>d=false);el.addEventListener('dblclick',()=>setV(key,0));return el;}
+  el.addEventListener('pointerdown',e=>{if(e.button===2)return;d=true;el.setPointerCapture(e.pointerId);ed(e);});el.addEventListener('pointermove',e=>{if(d)ed(e);});el.addEventListener('pointerup',()=>d=false);el.addEventListener('dblclick',()=>setV(key,0));el.addEventListener('contextmenu',e=>{e.preventDefault();knobMenu(key,e.clientX,e.clientY,el);});return el;}
 function anySolo(){return Object.values(S.solo).some(Boolean);}
 function busSilent(b){return !!S.muted[b]||(anySolo()&&b[0]==='t'&&!S.solo[b]);}
 function applyMix(){for(const b of ['t0','t1','t2','t3','t4','t5','t6','t7','x1','x2','fx'])send({t:'set',k:'bus.'+b+'.vol',v:busSilent(b)?-60:S.p['bus.'+b+'.vol']});

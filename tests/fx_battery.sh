@@ -44,6 +44,7 @@ run fatcat "drive=100"; run fatcat "fuzz=100;drive=100"; run fatcat "char=1;driv
 for m in 0 1 2 3 4 5; do run wider "mode=$m;amt=.8;width=1.5"; done; run wider "mode=1;size=30;bass=20;mix=.5"
 for t in 0 1 2 3 4 5 6 7 8; do run purr "type=$t;mix=1"; done; run purr "type=1;shim=.6;shim2=.4;decay=.8;mix=1"; run purr "lex=1;lmode=1;mix=1"; run purr "type=2;lex=.5;lmode=2;lc=300;hc=6000;mix=.5"
 run chorus "wmid=0;wside=1"; run verb "wmid=.2;wside=1;mix=.6"; run dist "drive=20;wmid=1;wside=0"; run fat "wmid=.5;wside=.3"
+run lapcat ""; run lapcat "peak=80;gain=40"; run lapcat "peak=90;mode=1;emph=60;link=0"; run lapcat "quality=1;peak=60;mix=.5"
 for c in 0 1 2; do run thick "char=$c"; run thick "char=$c;amount=.9;rel=.4;weight=1;density=1;body=6;silk=1;out=-6"; done; run thick "amount=0;weight=.5;density=0;body=0;silk=0"
 run sdelay ""; for t in 1 2 3 4 5 6 7 8 9; do run sdelay "at=$t;bt=$t;bpre=1;bmd=2;asp=4;fb=.7"; done; run sdelay "at=8;bt=7;bpre=1;amd=3;agl=0;pp=0;time=4"; run sdelay "at=1;amd=1;bt=2;bmd=3;bsp=5;mix=1"
 run mbw ""; run mbw "wl=1;wm=1.6;wh=2;st=.8"; run mbw "st=1;md=1;sd=1;x1=300;x2=6000;out=-6"; run mbw "wl=0;wm=0;wh=0;mix=.5"

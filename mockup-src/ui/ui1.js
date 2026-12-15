@@ -212,6 +212,13 @@ function fmtHz(f){return f>=1000?(f/1000).toFixed(f>=10000?0:1)+'k':Math.round(f
 function dbstr(x){return (x>-99?x.toFixed(1):'-inf')+' dB';}
 
 /* ---------- right click menu on any knob ---------- */
+const KCLIP={v:null}; // value copied with the right-click menu, shared by all knobs and faders
+function parseTyped(sp,t){t=String(t).trim().toLowerCase().replace(',','.');let m=1;const u=(sp.u||'').trim().toLowerCase();
+  if(t.endsWith('%')){t=t.slice(0,-1);if(!u||u==='%')m=u==='%'?1:.01;}else if(/k(hz)?$/.test(t)){t=t.replace(/k(hz)?$/,'');m=1000;}else if(t.endsWith('ms')){t=t.slice(0,-2);}else if(t.endsWith('s')&&u==='ms'){t=t.slice(0,-1);m=1000;}else t=t.replace(/[a-z ]+$/,'');
+  const v=parseFloat(t);return isFinite(v)?v*m:null;}
+function typeValueDialog(key){const sp=specOf(key);const inp=h('input',{type:'text',class:'txt',value:fmt(sp,getV(key)),style:'width:100%'});inp.onkeydown=e=>e.stopPropagation();
+  dialog('Type a value: '+nameOf(key),h('div',{class:'col'},[h('span',{class:'cap',style:'white-space:normal;text-transform:none',text:'Range '+fmt(sp,sp.min)+' to '+fmt(sp,sp.max)+'. You can write 2.5k, 40% or 1.2s.'}),inp]),
+    [['Cancel'],['Set',()=>{const v=parseTyped(sp,inp.value);if(v==null){toast('That is not a number');return false;}setV(key,clamp(v,Math.min(sp.min,sp.max),Math.max(sp.min,sp.max)));},1]]);setTimeout(()=>{inp.focus();inp.select();},30);}
 function knobMenu(key,x,y,el){const old=$('#kmenu');if(old)old.remove();const sp=specOf(key),sl=slotsFor(key);const m=h('div',{id:'kmenu'});
   const close=()=>{m.remove();document.removeEventListener('pointerdown',off,true);};const off=ev=>{if(!m.contains(ev.target))close();};
   const item=(t,fn,tip)=>h('div',{class:'kmi','data-tip':tip||'',onclick:()=>{fn();close();}},[h('span',{text:t})]);
@@ -226,6 +233,9 @@ function knobMenu(key,x,y,el){const old=$('#kmenu');if(old)old.remove();const sp
   if(modulatable(key)){const rs=h('select',{class:'sel',style:'width:100%','data-tip':'Pick a source to route to this control. You can also drag a source circle onto the knob.'},[h('option',{value:'',text:'Route a source here...'})].concat(D.SRCS.filter(id=>!sl.some(r=>r.s===id)&&(typeof srcShown!=='function'||srcShown(id))).map(id=>h('option',{value:id,text:SRCNAME[id]}))));
     rs.onchange=()=>{if(!rs.value)return;close();addSlot(rs.value,key);};m.appendChild(h('div',{class:'kmi',style:'padding:4px 8px'},[rs]));}
   m.appendChild(item('Reset to default ('+fmt(sp,sp.d)+')',()=>setV(key,sp.d)));
+  m.appendChild(item('Type a value...',()=>typeValueDialog(key),'Type the exact value with the keyboard: 250, 2.5k, 40%, 1.2s.'));
+  m.appendChild(item('Copy value',()=>{KCLIP.v=getV(key);toast('Copied '+fmt(sp,KCLIP.v));}));
+  if(KCLIP.v!=null)m.appendChild(item('Paste value ('+fmt(sp,clamp(KCLIP.v,Math.min(sp.min,sp.max),Math.max(sp.min,sp.max)))+')',()=>setV(key,clamp(KCLIP.v,Math.min(sp.min,sp.max),Math.max(sp.min,sp.max)))));
   document.body.appendChild(m);const w=m.offsetWidth,hh=m.offsetHeight;m.style.left=Math.max(4,Math.min(innerWidth-w-4,x))+'px';m.style.top=Math.max(4,Math.min(innerHeight-hh-4,y))+'px';
   setTimeout(()=>document.addEventListener('pointerdown',off,true),30);}
 /* hover readout on frequency displays: a thin line plus Hz and note at the mouse, only while hovering (scientific note names, C4 = MIDI 60) */

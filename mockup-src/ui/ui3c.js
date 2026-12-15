@@ -67,3 +67,18 @@ FXDISP.thick=x=>{const {g,W,H,c}=x;c.dataset.tip='Level: how much the opto level
   c.draw=()=>{x.clear();const v=x.vis()||[0,0],x0=60,w=W-76;const bar=(y,db,rng,col,name)=>{g.fillStyle=cssv('--panel');g.fillRect(x0,y,w,12);g.fillStyle=cssv(col);g.fillRect(x0,y,w*clamp(db/rng,0,1),12);g.fillStyle=cssv('--dim');g.font='9px sans-serif';g.textAlign='left';g.fillText(name,8,y+10);g.textAlign='right';g.fillText(db.toFixed(1)+' dB',W-4,y-2);};
     bar(30,v[0]||0,18,'--pink','LEVEL');bar(58,Math.max(0,v[1]||0),12,'--acc','LIFT');g.fillStyle=cssv('--dim');g.textAlign='center';for(let k=0;k<=6;k++){const X=x0+w*k/6;g.fillRect(X,74,1,5);g.fillText(String(-k*3),X,88);}g.textAlign='left';
     x.cap('Thickener: opto leveller plus weight, density, body and silk');};};
+/* LapCat 2A Opto: steady state transfer curve (input level to output level, make-up included) and a live gain reduction meter, both in dB */
+function lapTarget(peak,lim,Lin){if(peak<.5)return 0;const T=-.4*peak,cOf=(ov)=>{const o=Math.min(Math.max(ov,0)/20,1),o2=Math.min(Math.max(ov,0)/10,1),c=.8+1.4*o,l=6+54*o2;return c+(l-c)*lim;},
+  drv=ov=>{const w=6+(3-6)*lim,sp=w*Math.log(1+Math.exp(Math.min(ov/w,40)));return Math.min(40,cOf(ov)*sp);};let lo=0,hi=45;for(let i=0;i<32;i++){const m=.5*(lo+hi);(m-drv(Lin-m-T)>0)?hi=m:lo=m;}return .5*(lo+hi);}
+FXDISP.lapcat=x=>{const {g,W,H,c}=x;c.dataset.tip='Left: the levelling curve, input level across, output level up (make-up gain included); the dashed line is no change. Right: gain reduction right now, in dB.';
+  c.draw=()=>{x.clear();const P=x.P,pk=P('peak'),lim=P('mode'),mk=P('gain')*.4,v=x.vis()||[0,0],gr=Math.max(0,v[0]||0);
+    const x0=34,x1=Math.round(W*.66),y0=16,y1=H-16,dbx=d=>x0+(d+48)/48*(x1-x0),dby=d=>y1-(d+48)/(48+24)*(y1-y0);
+    g.fillStyle=cssv('--grid');for(const d of [-48,-36,-24,-12,0]){g.fillRect(dbx(d),y0,1,y1-y0);}for(const d of [-48,-24,0,24]){g.fillRect(x0,dby(d),x1-x0,1);}
+    g.fillStyle=cssv('--dim');g.font='9px sans-serif';g.textAlign='right';for(const d of [-48,-24,0,24])g.fillText(String(d),x0-3,dby(d)+3);g.textAlign='center';for(const d of [-48,-36,-24,-12,0])g.fillText(String(d),dbx(d),H-4);
+    g.strokeStyle=cssv('--dim');g.setLineDash([3,3]);g.beginPath();g.moveTo(dbx(-48),dby(-48));g.lineTo(dbx(0),dby(0));g.stroke();g.setLineDash([]);
+    const thr=-.4*pk;if(pk>=.5){g.fillStyle=cssv('--acc4');g.fillRect(dbx(Math.max(-48,thr)),y0,1,y1-y0);}
+    g.strokeStyle=cssv('--acc');g.lineWidth=2;g.beginPath();for(let i=0;i<=96;i++){const Lin=-48+i/2,o=Math.min(24,Lin-lapTarget(pk,lim,Lin)+mk);const X=dbx(Lin),Y=Math.max(y0,dby(o));i?g.lineTo(X,Y):g.moveTo(X,Y);}g.stroke();g.lineWidth=1;
+    const mx=x1+28,mw=W-mx-30,mt=y0,mb=y1;g.fillStyle=cssv('--panel');g.fillRect(mx,mt,mw,mb-mt);g.fillStyle=cssv('--pink');const fr=Math.min(1,gr/20);g.fillRect(mx,mt,mw,(mb-mt)*fr);
+    g.fillStyle=cssv('--dim');g.textAlign='left';for(const d of [0,5,10,15,20]){const Y=mt+(mb-mt)*d/20;g.fillRect(mx+mw,Y,4,1);g.fillText('-'+d,mx+mw+6,Y+3);}
+    g.textAlign='center';g.fillStyle=cssv('--text');g.fillText(gr.toFixed(1)+' dB',mx+mw/2,mb+12>H?H-2:mb+12);g.textAlign='left';
+    x.cap('GR '+gr.toFixed(1)+' dB   make-up +'+mk.toFixed(1)+' dB   '+(lim>.5?'Limit':'Compress'));};};

@@ -1,4 +1,5 @@
 #include "SampleEdit.h"
+#include <optional>
 #include "PluginEditor.h"
 #include "SeedGen.h"
 #include <juce_dsp/juce_dsp.h>
@@ -116,6 +117,7 @@ struct Ed::Widget : public juce::Component, public juce::SettableTooltipClient
     void mouseDrag(const juce::MouseEvent& e) override;
     void mouseUp(const juce::MouseEvent& e) override { if (type == 'c' && smpDrag >= 0) { smpEnd(); return; } if (type == 'c') { envDrag = 0; envDragT = 0; se.up(); return; } if (type == 'h') { if (ed.dragSrc.isNotEmpty()) ed.dragEnd(e.getEventRelativeTo(getParentComponent()).position); return; }
         if ((type == 'k' || type == 'f') && b.valid() && dragging) { b.end(); dragging = false; } if (type == 'w' && c && c->a == 0) { wheelV = 0; ed.proc.midiFromUi(juce::MidiMessage::pitchWheel(1, 8192)); repaint(); } }
+    static std::optional<double>& clipVal() { static std::optional<double> v; return v; } // value copied with the right-click menu, shared by all controls
     void typeValue()
     {   // double click on a knob's value: type a number (units and k for thousands are understood)
         if (!b.valid()) return; auto* aw = new juce::AlertWindow(b.label.isNotEmpty() ? b.label : juce::String("Value"), "Type a value (now " + b.text(b.get()) + "):", juce::MessageBoxIconType::NoIcon, this);
@@ -547,12 +549,12 @@ void Ed::Widget::mouseDown(const juce::MouseEvent& e)
     {
         case 'k': case 'f':
             if (!b.valid()) return;
-            if (e.mods.isPopupMenu() && c != nullptr && type == 'k' && !b.key.startsWith("fx:"))
+            if (e.mods.isPopupMenu() && c != nullptr) // knobs and faders: reset, type a value, copy and paste the value, modulation (synth controls only)
             {
-                juce::PopupMenu m, src; for (int i = 0; i < kNumSrc; ++i) if (srcShown(ed.proc, i)) src.addItem(100 + i, srcName(i)); m.addItem(1, "Reset to default"); m.addSubMenu("Modulate with", src);
+                juce::PopupMenu m, src; const bool fxK = b.key.startsWith("fx:"); for (int i = 0; i < kNumSrc; ++i) if (srcShown(ed.proc, i)) src.addItem(100 + i, srcName(i)); m.addItem(1, "Reset to default"); m.addItem(2, "Type a value..."); m.addItem(3, "Copy value"); m.addItem(4, "Paste value", clipVal().has_value()); if (! fxK) { m.addSeparator(); m.addSubMenu("Modulate with", src); }
                 int k = 0; for (auto& s : ed.proc.slots) { if (s.d == b.key) m.addItem(1000 + k, "Remove " + juce::String(srcName(juce::jmax(0, srcIdxOf(s.s))))); ++k; }
                 juce::Component::SafePointer<Widget> self(this);
-                m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this), [self](int r) { if (self == nullptr || r <= 0) return; auto& w = *self; if (r == 1) { w.b.begin(); w.b.set(w.b.def); w.b.end(); } else if (r >= 1000) { const int ix = r - 1000; if (ix < (int) w.ed.proc.slots.size()) { w.ed.proc.slots.erase(w.ed.proc.slots.begin() + ix); w.ed.proc.commitSlots(); } } else if (r >= 100) { SlotDesc s; s.s = srcId(r - 100); s.d = w.b.key; s.a = .5; w.ed.proc.slots.push_back(s); w.ed.proc.commitSlots(); } w.repaint(); });
+                m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this), [self](int r) { if (self == nullptr || r <= 0) return; auto& w = *self; if (r == 1) { w.b.begin(); w.b.set(w.b.def); w.b.end(); } else if (r == 2) w.typeValue(); else if (r == 3) clipVal() = (double) w.b.get(); else if (r == 4) { if (clipVal()) { w.b.begin(); w.b.set(juce::jlimit(juce::jmin(w.b.mn, w.b.mx), juce::jmax(w.b.mn, w.b.mx), *clipVal())); w.b.end(); } } else if (r >= 1000) { const int ix = r - 1000; if (ix < (int) w.ed.proc.slots.size()) { w.ed.proc.slots.erase(w.ed.proc.slots.begin() + ix); w.ed.proc.commitSlots(); } } else if (r >= 100) { SlotDesc s; s.s = srcId(r - 100); s.d = w.b.key; s.a = .5; w.ed.proc.slots.push_back(s); w.ed.proc.commitSlots(); } w.repaint(); });
                 return;
             }
             b.begin(); dragging = true; startN = type == 'f' ? 0 : b.toN(b.get()); if (type == 'f') mouseDrag(e); break;
@@ -973,7 +975,7 @@ Ed::WhiskerwaveEditor(WhiskerwaveProcessor& p) : juce::AudioProcessorEditor(&p),
             auto setP = [&](const char* id, float v) { if (auto* q = self->proc.apvts.getParameter(id)) q->setValueNotifyingHost(q->convertTo0to1(v)); };
             self->envSel = 3; setP("e3_mode", 1); self->rebindAll(); self->stage->syncVars(); shot("sound_draw"); setP("e3_mode", 2); self->stage->syncVars(); shot("sound_lfo"); setP("e3_mode", 3); self->stage->syncVars(); shot("sound_random"); setP("e3_mode", 0); setP("a_eng", 1); self->stage->syncVars(); shot("sound_sample"); setP("a_eng", 0); self->stage->syncVars();
             self->showShapeEditor("e2"); shot("shape_editor"); self->stage->over->close(); self->showGuide(); shot("guide"); self->stage->over->close();
-            { auto& fxp = *self->stage->fx; self->proc.chains[10].clear(); for (auto ty : { "deq", "mbc", "purr", "mbw", "wider", "voc", "dmaster", "mbdist", "squeeze", "fatcat", "chorus", "phaser" }) if (auto nd = self->proc.makeNode(ty)) self->proc.chains[10].push_back(nd); self->proc.commitChains(); self->setPage(3); fxp.bus = 10; fxp.rebuild(); shot("fx_rack"); fxp.vp.setViewPosition(0, 560); shot("fx_rack2"); fxp.vp.setViewPosition(0, 1150); shot("fx_rack3"); }
+            { auto& fxp = *self->stage->fx; self->proc.chains[10].clear(); for (auto ty : { "deq", "mbc", "purr", "mbw", "wider", "voc", "dmaster", "lapcat", "mbdist", "squeeze", "fatcat", "chorus", "phaser" }) if (auto nd = self->proc.makeNode(ty)) self->proc.chains[10].push_back(nd); self->proc.commitChains(); self->setPage(3); fxp.bus = 10; fxp.rebuild(); shot("fx_rack"); fxp.vp.setViewPosition(0, 560); shot("fx_rack2"); fxp.vp.setViewPosition(0, 1150); shot("fx_rack3"); }
             { auto& fxp = *self->stage->fx; self->proc.chains[10].clear(); for (auto ty : { "envf", "freeze", "fshift", "gate", "gran", "haas", "pitch", "purrvc", "ring", "rotary", "stutter", "subx", "talk", "trans", "tune", "unison", "util", "vocal", "xdelay" }) if (auto nd = self->proc.makeNode(ty)) self->proc.chains[10].push_back(nd); self->proc.commitChains(); self->setPage(3); fxp.bus = 10; fxp.rebuild(); for (int k = 0; k < 8; ++k) { fxp.vp.setViewPosition(0, k * 570); shot("fx_new" + juce::String(k + 1)); } }
             self->stage->wave->click({ {}, {}, {}, Ed::WavePage::bSine, false }); self->stage->wave->frame = 31; self->stage->wave->click({ {}, {}, {}, Ed::WavePage::bFill, false }); self->setPage(6); shot("wave_user"); self->setPage(4); shot("mixer2");
             self->proc.loadBuiltinSample(0, "Dance Piano"); self->proc.loadBuiltinSample(1, "Aah Stab"); setP("a_eng", 1); setP("a_sloop", 1); setP("a_sls", .3f); setP("a_sle", .6f); setP("b_eng", 2); self->setPage(0); self->rebindAll(); self->stage->syncVars(); self->repaint(); shot("sound_sampler"); self->proc.clearSample(0); self->proc.clearSample(1); setP("a_eng", 0); setP("b_eng", 0); setP("a_sloop", 1); setP("a_sls", 0); setP("a_sle", 1); // sampler with built-in sounds

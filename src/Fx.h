@@ -40,7 +40,7 @@ struct FxState {
   std::atomic<bool> on { true }; std::atomic<float> pat[16], dec[16]; std::atomic<int> nb { 3 }; std::atomic<bool> so[4], ms[4]; // trance gate: level and decay per step (0..1)
   std::atomic<float> meter { 0 }; std::atomic<float> bandMeter[4]; std::atomic<float> vis[8];
   std::unique_ptr<FxInst> inst; int type = 0;
-  FxState() { for (auto& x : p) x = 0.f; for (auto& x : pat) x = 1.f; for (auto& x : dec) x = 0.f; for (auto& x : so) x = false; for (auto& x : ms) x = false; for (auto& x : bandMeter) x = 0.f; }
+  FxState() { for (auto& x : p) x = 0.f; for (auto& x : pat) x = 1.f; for (auto& x : dec) x = 0.f; for (auto& x : so) x = false; for (auto& x : ms) x = false; for (auto& x : bandMeter) x = 0.f; for (auto& x : vis) x = 0.f; }
 };
 // Structure of a node. Immutable once published, so the audio thread can walk it without locks.
 struct FxNode {
