@@ -131,7 +131,7 @@ inline const FxParamSpec kFxPs_tgate[] = {
   {"depth", "Depth", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much the closed steps are turned down.", nullptr, 0},
   {"smooth", "Smooth", 0.1f, 50.0f, 2.0f, PK::Exp, " ms", "Fade between steps. Low is chopped, high is soft.", nullptr, 0},
   {"swing", "Swing", 0.0f, 1.0f, 0.0f, PK::Lin, "", "Delays every second step.", nullptr, 0},
-  {"decay", "Decay", 0.0f, 1.0f, 0.0f, PK::Lin, "", "Every step fades out over its length: 0 is flat steps, more makes plucky, pumping gates. Adds to the decay drawn per step.", nullptr, 0},
+  {"decay", "Decay", 0.0f, 1.0f, 0.0f, PK::Lin, "", "Every step fades out over its length: 0 is flat steps, more makes plucky, pumping gates. Each step of the knob shortens the fade by the same ratio (at 50 percent the level halves in 40 percent of a step). Adds to the decay drawn per step.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
   {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
   {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},

@@ -65,7 +65,8 @@ struct Bind
         if (unit == " ms" && a >= 1000) return juce::String(v / 1000, 2) + " s";
         if (kind == whisker::PK::Int) return juce::String((int) std::lround(v)) + unit;
         if (mx - mn <= 2 && unit.isEmpty()) return juce::String((int) std::lround(v * 100)) + "%";
-        return juce::String(v, a >= 100 ? 0 : a >= 10 ? 1 : 2) + unit;
+        if (a >= 100) return juce::String((juce::int64) std::llround(v)) + unit; // juce::String(v, 0) would print every decimal
+        return juce::String(v, a >= 10 ? 1 : 2) + unit;
     }
 };
 inline Bind bindParam(WhiskerwaveProcessor& p, const juce::String& key)

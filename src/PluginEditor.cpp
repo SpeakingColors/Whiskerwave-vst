@@ -94,7 +94,7 @@ struct Ed::Widget : public juce::Component, public juce::SettableTooltipClient
     void paint(juce::Graphics& g) override;
     void paintDisplay(juce::Graphics& g, juce::Rectangle<float> r);
     juce::Point<float> envNode[3]; double envT = 0, envDragT = 0; int envHov = 0, envDrag = 0; juce::Rectangle<float> envR; // ADSR nodes for dragging
-    static juce::String fmtMs(double ms) { return ms >= 1000 ? juce::String(ms / 1000, ms >= 10000 ? 0 : 2) + " s" : ms < 10 ? juce::String(ms, 1) + " ms" : juce::String((int) std::lround(ms)) + " ms"; }
+    static juce::String fmtMs(double ms) { return ms >= 1000 ? (ms >= 10000 ? juce::String((int) std::lround(ms / 1000)) : juce::String(ms / 1000, 2)) + " s" : ms < 10 ? juce::String(ms, 1) + " ms" : juce::String((int) std::lround(ms)) + " ms"; }
     static juce::String fmtBeat(double ms, double bpm) { const double q = 60000.0 / std::max(20.0, bpm > 0 ? bpm : 120.0) / 16; int u = (int) std::lround(ms / q); if (u <= 0) return "0"; if (u % 64 == 0) return juce::String(u / 64) + (u == 64 ? " bar" : " bars"); int d = 64; while (u % 2 == 0 && d > 1) { u /= 2; d /= 2; } return juce::String(u) + "/" + juce::String(d); }
     bool adsrEditable() const { return c != nullptr && c->a == 5 && ed.envMode() == 0 && ed.envSel >= 1; }
     int envNear(juce::Point<float> q) const { int best = 0; float bd = 10; for (int k = 0; k < 3; ++k) { const float dd = envNode[k].getDistanceFrom(q); if (dd < bd) { bd = dd; best = k + 1; } } return best; }
@@ -116,7 +116,17 @@ struct Ed::Widget : public juce::Component, public juce::SettableTooltipClient
     void mouseDrag(const juce::MouseEvent& e) override;
     void mouseUp(const juce::MouseEvent& e) override { if (type == 'c' && smpDrag >= 0) { smpEnd(); return; } if (type == 'c') { envDrag = 0; envDragT = 0; se.up(); return; } if (type == 'h') { if (ed.dragSrc.isNotEmpty()) ed.dragEnd(e.getEventRelativeTo(getParentComponent()).position); return; }
         if ((type == 'k' || type == 'f') && b.valid() && dragging) { b.end(); dragging = false; } if (type == 'w' && c && c->a == 0) { wheelV = 0; ed.proc.midiFromUi(juce::MidiMessage::pitchWheel(1, 8192)); repaint(); } }
-    void mouseDoubleClick(const juce::MouseEvent& e) override { if (smpMode()) { ed.showSampleEditor(ed.oscOf(c->grp)); return; } if (drawMode()) { se.key = drawKey(); se.dbl(e, area()); repaint(); return; } if ((type == 'k' || type == 'f') && b.valid()) { b.begin(); b.set(b.def); b.end(); } }
+    void typeValue()
+    {   // double click on a knob's value: type a number (units and k for thousands are understood)
+        if (!b.valid()) return; auto* aw = new juce::AlertWindow(b.label.isNotEmpty() ? b.label : juce::String("Value"), "Type a value (now " + b.text(b.get()) + "):", juce::MessageBoxIconType::NoIcon, this);
+        aw->addTextEditor("v", b.text(b.get())); aw->addButton("Set", 1, juce::KeyPress(juce::KeyPress::returnKey)); aw->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+        juce::Component::SafePointer<Widget> self(this);
+        aw->enterModalState(true, juce::ModalCallbackFunction::create([self, aw](int r) { if (self == nullptr || r != 1) return; auto& B = self->b; const auto t = aw->getTextEditorContents("v").trim().toLowerCase(); if (t.isEmpty()) return;
+            double v = t.retainCharacters("-0123456789.").getDoubleValue(); const juce::String rest = t.removeCharacters("-0123456789. ");
+            if (rest.startsWith("k")) v *= 1000; else if (rest == "s" && B.unit == " ms") v *= 1000; else if (rest.startsWith("%") || (B.mx - B.mn <= 2 && B.unit.isEmpty() && std::abs(v) > 2)) v /= 100;
+            B.begin(); B.set(juce::jlimit(B.mn, B.mx, v)); B.end(); self->repaint(); }), true);
+    }
+    void mouseDoubleClick(const juce::MouseEvent& e) override { if (type == 'k' && b.valid() && c->b > 0 && e.position.y >= c->b / 10.f - 2) { typeValue(); return; } if (smpMode()) { ed.showSampleEditor(ed.oscOf(c->grp)); return; } if (drawMode()) { se.key = drawKey(); se.dbl(e, area()); repaint(); return; } if ((type == 'k' || type == 'f') && b.valid()) { b.begin(); b.set(b.def); b.end(); } }
     void mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails& w) override {
         if (type == 'M' && hotR >= 0 && hotC >= 0) { bool any = false; for (auto& s2 : ed.proc.slots) if (Ed::rowOf(s2.d) == hotR && s2.s == srcId(hotC)) { s2.a = juce::jlimit(-1.0, 1.0, s2.a + (w.deltaY > 0 ? .05 : -.05)); any = true; } if (any) { ed.proc.commitSlots(); repaint(); } return; }
         if ((type == 'k' || type == 'f') && b.valid()) { b.begin(); b.set(b.fromN(b.toN(b.get()) + w.deltaY * .15)); b.end(); } }

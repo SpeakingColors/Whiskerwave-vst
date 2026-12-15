@@ -4,7 +4,25 @@ Free and open source wavetable synth by Studio 87. This is a **test build**: the
 
 **Download the one zip below.** Inside: installers for Windows (.exe), macOS (.pkg) and Linux (Flatpak extensions and a plain .vst3), the PDF manual with a numbered tour of every page, INSTALL.txt and SHA-256 sums. Everything works offline. It collects nothing.
 
-### In this build (v0.7.2)
+### In this build (v0.7.3)
+- **Fix: oscillator stayed greyed out** after switching it on, until you clicked its letter.
+- **Fix: modulator mode menu** now shows in every mode (Draw, LFO, Random, Komplex, Path), so you can always switch back to ADSR.
+- **Fix: Stack and the sub / attack sounds**: with Stack, the sub and an oscillator's attack sound used to play in every stacked voice and add up far louder than the rest. They now play once per note, at the level of an unstacked note.
+- **Fix: knob values** like 248.398Hz or 606.741ms now show as 248 Hz and 607 ms. **Double click a value** to type your own; double click the knob still resets it.
+- **Fix: FX rack scrolls** with the mouse wheel in the plugin.
+- **Fix: spectrum hover label** stays inside the display.
+- **Tabs**: Mixer now sits between FX and Matrix.
+- **MB Comp Limiter** (was Dance Master): new Threshold, Knee, Attack, Release, Ceiling and Output controls.
+- **Sample edits**: right-click a sample display for Normalize, Reverse, Fade in, Fade out, Trim silence, Remove DC, Gain +3/-3 dB, Undo and Revert; **Edit sample...** (or double click the display) opens the sample editor. Edits are saved with the preset and never change the original file.
+- **FM, AM and ring mod on sample oscillators**: a sample can now be modulated by another oscillator (it could already be the modulator).
+- **Route to filter 3**: oscillators, sub and noise can go to filter 3 only (new F3 choice).
+- **Filter HP and LP cut** switch on at 6 dB when you move them off their end, and off again back at the end.
+- **Trance Gate decay** is gradual over the whole knob (it barely changed from 60 to 100 percent).
+- **Envelope display** shows the attack as a straight vertical line when it is very short.
+- **Right-click an effect** in the rack or its list: on or off, presets, reset, move, remove.
+- **Famous Choir Lead and Famous Choir Lead 2**: a user-made sampled choir lead (Aah Stab plus pulse and vowel choir in a 16 voice stack); version 2 has a louder attack and sub.
+
+### Earlier (v0.7.2)
 - **Fix: wavetable picker missing in the plugin window.** The menu under each oscillator display (with its < and > buttons) was in the web mockup but not in the VST3; it now shows in the plugin too, and lists the algorithms in Algorithm mode. Thanks to skei on KVR for the report.
 - **Gabber Choir**: the sampled "aah" choir of 90s hardcore, rebuilt from formant tables, a vowel choir layer, breath noise and EQ; fitted to a reference clip (about 5 dB mean difference). Plays chords, fast attack, no glide.
 - **Ah Choir Lead, Music Box, Rave Clap**: a choir-like AH lead (no glide, plays chords too; soft attack, "ah" formant near 600 Hz, fitted to a second reference clip within 2.8 dB over 16 harmonics), a ringing music box (near-pure tones with a tine ping) and a hand clap from filtered noise with a short flutter delay and gated room.

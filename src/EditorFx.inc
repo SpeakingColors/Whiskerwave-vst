@@ -22,7 +22,7 @@ struct FxUi
 };
 const juce::Colour cBlue(0xff6CC9F5), cViolet(0xff774BF9);
 inline juce::Colour bandCol(int i) { static const juce::Colour c[6] = { cBlue, cPink, cViolet, cGold, cPurple, cAcc }; return c[i % 6]; }
-inline juce::String hzText(double f) { return f >= 1000 ? juce::String(f / 1000, f >= 10000 ? 0 : 1) + "k" : juce::String((int) std::lround(f)); }
+inline juce::String hzText(double f) { return f >= 1000 ? (f >= 10000 ? juce::String((int) std::lround(f / 1000)) : juce::String(f / 1000, 1)) + "k" : juce::String((int) std::lround(f)); }
 // biquad magnitude in dB (peak and shelves), for the EQ graphs
 inline double bqMagDb(int type, double fc, double gdb, double q, double f)
 {
@@ -302,7 +302,7 @@ void paintFxDisplay(juce::Graphics& g, juce::Rectangle<float> r, const NodeP& n,
     else if (t == FX_tgate) { const float sw = (W - 8) / 16, top = Y0 + 16, bot = Y0 + H - 16, hh = bot - top; const double gd = st.p[fxp::tgate::p_decay].load();
         for (int k = 0; k < 16; ++k) { const float lv = st.pat[k].load(), dd = (float) juce::jlimit(0.0, 1.0, st.dec[k].load() + gd), x0 = X0 + 4 + k * sw + 2, x1 = x0 + sw - 4;
             if (lv <= 0) { g.setColour(cLine.withAlpha(.6f)); g.fillRect(x0, bot - 6, sw - 4, 6.f); }
-            else { juce::Path pth; pth.startNewSubPath(x0, bot); for (int j = 0; j <= 8; ++j) { const float f = j / 8.f; pth.lineTo(x0 + (x1 - x0) * f, bot - hh * lv * std::exp(-f * 6 * dd)); } pth.lineTo(x1, bot); pth.closeSubPath(); g.setColour(cAcc.withAlpha(.95f)); g.fillPath(pth); }
+            else { juce::Path pth; pth.startNewSubPath(x0, bot); for (int j = 0; j <= 8; ++j) { const float f = j / 8.f; pth.lineTo(x0 + (x1 - x0) * f, bot - hh * lv * (dd > 0 ? std::pow(2.0, -f / (4 * std::pow(.01, (double) dd))) : 1.0)); } pth.lineTo(x1, bot); pth.closeSubPath(); g.setColour(cAcc.withAlpha(.95f)); g.fillPath(pth); }
             if ((k % 4) == 0) dispText(g, juce::String(k / 4 + 1), x0, Y0 + H - 4, cDim, 20); }
         cap("click: on or off; drag: level; shift or right drag: decay"); }
     else if (t == FX_split)
@@ -387,6 +387,7 @@ struct Ed::FxPage : public juce::Component
         void mouseDown(const juce::MouseEvent& e) override
         {
             const auto p = e.position; if (pg.sel != n->id) { pg.sel = n->id; pg.repaint(); if (auto* pc = getParentComponent()) pc->repaint(); }
+            if (e.mods.isPopupMenu()) { pg.fxMenu(n, this, inner); return; }
             if (!inner && (typeLR().contains(p) || typeRR().contains(p) || typeR().contains(p))) { const auto fam = FxPage::famOf(n->type); const int cur = std::max(0, fam.indexOf(n->type)); const auto id = n->id; juce::Component::SafePointer<FxPage> sp2(&pg);
                 if (typeR().contains(p)) { juce::PopupMenu m; m.addSectionHeader(juce::String(kFx[n->type].cat) + " types"); for (int k = 0; k < fam.size(); ++k) m.addItem(k + 1, kFx[fam[k]].name, true, fam[k] == n->type);
                     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withTargetScreenArea(localAreaToGlobal(typeR().toNearestInt())), [sp2, id, fam](int r) { if (sp2 != nullptr && r > 0) sp2->switchType(id, fam[r - 1]); }); }
@@ -452,7 +453,7 @@ struct Ed::FxPage : public juce::Component
     Ed& ed; int bus = 10; std::vector<std::pair<std::string, int>> path; std::string sel; juce::OwnedArray<Strip> strips; juce::Viewport vp; Rack rack;
     explicit FxPage(Ed& e) : ed(e)
     {
-        setBounds((int) kPageX, (int) kPageY, (int) kPageW, (int) kPageH); addAndMakeVisible(vp); vp.setViewedComponent(&rack, false); vp.setScrollBarsShown(false, false); // no scrollbar: the wheel scrolls the rack (same as the mockup)
+        setBounds((int) kPageX, (int) kPageY, (int) kPageW, (int) kPageH); addAndMakeVisible(vp); vp.setViewedComponent(&rack, false); vp.setScrollBarsShown(false, false, true, false); // no scrollbar, but the wheel still scrolls the rack (same as the mockup)
         vp.setBounds(248, 78, (int) kPageW - 256, (int) kPageH - 90); rebuild();
     }
     static std::vector<NodeP> listAt(const std::vector<NodeP>& root, const std::vector<std::pair<std::string, int>>& p, size_t d) { if (d == p.size()) return root; for (auto& n : root) if (n->id == p[d].first) return listAt(n->bands[p[d].second], p, d + 1); return {}; }
@@ -554,6 +555,17 @@ struct Ed::FxPage : public juce::Component
         m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withTargetScreenArea(localAreaToGlobal(addRect().toNearestInt())), [self](int r) { if (self == nullptr) return; self->unpreview(); if (r <= 0) return; auto l = self->list(); if (auto n = self->ed.proc.makeNode(kFx[r - 1].type)) { l.push_back(n); self->sel = n->id; self->setList(l); self->scrollTo(self->sel); } });
     }
     juce::File userFxDir(int type) const { return ed.proc.userPresetDir().getSiblingFile("fxpresets").getChildFile(kFx[type].type); }
+    void fxMenu(const NodeP& n, juce::Component* at, bool inner)
+    {   // right-click on an effect (its strip or its row in the list)
+        juce::PopupMenu m; m.addSectionHeader(kFx[n->type].name); m.addItem(1, n->st->on.load() ? "Turn off (bypass)" : "Turn on"); m.addItem(2, "Presets..."); m.addItem(3, "Reset to default values");
+        m.addSeparator(); m.addItem(4, "Move up"); m.addItem(5, "Move down"); m.addSeparator(); m.addItem(6, "Remove");
+        const auto id = n->id; juce::Component::SafePointer<FxPage> self(this); juce::Component::SafePointer<juce::Component> sat(at);
+        m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(at), [self, sat, n, id, inner](int r) { if (self == nullptr || r <= 0) return;
+            if (r == 1) { n->st->on = !n->st->on.load(); self->repaint(); for (auto* s : self->strips) s->repaint(); }
+            else if (r == 2 && sat != nullptr) self->modPresetMenu(n, sat, sat->getScreenBounds());
+            else if (r == 3) { const auto& f = kFx[n->type]; for (int i = 0; i < f.np; ++i) n->st->p[i] = f.ps[i].def; self->repaint(); for (auto* s : self->strips) s->repaint(); }
+            else self->moveNode(id, r - 4, inner); });
+    }
     void modPresetMenu(const NodeP& n, juce::Component* at, juce::Rectangle<int> area)
     {
         const auto& ui = FxUi::get(); const int t = n->type; juce::PopupMenu m; m.addSectionHeader(juce::String(kFx[t].name) + " presets"); int i = 0; for (auto& p : ui.pres[t]) m.addItem(1 + i++, p.name);
@@ -592,6 +604,7 @@ struct Ed::FxPage : public juce::Component
         if (!path.empty() && rc(10, 74, 212, 24).contains(p)) { sel = path.back().first; path.pop_back(); rebuild(); scrollTo(sel); return; }
         auto l = list();
         for (int i = 0; i < (int) l.size(); ++i) { const auto r = rowRect(i); if (!r.contains(p)) continue; const float bx = p.x - (r.getRight() - 60);
+            if (e.mods.isPopupMenu()) { sel = l[(size_t) i]->id; repaint(); fxMenu(l[(size_t) i], this, false); return; }
             if (bx >= 0) { moveNode(l[(size_t) i]->id, juce::jlimit(0, 2, (int) (bx / 19)), false); return; }
             if (p.x < r.getX() + 20) { l[(size_t) i]->st->on = !l[(size_t) i]->st->on.load(); repaint(); for (auto* s : strips) s->repaint(); return; } rowId = l[(size_t) i]->id; rowDown = p; sel = l[(size_t) i]->id; scrollTo(sel); repaint(); for (auto* s : strips) s->repaint(); return; }
         if (addRect().contains(p)) { addMenu(); return; }

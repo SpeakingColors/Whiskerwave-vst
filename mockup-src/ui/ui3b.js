@@ -148,7 +148,15 @@ function sayCodes(t){const M={a:0,e:1,i:2,y:2,o:3,u:4,w:4,m:4,b:4,p:4,q:4,n:3.4,
   for(const ch of String(t||'').toLowerCase()){const v=M[ch];if(v===undefined)continue;if(out.length&&out[out.length-1]===v)continue;out.push(v);if(out.length>=8)break;}return out;}
 function sayBox(n){const inp=h('input',{class:'inp',type:'text',placeholder:'Say...',value:n.say||'',style:'width:104px','data-tip':'Type a word and press Enter: the Talk Box steps through its sounds (up to eight). Vowels are vowels, consonants become the closest mouth shape. Set the speed with Rate or Sync.'});
   inp.onchange=()=>{const c=sayCodes(inp.value);if(c.length<2)return;n.say=inp.value;c.forEach((v,k)=>setV('fx:'+n.id+':s'+(k+1),v));setV('fx:'+n.id+':steps',c.length);setV('fx:'+n.id+':mode',1);renderFx();};return inp;}
+function fxMenu(n,x,y){const old=$('#kmenu');if(old)old.remove();const d=FXDEF[n.type];const m=h('div',{id:'kmenu'}); // right-click on an effect
+  const close=()=>{m.remove();document.removeEventListener('pointerdown',off,true);};const off=ev=>{if(!m.contains(ev.target))close();};
+  const item=(t,fn)=>h('div',{class:'kmi',onclick:()=>{close();fn();}},[h('span',{text:t})]);
+  m.append(h('div',{class:'kmh',text:d.name}),item(n.on?'Turn off (bypass)':'Turn on',()=>{n.on=n.on?0:1;chainChanged();}),item('Presets...',()=>fxModBrowser(n)),
+    item('Reset to default values',()=>{for(const k in d.ps)n.p[k]=d.ps[k].d;chainChanged();}),item('Move up',()=>moveFx(n.id,-1)),item('Move down',()=>moveFx(n.id,1)),item('Remove',()=>removeFx(n.id)));
+  document.body.appendChild(m);const w=m.offsetWidth,hh=m.offsetHeight;m.style.left=Math.max(4,Math.min(innerWidth-w-4,x))+'px';m.style.top=Math.max(4,Math.min(innerHeight-hh-4,y))+'px';
+  setTimeout(()=>document.addEventListener('pointerdown',off,true),30);}
 function fxStrip(n){const d=FXDEF[n.type];const el=h('div',{class:'fxstrip'+(n.on?'':' off')+(S.sel.node===n.id?' sel':''),'data-node':n.id});
+  el.addEventListener('contextmenu',e=>{if(e.target.closest('.knob'))return;e.preventDefault();fxMenu(n,e.clientX,e.clientY);});
   el.addEventListener('pointerdown',()=>{if(S.sel.node!==n.id){S.sel.node=n.id;$$('.fxstrip',fxPanelEl).forEach(e=>e.classList.toggle('sel',e.dataset.node===n.id));$$('.fxrow',fxChainEl).forEach(e=>e.classList.toggle('sel',e.dataset.node===n.id));}},true);
   const nm=h('div',{class:'fxname'},[h('div',{class:'row',style:'align-items:center;gap:6px'},[h('i',{class:'led'+(n.on?' on':''),'data-tip':n.on?'On. Click to bypass.':'Bypassed. Click to turn on.',onclick:()=>{n.on=n.on?0:1;chainChanged();}}),h('h3',{text:d.cat,style:'margin:0;font-size:15px'})]),fxTypeSel(n),
     h('div',{class:'row',style:'gap:4px'},[h('button',{class:'btn sm'+(n.on?' on':''),text:n.on?'On':'Bypassed','data-tip':'Turn this effect on or bypass it.',onclick:()=>{n.on=n.on?0:1;chainChanged();}}),h('button',{class:'btn sm','data-tip':'Presets for this effect: load one, or save your own.',text:'Presets',onclick:()=>fxModBrowser(n)})]),n.type==='talk'?sayBox(n):null,

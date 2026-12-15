@@ -135,7 +135,7 @@ struct FxTGate : FxInst {
     for (int i = 0; i < n; i++) {
       int idx = (int)std::floor(pos) % len; if (idx < 0) idx += len;
       const double fr = pos - std::floor(pos); if (idx % 2 == 1 && sw > 0 && fr < sw * .5) idx = (idx + len - 1) % len;
-      const double dd = std::clamp((double)node.st->dec[idx].load(std::memory_order_relaxed) + gd, 0.0, 1.0), t = 1 - dep + dep * node.st->pat[idx].load(std::memory_order_relaxed) * (dd > 0 ? std::exp(-fr * 6 * dd) : 1.0); gg += (t - gg) * sm; L[i] = (float)(L[i] * gg); R[i] = (float)(R[i] * gg); pos += adv;
+      const double dd = std::clamp((double)node.st->dec[idx].load(std::memory_order_relaxed) + gd, 0.0, 1.0), t = 1 - dep + dep * node.st->pat[idx].load(std::memory_order_relaxed) * (dd > 0 ? std::pow(2.0, -fr / (4 * std::pow(.01, dd))) : 1.0) /* half-life from 4 steps down to 0.04 step, even steps in ratio */; gg += (t - gg) * sm; L[i] = (float)(L[i] * gg); R[i] = (float)(R[i] * gg); pos += adv;
     }
     g = gg;
   }
