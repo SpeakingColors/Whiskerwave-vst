@@ -1,4 +1,10 @@
-## Next (on main, not released)
+## WhiskerWave VST3 test build
+
+Free and open source wavetable synth by Studio 87. This is a **test build**: the sound engine is complete and matches the web mockup in automated comparisons, but nothing has been judged by ear yet, and it has not been tried in a real DAW or on a real Mac or Windows PC by a person. It passes the automatic plugin checks (pluginval) on Linux.
+
+**Download the one zip below.** Inside: installers for Windows (.exe), macOS (.pkg) and Linux (Flatpak extensions and a plain .vst3), the PDF manual with a numbered tour of every page, INSTALL.txt and SHA-256 sums. Everything works offline. It collects nothing.
+
+### In this build (v0.7.2)
 - **Fix: wavetable picker missing in the plugin window.** The menu under each oscillator display (with its < and > buttons) was in the web mockup but not in the VST3; it now shows in the plugin too, and lists the algorithms in Algorithm mode. Thanks to skei on KVR for the report.
 - **Gabber Choir**: the sampled "aah" choir of 90s hardcore, rebuilt from formant tables, a vowel choir layer, breath noise and EQ; fitted to a reference clip (about 5 dB mean difference). Plays chords, fast attack, no glide.
 - **Ah Choir Lead, Music Box, Rave Clap**: a choir-like AH lead (no glide, plays chords too; soft attack, "ah" formant near 600 Hz, fitted to a second reference clip within 2.8 dB over 16 harmonics), a ringing music box (near-pure tones with a tine ping) and a hand clap from filtered noise with a short flutter delay and gated room.
@@ -12,13 +18,7 @@
 - **Renaming**: Enter saves and Escape cancels in every mockup dialog; macro names can now be renamed in the plugin too (double click the name).
 - **Aah Stab sample fixed**: the built-in Aah Stab has a messy stretch 0.12 to 0.20 s in (tone blips at about 620 Hz, 1 kHz and 280 Hz, 12 to 25 dB above the sound around them, part of the source sample), heard as a click in Rave Choir Stab. A spectral repair of only that stretch takes them out; the rest of the sample is unchanged.
 
-## WhiskerWave VST3 test build
-
-Free and open source wavetable synth by Studio 87. This is a **test build**: the sound engine is complete and matches the web mockup in automated comparisons, but nothing has been judged by ear yet, and it has not been tried in a real DAW or on a real Mac or Windows PC by a person. It passes the automatic plugin checks (pluginval) on Linux.
-
-**Download the one zip below.** Inside: installers for Windows (.exe), macOS (.pkg) and Linux (Flatpak extensions and a plain .vst3), the PDF manual with a numbered tour of every page, INSTALL.txt and SHA-256 sums. Everything works offline. It collects nothing.
-
-### In this build (v0.7.1)
+### Earlier (v0.7.1)
 - **Piano roll Follow and Find key**: change the key or scale and the notes move with it (by scale step, every slot), to browse keys and scales; Find key reads the notes and sets the key and scale (also on MIDI import and pattern load; right about 72 percent of the time on 167 known patterns, most misses are the relative major or minor). Same results in the plugin and the mockup (checked in CI).
 - **Rave vault**: 100 original rave melodies in the pattern library (trance, hardcore and makina, eurodance and hardstyle, donk and house, phonk, synthwave, DnB and more).
 - **10 more presets**: six donk basses (3:1, 4:1, 5:1 and 2:1 FM knocks with fast FM envelopes and pitch knocks), Commurrce Lead (2000s hands-up lead: hypersaw, pulse, square sub, saturation, 1.4 kHz edge, legato glide), JP Super Lead, JP Super Pluck and Dust Storm Pad (JP-8000 supersaw curves).
