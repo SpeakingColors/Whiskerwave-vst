@@ -2,6 +2,7 @@
 import json, re
 L = json.load(open('data/layout_raw.json'))
 PAGES = ['sound', 'filter', 'mod', 'fx', 'mixer', 'arp', 'wave', 'presets']
+ALGS = re.findall(r'"([^"]+)"', open('src/Alg.h').read().split('kAlgNames[')[1].split('{',1)[1].split('};')[0])
 TABLES = re.findall(r'"([^"]+)"', open('src/TableNames.h').read().split('kTableNames[kNumTables] = {')[1].split('};')[0])
 BUS = ['t0', 't1', 't2', 't4', 't5', 't6', 't3', 't7', 'x1', 'x2', 'fx', 'mst']  # mixer strips left to right, as on the page
 ENGBUS = ['t0', 't1', 't2', 't3', 't4', 't5', 't6', 't7', 'x1', 'x2', 'fx', 'mst']  # engine order of channels, meters and mute flags
@@ -92,7 +93,7 @@ def emit(page, items, glob):
             ctl(pidx, 'k', i['k'], r, i['c'], i['l'], i['tip'], g, int(round((i['lr'][1] - r[1]) * 10)), int(round((i['vr'][1] - r[1]) * 10)), i['lfs'], i['vfs'])
         elif t == 'sel':
             if i['k']: ctl(pidx, 's', i['k'], r, tip=i['tip'], grp=g)
-            elif i['txt'] in TABLES and page == 'sound': ctl(pidx, 'T', '', r, tip='Wavetable of this oscillator.', grp=g)
+            elif (i['txt'] in TABLES or i['txt'] in ALGS) and page == 'sound': ctl(pidx, 'T', '', r, tip='Wavetable of this oscillator.', grp=g)
             elif str(i.get('eid') or '').startswith('smpsel-'): ctl(pidx, 'I', '', r, tip=i['tip'], grp=g)
             elif i['txt'].startswith('Assign to'): ctl(pidx, 'D', '', r, tip='Send this modulator to a control: pick the destination here, or drag the circle onto a knob.', grp=g)
             elif i.get('eid') == 'demosel' or (glob and len(i.get('opts') or []) > 20): ctl(pidx, 'd', '', r, tip='Pick what the demo plays. It plays on the sound that is loaded and never changes the preset.')

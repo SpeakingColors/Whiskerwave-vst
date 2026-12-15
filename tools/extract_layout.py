@@ -5,7 +5,7 @@ from playwright.async_api import async_playwright
 JS = r"""
 ()=>{const stage=document.querySelector('#app').getBoundingClientRect();
  const R=e=>{const r=e.getBoundingClientRect();return [Math.round((r.left-stage.left)*10)/10,Math.round((r.top-stage.top)*10)/10,Math.round(r.width*10)/10,Math.round(r.height*10)/10];};
- const vis=e=>{const r=e.getBoundingClientRect();if(r.width<=0||r.height<=0)return false;const cs=getComputedStyle(e);return cs.visibility!=='hidden'&&cs.display!=='none';};
+ const vis=e=>{if(getComputedStyle(e).display==='contents')return true;const r=e.getBoundingClientRect();if(r.width<=0||r.height<=0)return false;const cs=getComputedStyle(e);return cs.visibility!=='hidden'&&cs.display!=='none';};
  const items=[];const root=document.querySelector('#app');const pgs=document.querySelector('#pages');const inPg=e=>pgs.contains(e)?1:0;const eid=e=>e.id||(e.parentElement&&e.parentElement.id)||(e.parentElement&&e.parentElement.parentElement&&e.parentElement.parentElement.id)||'';
  const rgb=c=>{const m=c.match(/[\d.]+/g);if(!m)return 'ffffffff';const a=m.length>3?Math.round(+m[3]*255):255;return [a,+m[0],+m[1],+m[2]].map(x=>Math.round(x).toString(16).padStart(2,'0')).join('');};
  const walk=(e,inKnob,op)=>{if(!vis(e))return;const cs=getComputedStyle(e);op*=+cs.opacity;

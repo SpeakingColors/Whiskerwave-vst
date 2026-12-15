@@ -1,4 +1,5 @@
 ## Next (on main, not released)
+- **Fix: wavetable picker missing in the plugin window.** The menu under each oscillator display (with its < and > buttons) was in the web mockup but not in the VST3; it now shows in the plugin too, and lists the algorithms in Algorithm mode. Thanks to skei on KVR for the report.
 - **Gabber Choir**: the sampled "aah" choir of 90s hardcore, rebuilt from formant tables, a vowel choir layer, breath noise and EQ; fitted to a reference clip (about 5 dB mean difference). Plays chords, fast attack, no glide.
 - **Ah Choir Lead, Music Box, Rave Clap**: a choir-like AH lead (no glide, plays chords too; soft attack, "ah" formant near 600 Hz, fitted to a second reference clip within 2.8 dB over 16 harmonics), a ringing music box (near-pure tones with a tine ping) and a hand clap from filtered noise with a short flutter delay and gated room.
 - **Fixed: sample voices could read past the end of a sound** (found with AddressSanitizer). It happened now and then on long notes with the Aah Stab and gave a loud low rumble after the release. Sample reads are now always inside the sound.
