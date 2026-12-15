@@ -1,3 +1,4 @@
+#include "SampleEdit.h"
 #include "PluginEditor.h"
 #include "SeedGen.h"
 #include <juce_dsp/juce_dsp.h>
@@ -115,7 +116,7 @@ struct Ed::Widget : public juce::Component, public juce::SettableTooltipClient
     void mouseDrag(const juce::MouseEvent& e) override;
     void mouseUp(const juce::MouseEvent& e) override { if (type == 'c' && smpDrag >= 0) { smpEnd(); return; } if (type == 'c') { envDrag = 0; envDragT = 0; se.up(); return; } if (type == 'h') { if (ed.dragSrc.isNotEmpty()) ed.dragEnd(e.getEventRelativeTo(getParentComponent()).position); return; }
         if ((type == 'k' || type == 'f') && b.valid() && dragging) { b.end(); dragging = false; } if (type == 'w' && c && c->a == 0) { wheelV = 0; ed.proc.midiFromUi(juce::MidiMessage::pitchWheel(1, 8192)); repaint(); } }
-    void mouseDoubleClick(const juce::MouseEvent& e) override { if (drawMode()) { se.key = drawKey(); se.dbl(e, area()); repaint(); return; } if ((type == 'k' || type == 'f') && b.valid()) { b.begin(); b.set(b.def); b.end(); } }
+    void mouseDoubleClick(const juce::MouseEvent& e) override { if (smpMode()) { ed.showSampleEditor(ed.oscOf(c->grp)); return; } if (drawMode()) { se.key = drawKey(); se.dbl(e, area()); repaint(); return; } if ((type == 'k' || type == 'f') && b.valid()) { b.begin(); b.set(b.def); b.end(); } }
     void mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails& w) override {
         if (type == 'M' && hotR >= 0 && hotC >= 0) { bool any = false; for (auto& s2 : ed.proc.slots) if (Ed::rowOf(s2.d) == hotR && s2.s == srcId(hotC)) { s2.a = juce::jlimit(-1.0, 1.0, s2.a + (w.deltaY > 0 ? .05 : -.05)); any = true; } if (any) { ed.proc.commitSlots(); repaint(); } return; }
         if ((type == 'k' || type == 'f') && b.valid()) { b.begin(); b.set(b.fromN(b.toN(b.get()) + w.deltaY * .15)); b.end(); } }
@@ -397,7 +398,7 @@ void Ed::Widget::paintDisplay(juce::Graphics& g, juce::Rectangle<float> r)
             else { const double C[] = {1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000}; double st = 10000; for (double cc : C) if (T / cc <= 7) { st = cc; break; }
                 for (double t = st; t < T; t += st) { g.setColour(cGrid.withAlpha(.5f)); g.fillRect(X(t), r.getY() + PT, 1.f, H - PT - PB); if (big) { g.setColour(cDim); g.setFont(font(8)); g.drawText(fmtMs(t).removeCharacters(" "), juce::Rectangle<float>(X(t) + 2, r.getBottom() - 10, 48, 10), juce::Justification::left, false); } } }
             Env env; env.an = pvk(e + "em") >= .5 ? 1 : 0; env.on(); bool off = false; const int w = juce::jmax(2, (int) r.getWidth()); juce::Path p;
-            for (int i = 0; i < w; ++i) { const double tt = i / (w - 1.0) * T; if (!off && tt >= ea + eh + ed2 + sus) { env.off(); off = true; } const float v = (float) env.tick(T / w / 1000, a, hd, d, sv, rl, ca, cv), x = r.getX() + i, y = Y(v); if (i) p.lineTo(x, y); else p.startNewSubPath(x, y); }
+            for (int i = 0; i < w; ++i) { const double tt = i / (w - 1.0) * T; if (!off && tt >= ea + eh + ed2 + sus) { env.off(); off = true; } const float v = (float) env.tick(T / w / 1000, a, hd, d, sv, rl, ca, cv), x = r.getX() + juce::jmax(1, i), y = Y(v); if (i == 0) p.startNewSubPath(r.getX() + 1, Y(0)); p.lineTo(x, y); } // starts at the floor, so a short attack shows as a straight vertical line
             juce::Path fill = p; fill.lineTo(r.getRight(), r.getBottom() - PB); fill.lineTo(r.getX(), r.getBottom() - PB); fill.closeSubPath(); g.setColour(cGold.withAlpha(.12f)); g.fillPath(fill); g.setColour(cGold); g.strokePath(p, juce::PathStrokeType(2.f));
             envNode[0] = {X(ea), Y(1)}; envNode[1] = {X(ea + eh + ed2), Y(sv)}; envNode[2] = {X(ea + eh + ed2 + sus + er), Y(0)};
             if (big)
@@ -559,7 +560,7 @@ void Ed::Widget::mouseDown(const juce::MouseEvent& e)
         case 'h': ed.dragMove(hkey(), e.getEventRelativeTo(getParentComponent()).position); break;
         case 'M': gridClick(); break;
         case 'D': { auto fxIds = std::make_shared<juce::StringArray>(); auto m = ed.destMenu(*fxIds); juce::Component::SafePointer<Widget> self(this); m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this), [self, fxIds](int r2) { if (self == nullptr || r2 <= 0) return; const juce::String src = "e" + juce::String(self->ed.envSel); if (r2 >= 50000) self->ed.addRoute(src, (*fxIds)[r2 - 50000]); else if (r2 >= 10000) self->ed.addRoute(src, kParams[r2 - 10000].key); }); break; }
-        case 'c': if (smpMode()) { smpDown(e); break; } if (pathManual()) { pathSet(e); break; } if (adsrEditable() && (envDrag = envNear(e.position)) != 0) { envDragT = envT; break; } if (c->a == 9 || c->a == 6) padDrag(e); else if (drawMode()) { se.key = drawKey(); se.down(e, area(), this); repaint(); } else if (c->a == 5 && ed.envMode() == 2 && (int) pvk("e" + juce::String(ed.envSel) + ".lsh") == 7) ed.showShapeEditor("l" + juce::String(3 + ed.envSel)); break;
+        case 'c': if (smpMode() && e.mods.isPopupMenu()) { ed.sampleMenu(this, ed.oscOf(c->grp)); break; } if (smpMode()) { smpDown(e); break; } if (pathManual()) { pathSet(e); break; } if (adsrEditable() && (envDrag = envNear(e.position)) != 0) { envDragT = envT; break; } if (c->a == 9 || c->a == 6) padDrag(e); else if (drawMode()) { se.key = drawKey(); se.down(e, area(), this); repaint(); } else if (c->a == 5 && ed.envMode() == 2 && (int) pvk("e" + juce::String(ed.envSel) + ".lsh") == 7) ed.showShapeEditor("l" + juce::String(3 + ed.envSel)); break;
         case 'g': case 'G': case 'N': case 'L': case 'X': case 'V': case 'F':
             for (int i = c->a; i < c->b; ++i) if (rc(kCells[i].x - (float) getX(), kCells[i].y - (float) getY(), kCells[i].w, kCells[i].h).contains(e.position))
             { const int k = i - c->a; if (type == 'g' && b.valid()) { b.begin(); b.set(k); b.end(); } else if (type == 'F') { ed.fSel = k + 1; ed.rebindAll(); } else if (type == 'G') { ed.oscSel[c->grp - 1] = k; ed.rebindAll(); } else if (type == 'N') { ed.envSel = k + 1; ed.rebindAll(); } else if (type == 'L') { ed.proc.seq.len = (k + 1) * 4; ed.proc.commitShapes(); } else if (type == 'X') { ed.padSel = k; repaint(); } else if (type == 'V') { ed.matrixList = k == 1; ed.setPage(ed.page); } }
@@ -977,9 +978,36 @@ void Ed::paint(juce::Graphics& g) { g.fillAll(cBg); const float s = getHeight() 
 void Ed::resized() { if (stage == nullptr) return; proc.editorW = getWidth(); proc.editorH = getHeight(); const float s = getHeight() / kH; stage->setTransform(juce::AffineTransform::scale(s).translated(kCheek * s, 0)); }
 void Ed::timerCallback() { if (!isShowing()) return; if (auto* pr = getPeer()) if (pr->isMinimised()) return; // nothing is drawn while the window is hidden
     { int vs = envMode() + envSel * 8; for (int g2 = 1; g2 <= 3; ++g2) { const std::string k(1, "abcdef"[oscOf(g2)]); vs = vs * 8 + (int) proc.paramValue(pidx(k + ".eng")) * 2 + ((int) proc.paramValue(pidx(k + ".alg")) == 7 ? 1 : 0); } /* engine and Speech change the oscillator panel */ if (vs != varSig) { varSig = vs; stage->syncVars(); } }
+    { int os = 0; for (int o = 0; o < 6; ++o) os = os * 2 + (proc.paramValue(pidx(std::string(1, "abcdef"[o]) + ".on")) >= .5f ? 1 : 0); /* an oscillator switched on or off: redraw its panel (dimmed or not) at once */ if (os != onSig) { onSig = os; for (auto* w : stage->widgets) w->repaint(); stage->repaint(); } }
+    cutAuto(true);
     if ((++histTick % 30) == 0 && !juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()) proc.histCommit(); // one undo step per finished change
     for (auto* w : stage->widgets) if (w->isVisible()) w->tick(); if (page == 3) stage->fx->tick(); if (page == 6) stage->wave->tick(); static int n = 0; if ((++n % 3) == 0) stage->repaint(0, 0, (int) kW, 60); if ((n % 6) == 0 && (page == 4 || page == 1 || page == 2)) stage->repaint(); }
-void Ed::changeListenerCallback(juce::ChangeBroadcaster*) { rebindAll(); stage->syncVars(); if (page == 3) stage->fx->rebuild(); stage->repaint(); }
+void Ed::changeListenerCallback(juce::ChangeBroadcaster*) { cutAuto(false); rebindAll(); stage->syncVars(); if (page == 3) stage->fx->rebuild(); stage->repaint(); }
+void Ed::showSampleEditor(int o) { stage->over->smpO = o; stage->over->open(3); }
+void Ed::sampleOp(int o, const juce::String& op)
+{
+    if (o < 0 || o > 5 || !proc.smp[o]) return; auto L = juce::StringArray::fromTokens(proc.smpEdit[o], ",", ""); L.removeEmptyStrings();
+    if (op == "undo") { if (L.isEmpty()) return; L.remove(L.size() - 1); } else if (op == "revert") L.clear(); else L.add(op);
+    proc.setSampleEdits(o, L.joinIntoString(",")); proc.histCommit(); stage->repaint(); if (stage->over->isVisible()) stage->over->repaint();
+}
+void Ed::sampleMenu(juce::Component* at, int o)
+{
+    juce::PopupMenu m; const bool has = proc.smp[o] != nullptr, ed2 = proc.smpEdit[o].isNotEmpty();
+    m.addItem(1, "Edit sample...", has); m.addSeparator(); for (int i = 0; i < whisker::kSmpEditCount; ++i) m.addItem(10 + i, whisker::kSmpEditNames[i], has);
+    m.addSeparator(); m.addItem(30, "Undo last edit", ed2); m.addItem(31, "Revert to the original", ed2);
+    juce::Component::SafePointer<Ed> self(this); m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(at), [self, o](int r) { if (self == nullptr || r <= 0) return;
+        if (r == 1) self->showSampleEditor(o); else if (r >= 10 && r < 10 + whisker::kSmpEditCount) self->sampleOp(o, whisker::kSmpEditCodes[r - 10]); else if (r == 30) self->sampleOp(o, "undo"); else if (r == 31) self->sampleOp(o, "revert"); });
+}
+void Ed::cutAuto(bool apply)
+{   // The HP and LP cut switch on at 6 dB when moved off their end (20 Hz, 20 kHz) and off again back at the end, as in the mockup. A loaded preset is left as it is.
+    for (int i = 0; i < 6; ++i)
+    {
+        const juce::String f = "f" + juce::String(i / 2 + 1), k = f + (i % 2 ? ".lpf" : ".hpf"), sk = f + (i % 2 ? "_lps" : "_hps"); const float v = proc.paramValue(pidx(k.toStdString()));
+        if (v == cutLast[i]) continue; const bool first = cutLast[i] < 0; cutLast[i] = v; if (!apply || first) continue;
+        const bool atEnd = i % 2 ? v >= 19500.f : v <= 20.5f; auto* p = proc.apvts.getParameter(sk); if (p == nullptr) continue; const float sl = p->convertFrom0to1(p->getValue());
+        if (!atEnd && sl < .5f) p->setValueNotifyingHost(p->convertTo0to1(1.f)); else if (atEnd && sl >= .5f) p->setValueNotifyingHost(p->convertTo0to1(0.f));
+    }
+}
 void Ed::setPage(int p) { page = p; stage->showPage(); }
 int Ed::rowOf(const juce::String& d)
 {

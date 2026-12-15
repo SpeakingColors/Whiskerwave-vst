@@ -241,25 +241,28 @@ fx('fatcat','Fat Cat','Distort','The Studio 87 Fat Cat saturator: thick, smooth 
  ['char','Character',0,0,0,{list:['Shipped','PurrOne stack'],tip:'Shipped is the plain saturation with Transistor and Grit on top. PurrOne stack is the three stage colour shaper of the PurrOne synth.'}],['out','Output',-24,12,0,{u:' dB',tip:'Output level.'}],
  ['smooth','Smooth',0,100,35,{u:' %',tip:'Softens the top end the saturation adds (a shelf at 4.5 kHz, down to -9 dB). Raise it if the sound gets harsh.'}]
 ],FxFatCat,1);
-/* ================= Dance Master (3 band glue compressor, clipper, parallel mix; the SupurrSaw master chain) ================= */
+/* ================= MB Comp Limiter, id dmaster (3 band glue compressor, clipper, parallel mix; the SupurrSaw master chain) ================= */
 const mbBufs=n=>{const a=[];for(let i=0;i<n;i++)a.push({l:new Float32Array(64),r:new Float32Array(64)});return a;};
 const dmClip=(x,prev,c)=>{const d=x-prev;return (d<1e-5&&d>-1e-5)?c*Math.tanh(.5*(x+prev)/c):c*c*(lnCosh(x/c)-lnCosh(prev/c))/d;};
 class FxDMaster{constructor(E){this.E=E;this.x=new XSplit(3);this.xd=new XSplit(3);this.bb=mbBufs(3);this.bd=mbBufs(3);this.env=[0,0,0];this.gn=[1,1,1];this.gr=0;this.vb=[0,0,0];this.f=[150,3000];this.oc=new OS4();this.od=new OS4();this.cs=[{x:0,F:0},{x:0,F:0}];this.kf=[(v,c)=>c*shpAd(this.cs[0],0,v/c),(v,c)=>c*shpAd(this.cs[1],0,v/c)];}
-  proc(L,R,n,P){const sr=this.E.sr,drv=P('drive'),cl=P('clip'),tr=[P('low'),P('mid'),P('high')];this.f=[P('xlo'),P('xhi')];
+  proc(L,R,n,P){const sr=this.E.sr,drv=P('drive'),cl=P('clip'),tr=[P('low'),P('mid'),P('high')],am=P('att'),rm=P('rel'),th=P('thr'),og=dbv(P('out'));this.f=[P('xlo'),P('xhi')];
     this.x.set(this.f,sr);this.x.split(L,R,n,this.bb);this.oc.prep(sr);
-    const AT=[.014,.007,.0025],RL=[.16,.09,.05],T0=[-9,-10,-12],Rr=1.5+3.5*drv,kk=1-1/Rr,gc=1+cl*1.2,c=.85,knee=8,ca=[0,0,0],cr=[0,0,0];let gmax=0;
-    for(let b=0;b<3;b++){ca[b]=1-Math.exp(-1/Math.max(1,AT[b]*sr));cr[b]=1-Math.exp(-1/Math.max(1,RL[b]*sr));}
+    const AT=[.014,.007,.0025],RL=[.16,.09,.05],T0=[-9,-10,-12],Rr=1.5+3.5*drv,kk=1-1/Rr,gc=1+cl*1.2,c=dbv(P('ceil')),knee=Math.max(P('knee'),.01),ca=[0,0,0],cr=[0,0,0];let gmax=0;
+    for(let b=0;b<3;b++){ca[b]=1-Math.exp(-1/Math.max(1,AT[b]*am*sr));cr[b]=1-Math.exp(-1/Math.max(1,RL[b]*rm*sr));}
     for(let i=0;i<n;i++){let wl=0,wr=0;
       for(let b=0;b<3;b++){const bl=this.bb[b].l[i],br=this.bb[b].r[i],pk=Math.max(Math.abs(bl),Math.abs(br));let e=this.env[b];e+=(pk>e?ca[b]:cr[b])*(pk-e);this.env[b]=e;
-        const T=T0[b]-12*drv,over=20*Math.log10(e+1e-9)-T;let g;if(over<=-knee*.5)g=0;else if(over>=knee*.5)g=over*kk;else{const x=over+knee*.5;g=kk*x*x/(2*knee);}
+        const T=T0[b]-12*drv+th,over=20*Math.log10(e+1e-9)-T;let g;if(over<=-knee*.5)g=0;else if(over>=knee*.5)g=over*kk;else{const x=over+knee*.5;g=kk*x*x/(2*knee);}
         this.gn[b]+=(dbv(-g+.85*(-T)*kk+tr[b]*6)-this.gn[b])*.2;const gn=this.gn[b];wl+=bl*gn;wr+=br*gn;this.vb[b]=-g;if(g>gmax)gmax=g;}
-      L[i]=this.oc.p(0,wl*gc,this.kf[0],c,0);R[i]=this.oc.p(1,wr*gc,this.kf[1],c,0);}
+      L[i]=og*this.oc.p(0,wl*gc,this.kf[0],c,0);R[i]=og*this.oc.p(1,wr*gc,this.kf[1],c,0);}
     this.gr=-gmax;}
   alignDry(L,R,n){this.xd.set(this.f,this.E.sr);this.xd.split(L,R,n,this.bd);this.od.prep(this.E.sr);const id=x=>x;for(let i=0;i<n;i++){L[i]=this.od.p(0,this.bd[0].l[i]+this.bd[1].l[i]+this.bd[2].l[i],id,0,0);R[i]=this.od.p(1,this.bd[0].r[i]+this.bd[1].r[i]+this.bd[2].r[i],id,0,0);}}}
-fx('dmaster','Dance Master','Dynamics','The SupurrSaw Dance Master: three band glue compression into a soft clipper, blended with the dry sound. Loud, dense and pumping without losing the punch.',[
+fx('dmaster','MB Comp Limiter','Dynamics','Three band glue compressor into a smooth clipping limiter, blended with the dry sound. Loud, dense and pumping without losing the punch.',[
  ['drive','Drive',0,1,.5,{tip:'How hard the three bands are compressed. Lowers the thresholds and raises the ratio together.'}],['clip','Clip',0,1,.3,{tip:'Pushes the result into a smooth clipper for extra density.'}],
  ['low','Low',-1,1,0,{tip:'Level of the low band after compression, up to 6 dB either way.'}],['mid','Mid',-1,1,0,{tip:'Level of the mid band after compression.'}],['high','High',-1,1,0,{tip:'Level of the high band after compression.'}],
- ['xlo','Low split',60,400,150,{k:'exp',u:' Hz',tip:'Where the low band ends.'}],['xhi','High split',1000,8000,3000,{k:'exp',u:' Hz',tip:'Where the high band starts.'}]
+ ['xlo','Low split',60,400,150,{k:'exp',u:' Hz',tip:'Where the low band ends.'}],['xhi','High split',1000,8000,3000,{k:'exp',u:' Hz',tip:'Where the high band starts.'}],
+ ['thr','Threshold',-12,12,0,{u:' dB',tip:'Moves all three band thresholds down (less, under 0) or up. Drive still sets the base.'}],['knee','Knee',0,16,8,{u:' dB',tip:'How softly the compression starts. 0 is a hard knee.'}],
+ ['att','Attack',.25,4,1,{k:'exp',u:'x',tip:'Attack time of all bands, as a multiple of the built-in times (14, 7 and 2.5 ms). Higher lets more punch through.'}],['rel','Release',.25,4,1,{k:'exp',u:'x',tip:'Release time of all bands, as a multiple of the built-in times (160, 90 and 50 ms). Lower pumps more.'}],
+ ['ceil','Ceiling',-12,0,-1.4116,{u:' dB',tip:'Highest level the limiter (smooth clipper) lets through.'}],['out','Output',-12,6,0,{u:' dB',tip:'Level after the limiter.'}]
 ],FxDMaster,.5);
 
 /* ================= MultiPaw (4 band compressor with band limiters and an output limiter) ================= */

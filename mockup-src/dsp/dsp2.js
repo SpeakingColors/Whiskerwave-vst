@@ -200,7 +200,7 @@ function smpZone(b,note,vel){if(!b||!b.z||b.z.length<2)return 0;const v=Math.rou
   for(let i=0;i<b.z.length;i++){const z=b.z[i];if(note>=z.lo&&note<=z.hi&&v>=z.vlo&&v<=z.vhi)return i;const dd=Math.abs(note-z.root)*4+(v<z.vlo?z.vlo-v:v>z.vhi?v-z.vhi:0)/32;if(dd<bd){bd=dd;best=i;}}return best;}
 class Voice{
   constructor(E,idx){
-    this.E=E;this.idx=idx;this.s1=new Float64Array(8);this.s2=new Float64Array(8);this.ks=1-Math.exp(-1/(E.sr*.00035));this.active=false;this.gate=false;this.note=60;this.noteCur=60;this.stkOff=0;this.pgL=1;this.pgR=1;this.vel=1;this.age=0;this.serial=0;
+    this.E=E;this.idx=idx;this.s1=new Float64Array(8);this.s2=new Float64Array(8);this.ks=1-Math.exp(-1/(E.sr*.00035));this.active=false;this.gate=false;this.note=60;this.noteCur=60;this.stkOff=0;this.sc=1;this.pgL=1;this.pgR=1;this.vel=1;this.age=0;this.serial=0;
     this.env=[];this.elfo=[];for(let i=0;i<16;i++){this.env.push(new Env());this.elfo.push(new Lfo());}this.lfo=[new Lfo(),new Lfo(),new Lfo(),new Lfo()];
     this.sen=[0,1,2,3,4,5,6,7].map(()=>new Env());this.senV=new Float64Array(8);this.senP=new Float64Array(8);
     this.sv={};for(const s of SRCS)this.sv[s]=0;
@@ -234,7 +234,7 @@ class Voice{
         if(E.pv[k+'.eng']===3&&(E.pv[k+'.alg']|0)===7){if(!E.spProg)for(let q=0;q<6;q++)E.setSay(q,'hello world');const P=E.spProg[o],md=E.pv[k+'.spm']|0;let seg=null; // Speech: pick what this key says
           if(P){if(md===0)seg=P.segA[0];else{const L=md===1?P.segW:P.segS;if(L.length){if(E.pv[k+'.spr']===1&&E.spIdle>2*E.sr)E.spCnt[o]=0;seg=L[E.spCnt[o]%L.length];E.spCnt[o]++;}}}
           (this.sp||(this.sp=[]))[o]=this.sp[o]||spNew();spStart(this.sp[o],P,seg,this.note,o);}
-        {(this.trp||(this.trp=new Float64Array(6)))[o]=0;const ck=E.pv[k+'.ck']|0;this.ckz[o]=0;if(this.ckh)this.ckh[o]=0;if(ck>0&&E.pv[k+'.on']){if(!E.clicks)E.clicks=makeClicks(E.sr);this.ckp[o]=0;this.ckb[o]=E.clicks[ck];this.ckr[o]=clickKeyed(ck)?Math.pow(2,(this.note-60)/12):1;}else this.ckp[o]=-1;}}
+        {(this.trp||(this.trp=new Float64Array(6)))[o]=0;const ck=E.pv[k+'.ck']|0;this.ckz[o]=0;if(this.ckh)this.ckh[o]=0;if(ck>0&&E.pv[k+'.on']&&this.sc>0){if(!E.clicks)E.clicks=makeClicks(E.sr);this.ckp[o]=0;this.ckb[o]=E.clicks[ck];this.ckr[o]=clickKeyed(ck)?Math.pow(2,(this.note-60)/12):1;}else this.ckp[o]=-1;}}
     }else{for(const e of this.env){if(e.st===5)e.on();}}
     this.fade=0;this.pfresh=true;this.kf=1;this.kfd=0;}
   sg(q,x){const a=this.s1,b=this.s2,k=this.ks;a[q]+=(x-a[q])*k;b[q]+=(a[q]-b[q])*k;return b[q];} // two one-pole stages at about 0.35 ms: the envelopes run at block rate, so this rounds the corners of very short attacks (click)
@@ -446,10 +446,11 @@ class Voice{
         }else if(c.eng===1){
           const buf=E.smp[o],Z=buf&&buf.z?buf.z[this.sz[o]|0]:null;
           if(Z){const d=Z.d,bl=d.length,L=smpRegion(Z,c),zg=Z.g===undefined?1:Z.g,rate=Z.sr/sr*Math.pow(2,-(Z.tune||0)/1200),root=Z.root+c.root-60,dir=this.sdir[o];
-            for(let u=0;u<nU;u++){const step=(c.skt?inc[u]*sr/mtof(root):1)*rate;let pos=this.spos[o][u],s=0;
-              if(c.loop===2&&L.lp){pos+=step*dir[u];if(pos>=L.le){pos=L.le-(pos-L.le);dir[u]=-1;}if(pos<L.ls&&dir[u]<0){pos=L.ls+(L.ls-pos);dir[u]=1;}pos=clamp(pos,0,bl-1);s=smpRead(d,pos);}
-              else if(c.loop===1&&L.lp){pos+=step;if(pos>=L.le)pos=L.ls+((pos-L.ls)%(L.le-L.ls));s=smpRead(d,pos);const xl=c.sxf*.5*(L.le-L.ls);if(xl>1&&pos>L.le-xl){const w=(pos-(L.le-xl))/xl;s=s*(1-w)+smpRead(d,pos-(L.le-L.ls))*w;}}
-              else{pos+=step;if(pos<L.en)s=smpRead(d,pos);else pos=L.en;}
+            for(let u=0;u<nU;u++){const step=(c.skt?inc[u]*sr/mtof(root):1)*rate;let pos=this.spos[o][u],s=0;const fo=c.mm===1?c.mai*msrc*.8*step/Math.max(inc[u],1e-9):0,rd=x=>smpRead(d,fo?clamp(x+fo,0,bl-1):x); // FM: the read point moves by up to 0.8 cycles, as on a wavetable
+              if(c.loop===2&&L.lp){pos+=step*dir[u];if(pos>=L.le){pos=L.le-(pos-L.le);dir[u]=-1;}if(pos<L.ls&&dir[u]<0){pos=L.ls+(L.ls-pos);dir[u]=1;}pos=clamp(pos,0,bl-1);s=rd(pos);}
+              else if(c.loop===1&&L.lp){pos+=step;if(pos>=L.le)pos=L.ls+((pos-L.ls)%(L.le-L.ls));s=rd(pos);const xl=c.sxf*.5*(L.le-L.ls);if(xl>1&&pos>L.le-xl){const w=(pos-(L.le-xl))/xl;s=s*(1-w)+rd(pos-(L.le-L.ls))*w;}}
+              else{pos+=step;if(pos<L.en)s=rd(pos);else pos=L.en;}
+              if(c.mm===2)s*=(1-c.mai)+c.mai*(msrc*.5+.5);else if(c.mm===3)s*=(1-c.ma)+c.mai*msrc; // AM and ring mod, as on a wavetable
               this.spos[o][u]=pos;s*=zg;sumL+=s*gL[u];sumR+=s*gR[u];}}
         }else if(c.eng===3){
           if(c.alg===7){if(this.sp&&this.sp[o]&&E.spProg){const s=spTick(this.sp[o],E.spProg[o],c.ash,c.amd,inc[0],sr,this.gate);sumL+=s*gL[0];sumR+=s*gR[0];this.fbs[o]=s;}}
@@ -469,7 +470,7 @@ class Voice{
         if(c.jp){const S=this.jps||(this.jps=new Float64Array(24)),b=o*4,g=c.jg,dn=1/(1+SQ2*g+g*g);
           let hp=(sumL-(SQ2+g)*S[b]-S[b+1])*dn,bp=g*hp+S[b];S[b]=g*hp+bp;S[b+1]+=2*g*bp;sumL=hp; // 2-pole high-pass at the note (JP-8000 style)
           hp=(sumR-(SQ2+g)*S[b+2]-S[b+3])*dn;bp=g*hp+S[b+2];S[b+2]=g*hp+bp;S[b+3]+=2*g*bp;sumR=hp;}
-        let ckv=0;if(this.ckp[o]>=0){const d=this.ckb[o],p=this.ckp[o],i0=p|0;if(i0<d.length-1){const fq=p-i0;this.ckz[o]+=c.ckk*((d[i0]*(1-fq)+d[i0+1]*fq)*c.ckl-this.ckz[o]);this.ckp[o]=p+this.ckr[o];}else{this.ckz[o]*=1-c.ckk;if(Math.abs(this.ckz[o])<1e-6)this.ckp[o]=-1;}const ckh=this.ckh||(this.ckh=new Float64Array(6));ckh[o]+=c.ckhk*(this.ckz[o]-ckh[o]);ckv=this.ckz[o]-ckh[o];}
+        let ckv=0;if(this.ckp[o]>=0){const d=this.ckb[o],p=this.ckp[o],i0=p|0;if(i0<d.length-1){const fq=p-i0;this.ckz[o]+=c.ckk*((d[i0]*(1-fq)+d[i0+1]*fq)*c.ckl*this.sc-this.ckz[o]);this.ckp[o]=p+this.ckr[o];}else{this.ckz[o]*=1-c.ckk;if(Math.abs(this.ckz[o])<1e-6)this.ckp[o]=-1;}const ckh=this.ckh||(this.ckh=new Float64Array(6));ckh[o]+=c.ckhk*(this.ckz[o]-ckh[o]);ckv=this.ckz[o]-ckh[o];}
         const lv=c.lvi*.5;let amp=lv;
         const own=sA[sl_]+(sB[sl_]-sA[sl_])*t;
         amp*=this.sg(sl_,eo[sl_]?own:own*evS[sl_]);
@@ -484,7 +485,7 @@ class Voice{
         if(th>0.001){this.subph2+=pcs.sf2;if(this.subph2>=1)this.subph2-=1;this.subph3+=pcs.sf3;if(this.subph3>=1)this.subph3-=1;
           const g=th*.7,nm=1/(1+g);sL=(s1+g*subWave(w,(this.subph2+pcs.sph+fmv+4)%1,pcs.sf2,pwv))*nm;sR=(s1+g*subWave(w,(this.subph3+pcs.sph+fmv+4)%1,pcs.sf3,pwv))*nm;}
         if(pcs.sdr>0.001){const k=1+pcs.sdr*6,nk=1/Math.tanh(k);sL=Math.tanh(sL*k)*nk;sR=Math.tanh(sR*k)*nk;}
-        const own=sA[3]+(sB[3]-sA[3])*t;let amp=pcs.sl*.7*(eo[3]?own*velg:this.sg(3,own*evS[3]));
+        const own=sA[3]+(sB[3]-sA[3])*t;let amp=pcs.sl*this.sc*.7*(eo[3]?own*velg:this.sg(3,own*evS[3]));
         const pn=pcs.spn,gl=pn>0?1-pn:1,gr=pn<0?1+pn:1;
         outL[3]=sL*amp*gl;outR[3]=sR*amp*gr;this.last[3]=(sL+sR)*.5;}
       if(pv['s.nz']){const nt=pv['s.nt'];let xl=this.nzGen(this.nzS[0],nt,pcs,sr),xr=xl;
@@ -501,11 +502,12 @@ class Voice{
         const rr=rt[s];
         if(rr!==0&&this.flt[s][0]&&(l!==0||r!==0||true)){
           const f1=this.flt[s][0],f2=this.flt[s][1];
-          if(rr===1){f1.proc(l,r,out);l=out[0];r=out[1];}
+          if(rr===4){this.flt[s][2].proc(l,r,out);l=out[0];r=out[1];} // F3: filter 3 only
+          else if(rr===1){f1.proc(l,r,out);l=out[0];r=out[1];}
           else if(rr===2){f2.proc(l,r,out);l=out[0];r=out[1];}
           else if(serial){f1.proc(l,r,out);f2.proc(out[0],out[1],o2);l=o2[0];r=o2[1];}
           else{f1.proc(l,r,out);const a=out[0],b=out[1];f2.proc(l,r,out);l=(a+out[0])*.707;r=(b+out[1])*.707;}
-          if(f3on){this.flt[s][2].proc(l,r,out);l=out[0];r=out[1];} // filter 3 comes after filters 1 and 2 on every filtered source
+          if(f3on&&rr!==4){this.flt[s][2].proc(l,r,out);l=out[0];r=out[1];} // filter 3 comes after filters 1 and 2 on every filtered source
         }
         const T=E.tk[TKOF[s]];T.l[i]+=l*kg*this.pgL;T.r[i]+=r*kg*this.pgR;
       }

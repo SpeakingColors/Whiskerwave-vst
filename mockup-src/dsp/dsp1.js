@@ -44,7 +44,7 @@ const LISTS={
  spr:['Never','After a pause'],
  warp:['Off','Sync','Bend +','Bend -','Bend +/-','PWM','Mirror','Asym','Quantize','Fold','Clip','Crush','Flip','Shape','Sine Fold','Rectify','Ring','Cubic','Phase Dist','Formant'],
  ustyle:['Classic','Supersaw','JP Super','Octaves','Power','Minor'],
- rt:['Dry','F1','F2','F1+F2'],
+ rt:['Dry','F1','F2','F1+F2','F3'],
  msrc:['Osc A','Osc B','Osc C','Sub','Osc D','Osc E','Osc F','Noise'],
  mmode:['Mod off','FM','AM','Ring mod'],
  clicks:['Off', 'Click soft', 'Click hard', 'Click tok', 'Kick punch', 'Kick hard', 'Sub thump', 'Snare crack', 'Snare tight', 'Clap', 'Rim', 'Hat closed', 'Hat open', 'Pluck soft', 'Pluck hard', 'Pluck pizz', 'Pluck glass', 'Chime', 'Zap', 'Air puff', 'Piano hammer', 'Piano tick', 'Kick click', 'Kick beater', 'Kick knock', 'Bow bite', 'Bow chiff', 'Breath chiff', 'Pick attack', 'Mallet tok', 'Key thock', 'Brass blat', 'Vinyl pop', 'Tine ping', 'Piano thump', 'Piano body', 'Piano felt', 'Pizz knock', 'Click fat', 'Hammer thud'],
@@ -133,7 +133,7 @@ for(const o of ['a','b','c','d','e','f']){
   def(o+'.dv','Dive',-24,24,0,{u:' st',tip:'Pitch dive at note start. The note starts this far off and falls into tune. Used for hoover sounds.'});
   def(o+'.dt','Dive time',5,2000,120,{k:'exp',u:' ms',tip:'How long the dive takes.'});
   def(o+'.fb','Feedback',0,1,0,{vo:true,tip:'Feeds the oscillator output back into its own phase. Adds screech and growl.'});
-  def(o+'.rt','Route',0,3,o==='a'?1:1,{k:'list',list:'rt',tip:'Send this oscillator to filter 1, filter 2, both or neither (dry).'});
+  def(o+'.rt','Route',0,4,o==='a'?1:1,{k:'list',list:'rt',tip:'Send this oscillator to filter 1, filter 2, both, filter 3 only, or none (Dry). When filter 3 is on, it also follows filters 1 and 2.'});
   def(o+'.sroot','Root',24,96,60,{k:'int',tip:'Root key of the loaded sample.'});
   def(o+'.sloop','Loop',0,2,1,{k:'list',list:'sloop',tip:'Off plays the sample once (from Start to End). Loop repeats the loop part while the key is held. Ping-pong plays the loop part forwards and backwards.'});
   def(o+'.sst','Start',0,1,0,{tip:'Where the sample starts playing (0 is the beginning).'});
@@ -156,7 +156,7 @@ def('s.nz','Noise',0,1,0,{k:'int',tip:'Turn the noise generator on or off.'});
 def('s.nt','Noise type',0,17,0,{k:'list',list:'nzt',tip:'Eighteen noise colours and textures: white, pink, brown, crackle, blue, violet, dust, sample and hold, vinyl, wind, chaos (a chaotic map at audio rate), Geiger (nuclear counter ticks), digital (a stepped shift register), 8-bit (coarse random steps), static (radio bursts), rain, fire (rumble and pops) and hum (mains buzz). Density and S&H rate shape most of them.'});
 def('s.nl','Noise level',0,1,.3,{vo:true,tip:'Noise level.'});
 def('s.pk','Punch',0,1,0,{tip:'Short click at the start of each note.'});
-def('s.rt','Route',0,3,0,{k:'list',list:'rt',tip:'Send sub and noise to filter 1, filter 2, both or neither.'});
+def('s.rt','Route',0,4,0,{k:'list',list:'rt',tip:'Send the noise to filter 1, filter 2, both, filter 3 only, or none (Dry). When filter 3 is on, it also follows filters 1 and 2.'});
 
 def('s.sfn','Sub fine',-100,100,0,{u:' ct',vo:true,tip:'Fine tune of the sub in cents.'});
 def('s.spn','Sub pan',-1,1,0,{vo:true,tip:'Sub position left or right.'});
@@ -168,7 +168,7 @@ def('s.sdr','Sub drive',0,1,0,{vo:true,tip:'Soft saturation adds harmonics so th
 def('s.skt','Key track',0,1,1,{k:'int',tip:'On: the sub follows the keyboard. Off: the sub stays at the fixed frequency.'});
 def('s.sfh','Fixed Hz',20,200,55,{k:'exp',u:' Hz',vo:true,tip:'Sub frequency when key track is off.'});
 def('s.srs','Retrig',0,1,0,{k:'int',tip:'On: the sub wave restarts at every note so every hit has the same punch.'});
-def('s.srt','Sub route',0,3,0,{k:'list',list:'rt',tip:'Send the sub to filter 1, filter 2, both or neither.'});
+def('s.srt','Sub route',0,4,0,{k:'list',list:'rt',tip:'Send the sub to filter 1, filter 2, both, filter 3 only, or none (Dry). When filter 3 is on, it also follows filters 1 and 2.'});
 def('s.npn','Noise pan',-1,1,0,{vo:true,tip:'Noise position left or right.'});
 def('s.nw','Noise width',0,1,0,{vo:true,tip:'0 is mono noise. Higher values use different noise in each ear for a wide wash.'});
 def('s.nhp','Noise HP',20,20000,20,{k:'exp',u:' Hz',vo:true,tip:'High-pass: removes low rumble from the noise.'});

@@ -31,7 +31,7 @@ FXCHAINS['Mix ready']={
  'Bass: solid and mono':{d:'Sub rumble cut, mono below 150 Hz, gentle compression, a touch of drive for small speakers.',t0:[['eq',{hp:30}],['mbw',{x1:150,wl:0,wm:.6,wh:1}],['comp',{}],['fat',{mix:.3}]]},
  'Pad: wide and out of the way':{d:'Low cut at 180 Hz, mids dipped for the lead, stereoize and a long hall.',t0:[['eq',{hp:180,m1f:1800,m1g:-2.5,m1q:.9}],['mbw',{x1:180,wl:0,wm:1.4,wh:1.8,st:.4}]],x1:[['verb',{type:2,decay:5,pre:25,lc:300,mix:1}]],p:SEND('t0',.3,0)},
  'Pluck: tight with space':{d:'Low cut, light squeeze, mono safe width, dotted echoes and a plate on the sends.',t0:[['eq',{hp:160}],FXM('squeeze','Lead glue 25%'),['wider',{mode:1,amt:.4,bass:180}]],x1:[['verb',{type:1,decay:1.8,pre:20,lc:400,mix:1}]],x2:[['delay',{mode:1,syncl:11,syncr:11,fb:.3,lc:500,hc:5000,mix:1}]],p:SEND('t0',.18,.2)},
- 'Master: clean and loud':{d:'On the main output: gentle multiband control, Dance Master glue, then the Maximizer.',mst:[['mbc',{mix:.5}],['dmaster',{}],['maxi',{}]]},
+ 'Master: clean and loud':{d:'On the main output: gentle multiband control, MB Comp Limiter glue, then the Maximizer.',mst:[['mbc',{mix:.5}],['dmaster',{}],['maxi',{}]]},
  'Master: wide and safe':{d:'On the main output: mono lows, open top, then the Maximizer.',mst:[['mbw',{}],['maxi',{}]]}};
 FXCHAINS['Robot, alien, monster']={
  'Robot':{d:'One note autotune into a narrow vocoder, then a light crusher: flat machine speech.',t0:[FXM('tune','Robot one note'),FXM('voc','Narrow robot'),['crush',{bits:10,rate:3,mix:.35}]]},

@@ -602,6 +602,12 @@ inline const FxParamSpec kFxPs_dmaster[] = {
   {"high", "High", -1.0f, 1.0f, 0.0f, PK::Lin, "", "Level of the high band after compression.", nullptr, 0},
   {"xlo", "Low split", 60.0f, 400.0f, 150.0f, PK::Exp, " Hz", "Where the low band ends.", nullptr, 0},
   {"xhi", "High split", 1000.0f, 8000.0f, 3000.0f, PK::Exp, " Hz", "Where the high band starts.", nullptr, 0},
+  {"thr", "Threshold", -12.0f, 12.0f, 0.0f, PK::Lin, " dB", "Moves all three band thresholds down (less, under 0) or up. Drive still sets the base.", nullptr, 0},
+  {"knee", "Knee", 0.0f, 16.0f, 8.0f, PK::Lin, " dB", "How softly the compression starts. 0 is a hard knee.", nullptr, 0},
+  {"att", "Attack", 0.25f, 4.0f, 1.0f, PK::Exp, "x", "Attack time of all bands, as a multiple of the built-in times (14, 7 and 2.5 ms). Higher lets more punch through.", nullptr, 0},
+  {"rel", "Release", 0.25f, 4.0f, 1.0f, PK::Exp, "x", "Release time of all bands, as a multiple of the built-in times (160, 90 and 50 ms). Lower pumps more.", nullptr, 0},
+  {"ceil", "Ceiling", -12.0f, 0.0f, -1.4116f, PK::Lin, " dB", "Highest level the limiter (smooth clipper) lets through.", nullptr, 0},
+  {"out", "Output", -12.0f, 6.0f, 0.0f, PK::Lin, " dB", "Level after the limiter.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 0.5f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
   {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
   {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
@@ -961,7 +967,7 @@ inline const FxSpec kFx[kNumFxTypes] = {
   {"talk", "Talk Box", "Voice", "Makes the synth say vowels, with no microphone: up to eight vowel slots moved by an LFO, by steps in time, by the loudness of the sound or by hand.", 22, kFxPs_talk, 19, false},
   {"tune", "Autotune", "Voice", "Pulls what you play onto a key and scale. It knows the notes from the synth itself, so there is no detection and no delay. With glide or pitch bend it gives the stepped, hard-tuned sound. Best on single lines.", 10, kFxPs_tune, 7, false},
   {"fatcat", "Fat Cat", "Drive", "The Studio 87 Fat Cat saturator: thick, smooth saturation that keeps the dynamics at any level, with Transistor, Grit and Fuzz stages on top.", 12, kFxPs_fatcat, 9, false},
-  {"dmaster", "Dance Master", "Dynamics", "The SupurrSaw Dance Master: three band glue compression into a soft clipper, blended with the dry sound. Loud, dense and pumping without losing the punch.", 10, kFxPs_dmaster, 7, false},
+  {"dmaster", "MB Comp Limiter", "Dynamics", "Three band glue compressor into a smooth clipping limiter, blended with the dry sound. Loud, dense and pumping without losing the punch.", 16, kFxPs_dmaster, 13, false},
   {"mbc", "MultiPaw Comp", "Dynamics", "Four band compressor with band limiters and an output limiter, in the style of the classic dance mastering multiband. Mix at 50% gives parallel compression.", 25, kFxPs_mbc, 22, false},
   {"mbdist", "Multiband Drive", "Drive", "Three bands, each with its own distortion curve, drive and level: keep the sub clean, crunch the mids and add air on top. Oversampled and anti-aliased.", 15, kFxPs_mbdist, 12, false},
   {"wider", "Widener", "Width", "Six ways to widen a sound: plain width, a mono safe widener, Haas delay, a doubler, stereoize and disperse. The display shows how well it folds to mono.", 8, kFxPs_wider, 5, false},
@@ -1022,7 +1028,7 @@ namespace voc { enum { p_carrier = 0, p_bands = 1, p_shift = 2, p_att = 3, p_rel
 namespace talk { enum { p_mode = 0, p_rate = 1, p_sync = 2, p_steps = 3, p_s1 = 4, p_s2 = 5, p_s3 = 6, p_s4 = 7, p_s5 = 8, p_s6 = 9, p_s7 = 10, p_s8 = 11, p_glide = 12, p_shift = 13, p_res = 14, p_drive = 15, p_sens = 16, p_pos = 17, p_gain = 18, p_mix = 19, p_wmid = 20, p_wside = 21 }; }
 namespace tune { enum { p_key = 0, p_scale = 1, p_speed = 2, p_amount = 3, p_shift = 4, p_fine = 5, p_win = 6, p_mix = 7, p_wmid = 8, p_wside = 9 }; }
 namespace fatcat { enum { p_drive = 0, p_xs = 1, p_grit = 2, p_fuzz = 3, p_color = 4, p_turbo = 5, p_char = 6, p_out = 7, p_smooth = 8, p_mix = 9, p_wmid = 10, p_wside = 11 }; }
-namespace dmaster { enum { p_drive = 0, p_clip = 1, p_low = 2, p_mid = 3, p_high = 4, p_xlo = 5, p_xhi = 6, p_mix = 7, p_wmid = 8, p_wside = 9 }; }
+namespace dmaster { enum { p_drive = 0, p_clip = 1, p_low = 2, p_mid = 3, p_high = 4, p_xlo = 5, p_xhi = 6, p_thr = 7, p_knee = 8, p_att = 9, p_rel = 10, p_ceil = 11, p_out = 12, p_mix = 13, p_wmid = 14, p_wside = 15 }; }
 namespace mbc { enum { p_x1 = 0, p_x2 = 1, p_x3 = 2, p_t1 = 3, p_r1 = 4, p_g1 = 5, p_t2 = 6, p_r2 = 7, p_g2 = 8, p_t3 = 9, p_r3 = 10, p_g3 = 11, p_t4 = 12, p_r4 = 13, p_g4 = 14, p_att = 15, p_rel = 16, p_knee = 17, p_blim = 18, p_out = 19, p_lim = 20, p_ceil = 21, p_mix = 22, p_wmid = 23, p_wside = 24 }; }
 namespace mbdist { enum { p_x1 = 0, p_x2 = 1, p_lt = 2, p_ld = 3, p_lg = 4, p_mt = 5, p_md = 6, p_mg = 7, p_ht = 8, p_hd = 9, p_hg = 10, p_out = 11, p_mix = 12, p_wmid = 13, p_wside = 14 }; }
 namespace wider { enum { p_mode = 0, p_width = 1, p_amt = 2, p_size = 3, p_bass = 4, p_mix = 5, p_wmid = 6, p_wside = 7 }; }

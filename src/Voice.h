@@ -194,7 +194,7 @@ public:
 
   Voice(Shared& e, int i) : E(e), vindex(i) { ks = 1 - std::exp(-1 / (e.sr * .00035)); std::memset(acc, 0, sizeof acc); std::memset(accSet, 0, sizeof accSet); }
 
-  int cOct = 0; int64_t cClk = 0; double stkOff = 0, pgL = 1, pgR = 1, drA = 0, drR = 0, drP = 0, stkT = 0; // voice stack: pitch offset in semitones and left / right gain
+  int cOct = 0; int64_t cClk = 0; double stkOff = 0, sc = 1, pgL = 1, pgR = 1, drA = 0, drR = 0, drP = 0, stkT = 0; // voice stack: pitch offset in semitones and left / right gain
   void start(int n, double v, bool retrig) {
     const Idx& I = idx_(); active = true; gate = true; note = n; vel = v; age = 0; serial = ++E.serial; if (retrig) std::fill(std::begin(msmInit), std::end(msmInit), false);
     if (retrig) {
@@ -213,7 +213,7 @@ public:
         if ((int)E.pv[x.eng] == 3 && (int)E.pv[x.alg] == 7) { const SpProg* P = E.sp[o]; const int md = (int)E.pv[x.spm]; const SpSeg* seg = nullptr; // Speech: pick what this key says
           if (P) { if (md == 0) seg = &P->segA[0]; else { const auto& L = md == 1 ? P->segW : P->segS; if (! L.empty()) { if (E.pv[x.spr] == 1 && E.spIdle > 2 * E.sr) E.spCnt[o] = 0; seg = &L[(size_t)(E.spCnt[o] % (int)L.size())]; E.spCnt[o]++; } } }
           sp[o].start(P, seg, n, o); }
-        { alg[o].init(n, o); trp[o] = 0; const int ck = (int)E.pv[x.ck]; ckz[o] = 0; ckh[o] = 0; if (ck > 0 && ck < kClickCount && E.clicks && E.pv[x.on] != 0 && E.clicks->d[ck].size() > 2) { ckp[o] = 0; ckb[o] = &E.clicks->d[ck]; ckr[o] = clickKeyed(ck) ? std::pow(2.0, (n - 60) / 12.0) : 1; } else ckp[o] = -1; }
+        { alg[o].init(n, o); trp[o] = 0; const int ck = (int)E.pv[x.ck]; ckz[o] = 0; ckh[o] = 0; if (ck > 0 && ck < kClickCount && E.clicks && E.pv[x.on] != 0 && sc > 0 && E.clicks->d[ck].size() > 2) { ckp[o] = 0; ckb[o] = &E.clicks->d[ck]; ckr[o] = clickKeyed(ck) ? std::pow(2.0, (n - 60) / 12.0) : 1; } else ckp[o] = -1; }
       }
     } else { for (auto& e : env) if (e.st == 5) e.on(); }
     fade = 0; pfresh = true; kf = 1; kfd = 0;
@@ -477,11 +477,13 @@ inline void Voice::render(int n) {
           const SZone& Z = buf->z[(size_t)sz[o]]; const auto& d = Z.d; const int bl = (int)d.size(); const SmpRegion L = smpRegion(Z, c.sst, c.sen, c.sls, c.sle);
           const double rate = Z.sr / sr * std::pow(2.0, -Z.tune / 1200), root = Z.root + c.root - 60; double* dir = sdir[o];
           for (int u = 0; u < nu; u++) {
-            const double step = (c.skt ? inc_[u] * sr / mtof(root) : 1.0) * rate; double pos = spos[o][u], s = 0;
-            if (c.loop == 2 && L.lp) { pos += step * dir[u]; if (pos >= L.le) { pos = L.le - (pos - L.le); dir[u] = -1; } if (pos < L.ls && dir[u] < 0) { pos = L.ls + (L.ls - pos); dir[u] = 1; } pos = clampd(pos, 0, bl - 1); s = smpRead(d, pos); }
-            else if (c.loop == 1 && L.lp) { pos += step; if (pos >= L.le) pos = L.ls + std::fmod(pos - L.ls, L.le - L.ls); s = smpRead(d, pos); const double xl = c.sxf * .5 * (L.le - L.ls);
-              if (xl > 1 && pos > L.le - xl) { const double w = (pos - (L.le - xl)) / xl; s = s * (1 - w) + smpRead(d, pos - (L.le - L.ls)) * w; } }
-            else { pos += step; if (pos < L.en) s = smpRead(d, pos); else pos = L.en; }
+            const double step = (c.skt ? inc_[u] * sr / mtof(root) : 1.0) * rate; double pos = spos[o][u], s = 0; const double fo = c.mm == 1 ? c.mai * msrc * .8 * step / std::max(inc_[u], 1e-9) : 0;
+            auto rd = [&](double x) { return smpRead(d, fo != 0 ? clampd(x + fo, 0, bl - 1) : x); }; // FM: the read point moves by up to 0.8 cycles, as on a wavetable
+            if (c.loop == 2 && L.lp) { pos += step * dir[u]; if (pos >= L.le) { pos = L.le - (pos - L.le); dir[u] = -1; } if (pos < L.ls && dir[u] < 0) { pos = L.ls + (L.ls - pos); dir[u] = 1; } pos = clampd(pos, 0, bl - 1); s = rd(pos); }
+            else if (c.loop == 1 && L.lp) { pos += step; if (pos >= L.le) pos = L.ls + std::fmod(pos - L.ls, L.le - L.ls); s = rd(pos); const double xl = c.sxf * .5 * (L.le - L.ls);
+              if (xl > 1 && pos > L.le - xl) { const double w = (pos - (L.le - xl)) / xl; s = s * (1 - w) + rd(pos - (L.le - L.ls)) * w; } }
+            else { pos += step; if (pos < L.en) s = rd(pos); else pos = L.en; }
+            if (c.mm == 2) s *= (1 - c.mai) + c.mai * (msrc * .5 + .5); else if (c.mm == 3) s *= (1 - c.ma) + c.mai * msrc; // AM and ring mod, as on a wavetable
             spos[o][u] = pos; s *= Z.g; sumL += s * gL[u]; sumR += s * gR[u];
           }
         }
@@ -507,7 +509,7 @@ inline void Voice::render(int n) {
         double hp = (sumL - (kSqrt2 + g) * S[b] - S[b + 1]) * dn, bp = g * hp + S[b]; S[b] = g * hp + bp; S[b + 1] += 2 * g * bp; sumL = hp;
         hp = (sumR - (kSqrt2 + g) * S[b + 2] - S[b + 3]) * dn; bp = g * hp + S[b + 2]; S[b + 2] = g * hp + bp; S[b + 3] += 2 * g * bp; sumR = hp;
       }
-      double ckv = 0; if (ckp[o] >= 0) { const std::vector<float>& d = *ckb[o]; const double p = ckp[o]; const int i0 = (int)p; if (i0 < (int)d.size() - 1) { const double fq = p - i0; ckz[o] += c.ckk * ((d[(size_t)i0] * (1 - fq) + d[(size_t)i0 + 1] * fq) * c.ckl - ckz[o]); ckp[o] = p + ckr[o]; } else { ckz[o] *= 1 - c.ckk; if (std::fabs(ckz[o]) < 1e-6) ckp[o] = -1; } ckh[o] += c.ckhk * (ckz[o] - ckh[o]); ckv = ckz[o] - ckh[o]; }
+      double ckv = 0; if (ckp[o] >= 0) { const std::vector<float>& d = *ckb[o]; const double p = ckp[o]; const int i0 = (int)p; if (i0 < (int)d.size() - 1) { const double fq = p - i0; ckz[o] += c.ckk * ((d[(size_t)i0] * (1 - fq) + d[(size_t)i0 + 1] * fq) * c.ckl * sc - ckz[o]); ckp[o] = p + ckr[o]; } else { ckz[o] *= 1 - c.ckk; if (std::fabs(ckz[o]) < 1e-6) ckp[o] = -1; } ckh[o] += c.ckhk * (ckz[o] - ckh[o]); ckv = ckz[o] - ckh[o]; }
       double amp = c.lvi * .5; const double own = senP[sl_] + (senV[sl_] - senP[sl_]) * t;
       amp *= sg(sl_, eo[sl_] ? own : own * evS[sl_]);
       if (eo[sl_]) amp *= velg;
@@ -521,7 +523,7 @@ inline void Voice::render(int n) {
       if (th > 0.001) { subph2 += P.sf2; if (subph2 >= 1) subph2 -= 1; subph3 += P.sf3; if (subph3 >= 1) subph3 -= 1;
         const double g = th * .7, nm = 1 / (1 + g); sL = (s1_ + g * subWave(w, std::fmod(subph2 + P.sph + fmv + 4, 1.0), P.sf2, pwv)) * nm; sR = (s1_ + g * subWave(w, std::fmod(subph3 + P.sph + fmv + 4, 1.0), P.sf3, pwv)) * nm; }
       if (P.sdr > 0.001) { const double k = 1 + P.sdr * 6, nk = 1 / std::tanh(k); sL = std::tanh(sL * k) * nk; sR = std::tanh(sR * k) * nk; }
-      const double own = senP[3] + (senV[3] - senP[3]) * t; const double amp = P.sl * .7 * (eo[3] ? own * velg : sg(3, own * evS[3]));
+      const double own = senP[3] + (senV[3] - senP[3]) * t; const double amp = P.sl * sc * .7 * (eo[3] ? own * velg : sg(3, own * evS[3]));
       const double pn = P.spn, gl_ = pn > 0 ? 1 - pn : 1, gr_ = pn < 0 ? 1 + pn : 1;
       outL[3] = sL * amp * gl_; outR[3] = sR * amp * gr_; last[3] = (sL + sR) * .5;
     }
@@ -542,11 +544,12 @@ inline void Voice::render(int n) {
       const int rr = rt[s];
       if (rr != 0) {
         VFilt& f1 = flt[s][0]; VFilt& f2 = flt[s][1];
-        if (rr == 1) { f1.proc(l, r, out); l = out[0]; r = out[1]; }
+        if (rr == 4) { flt[s][2].proc(l, r, out); l = out[0]; r = out[1]; } // F3: filter 3 only
+        else if (rr == 1) { f1.proc(l, r, out); l = out[0]; r = out[1]; }
         else if (rr == 2) { f2.proc(l, r, out); l = out[0]; r = out[1]; }
         else if (serial_) { f1.proc(l, r, out); f2.proc(out[0], out[1], o2); l = o2[0]; r = o2[1]; }
         else { f1.proc(l, r, out); const double a = out[0], b = out[1]; f2.proc(l, r, out); l = (a + out[0]) * .707; r = (b + out[1]) * .707; }
-        if (f3on) { flt[s][2].proc(l, r, out); l = out[0]; r = out[1]; } // filter 3 comes after filters 1 and 2 on every filtered source
+        if (f3on && rr != 4) { flt[s][2].proc(l, r, out); l = out[0]; r = out[1]; } // filter 3 comes after filters 1 and 2 on every filtered source
       }
       if (!srcAct[s]) { const double a = std::fabs(l) + std::fabs(r); if (a > qpk[s]) qpk[s] = a; }
       Track& T = E.tk[TKOF[s]]; T.l[i] += (float)(l * kg * pgL); T.r[i] += (float)(r * kg * pgR);

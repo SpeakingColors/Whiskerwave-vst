@@ -1,4 +1,4 @@
-// FX: Dance Master, MultiPaw multiband compressor, Multiband Drive (port of the same classes in dsp3e.js).
+// FX: MB Comp Limiter (id dmaster), MultiPaw multiband compressor, Multiband Drive (port of the same classes in dsp3e.js).
 #pragma once
 #include "FxDyn.h"
 #include "FxDist.h"
@@ -9,19 +9,19 @@ struct FxDMasterI : FxInst {
   XSplit x { 3 }, xd { 3 }; float bb[3][2][kBlock], bd[3][2][kBlock]; double env[3] = {0, 0, 0}, gn[3] = {1, 1, 1}, f[2] = {150, 3000}; OS4 oc, od; AdSt cs[2];
   FxDMasterI() { hasGr = true; nvb = 3; }
   void proc(float* L, float* R, int n, const FxPar& P, const FxNode&, int) override {
-    namespace q = fxp::dmaster; const double sr = E->sr, drv = P(q::p_drive), cl = P(q::p_clip); const double tr[3] = {P(q::p_low), P(q::p_mid), P(q::p_high)}; f[0] = P(q::p_xlo); f[1] = P(q::p_xhi);
+    namespace q = fxp::dmaster; const double sr = E->sr, drv = P(q::p_drive), cl = P(q::p_clip), am = P(q::p_att), rm = P(q::p_rel), th = P(q::p_thr), og = dbv(P(q::p_out)); const double tr[3] = {P(q::p_low), P(q::p_mid), P(q::p_high)}; f[0] = P(q::p_xlo); f[1] = P(q::p_xhi);
     x.set(f, sr); x.split(L, R, n, bb); oc.prep(sr); AdSt& c0 = cs[0]; AdSt& c1 = cs[1];
     auto k0 = [&c0](double v, double cc, double) { return cc * shpAd(c0, 0, v / cc); }; auto k1 = [&c1](double v, double cc, double) { return cc * shpAd(c1, 0, v / cc); };
-    static const double AT[3] = {.014, .007, .0025}, RL[3] = {.16, .09, .05}, T0[3] = {-9, -10, -12}; const double Rr = 1.5 + 3.5 * drv, kk = 1 - 1 / Rr, gc = 1 + cl * 1.2, c = .85, knee = 8; double ca[3], cr[3], gmax = 0;
-    for (int b = 0; b < 3; b++) { ca[b] = 1 - std::exp(-1 / std::max(1.0, AT[b] * sr)); cr[b] = 1 - std::exp(-1 / std::max(1.0, RL[b] * sr)); }
+    static const double AT[3] = {.014, .007, .0025}, RL[3] = {.16, .09, .05}, T0[3] = {-9, -10, -12}; const double Rr = 1.5 + 3.5 * drv, kk = 1 - 1 / Rr, gc = 1 + cl * 1.2, c = dbv(P(q::p_ceil)), knee = std::max(P(q::p_knee), .01); double ca[3], cr[3], gmax = 0;
+    for (int b = 0; b < 3; b++) { ca[b] = 1 - std::exp(-1 / std::max(1.0, AT[b] * am * sr)); cr[b] = 1 - std::exp(-1 / std::max(1.0, RL[b] * rm * sr)); }
     for (int i = 0; i < n; i++) {
       double wl = 0, wr = 0;
       for (int b = 0; b < 3; b++) {
         const double bl = bb[b][0][i], br = bb[b][1][i], pk = std::max(std::fabs(bl), std::fabs(br)); double e = env[b]; e += (pk > e ? ca[b] : cr[b]) * (pk - e); env[b] = e;
-        const double T = T0[b] - 12 * drv, over = 20 * std::log10(e + 1e-9) - T; double g; if (over <= -knee * .5) g = 0; else if (over >= knee * .5) g = over * kk; else { const double xx = over + knee * .5; g = kk * xx * xx / (2 * knee); }
+        const double T = T0[b] - 12 * drv + th, over = 20 * std::log10(e + 1e-9) - T; double g; if (over <= -knee * .5) g = 0; else if (over >= knee * .5) g = over * kk; else { const double xx = over + knee * .5; g = kk * xx * xx / (2 * knee); }
         gn[b] += (dbv(-g + .85 * (-T) * kk + tr[b] * 6) - gn[b]) * .2; wl += bl * gn[b]; wr += br * gn[b]; vb[b] = (float)-g; if (g > gmax) gmax = g;
       }
-      L[i] = (float)oc.p(0, wl * gc, k0, c, 0); R[i] = (float)oc.p(1, wr * gc, k1, c, 0);
+      L[i] = (float)(og * oc.p(0, wl * gc, k0, c, 0)); R[i] = (float)(og * oc.p(1, wr * gc, k1, c, 0));
     }
     gr = -gmax;
   }

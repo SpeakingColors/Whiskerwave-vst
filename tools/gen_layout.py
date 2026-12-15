@@ -130,7 +130,7 @@ def emit(page, items, glob):
             elif tx == 'Edit in bank': act = 16 if r[0] < 600 else 17
             elif tx == 'Add': act = 18
             elif tx == 'Clear all': act = 19
-            elif tx == 'ADSR' and g == 4: ctl(pidx, 's', 'e1.mode', r, tip='How this modulator works: ADSR envelope, drawn shape or LFO.', grp=4); continue
+            elif tx in ('ADSR', 'Draw', 'LFO', 'Random', 'Komplex', 'Path') and g == 4: ctl(pidx, 's', 'e1.mode', r, tip='How this modulator works: ADSR envelope, drawn shape or LFO.', grp=4); continue
             if act: ctl(pidx, 'a', '', r, label=tx, tip=i['tip'], grp=g, a=act)
         elif t == 'canvas':
             kind = 0; idx = 0

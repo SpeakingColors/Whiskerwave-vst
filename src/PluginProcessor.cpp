@@ -1,3 +1,4 @@
+#include "SampleEdit.h"
 #include "PluginProcessor.h"
 #include <regex>
 #include "PluginEditor.h"
@@ -258,6 +259,7 @@ void WhiskerwaveProcessor::applyPatch(const juce::var& st, const juce::String& n
         const auto ut = st["utab"][k]; if (ut.isObject()) { juce::MemoryOutputStream mo; if (juce::Base64::convertFromBase64(mo, ut["d"].toString()) && mo.getDataSize() == (size_t) kTableFrames * kTableLen * 2) { userTab[o].resize((size_t) kTableFrames * kTableLen); std::memcpy(userTab[o].data(), mo.getData(), mo.getDataSize()); userTabName[o] = ut["name"].toString(); } }
         auto sp = st["smp"][k].toString(); if (sp.isEmpty() && st["smpb"][k].toString().isNotEmpty()) sp = "builtin:" + st["smpb"][k].toString(); // smpb: a built-in sample named by a mockup preset
         if (sp.isNotEmpty() && sp != smpPath[o]) { if (!loadSamplePath(o, sp)) clearSample(o); } else if (sp.isEmpty() && smp[o]) clearSample(o);
+        { const auto se = st["smpe"][k].toString(); if (smp[o] && se != smpEdit[o]) setSampleEdits(o, se); }
     }
     patchName = name; loadedOnce = true; if (!histBusy) { recent.removeString(name); recent.insert(0, name); while (recent.size() > 8) recent.remove(recent.size() - 1); }
     refreshTables(); commitShapes(); commitSlots(); wantHard = true;
@@ -279,11 +281,11 @@ juce::var WhiskerwaveProcessor::capturePatch() const
     auto* sq = new juce::DynamicObject(); sq->setProperty("len", seq.len); auto arr = [&](const double* src) { juce::Array<juce::var> a; for (int i = 0; i < 64; ++i) a.add(src[i]); return juce::var(a); }; sq->setProperty("on", arr(seq.on)); sq->setProperty("vel", arr(seq.vel)); sq->setProperty("semi", arr(seq.semi)); sq->setProperty("rat", arr(seq.rat)); { juce::Array<juce::var> ln; for (auto& l : seq.lane) ln.add(arr(l)); sq->setProperty("lane", ln); } o->setProperty("seq", juce::var(sq));
     juce::Array<juce::var> mn; for (auto& s : macroNames) mn.add(s); o->setProperty("mnames", mn);
     if (!envpts.isVoid()) o->setProperty("envpts", envpts);
-    auto* ut = new juce::DynamicObject(); auto* sm = new juce::DynamicObject(); bool anyT = false, anyS = false;
+    auto* ut = new juce::DynamicObject(); auto* sm = new juce::DynamicObject(); auto* se = new juce::DynamicObject(); bool anyT = false, anyS = false, anyE = false;
     for (int k = 0; k < 6; ++k) { const juce::Identifier id(juce::String("abcdef").substring(k, k + 1));
         if (userTab[k].size() == (size_t) kTableFrames * kTableLen) { auto* e = new juce::DynamicObject(); e->setProperty("name", userTabName[k]); e->setProperty("d", juce::Base64::toBase64(userTab[k].data(), userTab[k].size() * 2)); ut->setProperty(id, juce::var(e)); anyT = true; }
-        if (smpPath[k].isNotEmpty()) { sm->setProperty(id, smpPath[k]); anyS = true; } }
-    juce::var utv(ut), smv(sm); if (anyT) o->setProperty("utab", utv); if (anyS) o->setProperty("smp", smv);
+        if (smpPath[k].isNotEmpty()) { sm->setProperty(id, smpPath[k]); anyS = true; if (smpEdit[k].isNotEmpty()) { se->setProperty(id, smpEdit[k]); anyE = true; } } }
+    juce::var utv(ut), smv(sm), sev(se); if (anyT) o->setProperty("utab", utv); if (anyS) o->setProperty("smp", smv); if (anyE) o->setProperty("smpe", sev);
     return v;
 }
 void WhiskerwaveProcessor::loadFactory(int i)
@@ -364,7 +366,14 @@ bool WhiskerwaveProcessor::loadSampleFiles(int o, const juce::Array<juce::File>&
 }
 void WhiskerwaveProcessor::installSample(int o, std::shared_ptr<whisker::Sample> s, const juce::String& path)
 {
+    if (path != smpPath[o]) smpEdit[o].clear(); // a new sound starts with no edits
+    smpRaw[o] = s; if (smpEdit[o].isNotEmpty()) s = std::make_shared<whisker::Sample>(whisker::smpApplyEdits(*s, smpEdit[o].toStdString()));
     if (smp[o]) smpGrave.push_back({ smp[o], blockCounter.load() }); smp[o] = s; smpPath[o] = path; smpPtr[o].store(s.get()); ++smpVer;
+}
+void WhiskerwaveProcessor::setSampleEdits(int o, const juce::String& edits)
+{
+    if (o < 0 || o > 5 || !smpRaw[o]) return; smpEdit[o] = edits; auto s = std::make_shared<whisker::Sample>(whisker::smpApplyEdits(*smpRaw[o], edits.toStdString()));
+    if (smp[o]) smpGrave.push_back({ smp[o], blockCounter.load() }); smp[o] = s; smpPtr[o].store(s.get()); ++smpVer;
 }
 juce::StringArray WhiskerwaveProcessor::builtinSampleNames() const { return { "Dance Piano", "Synth Pizz", "Aah Stab" }; }
 bool WhiskerwaveProcessor::loadBuiltinSample(int o, const juce::String& name)
@@ -423,7 +432,7 @@ bool WhiskerwaveProcessor::loadSamplePath(int o, const juce::String& spec)
     if (spec.startsWith("sf2:")) { const auto r = spec.substring(4); return loadSoundFont(o, juce::File(r.fromFirstOccurrenceOf(":", false, false)), r.upToFirstOccurrenceOf(":", false, false).getIntValue()); }
     juce::Array<juce::File> fs; for (auto& p : juce::StringArray::fromLines(spec)) if (p.isNotEmpty()) fs.add(juce::File(p)); return loadSampleFiles(o, fs);
 }
-void WhiskerwaveProcessor::clearSample(int o) { if (o < 0 || o > 5) return; smpPtr[o].store(nullptr); if (smp[o]) smpGrave.push_back({ smp[o], blockCounter.load() }); smp[o].reset(); smpPath[o].clear(); ++smpVer; }
+void WhiskerwaveProcessor::clearSample(int o) { if (o < 0 || o > 5) return; smpRaw[o].reset(); smpEdit[o].clear(); smpPtr[o].store(nullptr); if (smp[o]) smpGrave.push_back({ smp[o], blockCounter.load() }); smp[o].reset(); smpPath[o].clear(); ++smpVer; }
 
 // ---------------------------------------------------------------- undo history
 void WhiskerwaveProcessor::histCommit(const juce::String& label)

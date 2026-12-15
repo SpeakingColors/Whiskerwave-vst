@@ -102,7 +102,7 @@ const FXMOD_MORE={
   ['PurrOne stack lead',{char:1,drive:55,xs:40,grit:25,out:-3},'The three stage shaper of the PurrOne synth.'],
   ['Bass fat low color',{drive:50,color:15,out:-2},'Color set low: weight for basses.'],
   ['Wide turbo',{drive:35,turbo:40},'Fat plus a short delay on the right side for width.']],
- dmaster:[['Dance Master',{drive:.5,clip:.3,mix:.5},'The default: half drive, a little clip, half and half with the dry sound.'],
+ dmaster:[['Default',{drive:.5,clip:.3,mix:.5},'The default: half drive, a little clip, half and half with the dry sound.'],
   ['Loud and proud',{drive:.8,clip:.6,mix:.6},'More of everything.'],
   ['Gentle glue',{drive:.25,clip:.1,mix:.4},'Light glue for a finished mix.'],
   ['Bright lift',{drive:.5,clip:.3,high:.4,mix:.5},'Same glue with the highs lifted.'],
@@ -178,7 +178,7 @@ const FXG={
  talk:[['Mode','mode pos'],['Motion','rate sync glide sens'],['Vowels','steps s1 s2 s3 s4 s5 s6 s7 s8'],['Voice','shift res'],['Level','drive gain']],
  tune:[['Scale','key scale'],['Correction','speed amount win'],['Shift','shift fine']],
  fatcat:[['Saturation','char drive'],['Stages','xs grit fuzz'],['Colour','color turbo'],['Out','out']],
- dmaster:[['Glue','drive clip'],['Bands','low mid high'],['Splits','xlo xhi']],
+ dmaster:[['Compressor','drive thr knee'],['Time','att rel'],['Bands','low mid high'],['Splits','xlo xhi'],['Limiter','clip ceil out']],
  mbc:[['Splits','x1 x2 x3'],['Low','t1 r1 g1'],['Low mid','t2 r2 g2'],['High mid','t3 r3 g3'],['High','t4 r4 g4'],['Time','att rel knee'],['Limiters','blim lim ceil out']],
  mbdist:[['Splits','x1 x2'],['Low','lt ld lg'],['Mid','mt md mg'],['High','ht hd hg'],['Out','out']],
  split:[['Splits','x1 x2 x3'],['Band levels','g1 g2 g3 g4']]

@@ -102,6 +102,7 @@ public:
     const double u = k > 1 ? (double)j / (k - 1) * 2 - 1 : 0, cu = (u > 0 ? 1 : u < 0 ? -1 : 0) * std::pow(std::fabs(u), .8);
     const double r1 = shash(j + 1, ser) * 2 - 1, r2 = shash(j + 7, ser) * 2 - 1, r3 = shash(j + 13, ser) * 2 - 1;
     const double p = clampd(cu * sw * (j % 2 ? -1 : 1) + r3 * vin * .25, -1, 1), g = std::pow((double)k, -.35) * std::pow(10.0, r2 * vin * 1.5 / 20); // more voices = louder and thicker, not quieter
+    v.sc = j == (k >> 1) ? 1 / g : 0; // sub and attack sounds: one stacked voice plays them, at the level of an unstacked note
     v.stkOff = cu * sd / 100 + IV[si][j % IN[si]] + r1 * vin * .15; v.cOct = 0; v.pgL = g * (p > 0 ? 1 - p : 1); v.pgR = g * (p < 0 ? 1 + p : 1);
     const double dr = k > 1 ? pv(ix.stkdr) : 0; v.drA = dr * .12; v.drR = .12 + .55 * shash(j + 19, ser); v.drP = shash(j + 23, ser); v.stkT = 0; // drift per stacked voice
   }

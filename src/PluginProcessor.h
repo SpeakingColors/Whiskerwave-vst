@@ -53,7 +53,8 @@ public:
     void setSay(int osc, const juce::String& text);
     void setUserTable(int osc, std::vector<int16_t> frames, const juce::String& name); void clearUserTable(int osc);
     const int16_t* tableData(int osc) const; juce::String tableName(int osc) const;
-    std::shared_ptr<whisker::Sample> smp[6]; juce::String smpPath[6];
+    std::shared_ptr<whisker::Sample> smp[6]; juce::String smpPath[6]; std::shared_ptr<whisker::Sample> smpRaw[6]; juce::String smpEdit[6]; // smpRaw: the sound as loaded; smpEdit: its edits (SampleEdit.h), applied to make smp
+    void setSampleEdits(int osc, const juce::String& edits);
     bool loadSample(int osc, const juce::File& f); void clearSample(int osc); bool loadSampleFiles(int osc, const juce::Array<juce::File>& files); bool loadBuiltinSample(int osc, const juce::String& name);
     bool loadSamplePath(int osc, const juce::String& spec); bool loadSoundFont(int osc, const juce::File& f, int preset); bool loadSfz(int osc, const juce::File& f);
     juce::StringArray soundFontPresets(const juce::File& f, juce::Array<int>& index) const; void loopOnIfNeeded(int osc, const whisker::Sample& s); juce::String sfSelfTest(const juce::String& dir); juce::StringArray builtinSampleNames() const; void installSample(int osc, std::shared_ptr<whisker::Sample> s, const juce::String& path); std::atomic<int> smpVer { 0 };

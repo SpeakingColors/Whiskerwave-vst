@@ -467,7 +467,7 @@ const LISTS={
  spr:['Never','After a pause'],
  warp:['Off','Sync','Bend +','Bend -','Bend +/-','PWM','Mirror','Asym','Quantize','Fold','Clip','Crush','Flip','Shape','Sine Fold','Rectify','Ring','Cubic','Phase Dist','Formant'],
  ustyle:['Classic','Supersaw','JP Super','Octaves','Power','Minor'],
- rt:['Dry','F1','F2','F1+F2'],
+ rt:['Dry','F1','F2','F1+F2','F3'],
  msrc:['Osc A','Osc B','Osc C','Sub','Osc D','Osc E','Osc F','Noise'],
  mmode:['Mod off','FM','AM','Ring mod'],
  clicks:['Off', 'Click soft', 'Click hard', 'Click tok', 'Kick punch', 'Kick hard', 'Sub thump', 'Snare crack', 'Snare tight', 'Clap', 'Rim', 'Hat closed', 'Hat open', 'Pluck soft', 'Pluck hard', 'Pluck pizz', 'Pluck glass', 'Chime', 'Zap', 'Air puff', 'Piano hammer', 'Piano tick', 'Kick click', 'Kick beater', 'Kick knock', 'Bow bite', 'Bow chiff', 'Breath chiff', 'Pick attack', 'Mallet tok', 'Key thock', 'Brass blat', 'Vinyl pop', 'Tine ping', 'Piano thump', 'Piano body', 'Piano felt', 'Pizz knock', 'Click fat', 'Hammer thud'],
@@ -556,7 +556,7 @@ for(const o of ['a','b','c','d','e','f']){
   def(o+'.dv','Dive',-24,24,0,{u:' st',tip:'Pitch dive at note start. The note starts this far off and falls into tune. Used for hoover sounds.'});
   def(o+'.dt','Dive time',5,2000,120,{k:'exp',u:' ms',tip:'How long the dive takes.'});
   def(o+'.fb','Feedback',0,1,0,{vo:true,tip:'Feeds the oscillator output back into its own phase. Adds screech and growl.'});
-  def(o+'.rt','Route',0,3,o==='a'?1:1,{k:'list',list:'rt',tip:'Send this oscillator to filter 1, filter 2, both or neither (dry).'});
+  def(o+'.rt','Route',0,4,o==='a'?1:1,{k:'list',list:'rt',tip:'Send this oscillator to filter 1, filter 2, both, filter 3 only, or none (Dry). When filter 3 is on, it also follows filters 1 and 2.'});
   def(o+'.sroot','Root',24,96,60,{k:'int',tip:'Root key of the loaded sample.'});
   def(o+'.sloop','Loop',0,2,1,{k:'list',list:'sloop',tip:'Off plays the sample once (from Start to End). Loop repeats the loop part while the key is held. Ping-pong plays the loop part forwards and backwards.'});
   def(o+'.sst','Start',0,1,0,{tip:'Where the sample starts playing (0 is the beginning).'});
@@ -579,7 +579,7 @@ def('s.nz','Noise',0,1,0,{k:'int',tip:'Turn the noise generator on or off.'});
 def('s.nt','Noise type',0,17,0,{k:'list',list:'nzt',tip:'Eighteen noise colours and textures: white, pink, brown, crackle, blue, violet, dust, sample and hold, vinyl, wind, chaos (a chaotic map at audio rate), Geiger (nuclear counter ticks), digital (a stepped shift register), 8-bit (coarse random steps), static (radio bursts), rain, fire (rumble and pops) and hum (mains buzz). Density and S&H rate shape most of them.'});
 def('s.nl','Noise level',0,1,.3,{vo:true,tip:'Noise level.'});
 def('s.pk','Punch',0,1,0,{tip:'Short click at the start of each note.'});
-def('s.rt','Route',0,3,0,{k:'list',list:'rt',tip:'Send sub and noise to filter 1, filter 2, both or neither.'});
+def('s.rt','Route',0,4,0,{k:'list',list:'rt',tip:'Send the noise to filter 1, filter 2, both, filter 3 only, or none (Dry). When filter 3 is on, it also follows filters 1 and 2.'});
 
 def('s.sfn','Sub fine',-100,100,0,{u:' ct',vo:true,tip:'Fine tune of the sub in cents.'});
 def('s.spn','Sub pan',-1,1,0,{vo:true,tip:'Sub position left or right.'});
@@ -591,7 +591,7 @@ def('s.sdr','Sub drive',0,1,0,{vo:true,tip:'Soft saturation adds harmonics so th
 def('s.skt','Key track',0,1,1,{k:'int',tip:'On: the sub follows the keyboard. Off: the sub stays at the fixed frequency.'});
 def('s.sfh','Fixed Hz',20,200,55,{k:'exp',u:' Hz',vo:true,tip:'Sub frequency when key track is off.'});
 def('s.srs','Retrig',0,1,0,{k:'int',tip:'On: the sub wave restarts at every note so every hit has the same punch.'});
-def('s.srt','Sub route',0,3,0,{k:'list',list:'rt',tip:'Send the sub to filter 1, filter 2, both or neither.'});
+def('s.srt','Sub route',0,4,0,{k:'list',list:'rt',tip:'Send the sub to filter 1, filter 2, both, filter 3 only, or none (Dry). When filter 3 is on, it also follows filters 1 and 2.'});
 def('s.npn','Noise pan',-1,1,0,{vo:true,tip:'Noise position left or right.'});
 def('s.nw','Noise width',0,1,0,{vo:true,tip:'0 is mono noise. Higher values use different noise in each ear for a wide wash.'});
 def('s.nhp','Noise HP',20,20000,20,{k:'exp',u:' Hz',vo:true,tip:'High-pass: removes low rumble from the noise.'});
@@ -1483,7 +1483,7 @@ function smpZone(b,note,vel){if(!b||!b.z||b.z.length<2)return 0;const v=Math.rou
   for(let i=0;i<b.z.length;i++){const z=b.z[i];if(note>=z.lo&&note<=z.hi&&v>=z.vlo&&v<=z.vhi)return i;const dd=Math.abs(note-z.root)*4+(v<z.vlo?z.vlo-v:v>z.vhi?v-z.vhi:0)/32;if(dd<bd){bd=dd;best=i;}}return best;}
 class Voice{
   constructor(E,idx){
-    this.E=E;this.idx=idx;this.s1=new Float64Array(8);this.s2=new Float64Array(8);this.ks=1-Math.exp(-1/(E.sr*.00035));this.active=false;this.gate=false;this.note=60;this.noteCur=60;this.stkOff=0;this.pgL=1;this.pgR=1;this.vel=1;this.age=0;this.serial=0;
+    this.E=E;this.idx=idx;this.s1=new Float64Array(8);this.s2=new Float64Array(8);this.ks=1-Math.exp(-1/(E.sr*.00035));this.active=false;this.gate=false;this.note=60;this.noteCur=60;this.stkOff=0;this.sc=1;this.pgL=1;this.pgR=1;this.vel=1;this.age=0;this.serial=0;
     this.env=[];this.elfo=[];for(let i=0;i<16;i++){this.env.push(new Env());this.elfo.push(new Lfo());}this.lfo=[new Lfo(),new Lfo(),new Lfo(),new Lfo()];
     this.sen=[0,1,2,3,4,5,6,7].map(()=>new Env());this.senV=new Float64Array(8);this.senP=new Float64Array(8);
     this.sv={};for(const s of SRCS)this.sv[s]=0;
@@ -1517,7 +1517,7 @@ class Voice{
         if(E.pv[k+'.eng']===3&&(E.pv[k+'.alg']|0)===7){if(!E.spProg)for(let q=0;q<6;q++)E.setSay(q,'hello world');const P=E.spProg[o],md=E.pv[k+'.spm']|0;let seg=null; // Speech: pick what this key says
           if(P){if(md===0)seg=P.segA[0];else{const L=md===1?P.segW:P.segS;if(L.length){if(E.pv[k+'.spr']===1&&E.spIdle>2*E.sr)E.spCnt[o]=0;seg=L[E.spCnt[o]%L.length];E.spCnt[o]++;}}}
           (this.sp||(this.sp=[]))[o]=this.sp[o]||spNew();spStart(this.sp[o],P,seg,this.note,o);}
-        {(this.trp||(this.trp=new Float64Array(6)))[o]=0;const ck=E.pv[k+'.ck']|0;this.ckz[o]=0;if(this.ckh)this.ckh[o]=0;if(ck>0&&E.pv[k+'.on']){if(!E.clicks)E.clicks=makeClicks(E.sr);this.ckp[o]=0;this.ckb[o]=E.clicks[ck];this.ckr[o]=clickKeyed(ck)?Math.pow(2,(this.note-60)/12):1;}else this.ckp[o]=-1;}}
+        {(this.trp||(this.trp=new Float64Array(6)))[o]=0;const ck=E.pv[k+'.ck']|0;this.ckz[o]=0;if(this.ckh)this.ckh[o]=0;if(ck>0&&E.pv[k+'.on']&&this.sc>0){if(!E.clicks)E.clicks=makeClicks(E.sr);this.ckp[o]=0;this.ckb[o]=E.clicks[ck];this.ckr[o]=clickKeyed(ck)?Math.pow(2,(this.note-60)/12):1;}else this.ckp[o]=-1;}}
     }else{for(const e of this.env){if(e.st===5)e.on();}}
     this.fade=0;this.pfresh=true;this.kf=1;this.kfd=0;}
   sg(q,x){const a=this.s1,b=this.s2,k=this.ks;a[q]+=(x-a[q])*k;b[q]+=(a[q]-b[q])*k;return b[q];} // two one-pole stages at about 0.35 ms: the envelopes run at block rate, so this rounds the corners of very short attacks (click)
@@ -1729,10 +1729,11 @@ class Voice{
         }else if(c.eng===1){
           const buf=E.smp[o],Z=buf&&buf.z?buf.z[this.sz[o]|0]:null;
           if(Z){const d=Z.d,bl=d.length,L=smpRegion(Z,c),zg=Z.g===undefined?1:Z.g,rate=Z.sr/sr*Math.pow(2,-(Z.tune||0)/1200),root=Z.root+c.root-60,dir=this.sdir[o];
-            for(let u=0;u<nU;u++){const step=(c.skt?inc[u]*sr/mtof(root):1)*rate;let pos=this.spos[o][u],s=0;
-              if(c.loop===2&&L.lp){pos+=step*dir[u];if(pos>=L.le){pos=L.le-(pos-L.le);dir[u]=-1;}if(pos<L.ls&&dir[u]<0){pos=L.ls+(L.ls-pos);dir[u]=1;}pos=clamp(pos,0,bl-1);s=smpRead(d,pos);}
-              else if(c.loop===1&&L.lp){pos+=step;if(pos>=L.le)pos=L.ls+((pos-L.ls)%(L.le-L.ls));s=smpRead(d,pos);const xl=c.sxf*.5*(L.le-L.ls);if(xl>1&&pos>L.le-xl){const w=(pos-(L.le-xl))/xl;s=s*(1-w)+smpRead(d,pos-(L.le-L.ls))*w;}}
-              else{pos+=step;if(pos<L.en)s=smpRead(d,pos);else pos=L.en;}
+            for(let u=0;u<nU;u++){const step=(c.skt?inc[u]*sr/mtof(root):1)*rate;let pos=this.spos[o][u],s=0;const fo=c.mm===1?c.mai*msrc*.8*step/Math.max(inc[u],1e-9):0,rd=x=>smpRead(d,fo?clamp(x+fo,0,bl-1):x); // FM: the read point moves by up to 0.8 cycles, as on a wavetable
+              if(c.loop===2&&L.lp){pos+=step*dir[u];if(pos>=L.le){pos=L.le-(pos-L.le);dir[u]=-1;}if(pos<L.ls&&dir[u]<0){pos=L.ls+(L.ls-pos);dir[u]=1;}pos=clamp(pos,0,bl-1);s=rd(pos);}
+              else if(c.loop===1&&L.lp){pos+=step;if(pos>=L.le)pos=L.ls+((pos-L.ls)%(L.le-L.ls));s=rd(pos);const xl=c.sxf*.5*(L.le-L.ls);if(xl>1&&pos>L.le-xl){const w=(pos-(L.le-xl))/xl;s=s*(1-w)+rd(pos-(L.le-L.ls))*w;}}
+              else{pos+=step;if(pos<L.en)s=rd(pos);else pos=L.en;}
+              if(c.mm===2)s*=(1-c.mai)+c.mai*(msrc*.5+.5);else if(c.mm===3)s*=(1-c.ma)+c.mai*msrc; // AM and ring mod, as on a wavetable
               this.spos[o][u]=pos;s*=zg;sumL+=s*gL[u];sumR+=s*gR[u];}}
         }else if(c.eng===3){
           if(c.alg===7){if(this.sp&&this.sp[o]&&E.spProg){const s=spTick(this.sp[o],E.spProg[o],c.ash,c.amd,inc[0],sr,this.gate);sumL+=s*gL[0];sumR+=s*gR[0];this.fbs[o]=s;}}
@@ -1752,7 +1753,7 @@ class Voice{
         if(c.jp){const S=this.jps||(this.jps=new Float64Array(24)),b=o*4,g=c.jg,dn=1/(1+SQ2*g+g*g);
           let hp=(sumL-(SQ2+g)*S[b]-S[b+1])*dn,bp=g*hp+S[b];S[b]=g*hp+bp;S[b+1]+=2*g*bp;sumL=hp; // 2-pole high-pass at the note (JP-8000 style)
           hp=(sumR-(SQ2+g)*S[b+2]-S[b+3])*dn;bp=g*hp+S[b+2];S[b+2]=g*hp+bp;S[b+3]+=2*g*bp;sumR=hp;}
-        let ckv=0;if(this.ckp[o]>=0){const d=this.ckb[o],p=this.ckp[o],i0=p|0;if(i0<d.length-1){const fq=p-i0;this.ckz[o]+=c.ckk*((d[i0]*(1-fq)+d[i0+1]*fq)*c.ckl-this.ckz[o]);this.ckp[o]=p+this.ckr[o];}else{this.ckz[o]*=1-c.ckk;if(Math.abs(this.ckz[o])<1e-6)this.ckp[o]=-1;}const ckh=this.ckh||(this.ckh=new Float64Array(6));ckh[o]+=c.ckhk*(this.ckz[o]-ckh[o]);ckv=this.ckz[o]-ckh[o];}
+        let ckv=0;if(this.ckp[o]>=0){const d=this.ckb[o],p=this.ckp[o],i0=p|0;if(i0<d.length-1){const fq=p-i0;this.ckz[o]+=c.ckk*((d[i0]*(1-fq)+d[i0+1]*fq)*c.ckl*this.sc-this.ckz[o]);this.ckp[o]=p+this.ckr[o];}else{this.ckz[o]*=1-c.ckk;if(Math.abs(this.ckz[o])<1e-6)this.ckp[o]=-1;}const ckh=this.ckh||(this.ckh=new Float64Array(6));ckh[o]+=c.ckhk*(this.ckz[o]-ckh[o]);ckv=this.ckz[o]-ckh[o];}
         const lv=c.lvi*.5;let amp=lv;
         const own=sA[sl_]+(sB[sl_]-sA[sl_])*t;
         amp*=this.sg(sl_,eo[sl_]?own:own*evS[sl_]);
@@ -1767,7 +1768,7 @@ class Voice{
         if(th>0.001){this.subph2+=pcs.sf2;if(this.subph2>=1)this.subph2-=1;this.subph3+=pcs.sf3;if(this.subph3>=1)this.subph3-=1;
           const g=th*.7,nm=1/(1+g);sL=(s1+g*subWave(w,(this.subph2+pcs.sph+fmv+4)%1,pcs.sf2,pwv))*nm;sR=(s1+g*subWave(w,(this.subph3+pcs.sph+fmv+4)%1,pcs.sf3,pwv))*nm;}
         if(pcs.sdr>0.001){const k=1+pcs.sdr*6,nk=1/Math.tanh(k);sL=Math.tanh(sL*k)*nk;sR=Math.tanh(sR*k)*nk;}
-        const own=sA[3]+(sB[3]-sA[3])*t;let amp=pcs.sl*.7*(eo[3]?own*velg:this.sg(3,own*evS[3]));
+        const own=sA[3]+(sB[3]-sA[3])*t;let amp=pcs.sl*this.sc*.7*(eo[3]?own*velg:this.sg(3,own*evS[3]));
         const pn=pcs.spn,gl=pn>0?1-pn:1,gr=pn<0?1+pn:1;
         outL[3]=sL*amp*gl;outR[3]=sR*amp*gr;this.last[3]=(sL+sR)*.5;}
       if(pv['s.nz']){const nt=pv['s.nt'];let xl=this.nzGen(this.nzS[0],nt,pcs,sr),xr=xl;
@@ -1784,11 +1785,12 @@ class Voice{
         const rr=rt[s];
         if(rr!==0&&this.flt[s][0]&&(l!==0||r!==0||true)){
           const f1=this.flt[s][0],f2=this.flt[s][1];
-          if(rr===1){f1.proc(l,r,out);l=out[0];r=out[1];}
+          if(rr===4){this.flt[s][2].proc(l,r,out);l=out[0];r=out[1];} // F3: filter 3 only
+          else if(rr===1){f1.proc(l,r,out);l=out[0];r=out[1];}
           else if(rr===2){f2.proc(l,r,out);l=out[0];r=out[1];}
           else if(serial){f1.proc(l,r,out);f2.proc(out[0],out[1],o2);l=o2[0];r=o2[1];}
           else{f1.proc(l,r,out);const a=out[0],b=out[1];f2.proc(l,r,out);l=(a+out[0])*.707;r=(b+out[1])*.707;}
-          if(f3on){this.flt[s][2].proc(l,r,out);l=out[0];r=out[1];} // filter 3 comes after filters 1 and 2 on every filtered source
+          if(f3on&&rr!==4){this.flt[s][2].proc(l,r,out);l=out[0];r=out[1];} // filter 3 comes after filters 1 and 2 on every filtered source
         }
         const T=E.tk[TKOF[s]];T.l[i]+=l*kg*this.pgL;T.r[i]+=r*kg*this.pgR;
       }
@@ -2793,25 +2795,28 @@ fx('fatcat','Fat Cat','Distort','The Studio 87 Fat Cat saturator: thick, smooth 
  ['char','Character',0,0,0,{list:['Shipped','PurrOne stack'],tip:'Shipped is the plain saturation with Transistor and Grit on top. PurrOne stack is the three stage colour shaper of the PurrOne synth.'}],['out','Output',-24,12,0,{u:' dB',tip:'Output level.'}],
  ['smooth','Smooth',0,100,35,{u:' %',tip:'Softens the top end the saturation adds (a shelf at 4.5 kHz, down to -9 dB). Raise it if the sound gets harsh.'}]
 ],FxFatCat,1);
-/* ================= Dance Master (3 band glue compressor, clipper, parallel mix; the SupurrSaw master chain) ================= */
+/* ================= MB Comp Limiter, id dmaster (3 band glue compressor, clipper, parallel mix; the SupurrSaw master chain) ================= */
 const mbBufs=n=>{const a=[];for(let i=0;i<n;i++)a.push({l:new Float32Array(64),r:new Float32Array(64)});return a;};
 const dmClip=(x,prev,c)=>{const d=x-prev;return (d<1e-5&&d>-1e-5)?c*Math.tanh(.5*(x+prev)/c):c*c*(lnCosh(x/c)-lnCosh(prev/c))/d;};
 class FxDMaster{constructor(E){this.E=E;this.x=new XSplit(3);this.xd=new XSplit(3);this.bb=mbBufs(3);this.bd=mbBufs(3);this.env=[0,0,0];this.gn=[1,1,1];this.gr=0;this.vb=[0,0,0];this.f=[150,3000];this.oc=new OS4();this.od=new OS4();this.cs=[{x:0,F:0},{x:0,F:0}];this.kf=[(v,c)=>c*shpAd(this.cs[0],0,v/c),(v,c)=>c*shpAd(this.cs[1],0,v/c)];}
-  proc(L,R,n,P){const sr=this.E.sr,drv=P('drive'),cl=P('clip'),tr=[P('low'),P('mid'),P('high')];this.f=[P('xlo'),P('xhi')];
+  proc(L,R,n,P){const sr=this.E.sr,drv=P('drive'),cl=P('clip'),tr=[P('low'),P('mid'),P('high')],am=P('att'),rm=P('rel'),th=P('thr'),og=dbv(P('out'));this.f=[P('xlo'),P('xhi')];
     this.x.set(this.f,sr);this.x.split(L,R,n,this.bb);this.oc.prep(sr);
-    const AT=[.014,.007,.0025],RL=[.16,.09,.05],T0=[-9,-10,-12],Rr=1.5+3.5*drv,kk=1-1/Rr,gc=1+cl*1.2,c=.85,knee=8,ca=[0,0,0],cr=[0,0,0];let gmax=0;
-    for(let b=0;b<3;b++){ca[b]=1-Math.exp(-1/Math.max(1,AT[b]*sr));cr[b]=1-Math.exp(-1/Math.max(1,RL[b]*sr));}
+    const AT=[.014,.007,.0025],RL=[.16,.09,.05],T0=[-9,-10,-12],Rr=1.5+3.5*drv,kk=1-1/Rr,gc=1+cl*1.2,c=dbv(P('ceil')),knee=Math.max(P('knee'),.01),ca=[0,0,0],cr=[0,0,0];let gmax=0;
+    for(let b=0;b<3;b++){ca[b]=1-Math.exp(-1/Math.max(1,AT[b]*am*sr));cr[b]=1-Math.exp(-1/Math.max(1,RL[b]*rm*sr));}
     for(let i=0;i<n;i++){let wl=0,wr=0;
       for(let b=0;b<3;b++){const bl=this.bb[b].l[i],br=this.bb[b].r[i],pk=Math.max(Math.abs(bl),Math.abs(br));let e=this.env[b];e+=(pk>e?ca[b]:cr[b])*(pk-e);this.env[b]=e;
-        const T=T0[b]-12*drv,over=20*Math.log10(e+1e-9)-T;let g;if(over<=-knee*.5)g=0;else if(over>=knee*.5)g=over*kk;else{const x=over+knee*.5;g=kk*x*x/(2*knee);}
+        const T=T0[b]-12*drv+th,over=20*Math.log10(e+1e-9)-T;let g;if(over<=-knee*.5)g=0;else if(over>=knee*.5)g=over*kk;else{const x=over+knee*.5;g=kk*x*x/(2*knee);}
         this.gn[b]+=(dbv(-g+.85*(-T)*kk+tr[b]*6)-this.gn[b])*.2;const gn=this.gn[b];wl+=bl*gn;wr+=br*gn;this.vb[b]=-g;if(g>gmax)gmax=g;}
-      L[i]=this.oc.p(0,wl*gc,this.kf[0],c,0);R[i]=this.oc.p(1,wr*gc,this.kf[1],c,0);}
+      L[i]=og*this.oc.p(0,wl*gc,this.kf[0],c,0);R[i]=og*this.oc.p(1,wr*gc,this.kf[1],c,0);}
     this.gr=-gmax;}
   alignDry(L,R,n){this.xd.set(this.f,this.E.sr);this.xd.split(L,R,n,this.bd);this.od.prep(this.E.sr);const id=x=>x;for(let i=0;i<n;i++){L[i]=this.od.p(0,this.bd[0].l[i]+this.bd[1].l[i]+this.bd[2].l[i],id,0,0);R[i]=this.od.p(1,this.bd[0].r[i]+this.bd[1].r[i]+this.bd[2].r[i],id,0,0);}}}
-fx('dmaster','Dance Master','Dynamics','The SupurrSaw Dance Master: three band glue compression into a soft clipper, blended with the dry sound. Loud, dense and pumping without losing the punch.',[
+fx('dmaster','MB Comp Limiter','Dynamics','Three band glue compressor into a smooth clipping limiter, blended with the dry sound. Loud, dense and pumping without losing the punch.',[
  ['drive','Drive',0,1,.5,{tip:'How hard the three bands are compressed. Lowers the thresholds and raises the ratio together.'}],['clip','Clip',0,1,.3,{tip:'Pushes the result into a smooth clipper for extra density.'}],
  ['low','Low',-1,1,0,{tip:'Level of the low band after compression, up to 6 dB either way.'}],['mid','Mid',-1,1,0,{tip:'Level of the mid band after compression.'}],['high','High',-1,1,0,{tip:'Level of the high band after compression.'}],
- ['xlo','Low split',60,400,150,{k:'exp',u:' Hz',tip:'Where the low band ends.'}],['xhi','High split',1000,8000,3000,{k:'exp',u:' Hz',tip:'Where the high band starts.'}]
+ ['xlo','Low split',60,400,150,{k:'exp',u:' Hz',tip:'Where the low band ends.'}],['xhi','High split',1000,8000,3000,{k:'exp',u:' Hz',tip:'Where the high band starts.'}],
+ ['thr','Threshold',-12,12,0,{u:' dB',tip:'Moves all three band thresholds down (less, under 0) or up. Drive still sets the base.'}],['knee','Knee',0,16,8,{u:' dB',tip:'How softly the compression starts. 0 is a hard knee.'}],
+ ['att','Attack',.25,4,1,{k:'exp',u:'x',tip:'Attack time of all bands, as a multiple of the built-in times (14, 7 and 2.5 ms). Higher lets more punch through.'}],['rel','Release',.25,4,1,{k:'exp',u:'x',tip:'Release time of all bands, as a multiple of the built-in times (160, 90 and 50 ms). Lower pumps more.'}],
+ ['ceil','Ceiling',-12,0,-1.4116,{u:' dB',tip:'Highest level the limiter (smooth clipper) lets through.'}],['out','Output',-12,6,0,{u:' dB',tip:'Level after the limiter.'}]
 ],FxDMaster,.5);
 
 /* ================= MultiPaw (4 band compressor with band limiters and an output limiter) ================= */
@@ -3681,6 +3686,7 @@ function shash(a,b){const x=Math.sin(a*12.9898+b*78.233)*43758.5453;return x-Mat
 function stackSet(v,pv,j,k,ser){const u=k>1?j/(k-1)*2-1:0,cu=Math.sign(u)*Math.pow(Math.abs(u),.8),IV=STKIV[pv.stki|0]||STKIV[0],iv=IV[j%IV.length],vin=pv.stkv||0;
   const r1=shash(j+1,ser)*2-1,r2=shash(j+7,ser)*2-1,r3=shash(j+13,ser)*2-1;
   const p=clamp(cu*pv.stkw*(j%2?-1:1)+r3*vin*.25,-1,1),g=Math.pow(k,-.35)*Math.pow(10,r2*vin*1.5/20); // more voices = louder and thicker (the limiter keeps the peaks), not quieter
+  v.sc=j===(k>>1)?1/g:0; // sub and attack sounds: one stacked voice plays them, at the level of an unstacked note (in phase they would add up far louder than the detuned oscillators)
   v.stkOff=cu*pv.stkd/100+iv+r1*vin*.15;v.cOct=0;v.pgL=g*(p>0?1-p:1);v.pgR=g*(p<0?1+p:1);
   const dr=k>1?(pv.stkdr||0):0;v.drA=dr*.12;v.drR=.12+.55*shash(j+19,ser);v.drP=shash(j+23,ser);v.stkT=0;} // drift: each stacked voice slowly wanders around its pitch on its own
 class Engine{
@@ -3947,6 +3953,8 @@ function setV(key,v,quiet){const f=parseKey(key),sp=specOf(key);if(!sp)return;v=
   {const m=S.flink&&!quiet&&/^f([123])\.(cut|res|env|drv|kt|sh|mix|hpf|lpf)$/.exec(key);if(m&&!setV.linking){const old=getV(key);setV.linking=true; // ALL: the same knob on the other filters follows (frequencies by ratio, the rest by the same step)
     try{for(const o of ['1','2','3'])if(o!==m[1]){const ok='f'+o+'.'+m[2],osp=specOf(ok);if(!osp)continue;const cur=getV(ok);const lm=S.p.flm|0,ex=lm===1?-1:lm===2?.5:1;setV(ok,clamp(/cut|hpf|lpf/.test(m[2])?cur*Math.pow(v/Math.max(old,1e-6),ex):cur+(v-old)*ex,osp.min,osp.max));}}finally{setV.linking=false;}}}
   if(f){const n=S.idx[f.id];if(!n)return;n.p[f.pk]=v;markChains();}else{S.p[key]=v;send({t:'set',k:key,v});}
+  if(!quiet){const cm=/^(f[123])\.(hpf|lpf)$/.exec(key);if(cm){const sk=cm[1]+(cm[2]==='hpf'?'.hps':'.lps'),atEnd=cm[2]==='hpf'?v<=20.5:v>=19500,sl=getV(sk); // the HP and LP cut switch on at 6 dB when moved off their end, and off again back at the end
+    if(!atEnd&&sl===0)setV(sk,1);else if(atEnd&&sl!==0)setV(sk,0);}}
   if(!quiet)refresh(key);for(const k of S.knobs)if(k.dataset.p===key&&k.isConnected)k.draw();histMark('Changed '+(sp.l||key));}
 function sendSlots(){histMark('Modulation changed');send({t:'slots',s:S.slots.map(x=>({s:x.s,d:x.d,a:x.a,u:x.u,c:x.c|0,sm:x.sm||0,v:x.v||'',b:x.b?1:0}))});}
 function sendChains(){histMark('FX changed');send({t:'chains',c:JSON.parse(JSON.stringify(S.chains))});}
@@ -4142,7 +4150,7 @@ function freqHover(c,x2f){if(c._fh)return;c._fh=1;let tag=null;
   c.addEventListener('mousemove',e=>{const r=c.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*c.W;const f=x2f(px);if(!(f>=10&&f<=24000)){hide();return;}
     if(!tag){tag=h('div',{class:'fhover'},[h('i'),h('span')]);document.body.appendChild(tag);}
     tag.style.left=(e.clientX)+'px';tag.style.top=r.top+'px';tag.style.height=r.height+'px';const t=tag.lastChild;t.textContent=(f>=1000?(f/1000).toFixed(f>=10000?1:2)+' kHz':f.toFixed(f<100?1:0)+' Hz')+'  '+noteOfHz(f);
-    t.style.left=(e.clientX-r.left>r.width-90?-86:6)+'px';});
+    const tw=t.offsetWidth||90,cx=e.clientX-r.left;let lx=cx+6+tw>r.width?-tw-6:6;lx=Math.max(2-cx,Math.min(lx,r.width-cx-tw-2));t.style.left=lx+'px';}); // kept inside the display, so the text is never cut
   c.addEventListener('mouseleave',hide);c.addEventListener('pointerdown',hide);}
 
 /* the Audio button: starts the engine the first time, then switches the sound off and on (the engine keeps its state) */
@@ -4452,7 +4460,7 @@ function drawEnv(cvs,o,live){const g=cvs.g,W=cvs.W,H=cvs.H,big=H>=40,PT=big?16:3
   else{const C=[1,2,5,10,20,50,100,200,500,1000,2000,5000,10000];let st=C[C.length-1];for(const c of C)if(T/c<=7){st=c;break;}
     for(let t=st;t<T;t+=st){g.globalAlpha=.35;const x=Math.round(X(t))+.5;g.beginPath();g.moveTo(x,PT);g.lineTo(x,H-PB);g.stroke();if(big){g.globalAlpha=.9;g.fillStyle=cssv('--dim');g.font='8px JetBrains Mono,monospace';g.fillText(fmtMs(t).replace(' ',''),x+2,H-2);}}}
   g.globalAlpha=1;
-  g.beginPath();pts.forEach((v,i)=>{const y=Y(v);i?g.lineTo(i,y):g.moveTo(i,y);});g.strokeStyle=cssv('--acc4');g.lineWidth=2;g.stroke();
+  g.beginPath();g.moveTo(1,Y(0));pts.forEach((v,i)=>{g.lineTo(Math.max(1,i),Y(v));});g.strokeStyle=cssv('--acc4'); // starts at the floor, so a short attack shows as a straight vertical lineg.lineWidth=2;g.stroke();
   g.lineTo(W,H-PB);g.lineTo(0,H-PB);g.fillStyle=cssv('--acc4');g.globalAlpha=.12;g.fill();g.globalAlpha=1;
   const sg=pts.seg,nodes=[{k:'a',x:X(sg[0]),y:Y(1)},{k:'d',x:X(sg[2]),y:Y(o.s)},{k:'r',x:X(sg[4]),y:Y(0)}];cvs.nodes=nodes;
   if(big)nodes.forEach(n=>{g.beginPath();g.arc(n.x,n.y,cvs.hov===n.k?5:3.5,0,7);g.fillStyle=cvs.hov===n.k?cssv('--acc'):cssv('--text');g.fill();g.strokeStyle='#000';g.lineWidth=1;g.stroke();});
@@ -5249,7 +5257,7 @@ const FXMOD_MORE={
   ['PurrOne stack lead',{char:1,drive:55,xs:40,grit:25,out:-3},'The three stage shaper of the PurrOne synth.'],
   ['Bass fat low color',{drive:50,color:15,out:-2},'Color set low: weight for basses.'],
   ['Wide turbo',{drive:35,turbo:40},'Fat plus a short delay on the right side for width.']],
- dmaster:[['Dance Master',{drive:.5,clip:.3,mix:.5},'The default: half drive, a little clip, half and half with the dry sound.'],
+ dmaster:[['Default',{drive:.5,clip:.3,mix:.5},'The default: half drive, a little clip, half and half with the dry sound.'],
   ['Loud and proud',{drive:.8,clip:.6,mix:.6},'More of everything.'],
   ['Gentle glue',{drive:.25,clip:.1,mix:.4},'Light glue for a finished mix.'],
   ['Bright lift',{drive:.5,clip:.3,high:.4,mix:.5},'Same glue with the highs lifted.'],
@@ -5325,7 +5333,7 @@ const FXG={
  talk:[['Mode','mode pos'],['Motion','rate sync glide sens'],['Vowels','steps s1 s2 s3 s4 s5 s6 s7 s8'],['Voice','shift res'],['Level','drive gain']],
  tune:[['Scale','key scale'],['Correction','speed amount win'],['Shift','shift fine']],
  fatcat:[['Saturation','char drive'],['Stages','xs grit fuzz'],['Colour','color turbo'],['Out','out']],
- dmaster:[['Glue','drive clip'],['Bands','low mid high'],['Splits','xlo xhi']],
+ dmaster:[['Compressor','drive thr knee'],['Time','att rel'],['Bands','low mid high'],['Splits','xlo xhi'],['Limiter','clip ceil out']],
  mbc:[['Splits','x1 x2 x3'],['Low','t1 r1 g1'],['Low mid','t2 r2 g2'],['High mid','t3 r3 g3'],['High','t4 r4 g4'],['Time','att rel knee'],['Limiters','blim lim ceil out']],
  mbdist:[['Splits','x1 x2'],['Low','lt ld lg'],['Mid','mt md mg'],['High','ht hd hg'],['Out','out']],
  split:[['Splits','x1 x2 x3'],['Band levels','g1 g2 g3 g4']]
@@ -5364,7 +5372,7 @@ FXCHAINS['Mix ready']={
  'Bass: solid and mono':{d:'Sub rumble cut, mono below 150 Hz, gentle compression, a touch of drive for small speakers.',t0:[['eq',{hp:30}],['mbw',{x1:150,wl:0,wm:.6,wh:1}],['comp',{}],['fat',{mix:.3}]]},
  'Pad: wide and out of the way':{d:'Low cut at 180 Hz, mids dipped for the lead, stereoize and a long hall.',t0:[['eq',{hp:180,m1f:1800,m1g:-2.5,m1q:.9}],['mbw',{x1:180,wl:0,wm:1.4,wh:1.8,st:.4}]],x1:[['verb',{type:2,decay:5,pre:25,lc:300,mix:1}]],p:SEND('t0',.3,0)},
  'Pluck: tight with space':{d:'Low cut, light squeeze, mono safe width, dotted echoes and a plate on the sends.',t0:[['eq',{hp:160}],FXM('squeeze','Lead glue 25%'),['wider',{mode:1,amt:.4,bass:180}]],x1:[['verb',{type:1,decay:1.8,pre:20,lc:400,mix:1}]],x2:[['delay',{mode:1,syncl:11,syncr:11,fb:.3,lc:500,hc:5000,mix:1}]],p:SEND('t0',.18,.2)},
- 'Master: clean and loud':{d:'On the main output: gentle multiband control, Dance Master glue, then the Maximizer.',mst:[['mbc',{mix:.5}],['dmaster',{}],['maxi',{}]]},
+ 'Master: clean and loud':{d:'On the main output: gentle multiband control, MB Comp Limiter glue, then the Maximizer.',mst:[['mbc',{mix:.5}],['dmaster',{}],['maxi',{}]]},
  'Master: wide and safe':{d:'On the main output: mono lows, open top, then the Maximizer.',mst:[['mbw',{}],['maxi',{}]]}};
 FXCHAINS['Robot, alien, monster']={
  'Robot':{d:'One note autotune into a narrow vocoder, then a light crusher: flat machine speech.',t0:[FXM('tune','Robot one note'),FXM('voc','Narrow robot'),['crush',{bits:10,rate:3,mix:.35}]]},
@@ -6487,7 +6495,9 @@ function drawSmp(c,k){const o='abcdef'.indexOf(k),g=c.g,W=c.W,H=c.H,b=S.samples&
   g.fillStyle=cssv('--dim');g.font='10px "JetBrains Mono",monospace';g.fillText(b.name+(b.z.length>1?'  '+b.z.length+' zones':'')+'  '+(n/Z.sr).toFixed(2)+' s',6,10);}
 /* drag the markers on the display */
 function smpDispMouse(c,k){let drag=null;const o='abcdef'.indexOf(k);
-  c.addEventListener('pointerdown',e=>{const e1=S.p[k+'.eng'];if(e1!==1&&e1!==2)return;const b=S.samples&&S.samples[o];if(!b)return;const Z=smpShownZone(b),r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,n=Z.d.length;
+  c.addEventListener('contextmenu',e=>{const e1=S.p[k+'.eng'];if(e1!==1&&e1!==2)return;e.preventDefault();smpMenu(o,e.clientX,e.clientY);});
+  c.addEventListener('dblclick',e=>{const e1=S.p[k+'.eng'];if(e1!==1&&e1!==2)return;e.preventDefault();smpEditor(o);});
+  c.addEventListener('pointerdown',e=>{if(e.button===2)return;const e1=S.p[k+'.eng'];if(e1!==1&&e1!==2)return;const b=S.samples&&S.samples[o];if(!b)return;const Z=smpShownZone(b),r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,n=Z.d.length;
     if(e1===2){drag=['gp',0,1];}else{const M=smpMarks(Z,k),pos={sst:M.st/(n-1),sen:M.en/(n-1),sls:M.ls/(n-1),sle:M.le/(n-1)};const keys=(S.p[k+'.sloop']|0)>0?['sst','sen','sls','sle']:['sst','sen'];let best=null,bd=.03;for(const q of keys){const dd=Math.abs(pos[q]-x);if(dd<bd){bd=dd;best=q;}}if(!best)return;drag=[best,M.st/(n-1),M.en/(n-1)];}
     c.setPointerCapture(e.pointerId);e.preventDefault();e.stopPropagation();move(e);});
   const move=e=>{if(!drag)return;const r=c.getBoundingClientRect();let x=clamp((e.clientX-r.left)/r.width,0,1);const [q,a,b]=drag;
@@ -6511,6 +6521,53 @@ function framesFromAudio(d,sr,mode,wav){const one=f=>Array.from({length:32},()=>
   const r=audioToTable(d,sr);return r?{frames:r.frames,msg:'32 cycles from the attack to the end'}:null;}
 function smpToTable(o){const b=S.samples&&S.samples[o];if(!b){toast('Load a sample first');return false;}const Z=smpShownZone(b),r=framesFromAudio(Z.d,Z.sr,wlImport,false);if(!r){toast('No clear pitch found in this sample');return false;}
   applyFrames(o,r.frames,(b.name+'').slice(0,18));setV('abcdef'[o]+'.eng',0);return true;}
+
+/* ---------- sample edits: right-click menu on the sample display and the Sample editor (same code as SampleEdit.h in the plugin) ----------
+   Edits are a list of short codes applied in order to the sound as it was loaded (b.raw), so they can be undone, are saved with the patch (smpe)
+   and give the same result in the mockup and the plugin. */
+const SMPED=[['norm','Normalize','Raises the sound so its loudest peak sits at -0.3 dB.'],['rev','Reverse','Plays the sound backwards. Loop points are mirrored.'],
+ ['fi','Fade in','Fades the first 10 ms in, to remove a click at the start.'],['fo','Fade out','Fades the last 15 percent out (at most 300 ms), for a smooth end.'],
+ ['trim','Trim silence','Cuts the silence (below -60 dB of the peak) at the start and the end.'],['dc','Remove DC offset','Removes a constant offset, which can cause clicks and wastes headroom.'],
+ ['up3','Gain +3 dB','Makes the sound 3 dB louder.'],['dn3','Gain -3 dB','Makes the sound 3 dB quieter.']];
+function smpEditZone(z,op){let d=z.d;const n=d.length;if(!n)return;
+  if(op==='norm'){let pk=0;for(let i=0;i<n;i++)pk=Math.max(pk,Math.abs(d[i]));if(pk>1e-6){const g=Math.fround(Math.pow(10,-.3/20)/pk);for(let i=0;i<n;i++)d[i]*=g;}}
+  else if(op==='rev'){d.reverse();if(z.le>z.ls){const ls=z.ls,le=z.le;z.ls=Math.max(0,n-le);z.le=Math.min(n,n-ls);}}
+  else if(op==='fi'){const m=Math.min(n,Math.round(z.sr*.01));for(let i=0;i<m;i++)d[i]*=Math.fround(i/m);}
+  else if(op==='fo'){const m=Math.min(n,Math.round(z.sr*.3),Math.max(1,Math.round(n*.15)));for(let i=0;i<m;i++)d[n-1-i]*=Math.fround(i/m);}
+  else if(op==='trim'){let pk=0;for(let i=0;i<n;i++)pk=Math.max(pk,Math.abs(d[i]));if(pk<1e-6)return;const th=Math.fround(pk*.001);let a=0;while(a<n&&Math.abs(d[a])<th)a++;let b=n-1;while(b>a&&Math.abs(d[b])<th)b--;
+    a=Math.max(0,a-Math.round(z.sr*.001));b=Math.min(n-1,b+Math.round(z.sr*.005));if(a===0&&b===n-1)return;z.d=d.slice(a,b+1);const m=z.d.length;
+    if(z.le>z.ls){z.ls=clamp(z.ls-a,0,m);z.le=clamp(z.le-a,0,m);if(z.le<=z.ls){z.ls=0;z.le=0;}}}
+  else if(op==='dc'){let s=0;for(let i=0;i<n;i++)s+=d[i];const m=Math.fround(s/n);for(let i=0;i<n;i++)d[i]-=m;}
+  else if(op==='up3'||op==='dn3'){const g=Math.fround(Math.pow(10,(op==='up3'?3:-3)/20));for(let i=0;i<n;i++)d[i]*=g;}}
+function smpApplyEdits(zs,edits){const out=zs.map(z=>Object.assign({},z,{d:Float32Array.from(z.d)}));if(!edits)return out;for(const op of edits.split(','))if(SMPED.some(e=>e[0]===op))for(const z of out)smpEditZone(z,op);return out;}
+function smpSetEdits(o,edits){const b=S.samples&&S.samples[o];if(!b)return;if(!b.raw)b.raw=b.z;b.edits=edits||'';b.z=smpApplyEdits(b.raw,b.edits);smpSend(o);smpEdRedraw();}
+function smpOp(o,op){const b=S.samples&&S.samples[o];if(!b)return;const L=(b.edits||'').split(',').filter(Boolean);
+  if(op==='undo'){if(!L.length)return;L.pop();}else if(op==='revert')L.length=0;else L.push(op);smpSetEdits(o,L.join(','));if(typeof histMark==='function')histMark('Sample edit');}
+function smpMenu(o,x,y){const old=$('#kmenu');if(old)old.remove();const b=S.samples&&S.samples[o];const m=h('div',{id:'kmenu'});
+  const close=()=>{m.remove();document.removeEventListener('pointerdown',off,true);};const off=ev=>{if(!m.contains(ev.target))close();};
+  const item=(t,fn,tip,en)=>h('div',{class:'kmi'+(en===false?' dis':''),'data-tip':tip||'',style:en===false?'opacity:.45;pointer-events:none':'',onclick:()=>{fn();close();}},[h('span',{text:t})]);
+  m.appendChild(h('div',{class:'kmh',text:b?'Sample: '+b.name:'No sample loaded'}));
+  m.appendChild(item('Edit sample...',()=>smpEditor(o),'Opens the sample editor: a big view of the sound and every edit.',!!b));
+  for(const e of SMPED)m.appendChild(item(e[1],()=>smpOp(o,e[0]),e[2],!!b));
+  const has=!!(b&&b.edits);m.appendChild(item('Undo last edit',()=>smpOp(o,'undo'),'Takes back the last edit.',has));m.appendChild(item('Revert to the original',()=>smpOp(o,'revert'),'Removes every edit: back to the sound as it was loaded.',has));
+  document.body.appendChild(m);const w=m.offsetWidth,hh=m.offsetHeight;m.style.left=Math.max(4,Math.min(innerWidth-w-4,x))+'px';m.style.top=Math.max(4,Math.min(innerHeight-hh-4,y))+'px';
+  setTimeout(()=>document.addEventListener('pointerdown',off,true),30);}
+let smpEdCv=null,smpEdO=0,smpEdInfo=null;
+function smpEdRedraw(){if(!smpEdCv||!smpEdCv.isConnected)return;const c=smpEdCv,g=c.getContext('2d'),W=c.width,H=c.height,b=S.samples&&S.samples[smpEdO];g.fillStyle=cssv('--disp')||'#06080a';g.fillRect(0,0,W,H);
+  const mid=H/2,hh=H*.46;g.strokeStyle='#2b2d34';g.lineWidth=1;g.beginPath();g.moveTo(0,mid);g.lineTo(W,mid);g.stroke();
+  g.font='11px '+(cssv('--mono')||'monospace');g.fillStyle='#a9adb8';g.textAlign='right';
+  for(const db of [0,-6,-12]){const a=Math.pow(10,db/20)*hh;g.globalAlpha=.5;g.beginPath();g.moveTo(0,mid-a);g.lineTo(W,mid-a);g.moveTo(0,mid+a);g.lineTo(W,mid+a);g.stroke();g.globalAlpha=1;g.fillText(db+' dB',W-6,mid-a-3);}
+  if(!b){g.textAlign='center';g.fillText('No sample loaded. Pick one in the sample menu of this oscillator.',W/2,mid);if(smpEdInfo)smpEdInfo.textContent='';return;}
+  const Z=smpShownZone(b),d=Z.d,n=d.length;let pk=0;for(let i=0;i<n;i++)pk=Math.max(pk,Math.abs(d[i]));
+  g.strokeStyle=cssv('--acc')||'#02EBBA';g.globalAlpha=.85;g.beginPath();for(let x=0;x<W;x++){const a=Math.floor(x*n/W),e=Math.max(a+1,Math.floor((x+1)*n/W));let lo=0,hi=0;for(let i=a;i<e&&i<n;i++){if(d[i]<lo)lo=d[i];if(d[i]>hi)hi=d[i];}g.moveTo(x+.5,mid-hi*hh);g.lineTo(x+.5,mid-lo*hh+1);}g.stroke();g.globalAlpha=1;
+  if(Z.le>Z.ls){g.strokeStyle='#f5c84a';for(const m of [Z.ls,Z.le]){const x=m/n*W;g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke();}}
+  g.textAlign='left';g.fillStyle='#a9adb8';g.fillText((n/Z.sr).toFixed(2)+' s   peak '+(pk>1e-6?(20*Math.log10(pk)).toFixed(1)+' dB':'silent'),8,14);
+  if(smpEdInfo){const L=(b.edits||'').split(',').filter(Boolean).map(c=>(SMPED.find(e=>e[0]===c)||[c,c])[1]);smpEdInfo.textContent=L.length?'Edits, in order: '+L.join(', '):'No edits: the original sound.';}}
+function smpEditor(o){smpEdO=o;const b=S.samples&&S.samples[o];smpEdCv=h('canvas',{width:800,height:300,style:'width:100%;height:300px;border:1px solid #2b2d34;border-radius:5px;display:block'});
+  smpEdInfo=h('div',{class:'dim',style:'font-size:11px;margin-top:6px'});
+  const btn=(t,op,tip)=>h('button',{class:'btn sm','data-tip':tip,text:t,onclick:()=>smpOp(o,op)});
+  const row=h('div',{class:'row',style:'gap:4px;flex-wrap:wrap;margin-top:8px'},SMPED.map(e=>btn(e[1],e[0],e[2])).concat([btn('Undo','undo','Takes back the last edit.'),btn('Revert','revert','Removes every edit: back to the sound as it was loaded.')]));
+  dialog('Sample editor, OSC '+'ABCDEF'[o]+(b?'   '+b.name:''),h('div',{style:'width:820px'},[smpEdCv,row,smpEdInfo]));smpEdRedraw();}
 
 /* ---------- audio formats, SoundFont (.sf2, .sf3) and SFZ for the sampler, and the drop choice ----------
    Same rules as src/SampleFormats.h in the plugin. Zones: {d, sr, root, tune (cents the sample is sharp), lo, hi, vlo, vhi, ls, le, nl (no loop), g (gain)} */
@@ -7388,7 +7445,7 @@ const MASTERS={"Gabber Choir":6,"Ah Choir Lead":3.5,"Rave Clap":12,"Music Box":1
 for(const f of FACT)if((f.type==='Bass'||f.name==='Dark Drone'||f.name==='Impact Boom')&&!(f.chains.mst||[]).some(n=>n[0]==='image'||n[0]==='split')){f.chains=Object.assign({},f.chains);f.chains.mst=(f.chains.mst||[]).concat([['split',{x1:150},{n:2,b:[[['util',{mono:1}]],[]]}]]);}
 {const seen={};for(const f of FACT){const n=seen[f.name]=(seen[f.name]||0)+1;const key=n>1?f.name+'#'+n:f.name;if(MASTERS[key]!==undefined&&f.p.master===undefined)f.p.master=MASTERS[key];}}
 const TYPES=['All','Lead','Pluck','Bass','Keys','Pad','Arp','FX'];
-function presetState(){const p={};for(const k in S.p)if(S.p[k]!==PR[k].d)p[k]=S.p[k];return {v:6,mnames:S.mnames.slice(),p,slots:JSON.parse(JSON.stringify(S.slots)),chains:JSON.parse(JSON.stringify(S.chains)),tabs:Object.assign({},S.tabs),say:Object.assign({},S.say),smpb:(()=>{const r={};if(S.samples)for(const o in S.samples)if(S.samples[o].builtin)r['abcdef'[o]]=S.samples[o].builtin;return r;})(),seq:JSON.parse(JSON.stringify(S.seq)),draw:JSON.parse(JSON.stringify(S.draw)),envpts:JSON.parse(JSON.stringify(S.envpts)),custom:JSON.parse(JSON.stringify(S.custom))};}
+function presetState(){const p={};for(const k in S.p)if(S.p[k]!==PR[k].d)p[k]=S.p[k];return {v:6,mnames:S.mnames.slice(),p,slots:JSON.parse(JSON.stringify(S.slots)),chains:JSON.parse(JSON.stringify(S.chains)),tabs:Object.assign({},S.tabs),say:Object.assign({},S.say),smpb:(()=>{const r={};if(S.samples)for(const o in S.samples)if(S.samples[o].builtin)r['abcdef'[o]]=S.samples[o].builtin;return r;})(),smpe:(()=>{const r={};if(S.samples)for(const o in S.samples)if(S.samples[o].edits)r['abcdef'[o]]=S.samples[o].edits;return r;})(),seq:JSON.parse(JSON.stringify(S.seq)),draw:JSON.parse(JSON.stringify(S.draw)),envpts:JSON.parse(JSON.stringify(S.envpts)),custom:JSON.parse(JSON.stringify(S.custom))};}
 /* Older saves had 4 tracks (A+D, B+E, C+F, Sub+Noise). Now every oscillator, the sub and the noise have their own channel:
    the second oscillator of each old pair (and the noise) gets a copy of the old track's effects and settings, so the sound stays the same. */
 function splitOldTracks(st){const reid=n=>{const c=JSON.parse(JSON.stringify(n));const walk=x=>{x.id='n'+Math.floor(Math.random()*1e9).toString(36)+'c';if(x.bands)x.bands.forEach(b=>b.forEach(walk));};walk(c);return c;};
@@ -7407,7 +7464,7 @@ function loadState(st,name,id){
   if((st.v||0)<6)splitOldTracks(st); // v1.9.17: one mixer channel per oscillator, sub and noise
   for(let i=2;i<=16;i++){const k='e'+i+'.';if(S.p[k+'mode']===3){S.p[k+'mode']=2;S.p[k+'lsh']=D.RSHAPE[S.p[k+'rsh']|0];}} // v1.9.5: Random type is now an LFO shape
   S.say=Object.assign({a:'hello world',b:'hello world',c:'hello world',d:'hello world',e:'hello world',f:'hello world'},st.say||{}); // Speech words
-  {const sb=Object.assign({},st.smpb||{});if(st.smp)for(const k in st.smp)if(String(st.smp[k]).startsWith('builtin:'))sb[k]=String(st.smp[k]).slice(8);for(let o=0;o<6;o++){const k='abcdef'[o];if(sb[k]&&SMP_BUILTIN.includes(sb[k]))smpLoadBuiltin(o,sb[k],true);else if(S.samples&&S.samples[o])smpClear(o);}} // built-in samples named by the preset
+  {const sb=Object.assign({},st.smpb||{});if(st.smp)for(const k in st.smp)if(String(st.smp[k]).startsWith('builtin:'))sb[k]=String(st.smp[k]).slice(8);for(let o=0;o<6;o++){const k='abcdef'[o];if(sb[k]&&SMP_BUILTIN.includes(sb[k])){const se=(st.smpe||{})[k]||'',cur=S.samples&&S.samples[o];if(cur&&cur.builtin===sb[k]){if((cur.edits||'')!==se)smpSetEdits(o,se);}else smpLoadBuiltin(o,sb[k],true).then(ok=>{if(ok&&se)smpSetEdits(o,se);});}else if(S.samples&&S.samples[o])smpClear(o);}} // built-in samples named by the preset
   S.tabs=Object.assign({a:'Sine to Saw',b:'Sine to Saw',c:'Sine to Saw',d:'Sine to Saw',e:'Sine to Saw',f:'Sine to Saw'},st.tabs||{});if(!st.fact&&(st.v||0)<4)for(let i=1;i<=16;i++){const k='e'+i+'.sync';if(!(st.p&&k in st.p))S.p[k]=0;} // saves before v1.9.1 used the Length knob for drawn envelopes
   if(!st.fact&&(st.v||0)<5)for(const o of 'abcdef'){const k=o+'.us',v=S.p[k];if(v>=2&&v<=5)S.p[k]=v===5?2:v+1;} // v1.9.3 put JP Super right after Supersaw in the list
   if(!st.fact&&(st.v||0)<3&&st.tabs)for(const o in S.tabs)if(st.tabs[o]==='Sine to Saw')S.tabs[o]='Soft to Buzz'; // saves before v1.7.7: keep their old table sound
@@ -7439,7 +7496,7 @@ function buildApp(){const app=$('#app');
     h('div',{id:'presetbar'},[h('button',{class:'btn',text:'<','data-tip':'Previous preset.',onclick:()=>stepPreset(-1)}),h('div',{id:'pname','data-tip':'Click to open the preset browser.',text:S.name,onclick:()=>presetBrowser()}),h('button',{class:'btn',text:'>','data-tip':'Next preset.',onclick:()=>stepPreset(1)}),h('button',{class:'btn',id:'favbtn',text:'\u2661','data-tip':'Favorite this preset.',onclick:()=>toggleFav()}),h('button',{class:'btn on',text:'Save','data-tip':'Save the current sound as your own preset.',onclick:savePresetDialog}),h('button',{class:'btn',id:'undobtn','data-tip':'Undo the last change (Ctrl+Z).',text:'\u21B6',onclick:undo}),h('button',{class:'btn',id:'redobtn','data-tip':'Redo (Ctrl+Shift+Z or Ctrl+Y).',text:'\u21B7',onclick:redo}),h('button',{class:'btn',text:'History','data-tip':'List of your last steps. Click one to jump back to it.',onclick:histDialog})]),h('span',{class:'sp'}),
     h('div',{class:'col',style:'gap:1px;align-items:stretch'},[mm,limEl]),h('div',{class:'hdrmaster',style:'transform:scale(.74);margin:-10px 12px;transform-origin:center'},[knob('master',{sm:true,label:'Master'})]),h('button',{class:'btn pulse',id:'audiobtn',text:'Start audio','data-tip':'Browsers only allow sound after a click. Press to start the engine. Press again to switch the sound off or back on.',onclick:()=>audioToggle()}),
     h('button',{class:'btn',text:'Theme','data-tip':'Cycle through the colour schemes. More choices in Settings.',onclick:()=>{const i=THEMES.findIndex(t=>t[0]===S.theme);const n=THEMES[(i+1)%THEMES.length];setTheme(n[0]);toast(n[1]);}}),h('button',{class:'btn',text:'Guide',onclick:guideDialog}),h('button',{class:'btn',text:'Settings',onclick:settingsDialog}),h('button',{class:'btn',text:'About',onclick:aboutDialog}));
-  const TABORDER=['sound','fx','mod','arp','mixer','wave']; // Presets live in the preset browser popup (click the preset name) // the user's order, left to right
+  const TABORDER=['sound','fx','mixer','mod','arp','wave']; // Presets live in the preset browser popup (click the preset name) // the user's order, left to right
   const tabs=h('div',{id:'tabs'},TABORDER.map(id=>PAGELIST.find(p=>p[0]===id)).filter(Boolean).map(p=>h('b',{'data-page':p[0],text:p[1],onclick:()=>showPage(p[0])}))); // the Filter page is gone: everything is in the FILTER module of the Sound page
   const pages=h('div',{id:'pages'});for(const p of PAGELIST){pages.appendChild(PAGES[p[0]]());}
   /* scopes */

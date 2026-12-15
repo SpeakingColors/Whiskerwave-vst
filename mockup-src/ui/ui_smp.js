@@ -73,7 +73,9 @@ function drawSmp(c,k){const o='abcdef'.indexOf(k),g=c.g,W=c.W,H=c.H,b=S.samples&
   g.fillStyle=cssv('--dim');g.font='10px "JetBrains Mono",monospace';g.fillText(b.name+(b.z.length>1?'  '+b.z.length+' zones':'')+'  '+(n/Z.sr).toFixed(2)+' s',6,10);}
 /* drag the markers on the display */
 function smpDispMouse(c,k){let drag=null;const o='abcdef'.indexOf(k);
-  c.addEventListener('pointerdown',e=>{const e1=S.p[k+'.eng'];if(e1!==1&&e1!==2)return;const b=S.samples&&S.samples[o];if(!b)return;const Z=smpShownZone(b),r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,n=Z.d.length;
+  c.addEventListener('contextmenu',e=>{const e1=S.p[k+'.eng'];if(e1!==1&&e1!==2)return;e.preventDefault();smpMenu(o,e.clientX,e.clientY);});
+  c.addEventListener('dblclick',e=>{const e1=S.p[k+'.eng'];if(e1!==1&&e1!==2)return;e.preventDefault();smpEditor(o);});
+  c.addEventListener('pointerdown',e=>{if(e.button===2)return;const e1=S.p[k+'.eng'];if(e1!==1&&e1!==2)return;const b=S.samples&&S.samples[o];if(!b)return;const Z=smpShownZone(b),r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,n=Z.d.length;
     if(e1===2){drag=['gp',0,1];}else{const M=smpMarks(Z,k),pos={sst:M.st/(n-1),sen:M.en/(n-1),sls:M.ls/(n-1),sle:M.le/(n-1)};const keys=(S.p[k+'.sloop']|0)>0?['sst','sen','sls','sle']:['sst','sen'];let best=null,bd=.03;for(const q of keys){const dd=Math.abs(pos[q]-x);if(dd<bd){bd=dd;best=q;}}if(!best)return;drag=[best,M.st/(n-1),M.en/(n-1)];}
     c.setPointerCapture(e.pointerId);e.preventDefault();e.stopPropagation();move(e);});
   const move=e=>{if(!drag)return;const r=c.getBoundingClientRect();let x=clamp((e.clientX-r.left)/r.width,0,1);const [q,a,b]=drag;

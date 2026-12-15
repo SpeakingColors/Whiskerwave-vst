@@ -116,7 +116,7 @@ function drawEnv(cvs,o,live){const g=cvs.g,W=cvs.W,H=cvs.H,big=H>=40,PT=big?16:3
   else{const C=[1,2,5,10,20,50,100,200,500,1000,2000,5000,10000];let st=C[C.length-1];for(const c of C)if(T/c<=7){st=c;break;}
     for(let t=st;t<T;t+=st){g.globalAlpha=.35;const x=Math.round(X(t))+.5;g.beginPath();g.moveTo(x,PT);g.lineTo(x,H-PB);g.stroke();if(big){g.globalAlpha=.9;g.fillStyle=cssv('--dim');g.font='8px JetBrains Mono,monospace';g.fillText(fmtMs(t).replace(' ',''),x+2,H-2);}}}
   g.globalAlpha=1;
-  g.beginPath();pts.forEach((v,i)=>{const y=Y(v);i?g.lineTo(i,y):g.moveTo(i,y);});g.strokeStyle=cssv('--acc4');g.lineWidth=2;g.stroke();
+  g.beginPath();g.moveTo(1,Y(0));pts.forEach((v,i)=>{g.lineTo(Math.max(1,i),Y(v));});g.strokeStyle=cssv('--acc4'); // starts at the floor, so a short attack shows as a straight vertical lineg.lineWidth=2;g.stroke();
   g.lineTo(W,H-PB);g.lineTo(0,H-PB);g.fillStyle=cssv('--acc4');g.globalAlpha=.12;g.fill();g.globalAlpha=1;
   const sg=pts.seg,nodes=[{k:'a',x:X(sg[0]),y:Y(1)},{k:'d',x:X(sg[2]),y:Y(o.s)},{k:'r',x:X(sg[4]),y:Y(0)}];cvs.nodes=nodes;
   if(big)nodes.forEach(n=>{g.beginPath();g.arc(n.x,n.y,cvs.hov===n.k?5:3.5,0,7);g.fillStyle=cvs.hov===n.k?cssv('--acc'):cssv('--text');g.fill();g.strokeStyle='#000';g.lineWidth=1;g.stroke();});

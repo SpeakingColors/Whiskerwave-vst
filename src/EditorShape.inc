@@ -87,12 +87,40 @@ struct Ed::ShapeEdit
 // One overlay above the page, used for the Guide and for the large shape editor.
 struct Ed::Overlay : public juce::Component
 {
-    Ed& ed; int mode = 0; ShapeEdit shape; // mode 1 guide, 2 shape editor
+    Ed& ed; int mode = 0; ShapeEdit shape; int smpO = 0; // mode 1 guide, 2 shape editor, 3 sample editor (oscillator smpO)
     explicit Overlay(Ed& e) : ed(e), shape(e) { setBounds(0, 0, (int) kW, (int) kH); setVisible(false); }
-    juce::Rectangle<float> panel() const { return mode == 2 ? rc(kW / 2 - 420, 180, 840, 440) : rc(kW / 2 - 330, 150, 660, 470); }
+    juce::Rectangle<float> panel() const { return mode == 2 || mode == 3 ? rc(kW / 2 - 420, 180, 840, 440) : rc(kW / 2 - 330, 150, 660, 470); }
     juce::Rectangle<float> closeR() const { const auto p = panel(); return rc(p.getRight() - 84, p.getBottom() - 38, 70, 26); }
     juce::Rectangle<float> shapesR() const { const auto p = panel(); return rc(p.getX() + 16, p.getBottom() - 38, 90, 26); }
     juce::Rectangle<float> editR() const { const auto p = panel(); return rc(p.getX() + 16, p.getY() + 50, p.getWidth() - 32, p.getHeight() - 100); }
+    static constexpr int kSmpBtns = whisker::kSmpEditCount + 2; // the edits, then Undo and Revert
+    juce::Rectangle<float> smpBtnR(int i) const { const auto p = panel(); const float w = (p.getWidth() - 32) / kSmpBtns; return rc(p.getX() + 16 + i * w, p.getBottom() - 76, w - 4, 26); }
+    juce::Rectangle<float> smpWaveR() const { const auto p = panel(); return rc(p.getX() + 16, p.getY() + 50, p.getWidth() - 32, p.getHeight() - 140); }
+    juce::String smpBtnLabel(int i) const { static const char* S[] = { "Normalize", "Reverse", "Fade in", "Fade out", "Trim", "No DC", "+3 dB", "-3 dB", "Undo", "Revert" }; return S[i]; }
+    void paintSample(juce::Graphics& g)
+    {
+        const auto p = panel(); auto& P = ed.proc; const int o = smpO; const whisker::Sample* sb = P.smp[o].get();
+        paintText(g, "SAMPLE EDITOR, OSC " + juce::String::charToString((juce::juce_wchar) ('A' + o)) + (sb ? "   " + juce::String(sb->name) : juce::String()), rc(p.getX() + 20, p.getY() + 14, 600, 22), cMist, font(18, 700, false, 1.2f), juce::Justification::centredLeft);
+        const auto r = smpWaveR(); paintBox(g, r, cDisp, cLine, 5);
+        if (sb == nullptr || sb->z.empty()) { paintText(g, "No sample loaded. Pick one in the sample menu of this oscillator.", r, cDim, font(13)); }
+        else
+        {
+            int zi = 0, bd = 1 << 30; for (int i = 0; i < (int) sb->z.size(); ++i) { const auto& z = sb->z[(size_t) i]; const int d = (60 >= z.lo && 60 <= z.hi) ? 0 : std::abs(60 - z.root) * 4; if (d < bd) { bd = d; zi = i; } }
+            const auto& z = sb->z[(size_t) zi]; const int n = (int) z.d.size(); const float mid = r.getCentreY(), hh = r.getHeight() * .46f; const int W = juce::jmax(2, (int) r.getWidth());
+            float pk = 0; for (float v : z.d) pk = juce::jmax(pk, std::fabs(v));
+            g.setColour(cLine); g.drawHorizontalLine((int) mid, r.getX(), r.getRight());
+            for (const float db : { -6.f, -12.f }) { const float a = std::pow(10.f, db / 20) * hh; g.setColour(cLine.withAlpha(.5f)); g.drawHorizontalLine((int) (mid - a), r.getX(), r.getRight()); g.drawHorizontalLine((int) (mid + a), r.getX(), r.getRight()); paintText(g, juce::String((int) db) + " dB", rc(r.getRight() - 50, mid - a - 13, 46, 12), cDim, font(10), juce::Justification::centredRight); }
+            paintText(g, "0 dB", rc(r.getRight() - 50, mid - hh - 1, 46, 12), cDim, font(10), juce::Justification::centredRight);
+            g.setColour(cAcc.withAlpha(.85f));
+            for (int x = 0; x < W && n > 0; ++x) { const int a = (int) ((int64_t) x * n / W), b = juce::jmax(a + 1, (int) ((int64_t) (x + 1) * n / W)); float lo = 0, hi = 0; for (int i = a; i < b && i < n; ++i) { lo = juce::jmin(lo, z.d[(size_t) i]); hi = juce::jmax(hi, z.d[(size_t) i]); } g.drawVerticalLine((int) (r.getX() + x), mid - hi * hh, mid - lo * hh + 1); }
+            if (z.le > z.ls) { g.setColour(cGold); for (double m : { z.ls, z.le }) g.drawVerticalLine((int) (r.getX() + m / n * r.getWidth()), r.getY(), r.getBottom()); }
+            const double secs = n / z.sr; paintText(g, juce::String(secs, 2) + " s   peak " + (pk > 1e-6f ? juce::String(20 * std::log10(pk), 1) + " dB" : juce::String("silent")), rc(r.getX() + 8, r.getY() + 4, 300, 14), cDim, font(11), juce::Justification::centredLeft);
+        }
+        for (int i = 0; i < kSmpBtns; ++i) { const bool en = sb != nullptr && (i < whisker::kSmpEditCount || P.smpEdit[o].isNotEmpty()); paintBox(g, smpBtnR(i), i >= whisker::kSmpEditCount ? cSelBg : cBtn, cLine); paintText(g, smpBtnLabel(i), smpBtnR(i), en ? cText : cDim, font(12)); }
+        juce::StringArray ed2; for (auto& c : juce::StringArray::fromTokens(P.smpEdit[o], ",", "")) { const int k = whisker::smpEditIndex(c.toStdString()); if (k >= 0) ed2.add(whisker::kSmpEditNames[k]); }
+        paintText(g, ed2.isEmpty() ? juce::String("No edits: the original sound.") : "Edits, in order: " + ed2.joinIntoString(", "), rc(p.getX() + 16, p.getBottom() - 38, p.getWidth() - 120, 26), cDim, font(11), juce::Justification::centredLeft);
+    }
+    juce::String smpBtnTip(int i) const { return i < whisker::kSmpEditCount ? juce::String(whisker::kSmpEditTips[i]) : i == whisker::kSmpEditCount ? juce::String("Takes back the last edit.") : juce::String("Removes every edit: back to the sound as it was loaded."); }
     void open(int m, const juce::String& key = {}) { mode = m; shape.key = key; shape.hot = -1; setVisible(true); toFront(false); repaint(); }
     void close() { setVisible(false); ed.rebindAll(); }
     void paint(juce::Graphics& g) override
@@ -120,11 +148,13 @@ struct Ed::Overlay : public juce::Component
             paintBox(g, shapesR(), cSelBg, cLilac); paintText(g, "Shapes", shapesR(), cMist, font(12));
             g.setColour(cDim); g.setFont(font(11)); g.drawFittedText("Drag a point to move it. Double click empty space to add a point, double click a point to delete it. Drag between two points to bend the line. Right click a point: curve, smooth or step.", (int) shapesR().getRight() + 14, (int) shapesR().getY() - 4, (int) (closeR().getX() - shapesR().getRight() - 28), 34, juce::Justification::centredLeft, 3, 1.f);
         }
+        else if (mode == 3) paintSample(g);
         paintBox(g, closeR(), cBtn, cLine); paintText(g, "Close", closeR(), cText, font(12));
     }
     void mouseDown(const juce::MouseEvent& e) override
     {
         if (closeR().contains(e.position) || !panel().contains(e.position)) { close(); return; }
+        if (mode == 3) { for (int i = 0; i < kSmpBtns; ++i) if (smpBtnR(i).contains(e.position)) { ed.sampleOp(smpO, i < whisker::kSmpEditCount ? juce::String(whisker::kSmpEditCodes[i]) : i == whisker::kSmpEditCount ? juce::String("undo") : juce::String("revert")); repaint(); } return; }
         if (mode == 2) { if (shapesR().contains(e.position)) { ed.shapesMenu(this, shape.key); return; } if (editR().contains(e.position)) { shape.down(e, editR(), this); repaint(); } }
     }
     void mouseDrag(const juce::MouseEvent& e) override { if (mode == 2) { shape.dragTo(e, editR()); repaint(); } }

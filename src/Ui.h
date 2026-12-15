@@ -122,6 +122,6 @@ inline void paintFreqHover(juce::Graphics& g, juce::Rectangle<float> r, float x,
     const double mn = 69 + 12 * std::log2(f / 440.0); const int m = (int) std::lround(mn), ct = (int) std::lround((mn - m) * 100); static const char* nn[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
     const juce::String t = (f >= 1000 ? juce::String(f / 1000, f >= 10000 ? 1 : 2) + " kHz" : juce::String(f, f < 100 ? 1 : 0) + " Hz") + "  " + nn[((m % 12) + 12) % 12] + juce::String(m / 12 - 1) + (ct != 0 ? (ct > 0 ? " +" : " ") + juce::String(ct) + "c" : juce::String());
     g.setColour(cText.withAlpha(.45f)); g.fillRect(x, r.getY(), 1.f, r.getHeight()); const auto fo = font(9, 400, true); g.setFont(fo); const float tw = juce::GlyphArrangement::getStringWidth(fo, t) + 8;
-    const juce::Rectangle<float> box(x + 6 + tw > r.getRight() ? x - 6 - tw : x + 6, r.getY() + 2, tw, 13); g.setColour(cDisp.withAlpha(.85f)); g.fillRoundedRectangle(box, 3); g.setColour(cLine); g.drawRoundedRectangle(box, 3, 1); g.setColour(cText); g.drawText(t, box, juce::Justification::centred, false);
+    const float bx = x + 6 + tw > r.getRight() ? x - 6 - tw : x + 6; const juce::Rectangle<float> box(juce::jmax(r.getX() + 2, juce::jmin(bx, r.getRight() - tw - 2)), r.getY() + 2, tw, 13); // kept inside the display, so the text is never cut g.setColour(cDisp.withAlpha(.85f)); g.fillRoundedRectangle(box, 3); g.setColour(cLine); g.drawRoundedRectangle(box, 3, 1); g.setColour(cText); g.drawText(t, box, juce::Justification::centred, false);
 }
 } // namespace wwui

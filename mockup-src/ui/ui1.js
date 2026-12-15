@@ -38,6 +38,8 @@ function setV(key,v,quiet){const f=parseKey(key),sp=specOf(key);if(!sp)return;v=
   {const m=S.flink&&!quiet&&/^f([123])\.(cut|res|env|drv|kt|sh|mix|hpf|lpf)$/.exec(key);if(m&&!setV.linking){const old=getV(key);setV.linking=true; // ALL: the same knob on the other filters follows (frequencies by ratio, the rest by the same step)
     try{for(const o of ['1','2','3'])if(o!==m[1]){const ok='f'+o+'.'+m[2],osp=specOf(ok);if(!osp)continue;const cur=getV(ok);const lm=S.p.flm|0,ex=lm===1?-1:lm===2?.5:1;setV(ok,clamp(/cut|hpf|lpf/.test(m[2])?cur*Math.pow(v/Math.max(old,1e-6),ex):cur+(v-old)*ex,osp.min,osp.max));}}finally{setV.linking=false;}}}
   if(f){const n=S.idx[f.id];if(!n)return;n.p[f.pk]=v;markChains();}else{S.p[key]=v;send({t:'set',k:key,v});}
+  if(!quiet){const cm=/^(f[123])\.(hpf|lpf)$/.exec(key);if(cm){const sk=cm[1]+(cm[2]==='hpf'?'.hps':'.lps'),atEnd=cm[2]==='hpf'?v<=20.5:v>=19500,sl=getV(sk); // the HP and LP cut switch on at 6 dB when moved off their end, and off again back at the end
+    if(!atEnd&&sl===0)setV(sk,1);else if(atEnd&&sl!==0)setV(sk,0);}}
   if(!quiet)refresh(key);for(const k of S.knobs)if(k.dataset.p===key&&k.isConnected)k.draw();histMark('Changed '+(sp.l||key));}
 function sendSlots(){histMark('Modulation changed');send({t:'slots',s:S.slots.map(x=>({s:x.s,d:x.d,a:x.a,u:x.u,c:x.c|0,sm:x.sm||0,v:x.v||'',b:x.b?1:0}))});}
 function sendChains(){histMark('FX changed');send({t:'chains',c:JSON.parse(JSON.stringify(S.chains))});}
@@ -233,7 +235,7 @@ function freqHover(c,x2f){if(c._fh)return;c._fh=1;let tag=null;
   c.addEventListener('mousemove',e=>{const r=c.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*c.W;const f=x2f(px);if(!(f>=10&&f<=24000)){hide();return;}
     if(!tag){tag=h('div',{class:'fhover'},[h('i'),h('span')]);document.body.appendChild(tag);}
     tag.style.left=(e.clientX)+'px';tag.style.top=r.top+'px';tag.style.height=r.height+'px';const t=tag.lastChild;t.textContent=(f>=1000?(f/1000).toFixed(f>=10000?1:2)+' kHz':f.toFixed(f<100?1:0)+' Hz')+'  '+noteOfHz(f);
-    t.style.left=(e.clientX-r.left>r.width-90?-86:6)+'px';});
+    const tw=t.offsetWidth||90,cx=e.clientX-r.left;let lx=cx+6+tw>r.width?-tw-6:6;lx=Math.max(2-cx,Math.min(lx,r.width-cx-tw-2));t.style.left=lx+'px';}); // kept inside the display, so the text is never cut
   c.addEventListener('mouseleave',hide);c.addEventListener('pointerdown',hide);}
 
 /* the Audio button: starts the engine the first time, then switches the sound off and on (the engine keeps its state) */
