@@ -4066,13 +4066,20 @@ function knob(key,o){o=o||{};const sp=specOf(key);if(!sp)return h('div');
     const sl=slotsFor(key);let k=0;for(const s of sl){if(s.b){k++;continue;}const lo=clamp(n,0,1),hi=clamp(n+s.a,0,1);g.strokeStyle=srcColor(s.s);g.lineWidth=2;g.beginPath();g.arc(cx,cx,r-4-k*0+0,a0+(a1-a0)*Math.min(lo,hi),a0+(a1-a0)*Math.max(lo,hi));g.stroke();
       const lv=liveSrc(s.s),uni=(s.s[0]==='l'&&s.s.length===2)||s.s==='bend'||s.s==='rnd',lvv=(uni&&!s.u)?lv:(uni?(lv+1)*.5:lv),dn=clamp(n+lvv*s.a,0,1),da=a0+(a1-a0)*dn;g.fillStyle=cssv('--text');g.beginPath();g.arc(cx+Math.cos(da)*(r-4),cx+Math.sin(da)*(r-4),1.8,0,7);g.fill();k++;}
     el.dataset.mod=sl.length?'1':'';
-    val.textContent=o.sm?fmt(sp,v).replace(/ /g,''):fmt(sp,v);};
+    if(!val.querySelector('input'))val.textContent=o.sm?fmt(sp,v).replace(/ /g,''):fmt(sp,v);};
   let drag=null;
   el.addEventListener('pointerdown',e=>{if(e.button===2)return;el.setPointerCapture(e.pointerId);drag={y:e.clientY,n:toN(sp,getV(key))};e.preventDefault();});
   const coarse=e=>o.coarse&&(e.ctrlKey||e.metaKey||e.altKey),cK=o.coarse===true?key:o.coarse,cS=o.coarse===true?12:1; // coarse:true = the same knob moves by 12 (octaves)
   el.addEventListener('pointermove',e=>{if(!drag)return;if(coarse(e)){const st=Math.round((drag.y-e.clientY)/24);if(st!==drag.cs){const cs=specOf(cK);setV(cK,clamp(getV(cK)+(st-(drag.cs||0))*cS,cs.min,cs.max));drag.cs=st;}return;}drag.cs=0;const f=e.shiftKey?900:180;let n=drag.n+(drag.y-e.clientY)/f;setV(key,fromN(sp,n));});
   el.addEventListener('pointerup',e=>{drag=null;});
-  el.addEventListener('dblclick',()=>setV(key,sp.d));
+  el.addEventListener('dblclick',e=>{if(e.target===val||val.contains(e.target))return;setV(key,sp.d);}); // double click the knob: reset; double click the value text: type a value
+  val.dataset.tip='Double click to type a value (250, 2.5k, 40%, 1.2s). Enter sets it, Escape cancels.';val.style.cursor='text';
+  val.addEventListener('pointerdown',e=>e.stopPropagation());
+  val.addEventListener('dblclick',e=>{e.stopPropagation();e.preventDefault();if(val.querySelector('input'))return;const inp=h('input',{type:'text',class:'kvin',value:String(getV(key)===Math.round(getV(key))?getV(key):fmt(sp,getV(key)))});
+    inp.style.cssText='width:100%;box-sizing:border-box;font:inherit;text-align:center;background:var(--panel);color:var(--text);border:1px solid var(--acc);border-radius:3px;padding:0 2px';
+    val.textContent='';val.appendChild(inp);inp.focus();inp.select();let done=false;
+    const fin=ok=>{if(done)return;done=true;if(ok){const v=parseTyped(sp,inp.value);if(v!=null)setV(key,clamp(sp.k==='int'?Math.round(v):v,Math.min(sp.min,sp.max),Math.max(sp.min,sp.max)));else toast('That is not a number');}inp.remove();el.draw();};
+    inp.addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Enter')fin(true);else if(ev.key==='Escape')fin(false);});inp.addEventListener('blur',()=>fin(true));inp.addEventListener('pointerdown',ev=>ev.stopPropagation());});
   el.addEventListener('wheel',e=>{e.preventDefault();if(coarse(e)){const cs=specOf(cK);setV(cK,clamp(getV(cK)-Math.sign(e.deltaY)*cS,cs.min,cs.max));return;}setV(key,fromN(sp,toN(sp,getV(key))-Math.sign(e.deltaY)*(sp.k==='int'?1/(sp.max-sp.min):.02)));},{passive:false});
   el.addEventListener('contextmenu',e=>{e.preventDefault();knobMenu(key,e.clientX,e.clientY,el);});
   S.knobs.add(el);el.draw();return el;}
