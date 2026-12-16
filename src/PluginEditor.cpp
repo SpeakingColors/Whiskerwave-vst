@@ -551,10 +551,32 @@ void Ed::Widget::mouseDown(const juce::MouseEvent& e)
             if (!b.valid()) return;
             if (e.mods.isPopupMenu() && c != nullptr) // knobs and faders: reset, type a value, copy and paste the value, modulation (synth controls only)
             {
-                juce::PopupMenu m, src; const bool fxK = b.key.startsWith("fx:"); for (int i = 0; i < kNumSrc; ++i) if (srcShown(ed.proc, i)) src.addItem(100 + i, srcName(i)); m.addItem(1, "Reset to default"); m.addItem(2, "Type a value..."); m.addItem(3, "Copy value"); m.addItem(4, "Paste value", clipVal().has_value()); if (! fxK) { m.addSeparator(); m.addSubMenu("Modulate with", src); }
-                int k = 0; for (auto& s : ed.proc.slots) { if (s.d == b.key) m.addItem(1000 + k, "Remove " + juce::String(srcName(juce::jmax(0, srcIdxOf(s.s))))); ++k; }
+                juce::PopupMenu m, src; auto& sl = ed.proc.slots; const juce::String key = b.key; const juce::String own = key.upToFirstOccurrenceOf(".", false, false); // own: the modulator this control belongs to (e3.a -> Env 3, l1.rate -> LFO 1, m2 -> Macro 2)
+                const int ownIx = srcIdxOf(own); const juce::String ownY = own.startsWithChar('e') ? "y" + own.substring(1) : juce::String();
+                const bool modOk = ! (key == "bpm" || key == "poly" || key == "lim" || key.endsWith(".dest"));
+                for (int i = 0; i < kNumSrc; ++i) if (srcShown(ed.proc, i)) { bool used = false; for (auto& s : sl) if (s.d == key && s.s == srcId(i)) used = true; if (! used) src.addItem(100 + i, srcName(i)); }
+                auto pct = [](double a) { return (a >= 0 ? "+" : "") + juce::String(juce::roundToInt(a * 100)) + "%"; };
+                auto routeSub = [&](int k, const SlotDesc& s) { juce::PopupMenu r; r.addItem(2000 + k, "Amount..."); r.addItem(3000 + k, "Invert (" + pct(-s.a) + ")"); r.addItem(4000 + k, s.b ? "Turn back on" : "Bypass (keep the route)"); r.addItem(1000 + k, "Remove"); return r; };
+                m.addSectionHeader(ed.destName(key) + "   " + b.text(b.get()));
+                bool any = false; int k = 0; for (auto& s : sl) { if (s.d == key) { if (! any) { m.addSectionHeader("Modulated by"); any = true; } m.addSubMenu(juce::String(srcName(juce::jmax(0, srcIdxOf(s.s)))) + "   " + pct(s.a) + (s.b ? "  (bypassed)" : ""), routeSub(k, s)); } ++k; }
+                if (any) { m.addItem(5, "Bypass all modulation here"); m.addItem(6, "Turn all modulation here back on"); m.addItem(7, "Remove all modulation here"); }
+                if (modOk) m.addSubMenu(any ? "Add another source" : "Modulate with", src);
+                if (ownIx >= 0) { bool any2 = false; k = 0; for (auto& s : sl) { if (s.s == own || (ownY.isNotEmpty() && s.s == ownY)) { if (! any2) { m.addSectionHeader(juce::String(srcName(ownIx)) + " modulates"); any2 = true; } m.addSubMenu(ed.destName(s.d) + "   " + pct(s.a) + (s.s == ownY ? "  (Y)" : "") + (s.b ? "  (bypassed)" : ""), routeSub(k, s)); } ++k; }
+                    if (! any2) { m.addSectionHeader(juce::String(srcName(ownIx)) + " modulates"); m.addItem(9, "Nothing yet: drag its circle onto a control, or right-click a control and pick it", false, false); } }
+                m.addSeparator(); m.addItem(1, "Reset to default"); m.addItem(2, "Type a value..."); m.addItem(3, "Copy value"); m.addItem(4, "Paste value", clipVal().has_value());
                 juce::Component::SafePointer<Widget> self(this);
-                m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this), [self](int r) { if (self == nullptr || r <= 0) return; auto& w = *self; if (r == 1) { w.b.begin(); w.b.set(w.b.def); w.b.end(); } else if (r == 2) w.typeValue(); else if (r == 3) clipVal() = (double) w.b.get(); else if (r == 4) { if (clipVal()) { w.b.begin(); w.b.set(juce::jlimit(juce::jmin(w.b.mn, w.b.mx), juce::jmax(w.b.mn, w.b.mx), *clipVal())); w.b.end(); } } else if (r >= 1000) { const int ix = r - 1000; if (ix < (int) w.ed.proc.slots.size()) { w.ed.proc.slots.erase(w.ed.proc.slots.begin() + ix); w.ed.proc.commitSlots(); } } else if (r >= 100) { SlotDesc s; s.s = srcId(r - 100); s.d = w.b.key; s.a = .5; w.ed.proc.slots.push_back(s); w.ed.proc.commitSlots(); } w.repaint(); });
+                m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this), [self, key](int r) { if (self == nullptr || r <= 0) return; auto& w = *self; auto& P = w.ed.proc; auto& S = P.slots;
+                    if (r == 1) { w.b.begin(); w.b.set(w.b.def); w.b.end(); } else if (r == 2) w.typeValue(); else if (r == 3) clipVal() = (double) w.b.get();
+                    else if (r == 4) { if (clipVal()) { w.b.begin(); w.b.set(juce::jlimit(juce::jmin(w.b.mn, w.b.mx), juce::jmax(w.b.mn, w.b.mx), *clipVal())); w.b.end(); } }
+                    else if (r >= 5 && r <= 7) { if (r == 7) S.erase(std::remove_if(S.begin(), S.end(), [&](const SlotDesc& s) { return s.d == key; }), S.end()); else for (auto& s : S) if (s.d == key) s.b = r == 5; P.commitSlots(); }
+                    else if (r >= 1000) { const int ix = r % 1000, op = r / 1000; if (ix >= (int) S.size()) return;
+                        if (op == 1) S.erase(S.begin() + ix); else if (op == 3) S[(size_t) ix].a = -S[(size_t) ix].a; else if (op == 4) S[(size_t) ix].b = ! S[(size_t) ix].b;
+                        else if (op == 2) { auto* aw = new juce::AlertWindow("Modulation amount", "From -100 to 100 percent.", juce::MessageBoxIconType::NoIcon, &w.ed); aw->addTextEditor("v", juce::String(juce::roundToInt(S[(size_t) ix].a * 100)));
+                            aw->addButton("Set", 1, juce::KeyPress(juce::KeyPress::returnKey)); aw->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey)); juce::Component::SafePointer<Widget> s2(&w);
+                            aw->enterModalState(true, juce::ModalCallbackFunction::create([s2, aw, ix](int rr) { if (rr != 1 || s2 == nullptr) return; auto& PP = s2->ed.proc; if (ix >= (int) PP.slots.size()) return; const auto t = aw->getTextEditorContents("v").retainCharacters("-+.0123456789"); if (t.isEmpty()) return;
+                                PP.slots[(size_t) ix].a = juce::jlimit(-1.0, 1.0, t.getDoubleValue() / 100.0); PP.commitSlots(); s2->ed.repaint(); }), true); return; }
+                        P.commitSlots(); w.ed.repaint(); }
+                    else if (r >= 100) { SlotDesc s; s.s = srcId(r - 100); s.d = w.b.key; s.a = .5; w.ed.proc.slots.push_back(s); w.ed.proc.commitSlots(); } w.repaint(); });
                 return;
             }
             b.begin(); dragging = true; startN = type == 'f' ? 0 : b.toN(b.get()); if (type == 'f') mouseDrag(e); break;

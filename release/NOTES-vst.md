@@ -4,6 +4,9 @@ Free and open source wavetable synth by Studio 87. This is a **test build**: the
 
 **Download the one zip below.** Inside: installers for Windows (.exe), macOS (.pkg) and Linux (Flatpak extensions and a plain .vst3), the PDF manual with a numbered tour of every page, INSTALL.txt and SHA-256 sums. Everything works offline. It collects nothing.
 
+### Next (not released yet)
+- **Right-click menus show modulation**: "Modulated by" lists every source on a control with its amount (type an amount, invert, bypass, remove), plus bypass all and remove all; FX knobs and mixer faders can be modulated from the menu too. On a modulator's own controls (an envelope, LFO or macro) the menu also lists everything that modulator moves.
+
 ### In this build (v0.7.3)
 - **Fix: oscillator stayed greyed out** after switching it on, until you clicked its letter.
 - **Fix: modulator mode menu** now shows in every mode (Draw, LFO, Random, Komplex, Path), so you can always switch back to ADSR.

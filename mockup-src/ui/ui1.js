@@ -223,6 +223,7 @@ function knobMenu(key,x,y,el){const old=$('#kmenu');if(old)old.remove();const sp
   const close=()=>{m.remove();document.removeEventListener('pointerdown',off,true);};const off=ev=>{if(!m.contains(ev.target))close();};
   const item=(t,fn,tip)=>h('div',{class:'kmi','data-tip':tip||'',onclick:()=>{fn();close();}},[h('span',{text:t})]);
   m.appendChild(h('div',{class:'kmh',text:nameOf(key)+'  '+fmt(sp,getV(key))}));
+  if(sl.length)m.appendChild(h('div',{class:'kmh',text:'Modulated by'}));
   for(const r of sl){const val=h('span',{class:'mono',style:'width:38px;text-align:right',text:Math.round(r.a*100)+'%'});
     const rg=h('input',{type:'range',class:'rg',min:-100,max:100,value:Math.round(r.a*100),style:'width:110px'});rg.oninput=()=>{r.a=rg.value/100;val.textContent=rg.value+'%';sendSlots();refreshAll();};
     const by=h('button',{class:'btn sm'+(r.b?'':' on'),text:r.b?'Off':'On','data-tip':'Bypass this route without removing it.',onclick:()=>{r.b=r.b?0:1;by.textContent=r.b?'Off':'On';by.classList.toggle('on',!r.b);sendSlots();refreshAll();rebuildMatrix&&rebuildMatrix();}});
@@ -232,6 +233,14 @@ function knobMenu(key,x,y,el){const old=$('#kmenu');if(old)old.remove();const sp
     m.appendChild(item('Remove all modulation',()=>{S.slots=S.slots.filter(r=>r.d!==key);sendSlots();refreshAll();rebuildMatrix&&rebuildMatrix();}));}
   if(modulatable(key)){const rs=h('select',{class:'sel',style:'width:100%','data-tip':'Pick a source to route to this control. You can also drag a source circle onto the knob.'},[h('option',{value:'',text:'Route a source here...'})].concat(D.SRCS.filter(id=>!sl.some(r=>r.s===id)&&(typeof srcShown!=='function'||srcShown(id))).map(id=>h('option',{value:id,text:SRCNAME[id]}))));
     rs.onchange=()=>{if(!rs.value)return;close();addSlot(rs.value,key);};m.appendChild(h('div',{class:'kmi',style:'padding:4px 8px'},[rs]));}
+  { /* the modulator this control belongs to (e3.a -> Env 3, l1.rate -> LFO 1, m2 -> Macro 2): what it modulates */
+    const own=key.split('.')[0],ownY=/^e\d+$/.test(own)?'y'+own.slice(1):'';
+    if(SRCNAME[own]&&!parseKey(key)){const out=S.slots.filter(r=>r.s===own||(ownY&&r.s===ownY));m.appendChild(h('div',{class:'kmh',text:SRCNAME[own]+' modulates'}));
+      if(!out.length)m.appendChild(h('div',{class:'kmi',style:'opacity:.6;cursor:default'},[h('span',{text:'Nothing yet: drag its circle onto a control, or right-click a control and pick it'})]));
+      for(const r of out){const val=h('span',{class:'mono',style:'width:38px;text-align:right',text:Math.round(r.a*100)+'%'});
+        const rg=h('input',{type:'range',class:'rg',min:-100,max:100,value:Math.round(r.a*100),style:'width:110px'});rg.oninput=()=>{r.a=rg.value/100;val.textContent=rg.value+'%';sendSlots();refreshAll();};
+        const by=h('button',{class:'btn sm'+(r.b?'':' on'),text:r.b?'Off':'On','data-tip':'Bypass this route without removing it.',onclick:()=>{r.b=r.b?0:1;by.textContent=r.b?'Off':'On';by.classList.toggle('on',!r.b);sendSlots();refreshAll();rebuildMatrix&&rebuildMatrix();}});
+        m.appendChild(h('div',{class:'row kmr',style:'align-items:center;gap:6px'},[h('span',{class:'mbs '+r.s[0],text:nameOf(r.d)+(r.s===ownY?' (Y)':'')}),rg,val,by,h('button',{class:'btn sm',text:'x','data-tip':'Remove this route.',onclick:()=>{S.slots.splice(S.slots.indexOf(r),1);sendSlots();refreshAll();rebuildMatrix&&rebuildMatrix();close();knobMenu(key,x,y,el);}})]));}}}
   m.appendChild(item('Reset to default ('+fmt(sp,sp.d)+')',()=>setV(key,sp.d)));
   m.appendChild(item('Type a value...',()=>typeValueDialog(key),'Type the exact value with the keyboard: 250, 2.5k, 40%, 1.2s.'));
   m.appendChild(item('Copy value',()=>{KCLIP.v=getV(key);toast('Copied '+fmt(sp,KCLIP.v));}));
