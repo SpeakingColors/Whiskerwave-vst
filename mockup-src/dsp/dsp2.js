@@ -1,3 +1,4 @@
+function nzSlow(clk,sr){const T=clk/sr,P2=2*Math.PI;return{g1:.5+.5*Math.sin(P2*T*.083)*Math.sin(P2*T*.029+1.3),sw:Math.pow(.5-.5*Math.cos(P2*T/8.5+.8*Math.sin(P2*T/21)),1.5),rp:.5+.5*Math.sin(P2*T*.6)*Math.sin(P2*T*.23)};} // slow movement of the texture noises, from the engine clock
 function frameRd(T,m,f,p){const A=T.lv[m][f],ix=p*2048,i0=ix|0,fq=ix-i0;return A[i0]+(A[i0+1]-A[i0])*fq;} // one frame of a band-limited table, no frame morph (Classic)
 const JPOFF=[-0.11002313,-0.06288439,-0.01952356,0.01991221,0.06216538,0.10745242];
 const JPC=[10028.7312891634,-50818.8652045924,111363.4808729368,-138150.6761080548,106649.6679158292,-53046.9642751875,17019.9518580080,-3425.0836591318,404.2703938388,-24.1878824391,0.6717417634,0.0030115596];
@@ -201,7 +202,7 @@ function smpZone(b,note,vel){if(!b||!b.z||b.z.length<2)return 0;const v=Math.rou
   for(let i=0;i<b.z.length;i++){const z=b.z[i];if(note>=z.lo&&note<=z.hi&&v>=z.vlo&&v<=z.vhi)return i;const dd=Math.abs(note-z.root)*4+(v<z.vlo?z.vlo-v:v>z.vhi?v-z.vhi:0)/32;if(dd<bd){bd=dd;best=i;}}return best;}
 class Voice{
   constructor(E,idx){
-    this.E=E;this.idx=idx;this.s1=new Float64Array(8);this.s2=new Float64Array(8);this.ks=1-Math.exp(-1/(E.sr*.00035));this.active=false;this.gate=false;this.note=60;this.noteCur=60;this.stkOff=0;this.sc=1;this.pgL=1;this.pgR=1;this.vel=1;this.age=0;this.serial=0;
+    this.E=E;this.idx=idx;this.lfa=new Float64Array(6);this.s1=new Float64Array(8);this.s2=new Float64Array(8);this.ks=1-Math.exp(-1/(E.sr*.00035));this.active=false;this.gate=false;this.note=60;this.noteCur=60;this.stkOff=0;this.sc=1;this.pgL=1;this.pgR=1;this.vel=1;this.age=0;this.serial=0;
     this.env=[];this.elfo=[];for(let i=0;i<16;i++){this.env.push(new Env());this.elfo.push(new Lfo());}this.lfo=[new Lfo(),new Lfo(),new Lfo(),new Lfo()];
     this.sen=[0,1,2,3,4,5,6,7].map(()=>new Env());this.senV=new Float64Array(8);this.senP=new Float64Array(8);
     this.sv={};for(const s of SRCS)this.sv[s]=0;
@@ -212,14 +213,14 @@ class Voice{
     this.diveT=[0,0,0,0,0,0];this.dive=[0,0,0,0,0,0];
     this.spos=S6.map(()=>new Float64Array(16));this.sdir=S6.map(()=>new Float64Array(16).fill(1));this.sz=new Int32Array(6);this.ckp=new Float64Array(6).fill(-1);this.ckr=new Float64Array(6).fill(1);this.ckz=new Float64Array(6);this.ckb=[null,null,null,null,null,null];
     this.grains=S6.map(()=>[]);this.gacc=[0,0,0,0,0,0];
-    this.subph=0;this.subph2=.31;this.subph3=.67;this.nzs=[0,0,0];this.nzp=0;this.punch=0;this.nzS=[{a:0,b:0,c:0,pw:0,pd:0,sh:0,cnt:0,gp:0,lp1:0,lp2:0,hp1:0,hp2:0,v1:0,v2:0,lg:.4,en:0,lf:1,sg:1},{a:0,b:0,c:0,pw:0,pd:0,sh:0,cnt:0,gp:0,lp1:0,lp2:0,hp1:0,hp2:0,v1:0,v2:0,lg:.4,en:0,lf:1,sg:1}];
+    this.subph=0;this.subph2=.31;this.subph3=.67;this.nzs=[0,0,0];this.nzp=0;this.punch=0;this.nzS=[{a:0,b:0,c:0,pw:0,pd:0,sh:0,cnt:0,gp:0,lp1:0,lp2:0,hp1:0,hp2:0,v1:0,v2:0,lg:.4,en:0,lf:1,sg:1,th:0,bf:0,bp:0,be:0},{a:0,b:0,c:0,pw:0,pd:0,sh:0,cnt:0,gp:0,lp1:0,lp2:0,hp1:0,hp2:0,v1:0,v2:0,lg:.4,en:0,lf:1,sg:1,th:0,bf:0,bp:0,be:0}];
     this.flt=[0,1,2,3,4,5,6,7].map(()=>[new VFilt(),new VFilt(),new VFilt()]);
     this.ev=0;this.evP=0;this.fo=[0,0];this.tmp=[0,0];
     this.pc=null; // resolved params for this block
     this.rnd=0;this.fade=1;
   }
   start(note,vel,retrig){
-    const E=this.E;this.active=true;this.gate=true;this.note=note;this.vel=vel;this.age=0;this.serial=++E.serial;if(retrig)this.msm.length=0;
+    const E=this.E;this.active=true;this.gate=true;this.note=note;this.vel=vel;this.age=0;if(retrig)this.pke=1;this.serial=++E.serial;if(retrig)this.msm.length=0;
     if(retrig){
       this.noteCur=E.glideFrom!==null&&E.pv.glide>0?E.glideFrom:note;
       if(this.env[0].st===0){this.s1.fill(0);this.s2.fill(0);}
@@ -242,10 +243,10 @@ class Voice{
   fadeKill(ms){if(!this.active)return;this.kfd=1/Math.max(1,this.E.sr*(ms||6)/1000);if(!this.kf)this.kf=1;}
   release(){this.gate=false;for(const e of this.env)e.off();for(const e of this.sen)e.off();}
   kill(){if(this.jps)this.jps.fill(0);this.active=false;this.gate=false;this.kfd=0;this.kf=1;for(const e of this.env){e.st=0;e.v=0;e.rf=0;}for(const e of this.sen){e.st=0;e.v=0;}
-    for(const f of this.flt){f[0].reset();f[1].reset();f[2].reset();}this.last.fill(0);this.mpv.fill(0);this.wst.h.fill(0);}
+    for(const f of this.flt){f[0].reset();f[1].reset();f[2].reset();}this.last.fill(0);this.mpv.fill(0);this.lfa.fill(0);this.wst.h.fill(0);}
   /* one oscillator sample at phase p including FM, feedback, warp and AM/ring (used by the 2x path) */
   oscS(o,c,p,msrc,u){let q=p;const ad=u!==undefined&&u>=0; /* u: the unison voice, for the anti-aliased folds */
-    if(c.mm===1)q+=c.mai*msrc*.8;
+    if(c.mm===1)q+=c.mai*msrc*.8;else if(c.mm===4)q+=this.lfa[o];
     if(c.fb>0)q+=c.fbi*this.fbs[o]*.5;
     q-=Math.floor(q);const q0=q;
     if(wIsPh(c.w1))q=wph(c.w1,c.a1i,q);
@@ -322,11 +323,12 @@ class Voice{
         else if(us===1){cents=Math.sign(x)*Math.pow(Math.abs(x),1.35)*maxc;const side=Math.abs(x)>.01;gain=side?.15+.85*ub:1;}
         else if(us===3){semi=[0,-12,12,0,12,-12,0,12][u&7];cents=(u%2?-1:1)*maxc*.12;}
         else if(us===4){semi=[0,7,12,0,7,12,0,7][u&7];cents=(u%2?-1:1)*maxc*.12;}
+        else if(us===6){cents=x*maxc*1.15;if(u%3===2){semi=-12;gain=.2+.4*ub;}else gain=Math.abs(x)>.01?.25+.75*ub:1;} // HyperSaw: a wide even fan plus sub saws an octave down (every third voice), Blend sets the side and sub level
         else if(us===2){ // JP-8000 curves (Szabo 2010 thesis): voice 0 is the centre, the rest use the measured side offsets
           if(u>0&&nU>1){const sx=nU>2?(u-1)/(nU-2)*5:2.5,i=Math.min(4,sx|0),f=sx-i,off=JPOFF[i]+(JPOFF[i+1]-JPOFF[i])*f;
             cents=1200*Math.log2(Math.max(.5,1+jpCurve(ud)*off));gain=jpSide(ub)/jpCen(ub);}
           }
-        else {semi=[0,3,7,12,0,3,7,12][u&7];cents=(u%2?-1:1)*maxc*.12;}
+        else if(us===5){semi=[0,3,7,12,0,3,7,12][u&7];cents=(u%2?-1:1)*maxc*.12;}
         {const oa=pv[OSK[o]+'.anl'];if(oa>0&&AN)cents+=oa*(5*AN.p[o*8+(u&7)]+3*AN.dr[o]);}
         this.inc[o][u]=mtof(base+semi+cents/100)/E.sr;
         gg[u]=gain;gsum+=gain*gain;
@@ -343,8 +345,9 @@ class Voice{
       c.ckl=pv[k+'.ckl'];c.ckk=1-Math.exp(-TAU*pv[k+'.ckt']/E.sr);c.ckhk=1-Math.exp(-TAU*(pv[k+'.ckh']||20)/E.sr);c.mm=pv[k+'.mm'];c.ms=pv[k+'.ms'];c.ma=R(k+'.ma');c.fb=R(k+'.fb');c.eng=eng;c.os=eng===0&&((c.w1>0&&c.w1a>0)||(c.w2>0&&c.w2a>0)||(c.mm>0&&c.ma>0)||c.fb>0);c.fmax=this.inc[o][0]*E.sr;if(eng===3){c.alg=pv[k+'.alg']|0;c.ash=R(k+'.ash');c.amd=R(k+'.amd');if(this.alg&&this.alg[o])algCtl(this.alg[o],c.alg,c.ash,c.amd,c.fmax,E.sr);}
       c.csh=R(k+'.csh');c.cpw=R(k+'.cpw')/100;c.cwv=Math.max(0,Math.min(63,(pv[k+'.cwv']|0)-1));
       if(c.posP===undefined||c.cshP===undefined||this.pfresh){c.posP=c.pos;c.w1aP=c.w1a;c.w2aP=c.w2a;c.maP=c.ma;c.fbP=c.fb;c.lvlP=c.lvl;c.cshP=c.csh;c.cpwP=c.cpw;}
-      let fm=0;for(let u=0;u<nU;u++)fm=Math.max(fm,this.inc[o][u]*E.sr);c.fmax=fm;if(eng===0){const f0=Math.max(c.fmax,1e-9);const sy=(w,a,b)=>w===1||w===19?1+Math.max(a,b)*7:1;c.fmax*=sy(c.w1,c.w1a,c.w1aP)*sy(c.w2,c.w2a,c.w2aP);if(c.mm===1){const so=c.ms<3?c.ms:c.ms>=5?c.ms-2:-1,fmod=so>=0?this.inc[so][0]*E.sr:f0;c.fmax*=1+2*Math.PI*.8*Math.max(c.ma,c.maP)*fmod/f0;}} /* Sync and Formant read the wave up to 8 times faster: band-limit for that speed */
-      if(eng===4&&c.mm===1){const f0=Math.max(c.fmax,1e-9),so=c.ms<3?c.ms:c.ms>=5?c.ms-2:-1,fmod=so>=0?this.inc[so][0]*E.sr:f0;c.fmax*=1+2*Math.PI*.8*Math.max(c.ma,c.maP)*fmod/f0;} // Classic FM: band-limit for the fastest read
+      let fm=0;for(let u=0;u<nU;u++)fm=Math.max(fm,this.inc[o][u]*E.sr);c.fmax=fm;if(eng===0){const f0=Math.max(c.fmax,1e-9);const sy=(w,a,b)=>w===1||w===19?1+Math.max(a,b)*7:1;c.fmax*=sy(c.w1,c.w1a,c.w1aP)*sy(c.w2,c.w2a,c.w2aP);if(c.mm===1){const so=c.ms<3?c.ms:c.ms>=4&&c.ms<=6?c.ms-1:c.ms>=8?o:-1,fmod=so>=0?this.inc[so][0]*E.sr:f0;c.fmax*=1+2*Math.PI*.8*Math.max(c.ma,c.maP)*fmod/f0;}} /* Sync and Formant read the wave up to 8 times faster: band-limit for that speed */
+      if(c.mm===4)c.fmax*=1+4*Math.max(c.ma,c.maP); // Lin FM: band-limit for the widest swing
+      if(eng===4&&c.mm===1){const f0=Math.max(c.fmax,1e-9),so=c.ms<3?c.ms:c.ms>=4&&c.ms<=6?c.ms-1:c.ms>=8?o:-1,fmod=so>=0?this.inc[so][0]*E.sr:f0;c.fmax*=1+2*Math.PI*.8*Math.max(c.ma,c.maP)*fmod/f0;} // Classic FM: band-limit for the fastest read
       if(eng===5||eng===6){ // Grain and Formant Table: up to two pitch-synced grain streams (see grainTick)
         const cx=(pv[k+'.gtm']|0)===1,f0=this.inc[o][0]*E.sr,fsr=Math.pow(2,R(k+'.gfs')/12),sp=cx?R(k+'.gsp'):0,ld=cx?R(k+'.gld'):0;
         c.gns=cx?2:1;c.gip=R(k+'.gip');c.gmul1=2*(1+.03*ld);
@@ -353,7 +356,7 @@ class Voice{
       c.jp=eng===0&&us===2&&nU>1;if(c.jp){const fh=Math.min(.45*E.sr,mtof(base));c.jg=Math.tan(PI*fh/E.sr);}
       c.gp=R(k+'.gp');c.gs=R(k+'.gs');c.gd=R(k+'.gd');c.gj=pv[k+'.gj'];c.root=pv[k+'.sroot'];c.loop=pv[k+'.sloop']|0;c.sst=pv[k+'.sst']||0;c.sen=pv[k+'.sen']===undefined?1:pv[k+'.sen'];c.sls=pv[k+'.sls']||0;c.sle=pv[k+'.sle']===undefined?1:pv[k+'.sle'];c.sxf=pv[k+'.sxf']||0;c.skt=pv[k+'.skt']===undefined?1:pv[k+'.skt'];c.pr=Math.pow(2,(base-c.root)/12);
     }
-    this.fbv=R('fbal');this.fsdv=R('fsd');
+    this.fbv=R('fbal');this.fsdv=R('fsd');this.pchA=R('punch')*1.8;this.pkd=Math.exp(-1/(.012*E.sr));if(this.pke===undefined)this.pke=0;
     // filters
     const keyOct=(this.note-60)/12;
     for(let f=0;f<3;f++){const k='f'+(f+1)+'.';const es=pv[k+'es']|0,envv=es?this.sv['e'+es]:0;
@@ -367,7 +370,7 @@ class Voice{
       this.pcs={sl:R('s.sl'),nl:R('s.nl'),sf:f0/sr_,sf2:f0*Math.pow(2,th*25/1200)/sr_,sf3:f0*Math.pow(2,-th*25/1200)/sr_,th,
         spn:R('s.spn'),sph:R('s.sph'),spw:R('s.spw'),sfm:R('s.sfm'),sdr:R('s.sdr'),
         npn:R('s.npn'),nw:R('s.nw'),lpc:nlp>=19000?0:1-Math.exp(-TAU*nlp/sr_),hpc:nhp<=25?0:1-Math.exp(-TAU*nhp/sr_),
-        ntn:R('s.ntn'),ng:2*Math.sin(Math.PI*nf),tc:.25/Math.sqrt(Math.max(1e-5,2*Math.sin(Math.PI*nf)*.04)),nd:R('s.nd'),nrp:sr_/R('s.nr')};}
+        ntn:R('s.ntn'),ng:2*Math.sin(Math.PI*nf),...nzSlow(E.clk||0,sr_),tc:.25/Math.sqrt(Math.max(1e-5,2*Math.sin(Math.PI*nf)*.04)),nd:R('s.nd'),nrp:sr_/R('s.nr')};}
     return true;
   }
   nzGen(S,nt,pcs,sr){const w=Math.random()*2-1;let x=0;
@@ -388,6 +391,15 @@ class Voice{
       case 14:if(Math.random()<.0003)S.sg=S.sg>.5?.2:1;if(!S.sg)S.sg=1;x=w*S.sg*(Math.random()<.3?1:.35);break;
       case 15:if(Math.random()<.003+.05*pcs.nd)S.en=.4+Math.random()*.6;x=(w-S.pw)*S.en*1.4;S.pw=w;S.en*=.97;break;
       case 16:S.c=(S.c+.02*w)/1.02;x=S.c*9+(Math.random()<.001+.02*pcs.nd?(Math.random()<.5?-1:1)*(1+Math.random()):0);break;
+      case 18:{S.a=.97*S.a+.03*w;S.b=.9*S.b+.1*S.a;S.c=(S.c+.02*w)/1.02;const r1=Math.random(),r2=Math.random();if(r1<.00002+.0002*pcs.nd)S.th=1; // Storm: gusty wind, rain ticks, now and then a long thunder rumble
+        const rt=r2<.004+.04*pcs.nd?(w-S.pw)*1.2:0;x=((S.a+S.b)*3*(.25+.9*pcs.g1)+S.c*10*S.th+rt)*.5;S.th*=.99996;S.pw=w;break;}
+      case 19:{const d=w-S.pw;S.pw=w;S.a=.97*S.a+.03*w;x=d*.35*(.25+pcs.g1)+S.a*1.5*pcs.g1;break;} // Snowstorm: fine hiss in slow gusts
+      case 20:{const r1=Math.random();if(r1<.003+.03*pcs.nd){S.bf=(300+1500*((r1*1e6)%1))/sr;S.be=1;}S.bp+=S.bf;if(S.bp>1)S.bp-=1;S.bf*=1.00015;S.be*=.9985;S.a=.97*S.a+.03*w;S.b=.9*S.b+.1*S.a; // Stream: rising bubbles over a soft bed
+        x=Math.sin(TAU*S.bp)*S.be*S.be*.5+(S.a+S.b)*1.2*(.6+.4*pcs.rp);break;}
+      case 21:S.a=.97*S.a+.03*w;S.b=.9*S.b+.1*S.a;S.c=(S.c+.02*w)/1.02;x=(((S.a+S.b)*2.1+S.c*6)*(.08+.92*pcs.sw)+w*.12*pcs.sw*pcs.sw)*.6;break; // Ocean: slow swells, brighter at the crest
+      case 22:{const d=w-S.pw;S.pw=w;S.a=.97*S.a+.03*w;S.b=.9*S.b+.1*S.a;x=d*.25+(S.a+S.b)*1.2;break;} // Tape Hiss
+      case 23:{const d=w-S.pw;S.pw=w;S.a=.97*S.a+.03*w;S.b=.9*S.b+.1*S.a;S.gp+=TAU*59.94/sr;if(S.gp>TAU)S.gp-=TAU; // VHS: hiss, a little hum and the head switch buzz once per frame
+        x=(d*.25+(S.a+S.b)*1.2)*.8+.06*Math.sin(S.gp)+.03*Math.sin(3*S.gp);S.cnt=(S.cnt+1)%Math.max(1,Math.round(sr/29.97));if(S.cnt<sr*.00012)x+=w*.9;break;}
       case 17:S.gp+=TAU*50/sr;if(S.gp>TAU)S.gp-=TAU;x=(Math.sin(S.gp)+.5*Math.sin(2*S.gp)+.3*Math.sin(3*S.gp)+.15*Math.sin(5*S.gp))*.55+.08*w;break;
       default:S.a=.97*S.a+.03*w;S.b=.9*S.b+.1*S.a;S.gp+=TAU*.31/sr;if(S.gp>TAU)S.gp-=TAU;x=(S.a+S.b)*3*(.45+.55*Math.sin(S.gp)*Math.sin(S.gp*.37+1));}
     if(pcs.lpc>0){S.lp1+=pcs.lpc*(x-S.lp1);S.lp2+=pcs.lpc*(S.lp1-S.lp2);x=S.lp2;}
@@ -429,7 +441,9 @@ class Voice{
         const nU=this.nU[o];if(nU===0)continue;const sl_=SLOT[o];const c=this.pcache[o];
         c.pi=c.posP+(c.pos-c.posP)*t;c.a1i=c.w1aP+(c.w1a-c.w1aP)*t;c.a2i=c.w2aP+(c.w2a-c.w2aP)*t;c.mai=c.maP+(c.ma-c.maP)*t;c.fbi=c.fbP+(c.fb-c.fbP)*t;c.lvi=c.lvlP+(c.lvl-c.lvlP)*t;
         let sumL=0,sumR=0;const ph=this.ph[o],inc=this.inc[o],gL=this.gl[o],gR=this.gr[o];
-        const msrc=c.mm>0?this.last[MSL[c.ms]]:0,mprev=this.mpv[o];this.mpv[o]=msrc; /* the modulator moves smoothly across the 4 sub-samples */
+        const msrc=c.mm>0?(c.ms>=8?(c.ms===8?1-4*Math.abs(ph[0]-.5):1-2*Math.abs(ph[0]-.5)):this.last[MSL[c.ms]]):0, // 8 Triangle, 9 Pos Triangle: a triangle at this oscillator's own pitch
+          mprev=this.mpv[o];this.mpv[o]=msrc; /* the modulator moves smoothly across the 4 sub-samples */
+        if(c.mm===4){let la=this.lfa[o]+c.mai*msrc*inc[0]*4;la-=Math.floor(la);this.lfa[o]=la;} // Lin FM: the modulator moves the frequency (its integral moves the phase)
         if(c.eng===0&&c.os){
           // warp, FM, AM, ring or feedback make harmonics above Nyquist: render at 4x and decimate with a 31-tap windowed-sinc low-pass
           const H=this.oh[o],W=this.ow[o],LP=this.olp[o],sy=c.w1===1||c.w2===1;
@@ -446,7 +460,7 @@ class Voice{
           for(let u=0;u<nU;u++){
             let p=ph[u]+inc[u];if(p>=1)p-=1;ph[u]=p;
             let q=p;
-            if(c.mm===1)q+=c.mai*msrc*.8;
+            if(c.mm===1)q+=c.mai*msrc*.8;else if(c.mm===4)q+=this.lfa[o];
             if(c.fb>0)q+=c.fbi*this.fbs[o]*.5;
             q-=Math.floor(q);const q0=q;
             if(wIsPh(c.w1))q=wph(c.w1,c.a1i,q);
@@ -462,7 +476,7 @@ class Voice{
           const CL=E.classicTabs(),mh=Math.max(1,Math.floor(sr*.5/c.fmax)),m=mh<1024?Math.min(10,Math.ceil(Math.log2(1024/mh))):0,sh=c.cshP+(c.csh-c.cshP)*t,pw=c.cpwP+(c.cpw-c.cpwP)*t,wv=c.cwv,TS=wv<32?CL.s1:CL.s2;
           for(let u=0;u<nU;u++){
             let p=ph[u]+inc[u];if(p>=1)p-=1;ph[u]=p;let q=p;
-            if(c.mm===1)q+=c.mai*msrc*.8;
+            if(c.mm===1)q+=c.mai*msrc*.8;else if(c.mm===4)q+=this.lfa[o];
             if(c.fb>0)q+=c.fbi*this.fbs[o]*.5;
             q-=Math.floor(q);
             const sw=frameRd(CL.saw,m,31,q);let s;
@@ -534,6 +548,7 @@ class Voice{
         outL[4]=xl*amp*gl;outR[4]=xr*amp*gr;this.last[4]=(xl+xr)*.5;}
       // filters and routing
       let tl=0,tr=0,kg=1;if(this.kfd){this.kf=Math.max(0,this.kf-this.kfd);kg=this.kf*this.kf;}
+      if(this.pchA>0)kg*=1+this.pchA*this.pke;this.pke*=this.pkd; // Punch: a short level jump at the note start
       for(let s=0;s<8;s++){
         let l=outL[s],r=outR[s];
         if(l===0&&r===0&&s>=3)continue;

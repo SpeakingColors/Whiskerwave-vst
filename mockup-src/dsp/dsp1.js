@@ -44,10 +44,10 @@ const LISTS={
  spm:['Whole text','Word per key','Syllable per key'],
  spr:['Never','After a pause'],
  warp:['Off','Sync','Bend +','Bend -','Bend +/-','PWM','Mirror','Asym','Quantize','Fold','Clip','Crush','Flip','Shape','Sine Fold','Rectify','Ring','Cubic','Phase Dist','Formant'],
- ustyle:['Classic','Supersaw','JP Super','Octaves','Power','Minor'],
+ ustyle:['Classic','Supersaw','JP Super','Octaves','Power','Minor','HyperSaw'],
  rt:['Dry','F1','F2','F1+F2','F3'],
- msrc:['Osc A','Osc B','Osc C','Sub','Osc D','Osc E','Osc F','Noise'],
- mmode:['Mod off','FM','AM','Ring mod'],
+ msrc:['Osc A','Osc B','Osc C','Sub','Osc D','Osc E','Osc F','Noise','Triangle','Pos Triangle'],
+ mmode:['Mod off','FM','AM','Ring mod','Lin FM'],
  clicks:['Off', 'Click soft', 'Click hard', 'Click tok', 'Kick punch', 'Kick hard', 'Sub thump', 'Snare crack', 'Snare tight', 'Clap', 'Rim', 'Hat closed', 'Hat open', 'Pluck soft', 'Pluck hard', 'Pluck pizz', 'Pluck glass', 'Chime', 'Zap', 'Air puff', 'Piano hammer', 'Piano tick', 'Kick click', 'Kick beater', 'Kick knock', 'Bow bite', 'Bow chiff', 'Breath chiff', 'Pick attack', 'Mallet tok', 'Key thock', 'Brass blat', 'Vinyl pop', 'Tine ping', 'Piano thump', 'Piano body', 'Piano felt', 'Pizz knock', 'Click fat', 'Hammer thud'],
  ftype:['Off','LP 12','LP 24 Ladder','LP 18 Acid','HP 12','HP 24','BP','Notch','Peak','Comb +','Comb -','Formant','Phaser'],
  frt:['Serial','Parallel'],
@@ -60,7 +60,7 @@ const LISTS={
  sync:['Hz','1/1','1/2','1/4','1/8','1/16','1/32','1/4T','1/8T','1/16T','1/4.','1/8.','1/16.'],
  vmode:['Poly','Mono','Legato'],cinv:['Off','Oct 1:1','Oct 1:2','Oct 1:3','Oct 1:4','Oct 1:5','Oct 1:6','Oct 1:7','Oct 2:1','Oct 2:2','Oct 2:3','Oct 2:4','Oct 2:5','Oct 2:6','Oct 2:7','Even 1:1','Even 1:2','Even 1:3','Even 1:4','Odd 1:1','Odd 1:2','Odd 1:3','Odd 1:4','Shuffle 1','Shuffle 2','Shuffle 3','Shuffle 4'],stki:['Unison','Octave up','Fifth','Octave and fifth','Octave down','Octaves up (1, 2, 3)','Fifths and octaves','Octave down and up','Power (fifth, sub)','Fourths and octaves','Wide octaves'],
  subw:['Sine','Triangle','Square','Saw','Pulse','Half Sine','Soft Square','Organ','Parabola'],
- nzt:['White','Pink','Brown','Crackle','Blue','Violet','Dust','Sample and Hold','Vinyl','Wind','Chaos','Geiger','Digital','8-bit','Static','Rain','Fire','Hum'],
+ nzt:['White','Pink','Brown','Crackle','Blue','Violet','Dust','Sample and Hold','Vinyl','Wind','Chaos','Geiger','Digital','8-bit','Static','Rain','Fire','Hum','Storm','Snowstorm','Stream','Ocean','Tape Hiss','VHS'],
  arpm:['Up','Down','Up/Down','Random','As Played','Chord','Up/Down (repeat ends)','Converge','Diverge','Velocity','Thumb','Pinky'],arpy:['Straight','Every 2nd','Offbeat','Every 3rd','Dotted 8ths','Tresillo','Clave 3-2','Clave 2-3','Gallop','Reverse gallop','Skip one','Trance 1','Trance 2','Bounce','Push','Stutter','Halftime','Syncopated','Hard offbeat','Euclid 5','Euclid 7','Euclid 9','Euclid 11','Euclid 13'],
  arpr:['1/4','1/8','1/16','1/32','1/8T','1/16T'],
  arpt:['Arp','Sequencer','Both'],
@@ -122,12 +122,12 @@ for(const o of ['a','b','c','d','e','f']){
   def(o+'.rnd','Rand',0,1,1,{tip:'Random start phase. 0 gives the same attack every note.'});
   def(o+'.uv','Unison',1,16,1,{k:'int',tip:'Number of stacked voices per note, up to 16. More voices are thicker and cost more CPU.'});
   def(o+'.ud','Detune',0,1,.25,{vo:true,tip:'Unison detune. The curve is slow at first and steep at the end.'});
-  def(o+'.us','Style',0,5,0,{k:'list',list:'ustyle',tip:'Classic spreads evenly. Supersaw uses a centre voice plus detuned sides. Octaves, Power and Minor stack intervals. JP Super follows the measured JP-8000 curves: narrow detune until near the top, Blend trades the centre against the sides, and a high-pass at the note removes low rumble. Best with 7 voices.'});
+  def(o+'.us','Style',0,6,0,{k:'list',list:'ustyle',tip:'Classic spreads evenly. Supersaw uses a centre voice plus detuned sides. Octaves, Power and Minor stack intervals. JP Super follows the measured JP-8000 curves: narrow detune until near the top, Blend trades the centre against the sides, and a high-pass at the note removes low rumble. Best with 7 voices.'});
   def(o+'.ub','Blend',0,1,.5,{vo:true,tip:'Centre voice against side voices.'});
   def(o+'.usp','Spread',0,1,.7,{vo:true,tip:'Stereo spread of the unison voices.'});
   def(o+'.anl','Analog',0,1,0,{tip:'Analog life for this oscillator. Each voice and unison voice gets a tiny fixed pitch offset plus a slow drift, like a real analog poly; filter cutoff and envelope times of the voice get a small spread too (the highest Analog of the playing oscillators sets that part). Chords and unison breathe and sound wider and warmer. At 100%: about 5 cents fixed, 3 cents drift, 3% cutoff, 5% envelope times. 0% is exact and digital.'});
-  def(o+'.mm','Mod type',0,3,0,{k:'list',list:'mmode',tip:'How another sound source modulates this oscillator. FM bends its pitch at audio rate (bells, growls, metal). AM changes its level (tremolo to buzz). Ring mod multiplies the two (clangy, robotic). Pick who does it in the menu on the right, and how much with Mod amt.'});
-  def(o+'.ms','Mod from',0,7,o==='a'?1:0,{k:'list',list:'msrc',tip:'Which source does the modulating: any of the six oscillators, the sub or the noise. The source does not need to be heard: turn its Level down and it still modulates.'});
+  def(o+'.mm','Mod type',0,4,0,{k:'list',list:'mmode',tip:'How another sound source modulates this oscillator. FM bends its pitch at audio rate (bells, growls, metal). AM changes its level (tremolo to buzz). Ring mod multiplies the two (clangy, robotic). Lin FM moves the frequency itself (like old analog FM: the pitch drifts with deep amounts). Pick who does it in the menu on the right (Triangle and Pos Triangle are a triangle at the own pitch of this oscillator, for classic VA FM), and how much with Mod amt.'});
+  def(o+'.ms','Mod from',0,9,o==='a'?1:0,{k:'list',list:'msrc',tip:'Which source does the modulating: any of the six oscillators, the sub or the noise. The source does not need to be heard: turn its Level down and it still modulates.'});
   def(o+'.vin','Vintage',0,7,0,{k:'list',list:'vin',tip:'Old wavetable synth modes. 8-bit rounds the wave to 8 bits and steps from frame to frame (no smooth morph). Stepped only steps the frames. Lo-fi adds a coarse 128 point wave for extra grit, Lo-fi 64 a coarser 64 point one. PPG: 8 bits, stepped frames, no smoothing between samples and no band limiting, so high notes alias and buzz like the early digital wavetable synths. 12-bit: a 12-bit sampler grain with the smooth morph. Raw: the clean morph but no band limiting (bright, aliasing). Off is the clean modern sound.'});
   def(o+'.frn','Phase mode',0,1,0,{k:'list',list:'frn',tip:'Retrig: every note starts the wave at the Phase knob (plus Rand), so the attack is the same each time. Free: the oscillator keeps running between notes and a new note starts wherever it is, like an analog synth.'});
   def(o+'.tr','Travel',0,5,0,{k:'list',list:'travel',tip:'Wave travel: the wavetable position moves by itself with each note. Loop wraps around the table, Once runs from Wave Pos to the end and stays there, Ping-pong goes to the end and back. Env Once and Env Loop follow your own 6 point wave envelope (Env button). Off: the position only moves with the knob and modulation.'});
@@ -162,7 +162,7 @@ def('s.sw','Sub wave',0,8,0,{k:'list',list:'subw',tip:'Sub oscillator waveform.'
 def('s.so','Sub oct',-4,4,-1,{k:'int',tip:'Octave of the sub against the key, from 4 below to 4 above.'});
 def('s.sl','Sub level',0,1,.5,{vo:true,tip:'Sub oscillator level.'});
 def('s.nz','Noise',0,1,0,{k:'int',tip:'Turn the noise generator on or off.'});
-def('s.nt','Noise type',0,17,0,{k:'list',list:'nzt',tip:'Eighteen noise colours and textures: white, pink, brown, crackle, blue, violet, dust, sample and hold, vinyl, wind, chaos (a chaotic map at audio rate), Geiger (nuclear counter ticks), digital (a stepped shift register), 8-bit (coarse random steps), static (radio bursts), rain, fire (rumble and pops) and hum (mains buzz). Density and S&H rate shape most of them.'});
+def('s.nt','Noise type',0,23,0,{k:'list',list:'nzt',tip:'Twenty-four noise colours and textures: white, pink, brown, crackle, blue, violet, dust, sample and hold, vinyl, wind, chaos (a chaotic map at audio rate), Geiger (nuclear counter ticks), digital (a stepped shift register), 8-bit (coarse random steps), static (radio bursts), rain, fire (rumble and pops), hum (mains buzz), storm, snowstorm, stream, ocean waves, tape hiss and VHS. The weather and tape noises move by themselves over time. Density and S&H rate shape most of them.'});
 def('s.nl','Noise level',0,1,.3,{vo:true,tip:'Noise level.'});
 def('s.pk','Punch',0,1,0,{tip:'Short click at the start of each note.'});
 def('s.rt','Route',0,4,0,{k:'list',list:'rt',tip:'Send the noise to filter 1, filter 2, both, filter 3 only, or none (Dry). When filter 3 is on, it also follows filters 1 and 2.'});
@@ -198,6 +198,7 @@ for(const f of ['f1','f2','f3']){
   def(f+'.mix','Mix',0,1,1,{vo:true,tip:'Dry and filtered mix.'});
 }
 def('frt','Routing',0,1,0,{k:'list',list:'frt',tip:'Serial runs filter 1 into filter 2. Parallel runs both and adds them.'});
+def('punch','Punch',0,1,0,{vo:true,tip:'Adds snap to every new note: a short level jump in the first few milliseconds, like a punchy analog amp envelope. Keeps plucks, basses and stabs upfront.'});
 def('fbal','Balance',-1,1,0,{vo:true,tip:'Filter balance for sources sent to F1+F2. Parallel: left is filter 1 only, right is filter 2 only, the middle is both. Serial: the middle and right play the whole chain, left lets more of filter 1 alone through.'});
 def('fsat','Saturation',0,11,0,{k:'list',list:'fsat',tip:'Saturation stage right after filter 1 (before filter 2 in Serial). Light, Soft, Medium, Hard and Digital are clip curves; Shaper folds the wave; Rectify adds even harmonics; Bit and Rate Reduce are lo-fi; Low Pass and High Pass add a gentle extra 6 dB filter. Level is compensated so louder does not fool you.'});
 def('fsd','Sat drive',0,1,.5,{vo:true,tip:'How hard the saturation stage works (for Bit, Rate, Low and High Pass: how far it goes).'});
@@ -377,6 +378,14 @@ const RECIPES=[
  ['Digital Glint','Spectral',t=>norm(add(k=>((k*k*13)%17)/17*(1/k)*(.3+.7*t)+(k===1?1:0)))],
  ['Thin to Fat','Spectral',t=>norm(add(k=>k===1?1:(k%2?1/k:0)*(t)+(k%2?0:1/k)*(1-t)*.8))],
  ['Bell Morph','Spectral',t=>norm(add(k=>[1,3,4,7,10,13].indexOf(k)>=0?Math.exp(-k*(.3-.25*t)):0))],
+ /* Vapor bank (v0.8): soft, warm and glassy tables for vaporwave, chillwave and lo-fi */
+ ['Tine Piano','Vapor',t=>norm(add(k=>k===1?1:k===2?.35*(1-t*.5):k===3?.08:(k>=6&&k<=9?(.3*(1-t))*Math.exp(-(k-7)*(k-7)/2):(.02/k))))],
+ ['Mellow Brass','Vapor',t=>norm(add(k=>Math.pow(k,-1.2)*Math.exp(-k/(2+t*10))))],
+ ['Glass Marimba','Vapor',t=>norm(add(k=>k===1?1:k===4?.5*(1-t*.6):k===10?.25*(1-t):k===3?.06*t:0))],
+ ['Dreamy Pad','Vapor',t=>norm(add(k=>(1/k)*Math.exp(-Math.pow((k-1)/(2+t*14),2))*(k%2?1:.6)))],
+ ['Chorus Organ','Vapor',t=>norm(add(k=>[1,2,3,4,6,8].indexOf(k)>=0?[1,.7,.45*(.5+t),.4,.2*t,.25*(1-t)][[1,2,3,4,6,8].indexOf(k)]:0))],
+ ['Warm Triangle','Vapor',t=>norm(add(k=>k%2?Math.pow(k,-2+.8*t):(t*.15/k)))],
+ ['Soft Square','Vapor',t=>norm(add(k=>k%2?(1/k)*Math.exp(-k/(3+t*12)):0))],
  /* Spectral Waves 1 and 2: the 64 waves of the Classic oscillator (wave 1 sine, wave 2 triangle, waves 3 to 64 our own spectra), 32 frames each */
  ['Spectral Waves 1','Spectral',t=>specWave(Math.round(t*31))],
  ['Spectral Waves 2','Spectral',t=>specWave(32+Math.round(t*31))],

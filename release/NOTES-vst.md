@@ -4,10 +4,19 @@ Free and open source wavetable synth by Studio 87. This is a **test build**: the
 
 **Download the one zip below.** Inside: installers for Windows (.exe), macOS (.pkg) and Linux (Flatpak extensions and a plain .vst3), the PDF manual with a numbered tour of every page, INSTALL.txt and SHA-256 sums. Everything works offline. It collects nothing.
 
-### Next (not released yet)
-- **Right-click menus show modulation**: "Modulated by" lists every source on a control with its amount (type an amount, invert, bypass, remove), plus bypass all and remove all; FX knobs and mixer faders can be modulated from the menu too. On a modulator's own controls (an envelope, LFO or macro) the menu also lists everything that modulator moves.
+### In this build (v0.8.0): Virus style and vaporwave pack
+- **Three new oscillator types**: Classic (analog style shape from sine to saw to pulse, with Pulse width and 64 spectral waves), Grain Table and Formant Table (pitch-synced grains with Formant shift, Spread, Local detune, Interpolation, Simple or Complex).
+- **31 new wavetables**: 24 Spectral tables and 7 Vapor tables (Tine Piano, Mellow Brass, Glass Marimba, Dreamy Pad, Chorus Organ, Warm Triangle, Soft Square). All our own, made from scratch.
+- **Filter section R tab**: Analog 1, 2, 3 and 4 pole filters; Saturation after filter 1 (11 types); Balance between filters; quick setups Serial 4, Serial 6, Parallel 4 and Split.
+- **Punch** knob in the voice bar: extra snap at the start of each note.
+- **HyperSaw** unison style (with a quiet sub octave voice), **Lin FM**, and **Triangle / Pos Triangle** FM sources.
+- **6 new noises** that move by themselves: Storm, Snowstorm, Stream, Ocean, Tape Hiss and VHS.
+- **New effects** (Drive family): **Character** (Warm Boost, Vintage 1 to 3, Pad Opener, Lead Enhancer, Bass Enhancer, Stereo Widener, Speaker Cab) and **Retro Deck** (Cassette, VHS or Vinyl: age, drift, wow, flutter, dropouts, hiss, crackle), each with presets.
+- **12 new presets**: Pitch Zap Super Lead, Classic PWM Lead, HyperSaw Anthem, Punchy Analog Bass, Formant Table Choir, Grain Table Bell, Vapor Tine Keys, Chillwave Dream Pad, Lo-Fi Vinyl Keys, Ocean Night, Storm Window, Forest Stream.
+- **Right-click menus show modulation**: "Modulated by" lists every source on a control with its amount (type an amount, invert, bypass, remove), plus bypass all and remove all; FX knobs and mixer faders can be modulated from the menu too. On a modulator's own controls the menu also lists everything that modulator moves.
+- **Fix: noise name** in the noise display now shows every type (it stopped at Wind).
 
-### In this build (v0.7.3)
+### Earlier (v0.7.3)
 - **Fix: oscillator stayed greyed out** after switching it on, until you clicked its letter.
 - **Fix: modulator mode menu** now shows in every mode (Draw, LFO, Random, Komplex, Path), so you can always switch back to ADSR.
 - **Fix: Stack and the sub / attack sounds**: with Stack, the sub and an oscillator's attack sound used to play in every stacked voice and add up far louder than the rest. They now play once per note, at the level of an unstacked note.

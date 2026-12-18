@@ -56,3 +56,6 @@ run unison ""; run unison "voices=8;detune=40"; run rotary ""; run rotary "speed
 for m in 0 1 2 3 4; do run vocal "mode=$m;vowel=.4"; done
 for a in "lg=6;m1g=-4;m1q=2;hp=80;lp=9000" "lg=-3;m2g=5;m2q=.5;hg=4"; do run eqa "$a"; run eqd "$a"; run eqp "$a"; done; run dbdist "x1=300;ht=3;hd=18"; run dbdist "lt=2;ld=6;ht=9;hd=20;mix=.6"; run dcol "f=2000;q=1.5;thr=-40;amt=18"; run dcol "t=5;f=800;thr=-30;amt=24;mix=.5"
 [ $fail = 0 ] && echo "ALL OK" || echo "SOME DIFFS"
+# Character and Retro Deck (v0.8)
+run charfx ""; run charfx "type=2;amount=.8"; run charfx "type=4;amount=1"; run charfx "type=7;amount=.7;tune=.3"; run charfx "type=8;amount=.6"; run charfx "type=6;amount=1"
+run deck ""; run deck "mode=1;age=.7;drop=.8;noise=.6"; run deck "mode=2;crackle=.9;noise=.5;wow=.6"; run deck "mix=.5;drift=1;flutter=1"

@@ -467,10 +467,10 @@ const LISTS={
  spm:['Whole text','Word per key','Syllable per key'],
  spr:['Never','After a pause'],
  warp:['Off','Sync','Bend +','Bend -','Bend +/-','PWM','Mirror','Asym','Quantize','Fold','Clip','Crush','Flip','Shape','Sine Fold','Rectify','Ring','Cubic','Phase Dist','Formant'],
- ustyle:['Classic','Supersaw','JP Super','Octaves','Power','Minor'],
+ ustyle:['Classic','Supersaw','JP Super','Octaves','Power','Minor','HyperSaw'],
  rt:['Dry','F1','F2','F1+F2','F3'],
- msrc:['Osc A','Osc B','Osc C','Sub','Osc D','Osc E','Osc F','Noise'],
- mmode:['Mod off','FM','AM','Ring mod'],
+ msrc:['Osc A','Osc B','Osc C','Sub','Osc D','Osc E','Osc F','Noise','Triangle','Pos Triangle'],
+ mmode:['Mod off','FM','AM','Ring mod','Lin FM'],
  clicks:['Off', 'Click soft', 'Click hard', 'Click tok', 'Kick punch', 'Kick hard', 'Sub thump', 'Snare crack', 'Snare tight', 'Clap', 'Rim', 'Hat closed', 'Hat open', 'Pluck soft', 'Pluck hard', 'Pluck pizz', 'Pluck glass', 'Chime', 'Zap', 'Air puff', 'Piano hammer', 'Piano tick', 'Kick click', 'Kick beater', 'Kick knock', 'Bow bite', 'Bow chiff', 'Breath chiff', 'Pick attack', 'Mallet tok', 'Key thock', 'Brass blat', 'Vinyl pop', 'Tine ping', 'Piano thump', 'Piano body', 'Piano felt', 'Pizz knock', 'Click fat', 'Hammer thud'],
  ftype:['Off','LP 12','LP 24 Ladder','LP 18 Acid','HP 12','HP 24','BP','Notch','Peak','Comb +','Comb -','Formant','Phaser'],
  frt:['Serial','Parallel'],
@@ -483,7 +483,7 @@ const LISTS={
  sync:['Hz','1/1','1/2','1/4','1/8','1/16','1/32','1/4T','1/8T','1/16T','1/4.','1/8.','1/16.'],
  vmode:['Poly','Mono','Legato'],cinv:['Off','Oct 1:1','Oct 1:2','Oct 1:3','Oct 1:4','Oct 1:5','Oct 1:6','Oct 1:7','Oct 2:1','Oct 2:2','Oct 2:3','Oct 2:4','Oct 2:5','Oct 2:6','Oct 2:7','Even 1:1','Even 1:2','Even 1:3','Even 1:4','Odd 1:1','Odd 1:2','Odd 1:3','Odd 1:4','Shuffle 1','Shuffle 2','Shuffle 3','Shuffle 4'],stki:['Unison','Octave up','Fifth','Octave and fifth','Octave down','Octaves up (1, 2, 3)','Fifths and octaves','Octave down and up','Power (fifth, sub)','Fourths and octaves','Wide octaves'],
  subw:['Sine','Triangle','Square','Saw','Pulse','Half Sine','Soft Square','Organ','Parabola'],
- nzt:['White','Pink','Brown','Crackle','Blue','Violet','Dust','Sample and Hold','Vinyl','Wind','Chaos','Geiger','Digital','8-bit','Static','Rain','Fire','Hum'],
+ nzt:['White','Pink','Brown','Crackle','Blue','Violet','Dust','Sample and Hold','Vinyl','Wind','Chaos','Geiger','Digital','8-bit','Static','Rain','Fire','Hum','Storm','Snowstorm','Stream','Ocean','Tape Hiss','VHS'],
  arpm:['Up','Down','Up/Down','Random','As Played','Chord','Up/Down (repeat ends)','Converge','Diverge','Velocity','Thumb','Pinky'],arpy:['Straight','Every 2nd','Offbeat','Every 3rd','Dotted 8ths','Tresillo','Clave 3-2','Clave 2-3','Gallop','Reverse gallop','Skip one','Trance 1','Trance 2','Bounce','Push','Stutter','Halftime','Syncopated','Hard offbeat','Euclid 5','Euclid 7','Euclid 9','Euclid 11','Euclid 13'],
  arpr:['1/4','1/8','1/16','1/32','1/8T','1/16T'],
  arpt:['Arp','Sequencer','Both'],
@@ -545,12 +545,12 @@ for(const o of ['a','b','c','d','e','f']){
   def(o+'.rnd','Rand',0,1,1,{tip:'Random start phase. 0 gives the same attack every note.'});
   def(o+'.uv','Unison',1,16,1,{k:'int',tip:'Number of stacked voices per note, up to 16. More voices are thicker and cost more CPU.'});
   def(o+'.ud','Detune',0,1,.25,{vo:true,tip:'Unison detune. The curve is slow at first and steep at the end.'});
-  def(o+'.us','Style',0,5,0,{k:'list',list:'ustyle',tip:'Classic spreads evenly. Supersaw uses a centre voice plus detuned sides. Octaves, Power and Minor stack intervals. JP Super follows the measured JP-8000 curves: narrow detune until near the top, Blend trades the centre against the sides, and a high-pass at the note removes low rumble. Best with 7 voices.'});
+  def(o+'.us','Style',0,6,0,{k:'list',list:'ustyle',tip:'Classic spreads evenly. Supersaw uses a centre voice plus detuned sides. Octaves, Power and Minor stack intervals. JP Super follows the measured JP-8000 curves: narrow detune until near the top, Blend trades the centre against the sides, and a high-pass at the note removes low rumble. Best with 7 voices.'});
   def(o+'.ub','Blend',0,1,.5,{vo:true,tip:'Centre voice against side voices.'});
   def(o+'.usp','Spread',0,1,.7,{vo:true,tip:'Stereo spread of the unison voices.'});
   def(o+'.anl','Analog',0,1,0,{tip:'Analog life for this oscillator. Each voice and unison voice gets a tiny fixed pitch offset plus a slow drift, like a real analog poly; filter cutoff and envelope times of the voice get a small spread too (the highest Analog of the playing oscillators sets that part). Chords and unison breathe and sound wider and warmer. At 100%: about 5 cents fixed, 3 cents drift, 3% cutoff, 5% envelope times. 0% is exact and digital.'});
-  def(o+'.mm','Mod type',0,3,0,{k:'list',list:'mmode',tip:'How another sound source modulates this oscillator. FM bends its pitch at audio rate (bells, growls, metal). AM changes its level (tremolo to buzz). Ring mod multiplies the two (clangy, robotic). Pick who does it in the menu on the right, and how much with Mod amt.'});
-  def(o+'.ms','Mod from',0,7,o==='a'?1:0,{k:'list',list:'msrc',tip:'Which source does the modulating: any of the six oscillators, the sub or the noise. The source does not need to be heard: turn its Level down and it still modulates.'});
+  def(o+'.mm','Mod type',0,4,0,{k:'list',list:'mmode',tip:'How another sound source modulates this oscillator. FM bends its pitch at audio rate (bells, growls, metal). AM changes its level (tremolo to buzz). Ring mod multiplies the two (clangy, robotic). Lin FM moves the frequency itself (like old analog FM: the pitch drifts with deep amounts). Pick who does it in the menu on the right (Triangle and Pos Triangle are a triangle at the own pitch of this oscillator, for classic VA FM), and how much with Mod amt.'});
+  def(o+'.ms','Mod from',0,9,o==='a'?1:0,{k:'list',list:'msrc',tip:'Which source does the modulating: any of the six oscillators, the sub or the noise. The source does not need to be heard: turn its Level down and it still modulates.'});
   def(o+'.vin','Vintage',0,7,0,{k:'list',list:'vin',tip:'Old wavetable synth modes. 8-bit rounds the wave to 8 bits and steps from frame to frame (no smooth morph). Stepped only steps the frames. Lo-fi adds a coarse 128 point wave for extra grit, Lo-fi 64 a coarser 64 point one. PPG: 8 bits, stepped frames, no smoothing between samples and no band limiting, so high notes alias and buzz like the early digital wavetable synths. 12-bit: a 12-bit sampler grain with the smooth morph. Raw: the clean morph but no band limiting (bright, aliasing). Off is the clean modern sound.'});
   def(o+'.frn','Phase mode',0,1,0,{k:'list',list:'frn',tip:'Retrig: every note starts the wave at the Phase knob (plus Rand), so the attack is the same each time. Free: the oscillator keeps running between notes and a new note starts wherever it is, like an analog synth.'});
   def(o+'.tr','Travel',0,5,0,{k:'list',list:'travel',tip:'Wave travel: the wavetable position moves by itself with each note. Loop wraps around the table, Once runs from Wave Pos to the end and stays there, Ping-pong goes to the end and back. Env Once and Env Loop follow your own 6 point wave envelope (Env button). Off: the position only moves with the knob and modulation.'});
@@ -585,7 +585,7 @@ def('s.sw','Sub wave',0,8,0,{k:'list',list:'subw',tip:'Sub oscillator waveform.'
 def('s.so','Sub oct',-4,4,-1,{k:'int',tip:'Octave of the sub against the key, from 4 below to 4 above.'});
 def('s.sl','Sub level',0,1,.5,{vo:true,tip:'Sub oscillator level.'});
 def('s.nz','Noise',0,1,0,{k:'int',tip:'Turn the noise generator on or off.'});
-def('s.nt','Noise type',0,17,0,{k:'list',list:'nzt',tip:'Eighteen noise colours and textures: white, pink, brown, crackle, blue, violet, dust, sample and hold, vinyl, wind, chaos (a chaotic map at audio rate), Geiger (nuclear counter ticks), digital (a stepped shift register), 8-bit (coarse random steps), static (radio bursts), rain, fire (rumble and pops) and hum (mains buzz). Density and S&H rate shape most of them.'});
+def('s.nt','Noise type',0,23,0,{k:'list',list:'nzt',tip:'Twenty-four noise colours and textures: white, pink, brown, crackle, blue, violet, dust, sample and hold, vinyl, wind, chaos (a chaotic map at audio rate), Geiger (nuclear counter ticks), digital (a stepped shift register), 8-bit (coarse random steps), static (radio bursts), rain, fire (rumble and pops), hum (mains buzz), storm, snowstorm, stream, ocean waves, tape hiss and VHS. The weather and tape noises move by themselves over time. Density and S&H rate shape most of them.'});
 def('s.nl','Noise level',0,1,.3,{vo:true,tip:'Noise level.'});
 def('s.pk','Punch',0,1,0,{tip:'Short click at the start of each note.'});
 def('s.rt','Route',0,4,0,{k:'list',list:'rt',tip:'Send the noise to filter 1, filter 2, both, filter 3 only, or none (Dry). When filter 3 is on, it also follows filters 1 and 2.'});
@@ -621,6 +621,7 @@ for(const f of ['f1','f2','f3']){
   def(f+'.mix','Mix',0,1,1,{vo:true,tip:'Dry and filtered mix.'});
 }
 def('frt','Routing',0,1,0,{k:'list',list:'frt',tip:'Serial runs filter 1 into filter 2. Parallel runs both and adds them.'});
+def('punch','Punch',0,1,0,{vo:true,tip:'Adds snap to every new note: a short level jump in the first few milliseconds, like a punchy analog amp envelope. Keeps plucks, basses and stabs upfront.'});
 def('fbal','Balance',-1,1,0,{vo:true,tip:'Filter balance for sources sent to F1+F2. Parallel: left is filter 1 only, right is filter 2 only, the middle is both. Serial: the middle and right play the whole chain, left lets more of filter 1 alone through.'});
 def('fsat','Saturation',0,11,0,{k:'list',list:'fsat',tip:'Saturation stage right after filter 1 (before filter 2 in Serial). Light, Soft, Medium, Hard and Digital are clip curves; Shaper folds the wave; Rectify adds even harmonics; Bit and Rate Reduce are lo-fi; Low Pass and High Pass add a gentle extra 6 dB filter. Level is compensated so louder does not fool you.'});
 def('fsd','Sat drive',0,1,.5,{vo:true,tip:'How hard the saturation stage works (for Bit, Rate, Low and High Pass: how far it goes).'});
@@ -800,6 +801,14 @@ const RECIPES=[
  ['Digital Glint','Spectral',t=>norm(add(k=>((k*k*13)%17)/17*(1/k)*(.3+.7*t)+(k===1?1:0)))],
  ['Thin to Fat','Spectral',t=>norm(add(k=>k===1?1:(k%2?1/k:0)*(t)+(k%2?0:1/k)*(1-t)*.8))],
  ['Bell Morph','Spectral',t=>norm(add(k=>[1,3,4,7,10,13].indexOf(k)>=0?Math.exp(-k*(.3-.25*t)):0))],
+ /* Vapor bank (v0.8): soft, warm and glassy tables for vaporwave, chillwave and lo-fi */
+ ['Tine Piano','Vapor',t=>norm(add(k=>k===1?1:k===2?.35*(1-t*.5):k===3?.08:(k>=6&&k<=9?(.3*(1-t))*Math.exp(-(k-7)*(k-7)/2):(.02/k))))],
+ ['Mellow Brass','Vapor',t=>norm(add(k=>Math.pow(k,-1.2)*Math.exp(-k/(2+t*10))))],
+ ['Glass Marimba','Vapor',t=>norm(add(k=>k===1?1:k===4?.5*(1-t*.6):k===10?.25*(1-t):k===3?.06*t:0))],
+ ['Dreamy Pad','Vapor',t=>norm(add(k=>(1/k)*Math.exp(-Math.pow((k-1)/(2+t*14),2))*(k%2?1:.6)))],
+ ['Chorus Organ','Vapor',t=>norm(add(k=>[1,2,3,4,6,8].indexOf(k)>=0?[1,.7,.45*(.5+t),.4,.2*t,.25*(1-t)][[1,2,3,4,6,8].indexOf(k)]:0))],
+ ['Warm Triangle','Vapor',t=>norm(add(k=>k%2?Math.pow(k,-2+.8*t):(t*.15/k)))],
+ ['Soft Square','Vapor',t=>norm(add(k=>k%2?(1/k)*Math.exp(-k/(3+t*12)):0))],
  /* Spectral Waves 1 and 2: the 64 waves of the Classic oscillator (wave 1 sine, wave 2 triangle, waves 3 to 64 our own spectra), 32 frames each */
  ['Spectral Waves 1','Spectral',t=>specWave(Math.round(t*31))],
  ['Spectral Waves 2','Spectral',t=>specWave(32+Math.round(t*31))],
@@ -1332,6 +1341,7 @@ function spTick(V,P,sh,md,dt,sr,gate){if(!V.on||V.i>=V.b)return 0;const R=P.row,
   if(V.te>=dur){V.i++;V.te=0;}
   return out;}
 G.spCompile=spCompile;G.spWord=spWord;G.spNew=spNew;G.spStart=spStart;G.spTick=spTick;G.SP_NAMES=SP_NAMES;G.SP_PH=SP_PH;G.SP_RULES=SP_RULES;G.SP_DICT=SP_DICT;G.SP_EXP=SP_EXP;G.SP_DIG=SP_DIG;
+function nzSlow(clk,sr){const T=clk/sr,P2=2*Math.PI;return{g1:.5+.5*Math.sin(P2*T*.083)*Math.sin(P2*T*.029+1.3),sw:Math.pow(.5-.5*Math.cos(P2*T/8.5+.8*Math.sin(P2*T/21)),1.5),rp:.5+.5*Math.sin(P2*T*.6)*Math.sin(P2*T*.23)};} // slow movement of the texture noises, from the engine clock
 function frameRd(T,m,f,p){const A=T.lv[m][f],ix=p*2048,i0=ix|0,fq=ix-i0;return A[i0]+(A[i0+1]-A[i0])*fq;} // one frame of a band-limited table, no frame morph (Classic)
 const JPOFF=[-0.11002313,-0.06288439,-0.01952356,0.01991221,0.06216538,0.10745242];
 const JPC=[10028.7312891634,-50818.8652045924,111363.4808729368,-138150.6761080548,106649.6679158292,-53046.9642751875,17019.9518580080,-3425.0836591318,404.2703938388,-24.1878824391,0.6717417634,0.0030115596];
@@ -1535,7 +1545,7 @@ function smpZone(b,note,vel){if(!b||!b.z||b.z.length<2)return 0;const v=Math.rou
   for(let i=0;i<b.z.length;i++){const z=b.z[i];if(note>=z.lo&&note<=z.hi&&v>=z.vlo&&v<=z.vhi)return i;const dd=Math.abs(note-z.root)*4+(v<z.vlo?z.vlo-v:v>z.vhi?v-z.vhi:0)/32;if(dd<bd){bd=dd;best=i;}}return best;}
 class Voice{
   constructor(E,idx){
-    this.E=E;this.idx=idx;this.s1=new Float64Array(8);this.s2=new Float64Array(8);this.ks=1-Math.exp(-1/(E.sr*.00035));this.active=false;this.gate=false;this.note=60;this.noteCur=60;this.stkOff=0;this.sc=1;this.pgL=1;this.pgR=1;this.vel=1;this.age=0;this.serial=0;
+    this.E=E;this.idx=idx;this.lfa=new Float64Array(6);this.s1=new Float64Array(8);this.s2=new Float64Array(8);this.ks=1-Math.exp(-1/(E.sr*.00035));this.active=false;this.gate=false;this.note=60;this.noteCur=60;this.stkOff=0;this.sc=1;this.pgL=1;this.pgR=1;this.vel=1;this.age=0;this.serial=0;
     this.env=[];this.elfo=[];for(let i=0;i<16;i++){this.env.push(new Env());this.elfo.push(new Lfo());}this.lfo=[new Lfo(),new Lfo(),new Lfo(),new Lfo()];
     this.sen=[0,1,2,3,4,5,6,7].map(()=>new Env());this.senV=new Float64Array(8);this.senP=new Float64Array(8);
     this.sv={};for(const s of SRCS)this.sv[s]=0;
@@ -1546,14 +1556,14 @@ class Voice{
     this.diveT=[0,0,0,0,0,0];this.dive=[0,0,0,0,0,0];
     this.spos=S6.map(()=>new Float64Array(16));this.sdir=S6.map(()=>new Float64Array(16).fill(1));this.sz=new Int32Array(6);this.ckp=new Float64Array(6).fill(-1);this.ckr=new Float64Array(6).fill(1);this.ckz=new Float64Array(6);this.ckb=[null,null,null,null,null,null];
     this.grains=S6.map(()=>[]);this.gacc=[0,0,0,0,0,0];
-    this.subph=0;this.subph2=.31;this.subph3=.67;this.nzs=[0,0,0];this.nzp=0;this.punch=0;this.nzS=[{a:0,b:0,c:0,pw:0,pd:0,sh:0,cnt:0,gp:0,lp1:0,lp2:0,hp1:0,hp2:0,v1:0,v2:0,lg:.4,en:0,lf:1,sg:1},{a:0,b:0,c:0,pw:0,pd:0,sh:0,cnt:0,gp:0,lp1:0,lp2:0,hp1:0,hp2:0,v1:0,v2:0,lg:.4,en:0,lf:1,sg:1}];
+    this.subph=0;this.subph2=.31;this.subph3=.67;this.nzs=[0,0,0];this.nzp=0;this.punch=0;this.nzS=[{a:0,b:0,c:0,pw:0,pd:0,sh:0,cnt:0,gp:0,lp1:0,lp2:0,hp1:0,hp2:0,v1:0,v2:0,lg:.4,en:0,lf:1,sg:1,th:0,bf:0,bp:0,be:0},{a:0,b:0,c:0,pw:0,pd:0,sh:0,cnt:0,gp:0,lp1:0,lp2:0,hp1:0,hp2:0,v1:0,v2:0,lg:.4,en:0,lf:1,sg:1,th:0,bf:0,bp:0,be:0}];
     this.flt=[0,1,2,3,4,5,6,7].map(()=>[new VFilt(),new VFilt(),new VFilt()]);
     this.ev=0;this.evP=0;this.fo=[0,0];this.tmp=[0,0];
     this.pc=null; // resolved params for this block
     this.rnd=0;this.fade=1;
   }
   start(note,vel,retrig){
-    const E=this.E;this.active=true;this.gate=true;this.note=note;this.vel=vel;this.age=0;this.serial=++E.serial;if(retrig)this.msm.length=0;
+    const E=this.E;this.active=true;this.gate=true;this.note=note;this.vel=vel;this.age=0;if(retrig)this.pke=1;this.serial=++E.serial;if(retrig)this.msm.length=0;
     if(retrig){
       this.noteCur=E.glideFrom!==null&&E.pv.glide>0?E.glideFrom:note;
       if(this.env[0].st===0){this.s1.fill(0);this.s2.fill(0);}
@@ -1576,10 +1586,10 @@ class Voice{
   fadeKill(ms){if(!this.active)return;this.kfd=1/Math.max(1,this.E.sr*(ms||6)/1000);if(!this.kf)this.kf=1;}
   release(){this.gate=false;for(const e of this.env)e.off();for(const e of this.sen)e.off();}
   kill(){if(this.jps)this.jps.fill(0);this.active=false;this.gate=false;this.kfd=0;this.kf=1;for(const e of this.env){e.st=0;e.v=0;e.rf=0;}for(const e of this.sen){e.st=0;e.v=0;}
-    for(const f of this.flt){f[0].reset();f[1].reset();f[2].reset();}this.last.fill(0);this.mpv.fill(0);this.wst.h.fill(0);}
+    for(const f of this.flt){f[0].reset();f[1].reset();f[2].reset();}this.last.fill(0);this.mpv.fill(0);this.lfa.fill(0);this.wst.h.fill(0);}
   /* one oscillator sample at phase p including FM, feedback, warp and AM/ring (used by the 2x path) */
   oscS(o,c,p,msrc,u){let q=p;const ad=u!==undefined&&u>=0; /* u: the unison voice, for the anti-aliased folds */
-    if(c.mm===1)q+=c.mai*msrc*.8;
+    if(c.mm===1)q+=c.mai*msrc*.8;else if(c.mm===4)q+=this.lfa[o];
     if(c.fb>0)q+=c.fbi*this.fbs[o]*.5;
     q-=Math.floor(q);const q0=q;
     if(wIsPh(c.w1))q=wph(c.w1,c.a1i,q);
@@ -1656,11 +1666,12 @@ class Voice{
         else if(us===1){cents=Math.sign(x)*Math.pow(Math.abs(x),1.35)*maxc;const side=Math.abs(x)>.01;gain=side?.15+.85*ub:1;}
         else if(us===3){semi=[0,-12,12,0,12,-12,0,12][u&7];cents=(u%2?-1:1)*maxc*.12;}
         else if(us===4){semi=[0,7,12,0,7,12,0,7][u&7];cents=(u%2?-1:1)*maxc*.12;}
+        else if(us===6){cents=x*maxc*1.15;if(u%3===2){semi=-12;gain=.2+.4*ub;}else gain=Math.abs(x)>.01?.25+.75*ub:1;} // HyperSaw: a wide even fan plus sub saws an octave down (every third voice), Blend sets the side and sub level
         else if(us===2){ // JP-8000 curves (Szabo 2010 thesis): voice 0 is the centre, the rest use the measured side offsets
           if(u>0&&nU>1){const sx=nU>2?(u-1)/(nU-2)*5:2.5,i=Math.min(4,sx|0),f=sx-i,off=JPOFF[i]+(JPOFF[i+1]-JPOFF[i])*f;
             cents=1200*Math.log2(Math.max(.5,1+jpCurve(ud)*off));gain=jpSide(ub)/jpCen(ub);}
           }
-        else {semi=[0,3,7,12,0,3,7,12][u&7];cents=(u%2?-1:1)*maxc*.12;}
+        else if(us===5){semi=[0,3,7,12,0,3,7,12][u&7];cents=(u%2?-1:1)*maxc*.12;}
         {const oa=pv[OSK[o]+'.anl'];if(oa>0&&AN)cents+=oa*(5*AN.p[o*8+(u&7)]+3*AN.dr[o]);}
         this.inc[o][u]=mtof(base+semi+cents/100)/E.sr;
         gg[u]=gain;gsum+=gain*gain;
@@ -1677,8 +1688,9 @@ class Voice{
       c.ckl=pv[k+'.ckl'];c.ckk=1-Math.exp(-TAU*pv[k+'.ckt']/E.sr);c.ckhk=1-Math.exp(-TAU*(pv[k+'.ckh']||20)/E.sr);c.mm=pv[k+'.mm'];c.ms=pv[k+'.ms'];c.ma=R(k+'.ma');c.fb=R(k+'.fb');c.eng=eng;c.os=eng===0&&((c.w1>0&&c.w1a>0)||(c.w2>0&&c.w2a>0)||(c.mm>0&&c.ma>0)||c.fb>0);c.fmax=this.inc[o][0]*E.sr;if(eng===3){c.alg=pv[k+'.alg']|0;c.ash=R(k+'.ash');c.amd=R(k+'.amd');if(this.alg&&this.alg[o])algCtl(this.alg[o],c.alg,c.ash,c.amd,c.fmax,E.sr);}
       c.csh=R(k+'.csh');c.cpw=R(k+'.cpw')/100;c.cwv=Math.max(0,Math.min(63,(pv[k+'.cwv']|0)-1));
       if(c.posP===undefined||c.cshP===undefined||this.pfresh){c.posP=c.pos;c.w1aP=c.w1a;c.w2aP=c.w2a;c.maP=c.ma;c.fbP=c.fb;c.lvlP=c.lvl;c.cshP=c.csh;c.cpwP=c.cpw;}
-      let fm=0;for(let u=0;u<nU;u++)fm=Math.max(fm,this.inc[o][u]*E.sr);c.fmax=fm;if(eng===0){const f0=Math.max(c.fmax,1e-9);const sy=(w,a,b)=>w===1||w===19?1+Math.max(a,b)*7:1;c.fmax*=sy(c.w1,c.w1a,c.w1aP)*sy(c.w2,c.w2a,c.w2aP);if(c.mm===1){const so=c.ms<3?c.ms:c.ms>=5?c.ms-2:-1,fmod=so>=0?this.inc[so][0]*E.sr:f0;c.fmax*=1+2*Math.PI*.8*Math.max(c.ma,c.maP)*fmod/f0;}} /* Sync and Formant read the wave up to 8 times faster: band-limit for that speed */
-      if(eng===4&&c.mm===1){const f0=Math.max(c.fmax,1e-9),so=c.ms<3?c.ms:c.ms>=5?c.ms-2:-1,fmod=so>=0?this.inc[so][0]*E.sr:f0;c.fmax*=1+2*Math.PI*.8*Math.max(c.ma,c.maP)*fmod/f0;} // Classic FM: band-limit for the fastest read
+      let fm=0;for(let u=0;u<nU;u++)fm=Math.max(fm,this.inc[o][u]*E.sr);c.fmax=fm;if(eng===0){const f0=Math.max(c.fmax,1e-9);const sy=(w,a,b)=>w===1||w===19?1+Math.max(a,b)*7:1;c.fmax*=sy(c.w1,c.w1a,c.w1aP)*sy(c.w2,c.w2a,c.w2aP);if(c.mm===1){const so=c.ms<3?c.ms:c.ms>=4&&c.ms<=6?c.ms-1:c.ms>=8?o:-1,fmod=so>=0?this.inc[so][0]*E.sr:f0;c.fmax*=1+2*Math.PI*.8*Math.max(c.ma,c.maP)*fmod/f0;}} /* Sync and Formant read the wave up to 8 times faster: band-limit for that speed */
+      if(c.mm===4)c.fmax*=1+4*Math.max(c.ma,c.maP); // Lin FM: band-limit for the widest swing
+      if(eng===4&&c.mm===1){const f0=Math.max(c.fmax,1e-9),so=c.ms<3?c.ms:c.ms>=4&&c.ms<=6?c.ms-1:c.ms>=8?o:-1,fmod=so>=0?this.inc[so][0]*E.sr:f0;c.fmax*=1+2*Math.PI*.8*Math.max(c.ma,c.maP)*fmod/f0;} // Classic FM: band-limit for the fastest read
       if(eng===5||eng===6){ // Grain and Formant Table: up to two pitch-synced grain streams (see grainTick)
         const cx=(pv[k+'.gtm']|0)===1,f0=this.inc[o][0]*E.sr,fsr=Math.pow(2,R(k+'.gfs')/12),sp=cx?R(k+'.gsp'):0,ld=cx?R(k+'.gld'):0;
         c.gns=cx?2:1;c.gip=R(k+'.gip');c.gmul1=2*(1+.03*ld);
@@ -1687,7 +1699,7 @@ class Voice{
       c.jp=eng===0&&us===2&&nU>1;if(c.jp){const fh=Math.min(.45*E.sr,mtof(base));c.jg=Math.tan(PI*fh/E.sr);}
       c.gp=R(k+'.gp');c.gs=R(k+'.gs');c.gd=R(k+'.gd');c.gj=pv[k+'.gj'];c.root=pv[k+'.sroot'];c.loop=pv[k+'.sloop']|0;c.sst=pv[k+'.sst']||0;c.sen=pv[k+'.sen']===undefined?1:pv[k+'.sen'];c.sls=pv[k+'.sls']||0;c.sle=pv[k+'.sle']===undefined?1:pv[k+'.sle'];c.sxf=pv[k+'.sxf']||0;c.skt=pv[k+'.skt']===undefined?1:pv[k+'.skt'];c.pr=Math.pow(2,(base-c.root)/12);
     }
-    this.fbv=R('fbal');this.fsdv=R('fsd');
+    this.fbv=R('fbal');this.fsdv=R('fsd');this.pchA=R('punch')*1.8;this.pkd=Math.exp(-1/(.012*E.sr));if(this.pke===undefined)this.pke=0;
     // filters
     const keyOct=(this.note-60)/12;
     for(let f=0;f<3;f++){const k='f'+(f+1)+'.';const es=pv[k+'es']|0,envv=es?this.sv['e'+es]:0;
@@ -1701,7 +1713,7 @@ class Voice{
       this.pcs={sl:R('s.sl'),nl:R('s.nl'),sf:f0/sr_,sf2:f0*Math.pow(2,th*25/1200)/sr_,sf3:f0*Math.pow(2,-th*25/1200)/sr_,th,
         spn:R('s.spn'),sph:R('s.sph'),spw:R('s.spw'),sfm:R('s.sfm'),sdr:R('s.sdr'),
         npn:R('s.npn'),nw:R('s.nw'),lpc:nlp>=19000?0:1-Math.exp(-TAU*nlp/sr_),hpc:nhp<=25?0:1-Math.exp(-TAU*nhp/sr_),
-        ntn:R('s.ntn'),ng:2*Math.sin(Math.PI*nf),tc:.25/Math.sqrt(Math.max(1e-5,2*Math.sin(Math.PI*nf)*.04)),nd:R('s.nd'),nrp:sr_/R('s.nr')};}
+        ntn:R('s.ntn'),ng:2*Math.sin(Math.PI*nf),...nzSlow(E.clk||0,sr_),tc:.25/Math.sqrt(Math.max(1e-5,2*Math.sin(Math.PI*nf)*.04)),nd:R('s.nd'),nrp:sr_/R('s.nr')};}
     return true;
   }
   nzGen(S,nt,pcs,sr){const w=Math.random()*2-1;let x=0;
@@ -1722,6 +1734,15 @@ class Voice{
       case 14:if(Math.random()<.0003)S.sg=S.sg>.5?.2:1;if(!S.sg)S.sg=1;x=w*S.sg*(Math.random()<.3?1:.35);break;
       case 15:if(Math.random()<.003+.05*pcs.nd)S.en=.4+Math.random()*.6;x=(w-S.pw)*S.en*1.4;S.pw=w;S.en*=.97;break;
       case 16:S.c=(S.c+.02*w)/1.02;x=S.c*9+(Math.random()<.001+.02*pcs.nd?(Math.random()<.5?-1:1)*(1+Math.random()):0);break;
+      case 18:{S.a=.97*S.a+.03*w;S.b=.9*S.b+.1*S.a;S.c=(S.c+.02*w)/1.02;const r1=Math.random(),r2=Math.random();if(r1<.00002+.0002*pcs.nd)S.th=1; // Storm: gusty wind, rain ticks, now and then a long thunder rumble
+        const rt=r2<.004+.04*pcs.nd?(w-S.pw)*1.2:0;x=((S.a+S.b)*3*(.25+.9*pcs.g1)+S.c*10*S.th+rt)*.5;S.th*=.99996;S.pw=w;break;}
+      case 19:{const d=w-S.pw;S.pw=w;S.a=.97*S.a+.03*w;x=d*.35*(.25+pcs.g1)+S.a*1.5*pcs.g1;break;} // Snowstorm: fine hiss in slow gusts
+      case 20:{const r1=Math.random();if(r1<.003+.03*pcs.nd){S.bf=(300+1500*((r1*1e6)%1))/sr;S.be=1;}S.bp+=S.bf;if(S.bp>1)S.bp-=1;S.bf*=1.00015;S.be*=.9985;S.a=.97*S.a+.03*w;S.b=.9*S.b+.1*S.a; // Stream: rising bubbles over a soft bed
+        x=Math.sin(TAU*S.bp)*S.be*S.be*.5+(S.a+S.b)*1.2*(.6+.4*pcs.rp);break;}
+      case 21:S.a=.97*S.a+.03*w;S.b=.9*S.b+.1*S.a;S.c=(S.c+.02*w)/1.02;x=(((S.a+S.b)*2.1+S.c*6)*(.08+.92*pcs.sw)+w*.12*pcs.sw*pcs.sw)*.6;break; // Ocean: slow swells, brighter at the crest
+      case 22:{const d=w-S.pw;S.pw=w;S.a=.97*S.a+.03*w;S.b=.9*S.b+.1*S.a;x=d*.25+(S.a+S.b)*1.2;break;} // Tape Hiss
+      case 23:{const d=w-S.pw;S.pw=w;S.a=.97*S.a+.03*w;S.b=.9*S.b+.1*S.a;S.gp+=TAU*59.94/sr;if(S.gp>TAU)S.gp-=TAU; // VHS: hiss, a little hum and the head switch buzz once per frame
+        x=(d*.25+(S.a+S.b)*1.2)*.8+.06*Math.sin(S.gp)+.03*Math.sin(3*S.gp);S.cnt=(S.cnt+1)%Math.max(1,Math.round(sr/29.97));if(S.cnt<sr*.00012)x+=w*.9;break;}
       case 17:S.gp+=TAU*50/sr;if(S.gp>TAU)S.gp-=TAU;x=(Math.sin(S.gp)+.5*Math.sin(2*S.gp)+.3*Math.sin(3*S.gp)+.15*Math.sin(5*S.gp))*.55+.08*w;break;
       default:S.a=.97*S.a+.03*w;S.b=.9*S.b+.1*S.a;S.gp+=TAU*.31/sr;if(S.gp>TAU)S.gp-=TAU;x=(S.a+S.b)*3*(.45+.55*Math.sin(S.gp)*Math.sin(S.gp*.37+1));}
     if(pcs.lpc>0){S.lp1+=pcs.lpc*(x-S.lp1);S.lp2+=pcs.lpc*(S.lp1-S.lp2);x=S.lp2;}
@@ -1763,7 +1784,9 @@ class Voice{
         const nU=this.nU[o];if(nU===0)continue;const sl_=SLOT[o];const c=this.pcache[o];
         c.pi=c.posP+(c.pos-c.posP)*t;c.a1i=c.w1aP+(c.w1a-c.w1aP)*t;c.a2i=c.w2aP+(c.w2a-c.w2aP)*t;c.mai=c.maP+(c.ma-c.maP)*t;c.fbi=c.fbP+(c.fb-c.fbP)*t;c.lvi=c.lvlP+(c.lvl-c.lvlP)*t;
         let sumL=0,sumR=0;const ph=this.ph[o],inc=this.inc[o],gL=this.gl[o],gR=this.gr[o];
-        const msrc=c.mm>0?this.last[MSL[c.ms]]:0,mprev=this.mpv[o];this.mpv[o]=msrc; /* the modulator moves smoothly across the 4 sub-samples */
+        const msrc=c.mm>0?(c.ms>=8?(c.ms===8?1-4*Math.abs(ph[0]-.5):1-2*Math.abs(ph[0]-.5)):this.last[MSL[c.ms]]):0, // 8 Triangle, 9 Pos Triangle: a triangle at this oscillator's own pitch
+          mprev=this.mpv[o];this.mpv[o]=msrc; /* the modulator moves smoothly across the 4 sub-samples */
+        if(c.mm===4){let la=this.lfa[o]+c.mai*msrc*inc[0]*4;la-=Math.floor(la);this.lfa[o]=la;} // Lin FM: the modulator moves the frequency (its integral moves the phase)
         if(c.eng===0&&c.os){
           // warp, FM, AM, ring or feedback make harmonics above Nyquist: render at 4x and decimate with a 31-tap windowed-sinc low-pass
           const H=this.oh[o],W=this.ow[o],LP=this.olp[o],sy=c.w1===1||c.w2===1;
@@ -1780,7 +1803,7 @@ class Voice{
           for(let u=0;u<nU;u++){
             let p=ph[u]+inc[u];if(p>=1)p-=1;ph[u]=p;
             let q=p;
-            if(c.mm===1)q+=c.mai*msrc*.8;
+            if(c.mm===1)q+=c.mai*msrc*.8;else if(c.mm===4)q+=this.lfa[o];
             if(c.fb>0)q+=c.fbi*this.fbs[o]*.5;
             q-=Math.floor(q);const q0=q;
             if(wIsPh(c.w1))q=wph(c.w1,c.a1i,q);
@@ -1796,7 +1819,7 @@ class Voice{
           const CL=E.classicTabs(),mh=Math.max(1,Math.floor(sr*.5/c.fmax)),m=mh<1024?Math.min(10,Math.ceil(Math.log2(1024/mh))):0,sh=c.cshP+(c.csh-c.cshP)*t,pw=c.cpwP+(c.cpw-c.cpwP)*t,wv=c.cwv,TS=wv<32?CL.s1:CL.s2;
           for(let u=0;u<nU;u++){
             let p=ph[u]+inc[u];if(p>=1)p-=1;ph[u]=p;let q=p;
-            if(c.mm===1)q+=c.mai*msrc*.8;
+            if(c.mm===1)q+=c.mai*msrc*.8;else if(c.mm===4)q+=this.lfa[o];
             if(c.fb>0)q+=c.fbi*this.fbs[o]*.5;
             q-=Math.floor(q);
             const sw=frameRd(CL.saw,m,31,q);let s;
@@ -1868,6 +1891,7 @@ class Voice{
         outL[4]=xl*amp*gl;outR[4]=xr*amp*gr;this.last[4]=(xl+xr)*.5;}
       // filters and routing
       let tl=0,tr=0,kg=1;if(this.kfd){this.kf=Math.max(0,this.kf-this.kfd);kg=this.kf*this.kf;}
+      if(this.pchA>0)kg*=1+this.pchA*this.pke;this.pke*=this.pkd; // Punch: a short level jump at the note start
       for(let s=0;s<8;s++){
         let l=outL[s],r=outR[s];
         if(l===0&&r===0&&s>=3)continue;
@@ -3767,6 +3791,71 @@ class FxDcol{constructor(E){this.E=E;this.os=new OS4();this.od=new OS4();this.bp
   ['t','Curve',0,0,2,{list:TY,tip:'Distortion curve that makes the colour.'}],['att','Attack',.1,50,3,{k:'exp',u:' ms',tip:'How fast the colour comes in.'}],['rel','Release',10,800,120,{k:'exp',u:' ms',tip:'How fast it goes away.'}],
   ['out','Output',-24,12,0,{u:' dB',tip:'Output level.'}]
  ],FxDcol,1);}
+/* ================= Character and Retro Deck (v0.8) =================
+   Character: one-knob tone shapers (our own curves): warm boost, three vintage colours, pad opener, lead and bass enhancers, widener, speaker cab.
+   Retro Deck: cassette, VHS or vinyl: drift, wow, flutter, dropouts, age (darker, narrower, thinner), hiss, hum, crackle. Its random numbers come
+   from its own xorshift so the mockup and the plugin play the very same crackles. */
+const CHT=[ // per type: bands [type, freq, q, gain dB at amount 1], drive at amount 1, side gain at amount 1
+  {b:[['ls',100,.7,6],['hs',9000,.7,-1.5]],d:.6,w:0},          // Warm Boost
+  {b:[['ls',120,.7,3],['hs',6000,.7,-6]],d:.5,w:0},             // Vintage 1
+  {b:[['peak',300,.8,3],['lp',9000,.7,0]],d:.8,w:0,lp:1},       // Vintage 2: the low pass closes with amount
+  {b:[['hp',80,.7,0],['peak',1000,.9,4],['lp',7000,.7,0]],d:1.2,w:0,lp:1}, // Vintage 3
+  {b:[['hs',8000,.7,8],['peak',300,.9,-3]],d:0,w:.5},           // Pad Opener
+  {b:[['peak',2500,.8,6],['peak',250,.9,-3]],d:.4,w:0},          // Lead Enhancer
+  {b:[['ls',60,.7,6],['peak',180,1,3]],d:.5,w:0},               // Bass Enhancer
+  {b:[],d:0,w:1.5,hpS:1},                                       // Stereo Widener: lows stay mono
+  {b:[['hp',90,.7,0],['peak',600,.9,-2],['peak',2000,1,3],['lp',5000,.7,0]],d:.5,w:-.6,lp:1}  // Speaker Cab
+];
+class FxChar{constructor(E){this.E=E;this.bq=[new BiS(),new BiS(),new BiS(),new BiS()];this.sh=new BiS();}
+  proc(L,R,n,P){const sr=this.E.sr,T=CHT[P('type')|0]||CHT[0],a=P('amount'),tn=Math.pow(2,P('tune')),og=dbv(P('out'));
+    for(let j=0;j<T.b.length;j++){const b=T.b[j];let f=b[1]*tn;if(T.lp&&b[0]==='lp')f=b[1]*Math.pow(2,-a*1.3)*tn;this.bq[j].set(b[0],f,b[2],b[3]*a,sr);}
+    if(T.hpS)this.sh.set('hp',200*tn,.7,0,sr);
+    const dr=1+T.d*a*3,dc=1/Math.tanh(dr*.25)*.25,sw=1+T.w*a,nb=T.b.length;
+    for(let i=0;i<n;i++){let l=L[i],r=R[i];
+      for(let j=0;j<nb;j++){l=this.bq[j].p(0,l);r=this.bq[j].p(1,r);}
+      if(T.d>0&&a>0){l=Math.tanh(l*dr)*dc;r=Math.tanh(r*dr)*dc;}
+      if(T.w!==0){const m=(l+r)*.5;let s=(l-r)*.5;if(T.hpS)s=this.sh.p(0,s);s*=sw;l=m+s;r=m-s;}
+      L[i]=l*og;R[i]=r*og;}}}
+fx('charfx','Character','Tone','Character: one knob tone shapers. Pick a type and turn Amount: warm low end, vintage colour, open airy pads, forward leads, bigger bass, a wider image or a speaker cabinet.',[
+ ['type','Type',0,0,0,{list:['Warm Boost','Vintage 1','Vintage 2','Vintage 3','Pad Opener','Lead Enhancer','Bass Enhancer','Stereo Widener','Speaker Cab'],tip:'Warm Boost: fuller lows, softly driven. Vintage 1 to 3: older and darker step by step. Pad Opener: air and width. Lead Enhancer: presence. Bass Enhancer: weight. Stereo Widener: wider, lows stay mono. Speaker Cab: a small speaker box.'}],
+ ['amount','Amount',0,1,.5,{tip:'How strong the character is.'}],
+ ['tune','Tune',-1,1,0,{tip:'Moves all the tone points up or down by up to an octave.'}],
+ ['out','Output',-12,12,0,{u:' dB',tip:'Output level.'}]
+],FxChar,1);
+
+function xs32(s){let x=s[0];x^=x<<13;x>>>=0;x^=x>>>17;x^=x<<5;x>>>=0;s[0]=x;return x/4294967296;} // 0..1, identical in the C++ twin
+class FxDeck{constructor(E){this.E=E;const m=Math.floor(E.sr*.05)+16;this.d=[new Delay(m),new Delay(m)];this.ad=[new Delay(m),new Delay(m)];this.lp=[new BiS(),new BiS()];this.hp=[new BiS(),new BiS()];
+    this.rs=new Uint32Array([2463534242]);this.t=0;this.dw=0;this.dz=0;this.dg=1;this.dt=1;this.dl=0;this.ck=[0,0];this.hs=[0,0];this.rb=[0,0];this.base=64;}
+  proc(L,R,n,P){const sr=this.E.sr,md=P('mode')|0,age=P('age'),drift=P('drift'),wow=P('wow'),fl=P('flutter'),drop=P('drop'),nz=P('noise'),cr=P('crackle');
+    for(let c=0;c<2;c++){this.lp[c].set('lp',18000*Math.pow(2,-age*2.3),.6,0,sr);this.hp[c].set('hp',20*Math.pow(2,age*2.6),.6,0,sr);}
+    const base=Math.round(sr*.01);this.base=base;const dd=drift*sr*.0025,wd=wow*sr*.0016,fd=fl*sr*.00016,nw=1-.7*age,rs=this.rs,dg=md===1?1.6:md===0?1.25:1,dgc=1/Math.tanh(dg*.3)*.3;
+    const crp=cr*cr*(md===2?.0016:.0004),drp=drop*.6/sr,hiss=nz*(md===2?.004:.012),hum=md===1?nz*.004:0,rum=md===2?nz*.03:0;
+    for(let i=0;i<n;i++){const r1=xs32(rs),r2=xs32(rs),r3=xs32(rs),r4=xs32(rs),r5=xs32(rs);
+      this.dw=(this.dw+(r1*2-1)*.02)*.9995;this.dz+=.0004*(this.dw-this.dz);
+      const tt=this.t/sr;const mod=dd*this.dz*4+wd*Math.sin(TAU*.55*tt)+fd*(Math.sin(TAU*6.7*tt)+.4*Math.sin(TAU*13.1*tt+1));this.t++;if(this.t>=sr*1000)this.t=0;
+      if(this.dl>0){this.dl--;if(this.dl===0)this.dt=1;}else if(r2<drp){this.dt=.3+.3*r3;this.dl=Math.round(sr*(.04+.08*r3));}
+      this.dg+=.004*(this.dt-this.dg);
+      let ck=0;if(r3<crp)ck=(r4*2-1)*.35*cr;
+      const ph=TAU*59.94*tt,hm=hum*(Math.sin(ph)+.5*Math.sin(3*ph));
+      for(let c=0;c<2;c++){const X=c?R:L;let y=X[i];
+        y=Math.tanh(y*dg)*dgc;
+        y=this.hp[c].p(c,this.lp[c].p(c,y));
+        const w=c?r5:r4;const hn=(w*2-1);this.hs[c]+=.5*(hn-this.hs[c]);y+=(hn-this.hs[c])*hiss*2+hm;
+        if(rum>0){this.rb[c]+=.002*(hn-this.rb[c]);y+=this.rb[c]*rum;}
+        this.ck[c]+=.6*(ck-this.ck[c]);y+=this.ck[c];
+        this.d[c].write(y*this.dg);}
+      let l=this.d[0].read(base+mod-1),r=this.d[1].read(base+mod*1.01-1);const m=(l+r)*.5,s=(l-r)*.5*nw;L[i]=m+s;R[i]=m-s;}}
+  alignDry(L,R,n){const b=this.base;for(let i=0;i<n;i++){this.ad[0].write(L[i]);this.ad[1].write(R[i]);L[i]=this.ad[0].read(b-1);R[i]=this.ad[1].read(b-1);}}}
+fx('deck','Retro Deck','Tone','Retro Deck: a worn cassette, VHS tape or vinyl record. Slow pitch drift, wow and flutter, dropouts, age (darker, narrower, thinner), plus hiss, hum or crackle. The vaporwave and lo-fi box.',[
+ ['mode','Machine',0,0,0,{list:['Cassette','VHS','Vinyl'],tip:'Cassette: warm, hissy. VHS: softer highs, more drive, a little hum. Vinyl: crackle and rumble instead of hiss.'}],
+ ['age','Age',0,1,.4,{tip:'Older is darker, thinner and narrower in stereo.'}],
+ ['drift','Drift',0,1,.3,{tip:'Slow random pitch drift, like a stretched tape.'}],
+ ['wow','Wow',0,1,.2,{tip:'Slow regular pitch wobble, like an off-centre record or an uneven reel.'}],
+ ['flutter','Flutter',0,1,.15,{tip:'Fast pitch shake of a worn tape path.'}],
+ ['drop','Dropouts',0,1,0,{tip:'Short level dips now and then, like worn spots on the tape.'}],
+ ['noise','Noise',0,1,.2,{tip:'Tape hiss (Cassette), hiss and hum (VHS) or surface rumble (Vinyl).'}],
+ ['crackle','Crackle',0,1,.2,{tip:'Clicks and pops. Strongest in Vinyl mode.'}]
+],FxDeck,1);
 /* part 3d: band splitter node, chains, mixer, engine, worklet source */
 
 /* ================= Band splitter node ================= */
@@ -3800,7 +3889,7 @@ G.newNode=function(type,over){
   if(over)Object.assign(p,over);return node;};
 G.defaultChains=()=>({t0:[],t1:[],t2:[],t3:[],t4:[],t5:[],t6:[],t7:[],x1:[G.newNode('verb',{mix:1})],x2:[G.newNode('delay',{mix:1})],mst:[]});
 /* Effect families: Add effect lists one entry per family (its first type is the default); inside a module the Type menu switches to another type of the same family. */
-const FXFAM=[['Drive',['fatcat','dist','dbdist','mbdist','dcol','fat','tape','purrvc','crush','folder','exciter']],['EQ',['eq','eqa','eqd','eqp','deq']],['Dynamics',['comp','squeeze','mbc','dmaster','thick','lapcat','maxi','gate','trans']],
+const FXFAM=[['Drive',['fatcat','dist','dbdist','mbdist','dcol','fat','tape','deck','charfx','purrvc','crush','folder','exciter']],['EQ',['eq','eqa','eqd','eqp','deq']],['Dynamics',['comp','squeeze','mbc','dmaster','thick','lapcat','maxi','gate','trans']],
   ['Rhythm',['tgate','pump','stutter']],['Filter',['filt','envf','vowel']],['Modulation',['chorus','unison','flanger','phaser','rotary','trem','ring','fshift']],['Delay',['delay','xdelay','taps','sdelay']],['Reverb',['verb','purr']],
   ['Width',['wider','image','mbw','disp','haas']],['Pitch and texture',['pitch','gran','freeze']],['Voice',['vocal','voc','talk','tune']],['Tools',['util','subx','split']]];
 for(const [f,l] of FXFAM)for(const t of l)if(FXDEF[t])FXDEF[t].cat=f;
@@ -4683,8 +4772,8 @@ function drawSubWave(c){const g=c.g,W=c.W,H=c.H;g.clearRect(0,0,W,H);g.fillStyle
 /* noise display: a short stretch from the real noise code with its HP, LP and tone */
 function drawNoise(c){const g=c.g,W=c.W,H=c.H,sr=48000;g.clearRect(0,0,W,H);g.fillStyle=cssv('--disp');g.fillRect(0,0,W,H);g.strokeStyle=cssv('--grid');g.lineWidth=1;g.beginPath();g.moveTo(0,H/2+.5);g.lineTo(W,H/2+.5);g.stroke();
   const p=S.p,nt=p['s.nt']|0,nlp=p['s.nlp'],nhp=p['s.nhp'],nf=Math.min(.45,(p['s.ntn']>0?1200:1000)/sr),TAU=Math.PI*2;
-  const pcs={nd:p['s.nd']||0,nrp:sr/Math.max(1,p['s.nr']||4000),lpc:nlp>=19000?0:1-Math.exp(-TAU*nlp/sr),hpc:nhp<=25?0:1-Math.exp(-TAU*nhp/sr),ntn:p['s.ntn']||0,ng:2*Math.sin(Math.PI*nf),tc:.25/Math.sqrt(Math.max(1e-5,2*Math.sin(Math.PI*nf)*.04))};
-  const St={a:0,b:0,c:0,pw:0,pd:0,sh:0,cnt:0,gp:0,lp1:0,lp2:0,hp1:0,hp2:0,v1:0,v2:0,lg:.4,en:0,lf:1,sg:1},N=W*24,buf=new Float32Array(N);let pk=1e-6;for(let i=0;i<2000;i++)D.Voice.prototype.nzGen(St,nt,pcs,sr);for(let i=0;i<N;i++){buf[i]=D.Voice.prototype.nzGen(St,nt,pcs,sr);pk=Math.max(pk,Math.abs(buf[i]));}
+  const pcs={nd:p['s.nd']||0,nrp:sr/Math.max(1,p['s.nr']||4000),lpc:nlp>=19000?0:1-Math.exp(-TAU*nlp/sr),hpc:nhp<=25?0:1-Math.exp(-TAU*nhp/sr),ntn:p['s.ntn']||0,ng:2*Math.sin(Math.PI*nf),tc:.25/Math.sqrt(Math.max(1e-5,2*Math.sin(Math.PI*nf)*.04)),g1:.7,sw:.7,rp:.5};
+  const St={a:0,b:0,c:0,pw:0,pd:0,sh:0,cnt:0,gp:0,lp1:0,lp2:0,hp1:0,hp2:0,v1:0,v2:0,lg:.4,en:0,lf:1,sg:1,th:0,bf:0,bp:0,be:0},N=W*24,buf=new Float32Array(N);let pk=1e-6;for(let i=0;i<2000;i++)D.Voice.prototype.nzGen(St,nt,pcs,sr);for(let i=0;i<N;i++){buf[i]=D.Voice.prototype.nzGen(St,nt,pcs,sr);pk=Math.max(pk,Math.abs(buf[i]));}
   const sc=(H/2-4)/Math.max(.25,pk);g.fillStyle=p['s.nz']?cssv('--acc2'):cssv('--dim');for(let x=0;x<W;x++){let lo=1e9,hi=-1e9;for(let j=0;j<24;j++){const v=buf[x*24+j];if(v<lo)lo=v;if(v>hi)hi=v;}g.globalAlpha=.85;g.fillRect(x,H/2-hi*sc,1,Math.max(1,(hi-lo)*sc));}g.globalAlpha=1;
   g.fillStyle=cssv('--dim');g.font='9px JetBrains Mono,monospace';g.fillText(listOf(specOf('s.nt'))[nt]+(p['s.nz']?'':'  (off)'),4,10);}
 function filterStrip(){const wrap=h('div',{class:'col',style:'gap:4px'});
@@ -5643,6 +5732,9 @@ add('lapcat',[['Default',{peak:35,gain:20,mode:0,emph:0,link:1,quality:0,mix:1},
  ['Vocal Leveler',{peak:45,gain:13,mode:0,mix:1},'Speech, vocoder and choir voices sit at one level.'],
  ['Bright Vocal',{peak:40,gain:9,emph:35,mode:0,mix:1},'Levels the bright part more, so voices stay open but never sharp.'],
  ['Parallel Squeeze',{peak:75,gain:46,mode:1,mix:.35},'Very heavy levelling blended in low: density without squashing.']]);
+add('charfx',[['Default','type:0,amount:.5','Warm Boost at half: fuller and softly driven.'],['Analog Glow','type:0,amount:.8','A thick warm low end, like an old analog synth output.'],['Old Tape Colour','type:2,amount:.7','Darker and rounder, like a sound printed to old gear.'],['Dusty Vintage','type:3,amount:.8','Narrow band, mid forward and dusty: older still.'],['Open Pad','type:4,amount:.7','Air and width for pads.'],['Lead Forward','type:5,amount:.6','A lead that sits in front of the mix.'],['Bass Weight','type:6,amount:.6','More body under a bass.'],['Wide Keys','type:7,amount:.6','Wider keys and pads, lows stay mono.'],['Little Speaker','type:8,amount:.8','A small speaker box, like a radio or a TV.']]);
+add('deck',[['Default','mode:0,age:.4,drift:.3,wow:.2,flutter:.15,drop:0,noise:.2,crackle:.2,mix:1','A gently worn cassette.'],['Vapor Tape','mode:0,age:.6,drift:.6,wow:.5,flutter:.25,drop:.15,noise:.35,crackle:.1,mix:1','The classic vaporwave warble: drifting, soft and hissy.'],['VHS Memories','mode:1,age:.7,drift:.45,wow:.3,flutter:.2,drop:.3,noise:.4,crackle:0,mix:1','A tired VHS tape: soft highs, a little hum, dropouts.'],['Dusty Vinyl','mode:2,age:.5,drift:.1,wow:.35,flutter:.05,drop:0,noise:.5,crackle:.6,mix:1','A well loved record: crackle, rumble and a slow wobble.'],['Lo-Fi Keys','mode:0,age:.5,drift:.35,wow:.25,flutter:.3,drop:.05,noise:.25,crackle:.15,mix:1','For chill keys and lo-fi beats.'],['Subtle Wear','mode:0,age:.25,drift:.15,wow:.1,flutter:.08,drop:0,noise:.08,crackle:.05,mix:1','Just a touch of age.']]);
+Object.assign(FXG,{charfx:[['Character','type amount'],['Tone','tune out']],deck:[['Machine','mode age'],['Motion','drift wow flutter drop'],['Noise','noise crackle']]});
 Object.assign(FXG,{lapcat:[['Leveller','peak mode emph'],['Out','gain'],['Setup','link quality']]});
 FXCHAINS['Mix ready']['Thick super lead (LapCat)']={d:'The LapCat 2A opto holding a supersaw lead: thick and steady, the LA-2A way.',t0:[FXM('lapcat','Thicken Lead Heavy')]};
 
@@ -7682,6 +7774,19 @@ PS('Famous Choir Lead','Lead','Hardcore',{smpb:{a:'Aah Stab',d:'Aah Stab'},tabs:
 /* Famous Choir Lead 2: the same with attack and sub raised (user liked it as its own sound). Famous Choir Lead (made by the user in the plugin 2026-12-14, exported from the browser, added as is): the Aah Stab sample with a pluck attack, a 16 voice Pulse Sweep and a 7 voice Vowel Choir in Supersaw unison,
    a stack of 16, Digital 24 filter with a 48 dB high-pass at 248 Hz, chorus, reverb and delay sends, MB Comp Limiter on the master. Attack level and sub raised about 6x (attack 0.25 to 1.5, sub 0.11 to 0.67): the stack used to play them in every voice, now once per note. */
 PS('Famous Choir Lead 2','Lead','Hardcore',{smpb:{a:'Aah Stab',d:'Aah Stab'},tabs:{"a": "Basic Shapes Morph", "b": "Pulse Sweep", "c": "Vowel Choir", "d": "Sine to Saw", "e": "Sine to Saw", "f": "Sine to Saw"},p:{"poly": 256.0, "stk": 16.0, "stkd": 39.411766, "stkw": 0.876471, "stkv": 0.105882, "ceil": -0.3, "a.eng": 1.0, "a.pos": 0.876471, "a.lvl": 1.0, "a.ud": 0.320588, "a.us": 1.0, "a.usp": 0.829412, "a.anl": 0.376471, "a.ck": 15.0, "a.ckl": 1.5, "a.ckt": 4050.799561, "a.ckh": 107.632996, "a.dt": 119.999985, "a.gs": 80.000008, "b.on": 1.0, "b.pos": 0.370588, "b.lvl": 0.588235, "b.uv": 16.0, "b.ud": 0.502941, "b.us": 1.0, "b.anl": 0.758824, "b.vin": 4.0, "b.ckt": 5000.000488, "b.dt": 119.999985, "b.gs": 80.000008, "c.on": 1.0, "c.pos": 0.523529, "c.lvl": 1.0, "c.uv": 7.0, "c.ud": 0.485294, "c.us": 1.0, "c.anl": 0.2, "c.vin": 6.0, "c.ckt": 5000.000488, "c.dt": 119.999985, "c.gs": 80.000008, "d.on": 1.0, "d.eng": 1.0, "d.lvl": 1.0, "d.anl": 0.2, "d.ckl": 0.470588, "d.ckt": 5000.000488, "d.dt": 119.999985, "d.gs": 80.000008, "e.anl": 0.2, "e.ckt": 5000.000488, "e.dt": 119.999985, "e.gs": 80.000008, "f.anl": 0.2, "f.ckt": 5000.000488, "f.dt": 119.999985, "f.gs": 80.000008, "s.sub": 1.0, "s.sw": 4.0, "s.sl": 0.67, "s.sdr": 0.364706, "s.srt": 3.0, "s.nr": 3999.999512, "f1.type": 53.0, "f1.cut": 20000.0, "f1.res": 0.076471, "f1.kt": 0.626471, "f2.cut": 12000.000977, "f3.cut": 12000.000977, "e1.d": 400.000092, "e1.r": 180.000031, "e2.d": 549.999939, "e2.s": 0.314706, "e2.r": 200.000015, "e3.a": 0.5, "e3.d": 606.741333, "e3.r": 68.932655, "e3.c": -0.494118, "e4.d": 119.999985, "e5.a": 3.0, "e5.d": 350.000031, "e5.r": 300.000031, "e6.a": 3.0, "e6.d": 249.999954, "e6.r": 250.000061, "e7.d": 600.000061, "e7.r": 500.000031, "e9.d": 300.000061, "e9.r": 300.000031, "e10.d": 300.000061, "e10.r": 300.000031, "e11.d": 300.000061, "e11.r": 300.000031, "e12.d": 300.000061, "e12.r": 300.000031, "e13.d": 300.000061, "e13.r": 300.000031, "e14.d": 300.000061, "e14.r": 300.000031, "e15.d": 300.000061, "e15.r": 300.000031, "e16.d": 300.000061, "e16.r": 300.000031, "l1.rate": 3.999999, "l2.rate": 1.0, "arp.gate": 0.6, "bus.t0.vol": 2e-06, "bus.t0.s1": 0.3, "bus.t0.s2": 0.22, "bus.t1.vol": 2e-06, "bus.t2.vol": 2e-06, "bus.t3.vol": 2e-06, "bus.t4.vol": 2e-06, "bus.t5.vol": 2e-06, "bus.t6.vol": 2e-06, "bus.t7.vol": 2e-06, "bus.x1.vol": 2e-06, "bus.x2.vol": 2e-06, "bus.fx.vol": 2e-06, "bus.mst.vol": 2e-06, "f1.hpf": 248.397751, "f1.hps": 5.0, "f1.lps": 1.0, "f1.sh": 0.447059, "a.env": 2.0, "b.env": 2.0, "c.env": 2.0, "sub.env": 2.0, "d.env": 2.0, "e1.mode": 4.0, "e1.lr": 1.337425, "e1.rsh": 0.0, "e1.len": 999.999939, "e1.slew": 2.0, "e2.lr": 2.0, "e2.len": 999.999939, "e2.slew": 2.0, "e3.lr": 2.0, "e3.len": 999.999939, "e3.slew": 2.0, "e4.lr": 2.0, "e4.len": 999.999939, "e4.slew": 2.0, "e5.lr": 2.0, "e5.len": 999.999939, "e5.slew": 2.0, "e6.lr": 2.0, "e6.len": 999.999939, "e6.slew": 2.0, "e7.lr": 2.0, "e7.len": 999.999939, "e7.slew": 2.0, "e8.lr": 2.0, "e8.len": 999.999939, "e8.slew": 2.0, "e9.lr": 2.0, "e9.len": 999.999939, "e9.slew": 2.0, "e10.lr": 2.0, "e10.len": 999.999939, "e10.slew": 2.0, "e11.lr": 2.0, "e11.len": 999.999939, "e11.slew": 2.0, "e12.lr": 2.0, "e12.len": 999.999939, "e12.slew": 2.0, "e13.lr": 2.0, "e13.len": 999.999939, "e13.slew": 2.0, "e14.lr": 2.0, "e14.len": 999.999939, "e14.slew": 2.0, "e15.lr": 2.0, "e15.len": 999.999939, "e15.slew": 2.0, "e16.lr": 2.0, "e16.len": 999.999939, "e16.slew": 2.0},slots:[{"s": "e3", "d": "a.on", "a": 0.5, "u": 0}],chains:{"t0": [["eq", {"hp": 140.0, "lf": 100.0, "lg": 0.0, "m1f": 280.0, "m1g": -3.0, "m1q": 1.4, "m2f": 3000.0, "m2g": 0.0, "m2q": 1.0, "hf": 8000.0, "hg": 0.0, "lp": 20000.0}], ["chorus", {"mode": 0.0, "rate": 0.15, "sync": 0.0, "depth": 0.5, "delay": 12.0, "fb": 0.0, "spread": 1.0, "hp": 120.0, "mix": 0.35, "wmid": 1.0, "wside": 1.0}]], "x1": [["verb", {"type": 2.0, "size": 0.5, "decay": 4.5, "pre": 45.0, "damp": 7000.0, "lc": 300.0, "diff": 0.6, "mod": 0.5, "early": 0.6, "width": 1.0, "shim": 0.5, "mix": 1.0, "wmid": 1.0, "wside": 1.0}]], "x2": [["delay", {"mode": 1.0, "syncl": 11.0, "timel": 350.0, "syncr": 11.0, "timer": 350.0, "fb": 0.38, "lc": 450.0, "hc": 4500.0, "sat": 0.0, "wow": 0.0, "mix": 1.0, "wmid": 1.0, "wside": 1.0}]], "mst": [["dmaster", {"drive": 0.5, "clip": 0.552941, "low": 0.0, "mid": 0.0, "high": 0.0, "xlo": 150.0, "xhi": 3000.0, "mix": 0.505882, "wmid": 1.0, "wside": 1.0}]]}});
+/* v0.8 Virus-style presets (our own sounds, made with the new Classic, Grain and Formant Table oscillators, Analog pole filters, saturation, Punch and HyperSaw) */
+PS('Classic PWM Lead','Lead','Synthwave',{tabs:{},p:{'a.eng':4,'a.csh':.85,'a.cpw':58,'a.uv':3,'a.ud':.18,'f1.type':FT_('Analog 4 Pole'),'f1.cut':2600,'f1.res':.3,'f1.env':.3,'e2.d':420,'e2.s':.3,'punch':.35,'fsat':2,'fsd':.35,'l1.rate':.35},slots:[sl('l1','a.cpw',.25)],chains:{mst:[['chorus',{mix:.3}],['delay',{syncl:5,syncr:6,fb:.3,mix:.18}]]}});
+PS('HyperSaw Anthem','Lead','Trance',{tabs:{a:'Sine to Saw'},p:{'a.pos':1,'a.uv':12,'a.us':6,'a.ud':.42,'a.ub':.75,'a.usp':.9,'f1.type':FT_('Analog 2 Pole'),'f1.cut':9000,'f1.res':.15,'fsat':1,'fsd':.3,'e1.a':3,'e1.r':260},chains:{mst:[['verb',{size:.6,decay:2.6,mix:.22}],['delay',{syncl:5,syncr:6,fb:.32,mix:.15}]]}});
+PS('Punchy Analog Bass','Bass','Synthwave',{tabs:{},p:{'a.eng':4,'a.csh':.5,'a.semi':-12,'b.on':1,'b.eng':4,'b.csh':1,'b.cpw':68,'b.semi':-12,'b.fine':7,'b.lvl':.7,'f1.type':FT_('Analog 4 Pole'),'f1.cut':320,'f1.res':.3,'f1.env':.55,'e2.d':260,'e2.s':.1,'punch':.7,'fsat':3,'fsd':.5,'vmode':1}});
+PS('Formant Table Choir','Pad','Chillwave',{tabs:{a:'Vocal Ooh Aah'},p:{'a.eng':6,'a.pos':.5,'a.gtm':1,'a.gsp':.25,'a.gld':.35,'e1.a':700,'e1.s':1,'e1.r':1800,'f1.cut':6000,'l1.rate':.12},slots:[sl('l1','a.pos',.35),sl('l2','a.gfs',.06)],chains:{mst:[['chorus',{mix:.35}],['verb',{size:.8,decay:5,mix:.35}]]}});
+PS('Grain Table Bell','Pluck','Chillwave',{tabs:{a:'Prime Bells'},p:{'a.eng':5,'a.pos':.3,'a.gfs':12,'e1.a':1,'e1.d':900,'e1.s':0,'e1.r':900,'f1.cut':12000},chains:{mst:[['verb',{size:.7,decay:4,mix:.3}]]}});
+/* v0.8 vaporwave and chillwave: Vapor tables, Retro Deck and Character FX, texture noises */
+PS('Vapor Tine Keys','Keys','Vaporwave',{tabs:{a:'Tine Piano'},p:{'a.pos':.3,'a.uv':2,'a.ud':.08,'e1.a':2,'e1.d':1800,'e1.s':.3,'e1.r':900,'f1.cut':7000},chains:{mst:[['deck',{mode:0,age:.6,drift:.6,wow:.5,flutter:.25,drop:.15,noise:.35,crackle:.1,mix:1}],['chorus',{mix:.3}],['verb',{size:.7,decay:3.5,mix:.3}]]}});
+PS('Chillwave Dream Pad','Pad','Chillwave',{tabs:{a:'Dreamy Pad',b:'Soft Square'},p:{'a.pos':.5,'a.uv':7,'a.us':1,'a.ud':.35,'b.on':1,'b.semi':12,'b.lvl':.35,'b.pos':.4,'e1.a':800,'e1.s':1,'e1.r':2500,'f1.cut':3800,'f1.res':.1},chains:{mst:[['charfx',{type:4,amount:.6}],['deck',{mode:1,age:.5,drift:.35,wow:.2,flutter:.15,drop:0,noise:.2,crackle:0,mix:.8}],['verb',{size:.9,decay:6,mix:.4}]]}});
+PS('Lo-Fi Vinyl Keys','Keys','Lo-Fi',{tabs:{a:'FM EP 1:1'},p:{'a.pos':.4,'e1.a':2,'e1.d':1500,'e1.s':.35,'e1.r':700,'f1.cut':6000},chains:{mst:[['charfx',{type:8,amount:.5}],['deck',{mode:2,age:.5,drift:.1,wow:.35,flutter:.05,drop:0,noise:.5,crackle:.6,mix:1}]]}});
+PS('Ocean Night','FX','Ambient',{tabs:{},p:{'a.lvl':0,'s.nz':1,'s.nt':21,'s.nl':.8,'e1.a':1500,'e1.s':1,'e1.r':4000,'a.rt':0},chains:{mst:[['verb',{size:.8,decay:5,mix:.3}]]}});
+PS('Storm Window','FX','Ambient',{tabs:{},p:{'a.lvl':0,'s.nz':1,'s.nt':18,'s.nl':.8,'s.nd':.4,'e1.a':1200,'e1.s':1,'e1.r':4000},chains:{mst:[['verb',{size:.6,decay:3,mix:.2}]]}});
+PS('Forest Stream','FX','Ambient',{tabs:{},p:{'a.lvl':0,'s.nz':1,'s.nt':20,'s.nl':.7,'s.nw':.6,'e1.a':1500,'e1.s':1,'e1.r':4000},chains:{mst:[['verb',{size:.7,decay:4,mix:.25}]]}});
 /* Pitch Zap Super Lead (2026-12-18): from a lead tutorial video the user shared (Vital, three saws): three detuned 16 voice saws, the third an octave up;
    a 133 ms pluck envelope throws osc B up 23 st and osc C down 3.5 st at each note start (the "zap"); OTT-style squeeze then a big soft reverb.
    Inspiration from a real tutorial; the LFO it shows has no visible target, so it is left out. */
@@ -7689,7 +7794,7 @@ PS('Pitch Zap Super Lead','Lead','Synthwave',{tabs:{a:'Sine to Saw',b:'Sine to S
   'e2.a':0,'e2.d':133,'e2.s':0,'e2.r':133},
   slots:[{s:'e2',d:'b.pit',a:23.21/96,u:0},{s:'e2',d:'c.pit',a:-3.492/96,u:0}],
   chains:{mst:[['squeeze',{depth:.43,time:1,in:0,out:0,mix:1}],['verb',{size:.61,decay:3.2,damp:9000,diff:1,width:1,mix:.27}]]}});
-const MASTERS={"Pitch Zap Super Lead":4,"Famous Choir Lead":3,"Famous Choir Lead 2":3,"Gabber Choir":6,"Ah Choir Lead":3.5,"Rave Clap":12,"Music Box":1,"Choir Lead":6.8,"Sleepless Pizz":1.9,"Stick Figure Ah Lead":1.8,"Stick Figure Ah Lead 2":7.2,"Scouse Pipe Donk":4.7,"Organ Pipe Donk":1.8,"Hard Bounce Donk":-1.8,"Glass Bottle Donk":4.1,"Speed House Rubber Donk":-0.8,"Deep House Donk":4.4,"Commurrce Lead":0.3,"JP Super Lead":1.4,"JP Super Pluck":2.8,"Dust Storm Pad":3,"90s House Piano":7.8,"Modern House Piano":2.6,"Rave Piano":8.1,"Happy Hardcore Piano":4.1,"Sampled Piano Stab":7.6,"Soft Liquid Piano":10.9,"Trance Pizz":4.6,"Eurodance Pizz":2.5,"Wide Pizz Echo":3.7,"Rave Choir Stab":12.1,"Choir Grain Pad":12.9,"Hardcore Aah Hit":7.8,"Mix Ready Supersaw":3.1,"Split Reese":-0.3,"Strings Hall":5.8,"Disperser Hard Bass":0.4,"Init":3,"Simple Wonder":3,"Hands Up Hyper Saw":0.3,"Trance Mainliner":3.6,"Rawstyle Screamer":0.3,"Hoover Rave":9.2,"Dream Pluck":3.9,"Glass Pluck":8.8,"Reese Bass":2.8,"Sub Kick Tail":0.7,"Growl Bass":3.6,"Acid Squelch":4.6,"Wobble Harmonics":10,"FM Electric Piano":5.3,"Glass Bell":3.6,"Drawbar Organ":2.6,"Vowel Choir Pad":6.4,"Brass Swell":-0.9,"Wide Odd Pad":1.9,"Trance Gate Pad":8.3,"Formant Talker":7.4,"Digital Steps":1.8,"Metal Hit":6.4,"Noise Riser":4,"Lo-Fi Keys":10,"Pulse Sweep Arp":7,"Uplifting Lead":1,"Euphoria Lead":-0.5,"Hardstyle Screech":-2.4,"Rawstyle Square Lead":3.7,"Happy Hardcore Lead":0.3,"Eurodance Saw":0.8,"Synthwave Lead":10,"Soft Mono Lead":10,"Hoover Stab":9.9,"Detune Super Lead":-0.6,"Plucked Pentatonic":3.8,"Dream Harp":7.5,"Bell Pluck":4.4,"Pizzicato":7.5,"Acid Bass":4.4,"Reese Bass#2":-2,"Sub Sine":8.4,"Wobble Bass":-1.8,"Hardstyle Rumble":-1.7,"Growl Bass#2":4.7,"Trance Gate Bass":8.6,"Warm Pad":-1.2,"Choir Pad":4.3,"Strings Ensemble":-0.8,"Dark Drone":-1.4,"Glass Pad":1.6,"Electric Piano":4,"House Organ":2.1,"Piano House Stab":1.5,"Lo-Fi Chords":4.2,"Trance Arp":2.1,"Rave Arp":10,"Sequence Bass Arp":9.6,"Laser Riser":10,"Alien Sweep":-3.6,"Impact Boom":2.9,"Anthem Stack":-2,"Pluck to Lead":-1.2,"Hands Up Bright":2.1,"Euphoric Lead":4.4,"Screech Lead":0.3,"Neuro Reese":0.3,"Neuro Growl":-3.4,"Liquid Sub":7.5,"Liquid Bell Lead":2.7,"Liquid Pad":-0.8};
+const MASTERS={"Classic PWM Lead":7.0,"HyperSaw Anthem":6.2,"Punchy Analog Bass":-1.2,"Formant Table Choir":12.9,"Grain Table Bell":9.6,"Vapor Tine Keys":11.6,"Chillwave Dream Pad":1.5,"Lo-Fi Vinyl Keys":6.7,"Ocean Night":3.1,"Storm Window":-2.2,"Forest Stream":3.0,"Pitch Zap Super Lead":4,"Famous Choir Lead":3,"Famous Choir Lead 2":3,"Gabber Choir":6,"Ah Choir Lead":3.5,"Rave Clap":12,"Music Box":1,"Choir Lead":6.8,"Sleepless Pizz":1.9,"Stick Figure Ah Lead":1.8,"Stick Figure Ah Lead 2":7.2,"Scouse Pipe Donk":4.7,"Organ Pipe Donk":1.8,"Hard Bounce Donk":-1.8,"Glass Bottle Donk":4.1,"Speed House Rubber Donk":-0.8,"Deep House Donk":4.4,"Commurrce Lead":0.3,"JP Super Lead":1.4,"JP Super Pluck":2.8,"Dust Storm Pad":3,"90s House Piano":7.8,"Modern House Piano":2.6,"Rave Piano":8.1,"Happy Hardcore Piano":4.1,"Sampled Piano Stab":7.6,"Soft Liquid Piano":10.9,"Trance Pizz":4.6,"Eurodance Pizz":2.5,"Wide Pizz Echo":3.7,"Rave Choir Stab":12.1,"Choir Grain Pad":12.9,"Hardcore Aah Hit":7.8,"Mix Ready Supersaw":3.1,"Split Reese":-0.3,"Strings Hall":5.8,"Disperser Hard Bass":0.4,"Init":3,"Simple Wonder":3,"Hands Up Hyper Saw":0.3,"Trance Mainliner":3.6,"Rawstyle Screamer":0.3,"Hoover Rave":9.2,"Dream Pluck":3.9,"Glass Pluck":8.8,"Reese Bass":2.8,"Sub Kick Tail":0.7,"Growl Bass":3.6,"Acid Squelch":4.6,"Wobble Harmonics":10,"FM Electric Piano":5.3,"Glass Bell":3.6,"Drawbar Organ":2.6,"Vowel Choir Pad":6.4,"Brass Swell":-0.9,"Wide Odd Pad":1.9,"Trance Gate Pad":8.3,"Formant Talker":7.4,"Digital Steps":1.8,"Metal Hit":6.4,"Noise Riser":4,"Lo-Fi Keys":10,"Pulse Sweep Arp":7,"Uplifting Lead":1,"Euphoria Lead":-0.5,"Hardstyle Screech":-2.4,"Rawstyle Square Lead":3.7,"Happy Hardcore Lead":0.3,"Eurodance Saw":0.8,"Synthwave Lead":10,"Soft Mono Lead":10,"Hoover Stab":9.9,"Detune Super Lead":-0.6,"Plucked Pentatonic":3.8,"Dream Harp":7.5,"Bell Pluck":4.4,"Pizzicato":7.5,"Acid Bass":4.4,"Reese Bass#2":-2,"Sub Sine":8.4,"Wobble Bass":-1.8,"Hardstyle Rumble":-1.7,"Growl Bass#2":4.7,"Trance Gate Bass":8.6,"Warm Pad":-1.2,"Choir Pad":4.3,"Strings Ensemble":-0.8,"Dark Drone":-1.4,"Glass Pad":1.6,"Electric Piano":4,"House Organ":2.1,"Piano House Stab":1.5,"Lo-Fi Chords":4.2,"Trance Arp":2.1,"Rave Arp":10,"Sequence Bass Arp":9.6,"Laser Riser":10,"Alien Sweep":-3.6,"Impact Boom":2.9,"Anthem Stack":-2,"Pluck to Lead":-1.2,"Hands Up Bright":2.1,"Euphoric Lead":4.4,"Screech Lead":0.3,"Neuro Reese":0.3,"Neuro Growl":-3.4,"Liquid Sub":7.5,"Liquid Bell Lead":2.7,"Liquid Pad":-0.8};
 /* mix ready low end (2026-12-05): every bass, plus two wide sounds, gets the lows below 150 Hz in mono on the master chain (measured side lows were -7 to -30 dB) */
 for(const f of FACT)if((f.type==='Bass'||f.name==='Dark Drone'||f.name==='Impact Boom')&&!(f.chains.mst||[]).some(n=>n[0]==='image'||n[0]==='split')){f.chains=Object.assign({},f.chains);f.chains.mst=(f.chains.mst||[]).concat([['split',{x1:150},{n:2,b:[[['util',{mono:1}]],[]]}]]);}
 {const seen={};for(const f of FACT){const n=seen[f.name]=(seen[f.name]||0)+1;const key=n>1?f.name+'#'+n:f.name;if(MASTERS[key]!==undefined&&f.p.master===undefined)f.p.master=MASTERS[key];}}
@@ -7763,7 +7868,7 @@ function buildApp(){const app=$('#app');
   const vmode=seg('vmode',{short:['Poly','Mono','Leg']});vmode.classList.add('tight');
   vmode.classList.add('vseg');const ssel=sel('stki');ssel.classList.add('stksel');
   const stkGrp=h('div',{class:'stkgrp','data-tip':'Voice stack: every note plays this many whole voices (all oscillators, filters and envelopes), detuned, spread and each a little different. Notes picks which interval each stacked voice plays.'},[h('div',{class:'row',style:'gap:2px;align-items:center'},[knob('stk',{sm:true,label:'Stack'}),h('div',{class:'col',style:'gap:2px;justify-content:center;margin:0 6px 0 2px'},[h('span',{class:'cap stkh',text:'NOTES'}),ssel]),h('div',{class:'col',style:'gap:2px;justify-content:center;margin:0 6px 0 0'},[h('span',{class:'cap stkh',text:'INVERT'}),(()=>{const c=sel('cinv');c.classList.add('stksel');c.classList.add('cinvsel');return c;})()]),...[['stkd','Detune'],['stkw','Width'],['stkv','Vintage']].map(x=>knob(x[0],{sm:true,label:x[1]}))])]);
-  const vbox=h('div',{class:'vbox'},[vmode,stkGrp,knob('glide',{sm:true,label:'Glide'})]);
+  const vbox=h('div',{class:'vbox'},[vmode,stkGrp,knob('glide',{sm:true,label:'Glide'}),knob('punch',{sm:true,label:'Punch'})]);
   const scopes=h('div',{id:'scopes'},[h('div',{id:'modbar'},mtiles),vbox,osc,spec,(()=>{const mx=h('span',{class:'cap',id:'polymax',style:'text-transform:none'});const upd=()=>{if(!alive(mx))return false;mx.textContent='of '+getV('poly');};bind('poly',upd);upd();
     const box=h('div',{class:'col polybox','data-p':'poly',style:'align-items:center;justify-content:center;gap:0;width:52px;cursor:pointer','data-tip':'Notes playing now, and the most notes that can play at once (polyphony). Press and drag up or down to change it (or scroll on it). A click without dragging opens the list.'},[nv,h('span',{class:'cap',text:'voices'}),mx]);
     const stepPoly=d=>{const L=POLYS,c=getV('poly');let i=L.findIndex(x=>x>=c);if(i<0)i=L.length-1;if(L[i]>c&&d<0)i--;i=clamp(i+(d>0?1:-1),0,L.length-1);if(L[i]===c)i=clamp(i+(d>0?1:-1),0,L.length-1);setV('poly',L[i]);toast('Polyphony '+L[i]);};

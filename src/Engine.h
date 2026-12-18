@@ -187,7 +187,7 @@ public:
     for (int t = 0; t < kNTk; t++) { std::fill(S.tk[t].l, S.tk[t].l + m, 0.f); std::fill(S.tk[t].r, S.tk[t].r + m, 0.f); }
     { bool g = false; for (auto& v : vs()) if (v->active && v->gate) { g = true; break; } S.spIdle = g ? 0 : S.spIdle + m; } // Speech restart after a pause
     for (auto& v : vs()) if (v->active) { if (v->control(m)) v->render(m); }
-    mixdown(m); beat += bb; clk += m;
+    mixdown(m); beat += bb; clk += m; S.clk = (double) clk; // the voices read the engine clock (texture noises)
   }
   void swapW(int b, double v, double& p) { if (!wdInit[b]) { wdP[b] = v; wdInit[b] = true; } p = wdP[b]; wdP[b] = v; } // width of a channel, ramped over the block
   static void widen(double& l, double& r, double wd) { if (wd != 1) { const double md = (l + r) * .5, sd = (l - r) * .5 * wd; l = md + sd; r = md - sd; } }

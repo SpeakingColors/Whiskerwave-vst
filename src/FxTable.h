@@ -2,7 +2,7 @@
 #pragma once
 #include "ParamTable.h"
 namespace whisker {
-constexpr int kNumFxTypes = 60; constexpr int kMaxFxParams = 38;
+constexpr int kNumFxTypes = 62; constexpr int kMaxFxParams = 38;
 enum FxType : int {
   FX_eq = 0,
   FX_comp = 1,
@@ -63,7 +63,9 @@ enum FxType : int {
   FX_eqp = 56,
   FX_dbdist = 57,
   FX_dcol = 58,
-  FX_split = 59,
+  FX_charfx = 59,
+  FX_deck = 60,
+  FX_split = 61,
 };
 struct FxParamSpec { const char* key; const char* label; float mn, mx, def; PK kind; const char* unit; const char* tip; const char* const* items; int nItems; };
 struct FxSpec { const char* type; const char* name; const char* cat; const char* tip; int np; const FxParamSpec* ps; int mixIdx; bool special; };
@@ -927,6 +929,30 @@ inline const FxParamSpec kFxPs_dcol[] = {
   {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
   {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
 };
+inline const char* const kFxList_charfx_type[] = {"Warm Boost", "Vintage 1", "Vintage 2", "Vintage 3", "Pad Opener", "Lead Enhancer", "Bass Enhancer", "Stereo Widener", "Speaker Cab"};
+inline const FxParamSpec kFxPs_charfx[] = {
+  {"type", "Type", 0.0f, 8.0f, 0.0f, PK::List, "", "Warm Boost: fuller lows, softly driven. Vintage 1 to 3: older and darker step by step. Pad Opener: air and width. Lead Enhancer: presence. Bass Enhancer: weight. Stereo Widener: wider, lows stay mono. Speaker Cab: a small speaker box.", kFxList_charfx_type, 9},
+  {"amount", "Amount", 0.0f, 1.0f, 0.5f, PK::Lin, "", "How strong the character is.", nullptr, 0},
+  {"tune", "Tune", -1.0f, 1.0f, 0.0f, PK::Lin, "", "Moves all the tone points up or down by up to an octave.", nullptr, 0},
+  {"out", "Output", -12.0f, 12.0f, 0.0f, PK::Lin, " dB", "Output level.", nullptr, 0},
+  {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+};
+inline const char* const kFxList_deck_mode[] = {"Cassette", "VHS", "Vinyl"};
+inline const FxParamSpec kFxPs_deck[] = {
+  {"mode", "Machine", 0.0f, 2.0f, 0.0f, PK::List, "", "Cassette: warm, hissy. VHS: softer highs, more drive, a little hum. Vinyl: crackle and rumble instead of hiss.", kFxList_deck_mode, 3},
+  {"age", "Age", 0.0f, 1.0f, 0.4f, PK::Lin, "", "Older is darker, thinner and narrower in stereo.", nullptr, 0},
+  {"drift", "Drift", 0.0f, 1.0f, 0.3f, PK::Lin, "", "Slow random pitch drift, like a stretched tape.", nullptr, 0},
+  {"wow", "Wow", 0.0f, 1.0f, 0.2f, PK::Lin, "", "Slow regular pitch wobble, like an off-centre record or an uneven reel.", nullptr, 0},
+  {"flutter", "Flutter", 0.0f, 1.0f, 0.15f, PK::Lin, "", "Fast pitch shake of a worn tape path.", nullptr, 0},
+  {"drop", "Dropouts", 0.0f, 1.0f, 0.0f, PK::Lin, "", "Short level dips now and then, like worn spots on the tape.", nullptr, 0},
+  {"noise", "Noise", 0.0f, 1.0f, 0.2f, PK::Lin, "", "Tape hiss (Cassette), hiss and hum (VHS) or surface rumble (Vinyl).", nullptr, 0},
+  {"crackle", "Crackle", 0.0f, 1.0f, 0.2f, PK::Lin, "", "Clicks and pops. Strongest in Vinyl mode.", nullptr, 0},
+  {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+};
 inline const char* const kFxList_split_mode[] = {"Frequency", "Mid / Side"};
 inline const FxParamSpec kFxPs_split[] = {
   {"x1", "Split 1", 40.0f, 1000.0f, 150.0f, PK::Exp, " Hz", "First crossover. Modulate it to sweep the band edge.", nullptr, 0},
@@ -1001,6 +1027,8 @@ inline const FxSpec kFx[kNumFxTypes] = {
   {"eqp", "Paragraphic EQ", "EQ", "Four bells you can place anywhere (no shelves): fix or shape four spots freely.", 12, kFxPs_eqp, -1, false},
   {"dbdist", "Dual Band Drive", "Drive", "Two bands with one split: the classic keep-the-low-end-clean drive. Each band has its own curve, drive and level. Oversampled and anti-aliased.", 11, kFxPs_dbdist, 8, false},
   {"dcol", "Colour EQ", "Drive", "A dynamic colour EQ: adds harmonics only in one frequency band, and only when that band gets louder than the threshold. Brings out a snare crack or a lead bite without fizz everywhere. Oversampled.", 11, kFxPs_dcol, 8, false},
+  {"charfx", "Character", "Drive", "Character: one knob tone shapers. Pick a type and turn Amount: warm low end, vintage colour, open airy pads, forward leads, bigger bass, a wider image or a speaker cabinet.", 7, kFxPs_charfx, 4, false},
+  {"deck", "Retro Deck", "Drive", "Retro Deck: a worn cassette, VHS tape or vinyl record. Slow pitch drift, wow and flutter, dropouts, age (darker, narrower, thinner), plus hiss, hum or crackle. The vaporwave and lo-fi box.", 11, kFxPs_deck, 8, false},
   {"split", "Band Split", "Tools", "Splits the sound into 2 to 4 frequency bands, or into mid and side. Each part gets its own effect chain and level. Parts can hold more splitters.", 11, kFxPs_split, 8, true},
 };
 namespace fxp {
@@ -1063,10 +1091,12 @@ namespace eqd { enum { p_hp = 0, p_lf = 1, p_lg = 2, p_m1f = 3, p_m1g = 4, p_m1q
 namespace eqp { enum { p_hp = 0, p_lf = 1, p_lg = 2, p_m1f = 3, p_m1g = 4, p_m1q = 5, p_m2f = 6, p_m2g = 7, p_m2q = 8, p_hf = 9, p_hg = 10, p_lp = 11 }; }
 namespace dbdist { enum { p_x1 = 0, p_lt = 1, p_ld = 2, p_lg = 3, p_ht = 4, p_hd = 5, p_hg = 6, p_out = 7, p_mix = 8, p_wmid = 9, p_wside = 10 }; }
 namespace dcol { enum { p_f = 0, p_q = 1, p_thr = 2, p_amt = 3, p_t = 4, p_att = 5, p_rel = 6, p_out = 7, p_mix = 8, p_wmid = 9, p_wside = 10 }; }
+namespace charfx { enum { p_type = 0, p_amount = 1, p_tune = 2, p_out = 3, p_mix = 4, p_wmid = 5, p_wside = 6 }; }
+namespace deck { enum { p_mode = 0, p_age = 1, p_drift = 2, p_wow = 3, p_flutter = 4, p_drop = 5, p_noise = 6, p_crackle = 7, p_mix = 8, p_wmid = 9, p_wside = 10 }; }
 namespace split { enum { p_x1 = 0, p_x2 = 1, p_x3 = 2, p_g1 = 3, p_g2 = 4, p_g3 = 5, p_g4 = 6, p_mode = 7, p_mix = 8, p_wmid = 9, p_wside = 10 }; }
 }
 inline const char* const kFxCats[] = {"Drive", "EQ", "Dynamics", "Rhythm", "Filter", "Modulation", "Delay", "Reverb", "Width", "Pitch and texture", "Voice", "Tools"}; constexpr int kNumFxCats = 12;
 // families: the types of each family in menu order (first = what Add effect adds); kFxHidden: types that only load from old saves
-inline const char* const kFxFamTypes[] = {"fatcat dist dbdist mbdist dcol fat tape purrvc crush folder exciter", "eq eqa eqd eqp deq", "comp squeeze mbc dmaster thick lapcat maxi gate trans", "tgate pump stutter", "filt envf vowel", "chorus unison flanger phaser rotary trem ring fshift", "delay xdelay taps sdelay", "verb purr", "wider image mbw disp haas", "pitch gran freeze", "vocal voc talk tune", "util subx split"};
+inline const char* const kFxFamTypes[] = {"fatcat dist dbdist mbdist dcol fat tape deck charfx purrvc crush folder exciter", "eq eqa eqd eqp deq", "comp squeeze mbc dmaster thick lapcat maxi gate trans", "tgate pump stutter", "filt envf vowel", "chorus unison flanger phaser rotary trem ring fshift", "delay xdelay taps sdelay", "verb purr", "wider image mbw disp haas", "pitch gran freeze", "vocal voc talk tune", "util subx split"};
 inline const char* const kFxHidden = "haas";
 }
