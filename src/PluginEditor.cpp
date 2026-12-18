@@ -313,6 +313,20 @@ void Ed::Widget::paintDisplay(juce::Graphics& g, juce::Rectangle<float> r)
             paintText(g, juce::String(sb->name) + (sb->z.size() > 1 ? "  " + juce::String((int) sb->z.size()) + " zones" : juce::String()) + "  " + juce::String(n / Z.sr, 2) + " s", rc(r.getX() + 6, r.getY() + 2, W - 12, 11), cDim, font(10, 400, true), juce::Justification::centredLeft);
         }
     }
+    else if (kind == 4 && (int) P.paramValue(idx().osc[ed.oscOf(c->grp)].eng) == 4 && P.clsTabs[0] && P.clsTabs[1] && P.clsTabs[2]) // engine Classic: two cycles of the wave it plays (same tables and maths as the engine; mockup drawClassic)
+    {
+        const int o = ed.oscOf(c->grp); const auto& I = idx(); const double sh = P.paramValue(I.osc[o].csh), pw = P.paramValue(I.osc[o].cpw) / 100; const int wv = juce::jlimit(0, 63, (int) P.paramValue(I.osc[o].cwv) - 1);
+        const whisker::Table* TS = wv < 32 ? P.clsTabs[0] : P.clsTabs[1]; const whisker::Table* SW = P.clsTabs[2];
+        auto rd = [](const whisker::Table* T, int f, double q) { const float* A = T->frame(3, f); const double ix = q * 2048; const int i0 = (int) ix; const double fq = ix - i0; return A[i0] + (A[i0 + 1] - A[i0]) * fq; };
+        g.setColour(cGrid.withAlpha(.6f)); g.fillRect(r.getX(), r.getCentreY(), r.getWidth(), 1.f); juce::Path pth;
+        for (int i = 0; i < 512; ++i) { const double q = std::fmod(i / 512.0 * 2, 1.0), sw = rd(SW, 31, q); double y;
+            if (sh <= .5) { const double sp = rd(TS, wv & 31, q); y = sp + (sw - sp) * sh * 2; } else { const double pl = (sw - rd(SW, 31, std::fmod(q + pw, 1.0))) * .5; y = sw + (pl - sw) * (sh - .5) * 2; }
+            const float X = r.getX() + 6 + i / 511.f * (r.getWidth() - 12), Y = r.getCentreY() - (float) y * (r.getHeight() / 2 - 14); if (i) pth.lineTo(X, Y); else pth.startNewSubPath(X, Y); }
+        g.setColour(cAcc); g.strokePath(pth, juce::PathStrokeType(1.5f));
+        const int wn = wv + 1, pwi = juce::roundToInt(pw * 100);
+        const juce::String lab = sh < .02 ? "wave " + juce::String(wn) : sh < .48 ? "wave " + juce::String(wn) + " to saw" : sh <= .52 ? juce::String("saw") : sh > .98 ? "pulse " + juce::String(pwi) + "%" : "saw to pulse " + juce::String(pwi) + "%";
+        g.setColour(cText.withAlpha(.6f)); g.setFont(font(9)); g.drawText("Classic: " + lab, r.withTrimmedLeft(5).withHeight(14), juce::Justification::centredLeft);
+    }
     else if (kind == 4 && (int) P.paramValue(idx().osc[ed.oscOf(c->grp)].eng) == 3 && (int) P.paramValue(idx().osc[ed.oscOf(c->grp)].alg) == 7) // Speech: the loudness of the whole text said once at a low note (real engine code)
     {
         const int o = ed.oscOf(c->grp); const auto& I = idx(); const double sh = P.paramValue(I.osc[o].ash), md = P.paramValue(I.osc[o].amd); const juce::String key = P.sayText[o] + "|" + juce::String(sh, 3) + "|" + juce::String(md, 3);
@@ -521,7 +535,7 @@ void Ed::Widget::smpEnd() { if (auto* p = ed.proc.apvts.getParameter(smpKey(smpD
 double Ed::Widget::dispSig() const
 {
     auto& P = ed.proc; double sg = c->a * 1000.0 + ed.envSel * 7 + ed.oscSel[0] + ed.oscSel[1] * 2 + ed.oscSel[2] * 4;
-    if (c->a == 4) { const int o = ed.oscOf(c->grp); const auto& I = idx(); sg += P.smpVer.load() * 101.0 + P.paramValue(I.osc[o].sst) * 401 + P.paramValue(I.osc[o].sen) * 409 + P.paramValue(I.osc[o].sls) * 419 + P.paramValue(I.osc[o].sle) * 421 + P.paramValue(I.osc[o].sloop) * 431 + P.paramValue(I.osc[o].gp) * 433 + P.paramValue(I.osc[o].eng) * 439 + P.tableOf(o) * 13 + P.userTabVer[o] * 7.5 + P.paramValue(I.osc[o].pos) * 311 + P.paramValue(I.osc[o].sw) * 17 + P.paramValue(I.osc[o].sk) * 19 + P.paramValue(I.osc[o].on) + P.paramValue(I.osc[o].w1) * 23 + P.paramValue(I.osc[o].w1a) * 29 + P.paramValue(I.osc[o].w2) * 31 + P.paramValue(I.osc[o].w2a) * 37 + P.paramValue(I.osc[o].uv) * 41 + P.paramValue(I.osc[o].ud) * 43 + (P.paramValue(I.osc[o].uv) > 1 ? std::fmod(juce::Time::getMillisecondCounterHiRes() * .01, 1000.0) : 0) + (P.voicesOn.load() > 0 ? std::round(P.outL.load() * 40) : 0); }
+    if (c->a == 4) { const int o = ed.oscOf(c->grp); const auto& I = idx(); sg += P.smpVer.load() * 101.0 + P.paramValue(I.osc[o].sst) * 401 + P.paramValue(I.osc[o].sen) * 409 + P.paramValue(I.osc[o].sls) * 419 + P.paramValue(I.osc[o].sle) * 421 + P.paramValue(I.osc[o].sloop) * 431 + P.paramValue(I.osc[o].gp) * 433 + P.paramValue(I.osc[o].eng) * 439 + P.tableOf(o) * 13 + P.userTabVer[o] * 7.5 + P.paramValue(I.osc[o].pos) * 311 + P.paramValue(I.osc[o].csh) * 557 + P.paramValue(I.osc[o].cwv) * 563 + P.paramValue(I.osc[o].cpw) * 569 + P.paramValue(I.osc[o].sw) * 17 + P.paramValue(I.osc[o].sk) * 19 + P.paramValue(I.osc[o].on) + P.paramValue(I.osc[o].w1) * 23 + P.paramValue(I.osc[o].w1a) * 29 + P.paramValue(I.osc[o].w2) * 31 + P.paramValue(I.osc[o].w2a) * 37 + P.paramValue(I.osc[o].uv) * 41 + P.paramValue(I.osc[o].ud) * 43 + (P.paramValue(I.osc[o].uv) > 1 ? std::fmod(juce::Time::getMillisecondCounterHiRes() * .01, 1000.0) : 0) + (P.voicesOn.load() > 0 ? std::round(P.outL.load() * 40) : 0); }
     else if (c->a == 12) { for (auto k : { "s.sw", "s.spw", "s.sph", "s.sth", "s.sdr", "s.sub" }) sg = sg * 1.0001 + pvk(k); }
     else if (c->a == 13) { for (auto k : { "s.nt", "s.nd", "s.nhp", "s.nlp", "s.ntn", "s.nr", "s.nz" }) sg = sg * 1.0001 + pvk(k); }
     else if (c->a == 5 || c->a == 10) { const int en = c->a == 5 ? ed.envSel : (int) pvk("f" + juce::String(c->b) + ".es"); sg += en * 3; if (c->a == 5) { const juce::String e = "e" + juce::String(en) + "."; sg += ed.envMode() * 31 + ed.shapeVer * 17 + pvk(e + "lsh") * 5 + pvk(e + "rsh") * 3 + pvk(e + "lph"); } if (en >= 1) { const juce::String e = "e" + juce::String(en) + "."; for (auto k : { "a", "h", "d", "s", "r", "ca", "c", "tb", "em", "ka", "kb", "ksa", "ksb", "kc", "kbl", "ken", "pth", "px", "py" }) sg = sg * 1.0001 + pvk(e + k); sg += pvk("bpm") * .001 + envHov * 7; } }
@@ -984,6 +998,8 @@ Ed::WhiskerwaveEditor(WhiskerwaveProcessor& p) : juce::AudioProcessorEditor(&p),
     if (juce::SystemStats::getEnvironmentVariable("WW_KEYTEST", {}).isNotEmpty()) { std::cout << RollPanel::keyTest() << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
     if (juce::SystemStats::getEnvironmentVariable("WW_ROLLTEST", {}).isNotEmpty()) { const auto r = proc.rollSelfTest(); std::cout << r << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
     const auto snapDir = juce::SystemStats::getEnvironmentVariable("WW_SNAPSHOT_DIR", {});
+    { const auto set = juce::SystemStats::getEnvironmentVariable("WW_SNAPSET", {}); // Development aid: "a.eng=4;b.on=1" sets parameters before the snapshots
+      for (auto it : juce::StringArray::fromTokens(set, ";", "")) { const auto k = it.upToFirstOccurrenceOf("=", false, false).replace(".", "_"); if (auto* p = proc.apvts.getParameter(k)) p->setValueNotifyingHost(p->convertTo0to1(it.fromFirstOccurrenceOf("=", false, false).getFloatValue())); } }
     if (snapDir.isNotEmpty())
     {
         juce::Component::SafePointer<Ed> self(this);
@@ -1215,7 +1231,7 @@ int Ed::envMode() const { return juce::jlimit(0, 3, (int) proc.paramValue(pidx((
 bool Ed::varOn(int var, int grp) const
 {
     if (var == 0) return true;
-    if (var & 0x100) { if (grp < 1 || grp > 3) return true; const int eng = (int) proc.paramValue(pidx(std::string(1, "abcdef"[oscOf(grp)]) + ".eng")); return (var & (eng == 0 ? 1 : eng == 3 ? ((int) proc.paramValue(idx().osc[oscOf(grp)].alg) == 7 ? 8 : 4) : eng == 2 ? 16 : 2)) != 0; }
+    if (var & 0x100) { if (grp < 1 || grp > 3) return true; const int eng = (int) proc.paramValue(pidx(std::string(1, "abcdef"[oscOf(grp)]) + ".eng")); return (var & (eng == 0 ? 1 : eng == 3 ? ((int) proc.paramValue(idx().osc[oscOf(grp)].alg) == 7 ? 8 : 4) : eng == 2 ? 16 : eng == 4 ? 32 : eng >= 5 ? 64 : 2)) != 0; }
     if (var & 0x1000) return (var & (1 << envMode())) != 0;
     return true;
 }

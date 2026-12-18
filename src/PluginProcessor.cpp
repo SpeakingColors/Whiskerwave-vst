@@ -18,6 +18,7 @@ WhiskerwaveProcessor::WhiskerwaveProcessor()
       apvts(*this, nullptr, "STATE", makeLayout())
 {
     tables.setSource(WhiskerBinary::ww_tables_bin, (size_t) WhiskerBinary::ww_tables_binSize);
+    for (int k = 0; k < 3; ++k) clsTabs[k] = tables.classic(k); // the Classic oscillator's tables
     engine = std::make_unique<Engine>(44100.0); fx = std::make_unique<FxHost>(*engine);
     rawP.resize((size_t) kNumParams); lastP.assign((size_t) kNumParams, -1.0e9f);
     for (int i = 0; i < kNumParams; ++i) rawP[(size_t) i] = apvts.getRawParameterValue(kParams[i].id);
@@ -87,7 +88,7 @@ void WhiskerwaveProcessor::syncParams(bool all)
         if (all) { engine->setParam(i, v); lastP[(size_t) i] = v; }
         else if (v != lastP[(size_t) i]) { engine->setSmooth(i, v); lastP[(size_t) i] = v; }
     }
-    for (int o = 0; o < 6; ++o) { engine->S.tab[o] = tabPtr[o].load(); engine->S.smp[o] = smpPtr[o].load(); }
+    for (int o = 0; o < 6; ++o) { engine->S.tab[o] = tabPtr[o].load(); engine->S.smp[o] = smpPtr[o].load(); } for (int k = 0; k < 3; ++k) engine->S.cls[k] = clsTabs[k];
     for (int o = 0; o < 6; ++o) if (auto* sp = spPtr[o].load()) if (engine->S.sp[o] != sp) { engine->S.sp[o] = sp; engine->S.spCnt[o] = 0; } // Speech words
 }
 

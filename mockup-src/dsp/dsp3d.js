@@ -91,6 +91,7 @@ class Engine{
   setParam(k,v){const p=PR[k];if(!p)return;this.pv[k]=v;this.bn[k]=toN(k,v);}
   /* Speech: the words of each oscillator (compiled once here, then every voice reads them) */
   setSay(o,text){if(!this.spProg){this.spProg=[];this.spText=[];this.spCnt=new Int32Array(6);}this.spText[o]=String(text||'');this.spProg[o]=spCompile(this.spText[o]);this.spCnt[o]=0;}
+  classicTabs(){if(!this._cl){const mk=n=>{const t=G.makeTable(n,32);t.build(0,0);return t;};this._cl={s1:mk('Spectral Waves 1'),s2:mk('Spectral Waves 2'),saw:mk('Sine to Saw')};}return this._cl;} // the Classic oscillator's own tables (built once)
   setTable(o,name,sw,sk){const t=G.makeTable(name,32);if(!t)return;t.build(sw||0,sk||0);this.tab[o]=t;}
   setFrames(o,name,frames,sw,sk){const fr=frames.map(f=>f instanceof Float32Array?f:Float32Array.from(f));const t=new WT(name,'User',fr);t.build(sw||0,sk||0);this.tab[o]=t;}
   setSlots(s){this.slots=(s||[]).filter(x=>x&&!x.b); // bypassed routes are ignored

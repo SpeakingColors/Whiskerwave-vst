@@ -461,7 +461,7 @@ const fromN=(key,n)=>{const p=PR[key];n=clamp(n,0,1);
 G.PR=PR;G.toN=toN;G.fromN=fromN;G.def=def;
 
 const LISTS={
- eng:['Wavetable','Sample','Granular','Algorithm'],
+ eng:['Wavetable','Sample','Granular','Algorithm','Classic','Grain Table','Formant Table'],gtm:['Simple','Complex'],
  alg:['FM 2-op','FM 4-op','FM 6-op','String','Modal','Vowel','Additive','Speech'],
  spm:['Whole text','Word per key','Syllable per key'],
  spr:['Never','After a pause'],
@@ -514,12 +514,20 @@ def('ceil','Ceiling',-12,0,-0.3,{u:' dB',tip:'Output limiter ceiling.'});
 for(const o of ['a','b','c','d','e','f']){
   const nm=o.toUpperCase();
   def(o+'.on','OSC '+nm,0,1,o==='a'?1:0,{k:'int',tip:'Turn this oscillator on or off.'});
-  def(o+'.eng','Engine',0,3,0,{k:'list',list:'eng',tip:'Wavetable plays a morphing wavetable. Sample plays a loaded sound across the keys. Granular plays grains from the loaded sound. Algorithm plays one of the sound algorithms (FM, String, Modal, Vowel, Additive); pick them in the wavetable browser under Algorithms.'});
+  def(o+'.eng','Engine',0,6,0,{k:'list',list:'eng',tip:'Classic is a virtual analog oscillator: Shape morphs from a spectral wave (Wave picks one of 64) through saw to pulse (Pulse width). Grain Table plays the wavetable as pitch-synced grains, so Formant shift moves its tone up or down without changing the note. Formant Table does the same but keeps the formants fixed across the keyboard, like a voice. Wavetable plays a morphing wavetable. Sample plays a loaded sound across the keys. Granular plays grains from the loaded sound. Algorithm plays one of the sound algorithms (FM, String, Modal, Vowel, Additive); pick them in the wavetable browser under Algorithms.'});
   def(o+'.alg','Algorithm',0,7,0,{k:'list',list:'alg',tip:'Sound algorithm (engine Algorithm). FM 2-op, 4-op and 6-op: Shape sets the operator ratios, Mod the FM depth. String: a plucked string, Shape brightness, Mod sustain. Modal: struck modes from harmonic to bell or bar, Shape inharmonic, Mod decay. Vowel: a voice through three formants, Shape A E I O U, Mod breath. Additive: 24 harmonics, Shape brightness, Mod takes out the even harmonics (hollow, square-like). Speech: says the words you type at the pitch of the key, Shape speed, Mod voice size.'});
   def(o+'.spm','Plays',0,2,0,{k:'list',list:'spm',tip:'Speech: what each key says. Whole text: every key says all of it. Word per key: each new key says the next word. Syllable per key: each new key sings the next syllable, so you can play lyrics one note at a time (best in Mono). While the key is held the vowel is held.'});
   def(o+'.spr','Restart',0,1,1,{k:'list',list:'spr',tip:'Speech, Word or Syllable per key: After a pause starts the text again from the first word when no key was held for 2 seconds. Never keeps going round.'});
   def(o+'.ash','Shape',0,1,.5,{vo:true,tip:'Algorithm Shape: its job changes per algorithm (see the Algorithm menu tip). Modulate it like any knob.'});
   def(o+'.amd','Mod',0,1,.3,{vo:true,tip:'Algorithm Mod: its job changes per algorithm (see the Algorithm menu tip). Modulate it like any knob.'});
+  def(o+'.csh','Shape',0,1,.5,{vo:true,tip:'Classic: morphs the wave. Left: the spectral wave picked with Wave. Centre: sawtooth. Right: pulse, with the width from Pulse width.'});
+  def(o+'.cwv','Wave',1,64,1,{k:'int',tip:'Classic: the spectral wave on the left half of Shape. 1 is a sine, 2 a triangle, 3 to 64 are our own spectra from soft to bright, hollow, vocal and bell-like.'});
+  def(o+'.cpw','Pulse width',50,98,50,{u:'%',vo:true,tip:'Classic: pulse width on the right half of Shape. 50% is a square; higher is thinner and nasal. Modulate it for PWM.'});
+  def(o+'.gtm','Grain mode',0,1,0,{k:'list',list:'gtm',tip:'Grain and Formant Table: Simple plays one grain stream. Complex adds a second stream an octave up and the Spread and Local detune knobs, for a richer, moving tone.'});
+  def(o+'.gfs','Formant shift',-48,48,0,{u:' st',vo:true,tip:'Grain and Formant Table: moves the tone colour (the formants) up or down by up to 4 octaves while the note stays the same.'});
+  def(o+'.gsp','Formant spread',0,1,0,{vo:true,tip:'Complex only: pulls the formants of the two streams apart, one up and one down, up to an octave each.'});
+  def(o+'.gld','Local detune',0,1,0,{vo:true,tip:'Complex only: detunes the octave stream against the main one for a slow, chorus-like beat. Works best with little Spread.'});
+  def(o+'.gip','Interpolation',0,1,0,{tip:'Grain and Formant Table: 0 glides smoothly between the wavetable frames, 100% steps from frame to frame like old digital synths.'});
   def(o+'.pos','Wave Position',0,1,0,{vo:true,tip:'Scans through the frames of the wavetable. Modulate it for movement.'});
   def(o+'.w1','Warp 1',0,19,0,{k:'list',list:'warp',tip:'First warp mode. Reshapes the wave in time.'});
   def(o+'.w1a','Warp 1 amt',0,1,0,{vo:true,tip:'Amount of warp 1.'});
@@ -713,6 +721,15 @@ const saw=x=>{let s=0;for(let k=1;k<=60;k++)s+=Math.sin(TAU*k*x)/k;return s*.62;
 const FORM={a:[800,1150,2900],e:[400,1600,2700],i:[270,2140,2950],o:[450,830,2830],u:[325,700,2530]};
 function vowelFrame(f1,f2,f3,f0){ // harmonic amplitudes shaped by 3 formants for a fundamental of f0 Hz
   return add(k=>{const f=k*f0;let a=0;for(const [fc,g] of [[f1,1],[f2,.6],[f3,.35]]){a+=g/(1+Math.pow((f-fc)/(fc*.12+60),2));}return a/k*.9;},120);}
+function specWave(w){ // wave 0: sine, 1: triangle, 2..63: our own spectra, from soft to buzzy, odd, hollow, formant and bell-like
+  if(w===0)return norm(add(k=>k===1?1:0));if(w===1)return norm(add(k=>k%2?((k-1)/2%2?-1:1)/(k*k):0));
+  const g=w-2,fam=g%6,lvl=Math.floor(g/6)/10; // 6 families, 11 steps each from dull (0) to bright (1)
+  if(fam===0)return norm(add(k=>Math.pow(k,-2.2+1.4*lvl)));
+  if(fam===1)return norm(add(k=>k%2?Math.pow(k,-2+1.3*lvl):0));
+  if(fam===2)return norm(add(k=>(1/k)*Math.exp(-Math.pow((k-(2+lvl*30))/(2+lvl*4),2))+(k===1?.5:0)));
+  if(fam===3)return norm(add(k=>(1/k)*(.2+.8*Math.pow(Math.sin(PI*k*(.15+lvl*.3)),2))));
+  if(fam===4)return norm(add(k=>[1,2,3,5,8,13,21,34].indexOf(k)>=0?Math.pow(k,-.6-.8*(1-lvl)):0));
+  return norm(add(k=>(k===1?1:0)+(k>1&&k<=2+lvl*20?.6/Math.sqrt(k)*(k%3?1:.4):0)));}
 const RECIPES=[
  ['Sine to Saw','Basic',t=>{const c=Math.pow(1024,t)-1;return norm(add(k=>k===1?1:c<=0?0:(1/k)/Math.sqrt(1+Math.pow((k-1)/c,4))));}], // frame 1 pure sine, harmonics fade in from the bottom, last frame a saw
  ['Soft to Buzz','Basic',t=>norm(add(k=>Math.pow(1/k,2-1.9*t)))], // the old Sine to Saw (before v1.7.7), kept so older saves sound the same
@@ -756,6 +773,32 @@ const RECIPES=[
  ['Sub Heavy','Bass',t=>norm(add(k=>k===1?1:k===2?t*.7:k===3?t*.4:0))],
  ['Growl Bass','Bass',t=>norm(td(x=>Math.tanh((1+t*7)*(Math.sin(TAU*x)+.6*Math.sin(TAU*2*x+t*3)))))],
  ['Basic Shapes Morph','Basic',t=>{const sq=td(x=>x<.5?1:-1),tr=td(x=>1-4*Math.abs(x-.5)),sw=td(x=>2*x-1),sn=td(x=>Math.sin(TAU*x));const A=[sn,tr,sq,sw],p=t*3,i=Math.min(2,Math.floor(p)),f=p-i;return norm(td(()=>0).map((_,j)=>lerp(A[i][j],A[i+1][j],f)));}],
+ /* Spectral bank (v0.8): our own smooth additive tables in the spirit of the big VA wavetables: every frame is a set of harmonic levels, frames blend smoothly */
+ ['Peak Sweep','Spectral',t=>{const c=2+t*60;return norm(add(k=>(1/k)*(1+5/(1+Math.pow((k-c)/(1+c*.08),2)))));}],
+ ['Twin Peaks','Spectral',t=>{const a=3+t*40,b=45-t*40;return norm(add(k=>(1/Math.sqrt(k))*(.08+1/(1+Math.pow((k-a)/1.5,2))+1/(1+Math.pow((k-b)/1.5,2)))));}],
+ ['Hollow Rise','Spectral',t=>norm(add(k=>k%2?1/k:t*t/k))],
+ ['Bright Rasp','Spectral',t=>norm(add(k=>Math.pow(k,-1.6+1.3*t)))],
+ ['Whistle Glide','Spectral',t=>{const c=4+t*28;return norm(add(k=>k===1?.5:Math.exp(-Math.pow(k-c,2)/2)))}],
+ ['Prime Bells','Spectral',t=>{const P=[1,2,3,5,7,11,13,17,19,23,29,31,37,41,43,47];return norm(add(k=>{const i=P.indexOf(k);return i<0?0:Math.exp(-i*(.8-.7*t))*(i%2?1:.7);}));}],
+ ['Spectral PWM','Spectral',t=>{const w=.5-t*.46;return norm(add(k=>Math.sin(PI*k*w)/k))}],
+ ['Comb Dance','Spectral',t=>{const p=2.5+t*9.5;return norm(add(k=>(1/k)*Math.pow(Math.abs(Math.cos(PI*k/p)),1.5)))}],
+ ['Sync Spectra','Spectral',t=>{const r=1+t*6;return norm(add(k=>{const x=k/r;return Math.abs(Math.sin(PI*x))/(PI*Math.abs(x-Math.round(x))+.15)/k;},160));}],
+ ['Organ Swell','Spectral',t=>norm(add(k=>[1,2,4,8,16].indexOf(k)>=0?1:([3,6,12].indexOf(k)>=0?t*.7:0)))],
+ ['Band Buzz','Spectral',t=>{const lo=1+t*40,hi=lo+8+t*20;return norm(add(k=>k===1?.6:(k>=lo&&k<=hi?1/Math.sqrt(k):0)))}],
+ ['Fifth Ladder','Spectral',t=>norm(add(k=>k===1?1:(k%3===0?(1-t*.3)/Math.sqrt(k):t*.6/k)))],
+ ['Octave Glass','Spectral',t=>norm(add(k=>{const l=Math.log2(k);return Math.abs(l-Math.round(l))<1e-9?Math.pow(.75+.2*t,l):(t*.25/k);}))],
+ ['Soft Pad Spectrum','Spectral',t=>{const c=1+t*24,w=3+t*10;return norm(add(k=>Math.exp(-Math.pow((k-c)/w,2))/Math.sqrt(k)))}],
+ ['Resonant Square','Spectral',t=>{const c=3+t*50;return norm(add(k=>(k%2?1/k:0)*(1+4/(1+Math.pow((k-c)/2,2)))))}],
+ ['Vocal Ooh Aah','Spectral',t=>{const A=FORM.u,B=FORM.a;return norm(vowelFrame(lerp(A[0],B[0],t),lerp(A[1],B[1],t),lerp(A[2],B[2],t),130));}],
+ ['Air Shimmer','Spectral',t=>norm(add(k=>k===1?1:(k>8?(.04+.5*t)*(1+.5*Math.sin(k*2.3))/Math.sqrt(k):.2/k)))],
+ ['Rip Saw','Spectral',t=>norm(add(k=>(1/k)*(1+t*3*((k*7)%5)/4)*(k>3?1:1-t*.5)))],
+ ['Growl Formant','Spectral',t=>norm(vowelFrame(350+t*450,700+t*500,2300,70))],
+ ['Digital Glint','Spectral',t=>norm(add(k=>((k*k*13)%17)/17*(1/k)*(.3+.7*t)+(k===1?1:0)))],
+ ['Thin to Fat','Spectral',t=>norm(add(k=>k===1?1:(k%2?1/k:0)*(t)+(k%2?0:1/k)*(1-t)*.8))],
+ ['Bell Morph','Spectral',t=>norm(add(k=>[1,3,4,7,10,13].indexOf(k)>=0?Math.exp(-k*(.3-.25*t)):0))],
+ /* Spectral Waves 1 and 2: the 64 waves of the Classic oscillator (wave 1 sine, wave 2 triangle, waves 3 to 64 our own spectra), 32 frames each */
+ ['Spectral Waves 1','Spectral',t=>specWave(Math.round(t*31))],
+ ['Spectral Waves 2','Spectral',t=>specWave(32+Math.round(t*31))],
 ];
 G.RECIPES=RECIPES;
 G.recipeNames=()=>RECIPES.map(r=>({name:r[0],cat:r[1]}));
@@ -1281,6 +1324,7 @@ function spTick(V,P,sh,md,dt,sr,gate){if(!V.on||V.i>=V.b)return 0;const R=P.row,
   if(V.te>=dur){V.i++;V.te=0;}
   return out;}
 G.spCompile=spCompile;G.spWord=spWord;G.spNew=spNew;G.spStart=spStart;G.spTick=spTick;G.SP_NAMES=SP_NAMES;G.SP_PH=SP_PH;G.SP_RULES=SP_RULES;G.SP_DICT=SP_DICT;G.SP_EXP=SP_EXP;G.SP_DIG=SP_DIG;
+function frameRd(T,m,f,p){const A=T.lv[m][f],ix=p*2048,i0=ix|0,fq=ix-i0;return A[i0]+(A[i0+1]-A[i0])*fq;} // one frame of a band-limited table, no frame morph (Classic)
 const JPOFF=[-0.11002313,-0.06288439,-0.01952356,0.01991221,0.06216538,0.10745242];
 const JPC=[10028.7312891634,-50818.8652045924,111363.4808729368,-138150.6761080548,106649.6679158292,-53046.9642751875,17019.9518580080,-3425.0836591318,404.2703938388,-24.1878824391,0.6717417634,0.0030115596];
 function jpCurve(x){let y=0;for(const c of JPC)y=y*x+c;return Math.max(0,y);}
@@ -1513,7 +1557,7 @@ class Voice{
       this.rnd=Math.random()*2-1;this.punch=1;if(E.pv['s.srs']){this.subph=0;this.subph2=.31;this.subph3=.67;}
       for(let o=0;o<6;o++){const k=OSK[o];const rnd=E.pv[k+'.rnd'],ph=E.pv[k+'.ph'];
         const fr=E.pv[k+'.frn']===1&&E.fph;{const b=E.smp[o],zi=smpZone(b,note,vel);this.sz[o]=zi;const Z=b&&b.z?b.z[zi]:null,p0=Z?clamp(E.pv[k+'.sst']||0,0,1)*(Z.d.length-1):0;for(let u=0;u<16;u++){this.ph[o][u]=fr?E.fph[o*16+u]:(ph+Math.random()*rnd)%1;this.spos[o][u]=p0;this.sdir[o][u]=1;}}
-        this.diveT[o]=0;this.grains[o].length=0;(this.alg||(this.alg=[]))[o]=algInit(this.alg[o],this.note,o);
+        this.diveT[o]=0;this.grains[o].length=0;(this.gnew||(this.gnew=new Uint8Array(6)))[o]=1;(this.alg||(this.alg=[]))[o]=algInit(this.alg[o],this.note,o);
         if(E.pv[k+'.eng']===3&&(E.pv[k+'.alg']|0)===7){if(!E.spProg)for(let q=0;q<6;q++)E.setSay(q,'hello world');const P=E.spProg[o],md=E.pv[k+'.spm']|0;let seg=null; // Speech: pick what this key says
           if(P){if(md===0)seg=P.segA[0];else{const L=md===1?P.segW:P.segS;if(L.length){if(E.pv[k+'.spr']===1&&E.spIdle>2*E.sr)E.spCnt[o]=0;seg=L[E.spCnt[o]%L.length];E.spCnt[o]++;}}}
           (this.sp||(this.sp=[]))[o]=this.sp[o]||spNew();spStart(this.sp[o],P,seg,this.note,o);}
@@ -1594,7 +1638,7 @@ class Voice{
       const diveSt=dv*Math.exp(-this.diveT[o]/dtm*3);
       const eng=pv[k+'.eng'];
       const base=this.noteCur+R(k+'.oct')*12+R(k+'.semi')+R(k+'.fine')/100+R(k+'.pit')+bend+diveSt;
-      let nU=eng>=2?1:pv[k+'.uv'];nU=Math.max(1,nU);this.nU[o]=nU;
+      let nU=(eng>=2&&eng!==4)?1:pv[k+'.uv'];nU=Math.max(1,nU);this.nU[o]=nU;
       const ud=R(k+'.ud'),us=pv[k+'.us'],ub=R(k+'.ub'),usp=R(k+'.usp');
       const maxc=Math.pow(ud,1.6)*120;
       let gsum=0;const g=this.gl[o],gr=this.gr[o],gg=new Float64Array(16);
@@ -1619,12 +1663,19 @@ class Voice{
       const nrm=1/Math.sqrt(gsum||1);
       for(let u=0;u<nU;u++){g[u]*=gg[u]*nrm;gr[u]*=gg[u]*nrm;}
       const pc=this.pcache||(this.pcache=[{},{},{},{},{},{}]);const c=pc[o];
-      c.posP=c.pos;c.w1aP=c.w1a;c.w2aP=c.w2a;c.maP=c.ma;c.fbP=c.fb;c.lvlP=c.lvl;
+      c.posP=c.pos;c.w1aP=c.w1a;c.w2aP=c.w2a;c.maP=c.ma;c.fbP=c.fb;c.lvlP=c.lvl;c.cshP=c.csh;c.cpwP=c.cpw;
       c.vin=pv[k+'.vin']|0;c.pos=R(k+'.pos');{const tr=pv[k+'.tr']|0;if(tr>0){const tp=this.trp||(this.trp=new Float64Array(6)),ts=pv[k+'.trs']|0,rate=ts>0?pv.bpm/60/SYNCDIV[ts]:R(k+'.trr');tp[o]+=rate*dt; // wave travel: the position moves by itself
         const q=tp[o],u=tr>=4?wenv(pv,k,q,tr===5):tr===1?q-Math.floor(q):tr===2?Math.min(1,q):(q%2<1?q%2:2-q%2);c.pos=tr===1?(c.pos+u)%1:c.pos+u*(1-c.pos);}}c.w1=pv[k+'.w1'];c.w1a=R(k+'.w1a');c.w2=pv[k+'.w2'];c.w2a=R(k+'.w2a');c.lvl=R(k+'.lvl');
       c.ckl=pv[k+'.ckl'];c.ckk=1-Math.exp(-TAU*pv[k+'.ckt']/E.sr);c.ckhk=1-Math.exp(-TAU*(pv[k+'.ckh']||20)/E.sr);c.mm=pv[k+'.mm'];c.ms=pv[k+'.ms'];c.ma=R(k+'.ma');c.fb=R(k+'.fb');c.eng=eng;c.os=eng===0&&((c.w1>0&&c.w1a>0)||(c.w2>0&&c.w2a>0)||(c.mm>0&&c.ma>0)||c.fb>0);c.fmax=this.inc[o][0]*E.sr;if(eng===3){c.alg=pv[k+'.alg']|0;c.ash=R(k+'.ash');c.amd=R(k+'.amd');if(this.alg&&this.alg[o])algCtl(this.alg[o],c.alg,c.ash,c.amd,c.fmax,E.sr);}
-      if(c.posP===undefined||this.pfresh){c.posP=c.pos;c.w1aP=c.w1a;c.w2aP=c.w2a;c.maP=c.ma;c.fbP=c.fb;c.lvlP=c.lvl;}
+      c.csh=R(k+'.csh');c.cpw=R(k+'.cpw')/100;c.cwv=Math.max(0,Math.min(63,(pv[k+'.cwv']|0)-1));
+      if(c.posP===undefined||c.cshP===undefined||this.pfresh){c.posP=c.pos;c.w1aP=c.w1a;c.w2aP=c.w2a;c.maP=c.ma;c.fbP=c.fb;c.lvlP=c.lvl;c.cshP=c.csh;c.cpwP=c.cpw;}
       let fm=0;for(let u=0;u<nU;u++)fm=Math.max(fm,this.inc[o][u]*E.sr);c.fmax=fm;if(eng===0){const f0=Math.max(c.fmax,1e-9);const sy=(w,a,b)=>w===1||w===19?1+Math.max(a,b)*7:1;c.fmax*=sy(c.w1,c.w1a,c.w1aP)*sy(c.w2,c.w2a,c.w2aP);if(c.mm===1){const so=c.ms<3?c.ms:c.ms>=5?c.ms-2:-1,fmod=so>=0?this.inc[so][0]*E.sr:f0;c.fmax*=1+2*Math.PI*.8*Math.max(c.ma,c.maP)*fmod/f0;}} /* Sync and Formant read the wave up to 8 times faster: band-limit for that speed */
+      if(eng===4&&c.mm===1){const f0=Math.max(c.fmax,1e-9),so=c.ms<3?c.ms:c.ms>=5?c.ms-2:-1,fmod=so>=0?this.inc[so][0]*E.sr:f0;c.fmax*=1+2*Math.PI*.8*Math.max(c.ma,c.maP)*fmod/f0;} // Classic FM: band-limit for the fastest read
+      if(eng===5||eng===6){ // Grain and Formant Table: up to two pitch-synced grain streams (see grainTick)
+        const cx=(pv[k+'.gtm']|0)===1,f0=this.inc[o][0]*E.sr,fsr=Math.pow(2,R(k+'.gfs')/12),sp=cx?R(k+'.gsp'):0,ld=cx?R(k+'.gld'):0;
+        c.gns=cx?2:1;c.gip=R(k+'.gip');c.gmul1=2*(1+.03*ld);
+        for(let s2=0;s2<c.gns;s2++){const fS=f0*(s2?c.gmul1:1),base_=eng===6?261.6256*fsr/Math.max(fS,1e-9):fsr,r=base_*Math.pow(2,(s2?-1:1)*sp);
+          if(s2)c.grt1=r;else c.grt0=r;const fr=Math.max(fS,r*fS),mh=Math.max(1,Math.floor(E.sr*.5/fr)),m=mh<1024?Math.min(10,Math.ceil(Math.log2(1024/mh))):0;if(s2)c.gm1=m;else c.gm0=m;}}
       c.jp=eng===0&&us===2&&nU>1;if(c.jp){const fh=Math.min(.45*E.sr,mtof(base));c.jg=Math.tan(PI*fh/E.sr);}
       c.gp=R(k+'.gp');c.gs=R(k+'.gs');c.gd=R(k+'.gd');c.gj=pv[k+'.gj'];c.root=pv[k+'.sroot'];c.loop=pv[k+'.sloop']|0;c.sst=pv[k+'.sst']||0;c.sen=pv[k+'.sen']===undefined?1:pv[k+'.sen'];c.sls=pv[k+'.sls']||0;c.sle=pv[k+'.sle']===undefined?1:pv[k+'.sle'];c.sxf=pv[k+'.sxf']||0;c.skt=pv[k+'.skt']===undefined?1:pv[k+'.skt'];c.pr=Math.pow(2,(base-c.root)/12);
     }
@@ -1726,6 +1777,29 @@ class Voice{
             if(c.mm===2)s*=(1-c.mai)+c.mai*(msrc*.5+.5);else if(c.mm===3)s*=(1-c.ma)+c.mai*msrc;
             sumL+=s*gL[u];sumR+=s*gR[u];}
           this.fbs[o]=(sumL+sumR)*.5;
+        }else if(c.eng===4){ // Classic: spectral wave to saw to pulse, all read from band-limited tables
+          const CL=E.classicTabs(),mh=Math.max(1,Math.floor(sr*.5/c.fmax)),m=mh<1024?Math.min(10,Math.ceil(Math.log2(1024/mh))):0,sh=c.cshP+(c.csh-c.cshP)*t,pw=c.cpwP+(c.cpw-c.cpwP)*t,wv=c.cwv,TS=wv<32?CL.s1:CL.s2;
+          for(let u=0;u<nU;u++){
+            let p=ph[u]+inc[u];if(p>=1)p-=1;ph[u]=p;let q=p;
+            if(c.mm===1)q+=c.mai*msrc*.8;
+            if(c.fb>0)q+=c.fbi*this.fbs[o]*.5;
+            q-=Math.floor(q);
+            const sw=frameRd(CL.saw,m,31,q);let s;
+            if(sh<=.5){const spv=frameRd(TS,m,wv&31,q);s=spv+(sw-spv)*sh*2;}
+            else{let q2=q+pw;q2-=Math.floor(q2);const pl=(sw-frameRd(CL.saw,m,31,q2))*.5;s=sw+(pl-sw)*(sh-.5)*2;}
+            if(c.mm===2)s*=(1-c.mai)+c.mai*(msrc*.5+.5);else if(c.mm===3)s*=(1-c.ma)+c.mai*msrc;
+            sumL+=s*gL[u];sumR+=s*gR[u];}
+          this.fbs[o]=(sumL+sumR)*.5;
+        }else if(c.eng===5||c.eng===6){ // Grain and Formant Table
+          const T=E.tab[o];if(T&&T.lv){const G=this.gst||(this.gst=[]);if(!G[o])G[o]=new Float64Array(8).fill(2);const g=G[o];
+            if(this.gnew&&this.gnew[o]){this.gnew[o]=0;g[0]=ph[0];g[1]=ph[0];g[2]=2;g[3]=0;g[4]=0;g[5]=0;g[6]=2;g[7]=0;}
+            let fi=c.pi*(T.nf-1),fa=Math.min(T.nf-1,fi|0),ff=fi-fa;if(c.gip>0)ff=c.gip>=1?0:Math.min(1,Math.max(0,(ff-c.gip*.5)/(1-c.gip)));const fb_=Math.min(T.nf-1,fa+1);
+            let s=0;for(let s2=0;s2<c.gns;s2++){const b=s2*4,iS=inc[0]*(s2?c.gmul1:1),r=s2?c.grt1:c.grt0,m=s2?c.gm1:c.gm0,A=T.lv[m][fa],B=T.lv[m][fb_];
+              let mp=g[b]+iS;if(mp>=1){mp-=1;g[b+3]=1-g[b+3];g[b+1+g[b+3]]=mp;}g[b]=mp;let y=0;
+              for(let j=0;j<2;j++){const a=g[b+1+j];if(a<2){const w=Math.sin(PI*a*.5),pp=a*r-Math.floor(a*r),ix=pp*2048,i0=ix|0,fq=ix-i0,va=A[i0]+(A[i0+1]-A[i0])*fq,vb=B[i0]+(B[i0+1]-B[i0])*fq;y+=w*w*(va+(vb-va)*ff);g[b+1+j]=a+iS;}}
+              s+=y*(c.gns>1?(s2?.45:.75):1);}
+            if(c.mm===2)s*=(1-c.mai)+c.mai*(msrc*.5+.5);else if(c.mm===3)s*=(1-c.ma)+c.mai*msrc;
+            sumL+=s*gL[0];sumR+=s*gR[0];this.fbs[o]=s;}
         }else if(c.eng===1){
           const buf=E.smp[o],Z=buf&&buf.z?buf.z[this.sz[o]|0]:null;
           if(Z){const d=Z.d,bl=d.length,L=smpRegion(Z,c),zg=Z.g===undefined?1:Z.g,rate=Z.sr/sr*Math.pow(2,-(Z.tune||0)/1200),root=Z.root+c.root-60,dir=this.sdir[o];
@@ -3771,6 +3845,7 @@ class Engine{
   setParam(k,v){const p=PR[k];if(!p)return;this.pv[k]=v;this.bn[k]=toN(k,v);}
   /* Speech: the words of each oscillator (compiled once here, then every voice reads them) */
   setSay(o,text){if(!this.spProg){this.spProg=[];this.spText=[];this.spCnt=new Int32Array(6);}this.spText[o]=String(text||'');this.spProg[o]=spCompile(this.spText[o]);this.spCnt[o]=0;}
+  classicTabs(){if(!this._cl){const mk=n=>{const t=G.makeTable(n,32);t.build(0,0);return t;};this._cl={s1:mk('Spectral Waves 1'),s2:mk('Spectral Waves 2'),saw:mk('Sine to Saw')};}return this._cl;} // the Classic oscillator's own tables (built once)
   setTable(o,name,sw,sk){const t=G.makeTable(name,32);if(!t)return;t.build(sw||0,sk||0);this.tab[o]=t;}
   setFrames(o,name,frames,sw,sk){const fr=frames.map(f=>f instanceof Float32Array?f:Float32Array.from(f));const t=new WT(name,'User',fr);t.build(sw||0,sk||0);this.tab[o]=t;}
   setSlots(s){this.slots=(s||[]).filter(x=>x&&!x.b); // bypassed routes are ignored
@@ -4445,7 +4520,7 @@ const SPC={};function shownFrames(k){const base=framesOf(k),sw=S.p[k+'.sw']||0,s
 function warpRead(k,fr,i){const w1=S.p[k+'.w1']|0,a1=S.p[k+'.w1a']||0,w2=S.p[k+'.w2']|0,a2=S.p[k+'.w2a']||0;let q=i/128;if(q>=1)q=.99999;
   if(D.wIsPh(w1)&&a1>0)q=D.wph(w1,a1,q);if(D.wIsPh(w2)&&a2>0)q=D.wph(w2,a2,q);q-=Math.floor(q);let s=fr[Math.floor(q*2047)];
   if(D.wIsAmp(w1)&&a1>0)s=D.wamp(w1,a1,s,q);if(D.wIsAmp(w2)&&a2>0)s=D.wamp(w2,a2,s,q);if(D.wwin)s*=D.wwin(w1,a1,i/128)*D.wwin(w2,a2,i/128);return s;}
-function drawWaterfall(c,k){if(S.p[k+'.eng']===3){drawAlg(c,k);return;}if(S.p[k+'.eng']===1||S.p[k+'.eng']===2){drawSmp(c,k);return;}const g=c.g,W=c.W,H=c.H,fr=shownFrames(k),nf=fr.length;g.clearRect(0,0,W,H);g.fillStyle=cssv('--disp');g.fillRect(0,0,W,H);
+function drawWaterfall(c,k){if(S.p[k+'.eng']===3){drawAlg(c,k);return;}if(S.p[k+'.eng']===4){drawClassic(c,k);return;}if(S.p[k+'.eng']===1||S.p[k+'.eng']===2){drawSmp(c,k);return;}const g=c.g,W=c.W,H=c.H,fr=shownFrames(k),nf=fr.length;g.clearRect(0,0,W,H);g.fillStyle=cssv('--disp');g.fillRect(0,0,W,H);
   const t=performance.now()/1000,st=WFS[k]||(WFS[k]={p:S.p[k+'.pos'],l:0,ph:0});
   const pos=S.p[k+'.pos'],live=S.V&&S.V.nv>0&&S.V.pos&&S.V.pos['abcdef'.indexOf(k)]!==undefined;
   const tgt=live?S.V.pos['abcdef'.indexOf(k)]:pos;st.p+=(tgt-st.p)*.22;st.l+=((live?1:0)-st.l)*.08;st.ph+=.02+.05*st.l;
@@ -4477,6 +4552,15 @@ function drawAlg(c,k){const g=c.g,W=c.W,H=c.H,w=algWave(k),ca=cssv('--acc');g.cl
   if(w.bars){g.fillStyle=ca;for(let i=0;i<w.length;i++){const x=6+i/w.length*(W-12),hh=w[i]*(H/2-14);g.fillRect(x,H/2-hh,Math.max(1,(W-12)/w.length),hh*2||1);}g.fillStyle=cssv('--dim');g.font='9px JetBrains Mono,monospace';g.fillText('Speech: '+(S.say[k]||''),5,10);return;}
   g.beginPath();for(let i=0;i<w.length;i++){const x=6+i/(w.length-1)*(W-12),y=H/2-w[i]*(H/2-14);i?g.lineTo(x,y):g.moveTo(x,y);}g.strokeStyle=ca;g.lineWidth=1.5;g.shadowColor=ca;g.shadowBlur=5;g.stroke();g.shadowBlur=0;
   g.fillStyle=cssv('--dim');g.font='9px JetBrains Mono,monospace';g.fillText('Algorithm: '+D.ALG_NAMES[S.p[k+'.alg']|0],5,10);}
+/* engine Classic: two cycles of the wave the oscillator plays (same tables and maths as the engine) */
+let CLT=null;
+function classicWave(k,n){if(!CLT){const mk=nm=>{const t=D.makeTable(nm,32);t.build(0,0);return t;};CLT={s1:mk('Spectral Waves 1'),s2:mk('Spectral Waves 2'),saw:mk('Sine to Saw')};}
+  const sh=S.p[k+'.csh'],pw=S.p[k+'.cpw']/100,wv=Math.max(0,Math.min(63,(S.p[k+'.cwv']|0)-1)),TS=wv<32?CLT.s1:CLT.s2,m=3,rd=(T,f,p)=>{const A=T.lv[m][f],ix=p*2048,i0=ix|0,fq=ix-i0;return A[i0]+(A[i0+1]-A[i0])*fq;},w=new Float32Array(n);
+  for(let i=0;i<n;i++){const q=(i/n*2)%1,sw=rd(CLT.saw,31,q);if(sh<=.5){const sp=rd(TS,wv&31,q);w[i]=sp+(sw-sp)*sh*2;}else{const q2=(q+pw)%1,pl=(sw-rd(CLT.saw,31,q2))*.5;w[i]=sw+(pl-sw)*(sh-.5)*2;}}return w;}
+function drawClassic(c,k){const g=c.g,W=c.W,H=c.H,w=classicWave(k,512),ca=cssv('--acc');g.clearRect(0,0,W,H);g.fillStyle=cssv('--disp');g.fillRect(0,0,W,H);
+  g.strokeStyle=cssv('--grid');g.globalAlpha=.6;g.beginPath();g.moveTo(0,H/2);g.lineTo(W,H/2);g.stroke();g.globalAlpha=1;
+  g.beginPath();for(let i=0;i<w.length;i++){const x=6+i/(w.length-1)*(W-12),y=H/2-w[i]*(H/2-14);i?g.lineTo(x,y):g.moveTo(x,y);}g.strokeStyle=ca;g.lineWidth=1.5;g.shadowColor=ca;g.shadowBlur=5;g.stroke();g.shadowBlur=0;
+  const sh=S.p[k+'.csh'];g.fillStyle=cssv('--dim');g.font='9px JetBrains Mono,monospace';g.fillText('Classic: '+(sh<.02?'wave '+(S.p[k+'.cwv']|0):sh<.48?'wave '+(S.p[k+'.cwv']|0)+' to saw':sh<=.52?'saw':sh>.98?'pulse '+Math.round(S.p[k+'.cpw'])+'%':'saw to pulse '+Math.round(S.p[k+'.cpw'])+'%'),5,10);}
 function oscPanel(o){const k='abcdef'[o],p=k+'.';
   const disp=cv(420,104);disp.dataset.osc=k;
   const L=(arr)=>h('div',{class:'row',style:'gap:2px'},arr.map(x=>knob(p+x[0],{sm:true,label:x[1]})));
@@ -4486,7 +4570,7 @@ function oscPanel(o){const k='abcdef'[o],p=k+'.';
   // compact layout: each segment = a header line (menus or caption) right above its knobs; no boxes
   const SG=(head,ks,slots,cls,sw)=>h('div',{class:'sg'+(cls?' '+cls:''),style:'width:'+(slots*(sw||46))+'px'},[h('div',{class:'sgh'},head.map(x=>typeof x==='string'?h('span',{class:'cap gc',text:x}):x)),h('div',{class:'row',style:'gap:0'},ks.map(kn))]);
   const msel=(key,w,o)=>{const e=sel(key,o);e.style.width=w+'px';return e;};
-  const engSel=selStep(p+'eng',64);engSel.classList.add('engsel');
+  const engSel=selStep(p+'eng',86);engSel.classList.add('engsel');
   const tbar=h('div',{class:'row',style:'gap:1px;align-items:center;flex:none'},[tsel,h('button',{class:'btn sm stp',text:'<','data-tip':'Previous wavetable.',onclick:()=>stepTable(o,-1)}),h('button',{class:'btn sm stp',text:'>','data-tip':'Next wavetable.',onclick:()=>stepTable(o,1)})]);
   const C1=(key,w,kk,lab,o2)=>h('div',{class:'sg sgc',style:'width:'+w+'px'},[h('div',{class:'sgh'},[w>=80?selStep(key,w-38,o2):msel(key,w-4,o2)]),h('div',{class:'row',style:'gap:0;justify-content:center'},[kn([kk,lab])])]); // one menu with its own knob right under it
   const wtHead=h('span',{style:'display:contents'},[tbar]);const wtRow=h('div',{class:'sgrow'},[SG([wtHead],[['pos','Wave Pos'],['sw','Spec'],['sk','Smear']],3),C1(p+'w1',84,'w1a','Warp 1'),C1(p+'w2',84,'w2a','Warp 2')]);
@@ -4497,13 +4581,15 @@ function oscPanel(o){const k='abcdef'[o],p=k+'.';
   const kt=tog(p+'skt','Key');kt.style.flex='none';
   const smpRow=h('div',{class:'sgrow',style:'display:none'},[SG([smpSel(o,124),msel(p+'sloop',74),kt],[['sroot','Root'],['sst','Start'],['sen','End'],['sls','L.start'],['sle','L.end'],['sxf','X-fade']],6,'',51)]);
   const grnRow=h('div',{class:'sgrow',style:'display:none'},[SG([smpSel(o,124)],[['sroot','Root'],['gp','G.pos'],['gs','G.size'],['gd','Dens.'],['gj','Jitter']],5,'',51)]);
-  const engUpd=()=>{if(!alive(wtRow))return false;const e=S.p[p+'eng'];wtRow.style.display=e===0?'':'none';smpRow.style.display=e===1?'':'none';grnRow.style.display=e===2?'':'none';algRow.style.display=e===3?'':'none';const hd=e===3?algHead:wtHead;if(tbar.parentNode!==hd)hd.insertBefore(tbar,hd.firstChild);};bind(p+'eng',engUpd);engUpd();
+  const clsRow=h('div',{class:'sgrow',style:'display:none'},[SG(['Classic'],[['csh','Shape'],['cwv','Wave'],['cpw','Pulse W']],3,'',51)]);
+  const gtHead=h('span',{style:'display:contents'}),gtRow=h('div',{class:'sgrow',style:'display:none'},[SG([gtHead],[['pos','Wave Pos'],['gfs','Formant'],['gip','Interp']],3),SG([msel(p+'gtm',72)],[['gsp','Spread'],['gld','L.detune']],2,'',46)]);
+  const engUpd=()=>{if(!alive(wtRow))return false;const e=S.p[p+'eng'];wtRow.style.display=e===0?'':'none';smpRow.style.display=e===1?'':'none';grnRow.style.display=e===2?'':'none';algRow.style.display=e===3?'':'none';clsRow.style.display=e===4?'':'none';gtRow.style.display=e===5||e===6?'':'none';const hd=e===3?algHead:e===5||e===6?gtHead:wtHead;if(tbar.parentNode!==hd)hd.insertBefore(tbar,hd.firstChild);};bind(p+'eng',engUpd);engUpd();
   const semiStep=d=>h('button',{class:'btn sm stp',text:d<0?'<':'>','data-tip':(d<0?'Down':'Up')+' one octave (12 semitones). Tip: hold Ctrl, Cmd or Alt while dragging or scrolling the Semi knob to do the same.',onclick:()=>{const sp=specOf(p+'semi');setV(p+'semi',clamp(S.p[p+'semi']+12*d,sp.min,sp.max));}});
   const pitchSG=h('div',{class:'sg',style:'width:172px'},[h('div',{class:'sgh'},[h('span',{class:'cap gc',text:'Pitch'})]),h('div',{class:'row',style:'gap:0;align-items:flex-start'},[h('span',{style:'margin-top:10px'},[semiStep(-1)]),knob(p+'semi',{sm:true,label:'Semi',coarse:true}),h('span',{style:'margin-top:10px'},[semiStep(1)]),kn(['fine','Fine']),kn(['pit','Pitch'])])]);
   const pn=panel(null,[
     h('div',{class:'row',style:'align-items:center'},[oscPower(p+'on'),h('h3',{text:'OSC',style:'margin:0;font-size:14px'}),oscSwitch(o%3),engSel,h('span',{class:'sp'}),h('span',{class:'cap',text:'Vintage'}),(()=>{const e=sel(p+'vin');e.style.width='62px';e.classList.add('vinsel');return e;})(),h('span',{class:'cap',text:'To'}),sel(p+'rt')]),
     disp,
-    h('div',{class:'row',style:'gap:0;align-items:flex-start'},[h('div',{class:'col',style:'gap:0'},[wtRow,smpRow,grnRow,algRow]),C1(p+'mm',62,'ma','Mod amt'),C1(p+'ms',66,'fb','Fdbk',{prefix:'by '})]),
+    h('div',{class:'row',style:'gap:0;align-items:flex-start'},[h('div',{class:'col',style:'gap:0'},[wtRow,smpRow,grnRow,algRow,clsRow,gtRow]),C1(p+'mm',62,'ma','Mod amt'),C1(p+'ms',66,'fb','Fdbk',{prefix:'by '})]),
     h('div',{class:'sgrow'},[SG(['Unison',selStep(p+'us',58)],[['uv','Voices'],['ud','Detune'],['ub','Blend'],['usp','Spread']],4,'',42),
       h('div',{class:'sg',style:'width:92px','data-tip':'Wave travel: the wavetable position moves by itself with each note (Loop, Once or Ping-pong), at the Rate or locked to the tempo.'},[h('div',{class:'sgh'},[h('span',{class:'cap gc',text:'Travel'})]),
         h('div',{class:'row',style:'gap:2px;align-items:flex-start'},[kn(['trr','Rate']),h('div',{class:'col',style:'gap:2px;margin-top:0'},[msel(p+'tr',46),msel(p+'trs',46),h('button',{class:'btn sm wenvb',text:'Env','data-tip':'Opens the 6 point wave envelope of this oscillator. Set Travel to Env Once or Env Loop to use it: drag the points up and down to set the wave position at each step.',onclick:e=>waveEnvPop(p,e.currentTarget)})])])]),pitchSG]),

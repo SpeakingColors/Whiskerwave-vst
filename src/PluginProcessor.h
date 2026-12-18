@@ -98,6 +98,7 @@ public:
     void panicFromUi() { wantPanic = true; }
     float paramValue(int i) const { return rawP[(size_t) i]->load(); }
     int tableOf(int osc) const { return (int) rawTab[osc]->load(); }
+    const whisker::Table* clsTabs[3] = {};
     const whisker::Table* tablePtr(int osc) const { return tabPtr[osc].load(); } // the table that is playing (factory or made in the Wave Lab)
 
     juce::AudioProcessorValueTreeState apvts;

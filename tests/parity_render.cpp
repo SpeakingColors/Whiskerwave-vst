@@ -9,8 +9,8 @@ using namespace whisker;
 int main(int argc, char** argv) {
   const char* bin = argc > 1 ? argv[1] : "data/ww_tables.bin"; const std::string ov = argc > 2 ? argv[2] : "";
   std::ifstream f(bin, std::ios::binary); std::vector<char> raw((std::istreambuf_iterator<char>(f)), {}); if (raw.empty()) { std::puts("no tables"); return 1; }
-  TableCache cache; cache.setSource(raw.data(), raw.size());
-  Engine e(44100); e.setParam(pidx("master"), 3); e.setParam(pidx("lim"), 0);
+  TableCache cache; cache.setSource(raw.data(), raw.size()); const Table* clsT[3] = {cache.classic(0), cache.classic(1), cache.classic(2)};
+  Engine e(44100); for (int k = 0; k < 3; ++k) e.S.cls[k] = clsT[k]; e.setParam(pidx("master"), 3); e.setParam(pidx("lim"), 0);
   for (const char* k : {"a.anl", "b.anl", "c.anl"}) e.setParam(pidx(k), .2);
   std::shared_ptr<Sample> keep; int note = 57; std::vector<int> chord; std::vector<Slot> slots;
   std::stringstream ss(ov); std::string it;

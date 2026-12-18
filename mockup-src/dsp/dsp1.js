@@ -38,7 +38,7 @@ const fromN=(key,n)=>{const p=PR[key];n=clamp(n,0,1);
 G.PR=PR;G.toN=toN;G.fromN=fromN;G.def=def;
 
 const LISTS={
- eng:['Wavetable','Sample','Granular','Algorithm'],
+ eng:['Wavetable','Sample','Granular','Algorithm','Classic','Grain Table','Formant Table'],gtm:['Simple','Complex'],
  alg:['FM 2-op','FM 4-op','FM 6-op','String','Modal','Vowel','Additive','Speech'],
  spm:['Whole text','Word per key','Syllable per key'],
  spr:['Never','After a pause'],
@@ -91,12 +91,20 @@ def('ceil','Ceiling',-12,0,-0.3,{u:' dB',tip:'Output limiter ceiling.'});
 for(const o of ['a','b','c','d','e','f']){
   const nm=o.toUpperCase();
   def(o+'.on','OSC '+nm,0,1,o==='a'?1:0,{k:'int',tip:'Turn this oscillator on or off.'});
-  def(o+'.eng','Engine',0,3,0,{k:'list',list:'eng',tip:'Wavetable plays a morphing wavetable. Sample plays a loaded sound across the keys. Granular plays grains from the loaded sound. Algorithm plays one of the sound algorithms (FM, String, Modal, Vowel, Additive); pick them in the wavetable browser under Algorithms.'});
+  def(o+'.eng','Engine',0,6,0,{k:'list',list:'eng',tip:'Classic is a virtual analog oscillator: Shape morphs from a spectral wave (Wave picks one of 64) through saw to pulse (Pulse width). Grain Table plays the wavetable as pitch-synced grains, so Formant shift moves its tone up or down without changing the note. Formant Table does the same but keeps the formants fixed across the keyboard, like a voice. Wavetable plays a morphing wavetable. Sample plays a loaded sound across the keys. Granular plays grains from the loaded sound. Algorithm plays one of the sound algorithms (FM, String, Modal, Vowel, Additive); pick them in the wavetable browser under Algorithms.'});
   def(o+'.alg','Algorithm',0,7,0,{k:'list',list:'alg',tip:'Sound algorithm (engine Algorithm). FM 2-op, 4-op and 6-op: Shape sets the operator ratios, Mod the FM depth. String: a plucked string, Shape brightness, Mod sustain. Modal: struck modes from harmonic to bell or bar, Shape inharmonic, Mod decay. Vowel: a voice through three formants, Shape A E I O U, Mod breath. Additive: 24 harmonics, Shape brightness, Mod takes out the even harmonics (hollow, square-like). Speech: says the words you type at the pitch of the key, Shape speed, Mod voice size.'});
   def(o+'.spm','Plays',0,2,0,{k:'list',list:'spm',tip:'Speech: what each key says. Whole text: every key says all of it. Word per key: each new key says the next word. Syllable per key: each new key sings the next syllable, so you can play lyrics one note at a time (best in Mono). While the key is held the vowel is held.'});
   def(o+'.spr','Restart',0,1,1,{k:'list',list:'spr',tip:'Speech, Word or Syllable per key: After a pause starts the text again from the first word when no key was held for 2 seconds. Never keeps going round.'});
   def(o+'.ash','Shape',0,1,.5,{vo:true,tip:'Algorithm Shape: its job changes per algorithm (see the Algorithm menu tip). Modulate it like any knob.'});
   def(o+'.amd','Mod',0,1,.3,{vo:true,tip:'Algorithm Mod: its job changes per algorithm (see the Algorithm menu tip). Modulate it like any knob.'});
+  def(o+'.csh','Shape',0,1,.5,{vo:true,tip:'Classic: morphs the wave. Left: the spectral wave picked with Wave. Centre: sawtooth. Right: pulse, with the width from Pulse width.'});
+  def(o+'.cwv','Wave',1,64,1,{k:'int',tip:'Classic: the spectral wave on the left half of Shape. 1 is a sine, 2 a triangle, 3 to 64 are our own spectra from soft to bright, hollow, vocal and bell-like.'});
+  def(o+'.cpw','Pulse width',50,98,50,{u:'%',vo:true,tip:'Classic: pulse width on the right half of Shape. 50% is a square; higher is thinner and nasal. Modulate it for PWM.'});
+  def(o+'.gtm','Grain mode',0,1,0,{k:'list',list:'gtm',tip:'Grain and Formant Table: Simple plays one grain stream. Complex adds a second stream an octave up and the Spread and Local detune knobs, for a richer, moving tone.'});
+  def(o+'.gfs','Formant shift',-48,48,0,{u:' st',vo:true,tip:'Grain and Formant Table: moves the tone colour (the formants) up or down by up to 4 octaves while the note stays the same.'});
+  def(o+'.gsp','Formant spread',0,1,0,{vo:true,tip:'Complex only: pulls the formants of the two streams apart, one up and one down, up to an octave each.'});
+  def(o+'.gld','Local detune',0,1,0,{vo:true,tip:'Complex only: detunes the octave stream against the main one for a slow, chorus-like beat. Works best with little Spread.'});
+  def(o+'.gip','Interpolation',0,1,0,{tip:'Grain and Formant Table: 0 glides smoothly between the wavetable frames, 100% steps from frame to frame like old digital synths.'});
   def(o+'.pos','Wave Position',0,1,0,{vo:true,tip:'Scans through the frames of the wavetable. Modulate it for movement.'});
   def(o+'.w1','Warp 1',0,19,0,{k:'list',list:'warp',tip:'First warp mode. Reshapes the wave in time.'});
   def(o+'.w1a','Warp 1 amt',0,1,0,{vo:true,tip:'Amount of warp 1.'});
@@ -290,6 +298,15 @@ const saw=x=>{let s=0;for(let k=1;k<=60;k++)s+=Math.sin(TAU*k*x)/k;return s*.62;
 const FORM={a:[800,1150,2900],e:[400,1600,2700],i:[270,2140,2950],o:[450,830,2830],u:[325,700,2530]};
 function vowelFrame(f1,f2,f3,f0){ // harmonic amplitudes shaped by 3 formants for a fundamental of f0 Hz
   return add(k=>{const f=k*f0;let a=0;for(const [fc,g] of [[f1,1],[f2,.6],[f3,.35]]){a+=g/(1+Math.pow((f-fc)/(fc*.12+60),2));}return a/k*.9;},120);}
+function specWave(w){ // wave 0: sine, 1: triangle, 2..63: our own spectra, from soft to buzzy, odd, hollow, formant and bell-like
+  if(w===0)return norm(add(k=>k===1?1:0));if(w===1)return norm(add(k=>k%2?((k-1)/2%2?-1:1)/(k*k):0));
+  const g=w-2,fam=g%6,lvl=Math.floor(g/6)/10; // 6 families, 11 steps each from dull (0) to bright (1)
+  if(fam===0)return norm(add(k=>Math.pow(k,-2.2+1.4*lvl)));
+  if(fam===1)return norm(add(k=>k%2?Math.pow(k,-2+1.3*lvl):0));
+  if(fam===2)return norm(add(k=>(1/k)*Math.exp(-Math.pow((k-(2+lvl*30))/(2+lvl*4),2))+(k===1?.5:0)));
+  if(fam===3)return norm(add(k=>(1/k)*(.2+.8*Math.pow(Math.sin(PI*k*(.15+lvl*.3)),2))));
+  if(fam===4)return norm(add(k=>[1,2,3,5,8,13,21,34].indexOf(k)>=0?Math.pow(k,-.6-.8*(1-lvl)):0));
+  return norm(add(k=>(k===1?1:0)+(k>1&&k<=2+lvl*20?.6/Math.sqrt(k)*(k%3?1:.4):0)));}
 const RECIPES=[
  ['Sine to Saw','Basic',t=>{const c=Math.pow(1024,t)-1;return norm(add(k=>k===1?1:c<=0?0:(1/k)/Math.sqrt(1+Math.pow((k-1)/c,4))));}], // frame 1 pure sine, harmonics fade in from the bottom, last frame a saw
  ['Soft to Buzz','Basic',t=>norm(add(k=>Math.pow(1/k,2-1.9*t)))], // the old Sine to Saw (before v1.7.7), kept so older saves sound the same
@@ -333,6 +350,32 @@ const RECIPES=[
  ['Sub Heavy','Bass',t=>norm(add(k=>k===1?1:k===2?t*.7:k===3?t*.4:0))],
  ['Growl Bass','Bass',t=>norm(td(x=>Math.tanh((1+t*7)*(Math.sin(TAU*x)+.6*Math.sin(TAU*2*x+t*3)))))],
  ['Basic Shapes Morph','Basic',t=>{const sq=td(x=>x<.5?1:-1),tr=td(x=>1-4*Math.abs(x-.5)),sw=td(x=>2*x-1),sn=td(x=>Math.sin(TAU*x));const A=[sn,tr,sq,sw],p=t*3,i=Math.min(2,Math.floor(p)),f=p-i;return norm(td(()=>0).map((_,j)=>lerp(A[i][j],A[i+1][j],f)));}],
+ /* Spectral bank (v0.8): our own smooth additive tables in the spirit of the big VA wavetables: every frame is a set of harmonic levels, frames blend smoothly */
+ ['Peak Sweep','Spectral',t=>{const c=2+t*60;return norm(add(k=>(1/k)*(1+5/(1+Math.pow((k-c)/(1+c*.08),2)))));}],
+ ['Twin Peaks','Spectral',t=>{const a=3+t*40,b=45-t*40;return norm(add(k=>(1/Math.sqrt(k))*(.08+1/(1+Math.pow((k-a)/1.5,2))+1/(1+Math.pow((k-b)/1.5,2)))));}],
+ ['Hollow Rise','Spectral',t=>norm(add(k=>k%2?1/k:t*t/k))],
+ ['Bright Rasp','Spectral',t=>norm(add(k=>Math.pow(k,-1.6+1.3*t)))],
+ ['Whistle Glide','Spectral',t=>{const c=4+t*28;return norm(add(k=>k===1?.5:Math.exp(-Math.pow(k-c,2)/2)))}],
+ ['Prime Bells','Spectral',t=>{const P=[1,2,3,5,7,11,13,17,19,23,29,31,37,41,43,47];return norm(add(k=>{const i=P.indexOf(k);return i<0?0:Math.exp(-i*(.8-.7*t))*(i%2?1:.7);}));}],
+ ['Spectral PWM','Spectral',t=>{const w=.5-t*.46;return norm(add(k=>Math.sin(PI*k*w)/k))}],
+ ['Comb Dance','Spectral',t=>{const p=2.5+t*9.5;return norm(add(k=>(1/k)*Math.pow(Math.abs(Math.cos(PI*k/p)),1.5)))}],
+ ['Sync Spectra','Spectral',t=>{const r=1+t*6;return norm(add(k=>{const x=k/r;return Math.abs(Math.sin(PI*x))/(PI*Math.abs(x-Math.round(x))+.15)/k;},160));}],
+ ['Organ Swell','Spectral',t=>norm(add(k=>[1,2,4,8,16].indexOf(k)>=0?1:([3,6,12].indexOf(k)>=0?t*.7:0)))],
+ ['Band Buzz','Spectral',t=>{const lo=1+t*40,hi=lo+8+t*20;return norm(add(k=>k===1?.6:(k>=lo&&k<=hi?1/Math.sqrt(k):0)))}],
+ ['Fifth Ladder','Spectral',t=>norm(add(k=>k===1?1:(k%3===0?(1-t*.3)/Math.sqrt(k):t*.6/k)))],
+ ['Octave Glass','Spectral',t=>norm(add(k=>{const l=Math.log2(k);return Math.abs(l-Math.round(l))<1e-9?Math.pow(.75+.2*t,l):(t*.25/k);}))],
+ ['Soft Pad Spectrum','Spectral',t=>{const c=1+t*24,w=3+t*10;return norm(add(k=>Math.exp(-Math.pow((k-c)/w,2))/Math.sqrt(k)))}],
+ ['Resonant Square','Spectral',t=>{const c=3+t*50;return norm(add(k=>(k%2?1/k:0)*(1+4/(1+Math.pow((k-c)/2,2)))))}],
+ ['Vocal Ooh Aah','Spectral',t=>{const A=FORM.u,B=FORM.a;return norm(vowelFrame(lerp(A[0],B[0],t),lerp(A[1],B[1],t),lerp(A[2],B[2],t),130));}],
+ ['Air Shimmer','Spectral',t=>norm(add(k=>k===1?1:(k>8?(.04+.5*t)*(1+.5*Math.sin(k*2.3))/Math.sqrt(k):.2/k)))],
+ ['Rip Saw','Spectral',t=>norm(add(k=>(1/k)*(1+t*3*((k*7)%5)/4)*(k>3?1:1-t*.5)))],
+ ['Growl Formant','Spectral',t=>norm(vowelFrame(350+t*450,700+t*500,2300,70))],
+ ['Digital Glint','Spectral',t=>norm(add(k=>((k*k*13)%17)/17*(1/k)*(.3+.7*t)+(k===1?1:0)))],
+ ['Thin to Fat','Spectral',t=>norm(add(k=>k===1?1:(k%2?1/k:0)*(t)+(k%2?0:1/k)*(1-t)*.8))],
+ ['Bell Morph','Spectral',t=>norm(add(k=>[1,3,4,7,10,13].indexOf(k)>=0?Math.exp(-k*(.3-.25*t)):0))],
+ /* Spectral Waves 1 and 2: the 64 waves of the Classic oscillator (wave 1 sine, wave 2 triangle, waves 3 to 64 our own spectra), 32 frames each */
+ ['Spectral Waves 1','Spectral',t=>specWave(Math.round(t*31))],
+ ['Spectral Waves 2','Spectral',t=>specWave(32+Math.round(t*31))],
 ];
 G.RECIPES=RECIPES;
 G.recipeNames=()=>RECIPES.map(r=>({name:r[0],cat:r[1]}));

@@ -113,6 +113,15 @@ class TableCache
 public:
     void setSource(const void* data, size_t bytes)
     { src = static_cast<const int16_t*>(data); assert(bytes >= (size_t) kNumTables * kTableFrames * kTableLen * 2); (void) bytes; }
+    // The Classic oscillator's own tables: 0 Spectral Waves 1, 1 Spectral Waves 2, 2 the saw (last frame of Sine to Saw). Built once, never trimmed. Message thread only.
+    const Table* classic(int which)
+    {
+        static const char* nm[3] = {"Spectral Waves 1", "Spectral Waves 2", "Sine to Saw"};
+        which = std::max(0, std::min(2, which)); std::lock_guard<std::mutex> lk(m);
+        if (!cls[which] && src) { int ix = 0; for (int i = 0; i < kNumTables; ++i) if (std::string(kTableNames[i]) == nm[which]) ix = i;
+            cls[which] = buildTable(src + (size_t) ix * kTableFrames * kTableLen, false); }
+        return cls[which].get();
+    }
     const Table* get(int index, double sw = 0, double sk = 0) // message thread only (may build)
     {
         index = std::max(0, std::min(kNumTables - 1, index));
@@ -154,6 +163,7 @@ public:
     size_t size() const { return tabs.size(); }
 private:
     const int16_t* src = nullptr;
+    std::unique_ptr<Table> cls[3];
     std::mutex m;
     struct Entry { std::unique_ptr<Table> t; uint64_t used = 0; };
     std::map<int64_t, Entry> tabs; uint64_t clock = 0; struct Dead { std::unique_ptr<Table> t; uint64_t at; std::chrono::steady_clock::time_point when; }; std::vector<Dead> grave;

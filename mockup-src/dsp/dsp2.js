@@ -1,3 +1,4 @@
+function frameRd(T,m,f,p){const A=T.lv[m][f],ix=p*2048,i0=ix|0,fq=ix-i0;return A[i0]+(A[i0+1]-A[i0])*fq;} // one frame of a band-limited table, no frame morph (Classic)
 const JPOFF=[-0.11002313,-0.06288439,-0.01952356,0.01991221,0.06216538,0.10745242];
 const JPC=[10028.7312891634,-50818.8652045924,111363.4808729368,-138150.6761080548,106649.6679158292,-53046.9642751875,17019.9518580080,-3425.0836591318,404.2703938388,-24.1878824391,0.6717417634,0.0030115596];
 function jpCurve(x){let y=0;for(const c of JPC)y=y*x+c;return Math.max(0,y);}
@@ -230,7 +231,7 @@ class Voice{
       this.rnd=Math.random()*2-1;this.punch=1;if(E.pv['s.srs']){this.subph=0;this.subph2=.31;this.subph3=.67;}
       for(let o=0;o<6;o++){const k=OSK[o];const rnd=E.pv[k+'.rnd'],ph=E.pv[k+'.ph'];
         const fr=E.pv[k+'.frn']===1&&E.fph;{const b=E.smp[o],zi=smpZone(b,note,vel);this.sz[o]=zi;const Z=b&&b.z?b.z[zi]:null,p0=Z?clamp(E.pv[k+'.sst']||0,0,1)*(Z.d.length-1):0;for(let u=0;u<16;u++){this.ph[o][u]=fr?E.fph[o*16+u]:(ph+Math.random()*rnd)%1;this.spos[o][u]=p0;this.sdir[o][u]=1;}}
-        this.diveT[o]=0;this.grains[o].length=0;(this.alg||(this.alg=[]))[o]=algInit(this.alg[o],this.note,o);
+        this.diveT[o]=0;this.grains[o].length=0;(this.gnew||(this.gnew=new Uint8Array(6)))[o]=1;(this.alg||(this.alg=[]))[o]=algInit(this.alg[o],this.note,o);
         if(E.pv[k+'.eng']===3&&(E.pv[k+'.alg']|0)===7){if(!E.spProg)for(let q=0;q<6;q++)E.setSay(q,'hello world');const P=E.spProg[o],md=E.pv[k+'.spm']|0;let seg=null; // Speech: pick what this key says
           if(P){if(md===0)seg=P.segA[0];else{const L=md===1?P.segW:P.segS;if(L.length){if(E.pv[k+'.spr']===1&&E.spIdle>2*E.sr)E.spCnt[o]=0;seg=L[E.spCnt[o]%L.length];E.spCnt[o]++;}}}
           (this.sp||(this.sp=[]))[o]=this.sp[o]||spNew();spStart(this.sp[o],P,seg,this.note,o);}
@@ -311,7 +312,7 @@ class Voice{
       const diveSt=dv*Math.exp(-this.diveT[o]/dtm*3);
       const eng=pv[k+'.eng'];
       const base=this.noteCur+R(k+'.oct')*12+R(k+'.semi')+R(k+'.fine')/100+R(k+'.pit')+bend+diveSt;
-      let nU=eng>=2?1:pv[k+'.uv'];nU=Math.max(1,nU);this.nU[o]=nU;
+      let nU=(eng>=2&&eng!==4)?1:pv[k+'.uv'];nU=Math.max(1,nU);this.nU[o]=nU;
       const ud=R(k+'.ud'),us=pv[k+'.us'],ub=R(k+'.ub'),usp=R(k+'.usp');
       const maxc=Math.pow(ud,1.6)*120;
       let gsum=0;const g=this.gl[o],gr=this.gr[o],gg=new Float64Array(16);
@@ -336,12 +337,19 @@ class Voice{
       const nrm=1/Math.sqrt(gsum||1);
       for(let u=0;u<nU;u++){g[u]*=gg[u]*nrm;gr[u]*=gg[u]*nrm;}
       const pc=this.pcache||(this.pcache=[{},{},{},{},{},{}]);const c=pc[o];
-      c.posP=c.pos;c.w1aP=c.w1a;c.w2aP=c.w2a;c.maP=c.ma;c.fbP=c.fb;c.lvlP=c.lvl;
+      c.posP=c.pos;c.w1aP=c.w1a;c.w2aP=c.w2a;c.maP=c.ma;c.fbP=c.fb;c.lvlP=c.lvl;c.cshP=c.csh;c.cpwP=c.cpw;
       c.vin=pv[k+'.vin']|0;c.pos=R(k+'.pos');{const tr=pv[k+'.tr']|0;if(tr>0){const tp=this.trp||(this.trp=new Float64Array(6)),ts=pv[k+'.trs']|0,rate=ts>0?pv.bpm/60/SYNCDIV[ts]:R(k+'.trr');tp[o]+=rate*dt; // wave travel: the position moves by itself
         const q=tp[o],u=tr>=4?wenv(pv,k,q,tr===5):tr===1?q-Math.floor(q):tr===2?Math.min(1,q):(q%2<1?q%2:2-q%2);c.pos=tr===1?(c.pos+u)%1:c.pos+u*(1-c.pos);}}c.w1=pv[k+'.w1'];c.w1a=R(k+'.w1a');c.w2=pv[k+'.w2'];c.w2a=R(k+'.w2a');c.lvl=R(k+'.lvl');
       c.ckl=pv[k+'.ckl'];c.ckk=1-Math.exp(-TAU*pv[k+'.ckt']/E.sr);c.ckhk=1-Math.exp(-TAU*(pv[k+'.ckh']||20)/E.sr);c.mm=pv[k+'.mm'];c.ms=pv[k+'.ms'];c.ma=R(k+'.ma');c.fb=R(k+'.fb');c.eng=eng;c.os=eng===0&&((c.w1>0&&c.w1a>0)||(c.w2>0&&c.w2a>0)||(c.mm>0&&c.ma>0)||c.fb>0);c.fmax=this.inc[o][0]*E.sr;if(eng===3){c.alg=pv[k+'.alg']|0;c.ash=R(k+'.ash');c.amd=R(k+'.amd');if(this.alg&&this.alg[o])algCtl(this.alg[o],c.alg,c.ash,c.amd,c.fmax,E.sr);}
-      if(c.posP===undefined||this.pfresh){c.posP=c.pos;c.w1aP=c.w1a;c.w2aP=c.w2a;c.maP=c.ma;c.fbP=c.fb;c.lvlP=c.lvl;}
+      c.csh=R(k+'.csh');c.cpw=R(k+'.cpw')/100;c.cwv=Math.max(0,Math.min(63,(pv[k+'.cwv']|0)-1));
+      if(c.posP===undefined||c.cshP===undefined||this.pfresh){c.posP=c.pos;c.w1aP=c.w1a;c.w2aP=c.w2a;c.maP=c.ma;c.fbP=c.fb;c.lvlP=c.lvl;c.cshP=c.csh;c.cpwP=c.cpw;}
       let fm=0;for(let u=0;u<nU;u++)fm=Math.max(fm,this.inc[o][u]*E.sr);c.fmax=fm;if(eng===0){const f0=Math.max(c.fmax,1e-9);const sy=(w,a,b)=>w===1||w===19?1+Math.max(a,b)*7:1;c.fmax*=sy(c.w1,c.w1a,c.w1aP)*sy(c.w2,c.w2a,c.w2aP);if(c.mm===1){const so=c.ms<3?c.ms:c.ms>=5?c.ms-2:-1,fmod=so>=0?this.inc[so][0]*E.sr:f0;c.fmax*=1+2*Math.PI*.8*Math.max(c.ma,c.maP)*fmod/f0;}} /* Sync and Formant read the wave up to 8 times faster: band-limit for that speed */
+      if(eng===4&&c.mm===1){const f0=Math.max(c.fmax,1e-9),so=c.ms<3?c.ms:c.ms>=5?c.ms-2:-1,fmod=so>=0?this.inc[so][0]*E.sr:f0;c.fmax*=1+2*Math.PI*.8*Math.max(c.ma,c.maP)*fmod/f0;} // Classic FM: band-limit for the fastest read
+      if(eng===5||eng===6){ // Grain and Formant Table: up to two pitch-synced grain streams (see grainTick)
+        const cx=(pv[k+'.gtm']|0)===1,f0=this.inc[o][0]*E.sr,fsr=Math.pow(2,R(k+'.gfs')/12),sp=cx?R(k+'.gsp'):0,ld=cx?R(k+'.gld'):0;
+        c.gns=cx?2:1;c.gip=R(k+'.gip');c.gmul1=2*(1+.03*ld);
+        for(let s2=0;s2<c.gns;s2++){const fS=f0*(s2?c.gmul1:1),base_=eng===6?261.6256*fsr/Math.max(fS,1e-9):fsr,r=base_*Math.pow(2,(s2?-1:1)*sp);
+          if(s2)c.grt1=r;else c.grt0=r;const fr=Math.max(fS,r*fS),mh=Math.max(1,Math.floor(E.sr*.5/fr)),m=mh<1024?Math.min(10,Math.ceil(Math.log2(1024/mh))):0;if(s2)c.gm1=m;else c.gm0=m;}}
       c.jp=eng===0&&us===2&&nU>1;if(c.jp){const fh=Math.min(.45*E.sr,mtof(base));c.jg=Math.tan(PI*fh/E.sr);}
       c.gp=R(k+'.gp');c.gs=R(k+'.gs');c.gd=R(k+'.gd');c.gj=pv[k+'.gj'];c.root=pv[k+'.sroot'];c.loop=pv[k+'.sloop']|0;c.sst=pv[k+'.sst']||0;c.sen=pv[k+'.sen']===undefined?1:pv[k+'.sen'];c.sls=pv[k+'.sls']||0;c.sle=pv[k+'.sle']===undefined?1:pv[k+'.sle'];c.sxf=pv[k+'.sxf']||0;c.skt=pv[k+'.skt']===undefined?1:pv[k+'.skt'];c.pr=Math.pow(2,(base-c.root)/12);
     }
@@ -443,6 +451,29 @@ class Voice{
             if(c.mm===2)s*=(1-c.mai)+c.mai*(msrc*.5+.5);else if(c.mm===3)s*=(1-c.ma)+c.mai*msrc;
             sumL+=s*gL[u];sumR+=s*gR[u];}
           this.fbs[o]=(sumL+sumR)*.5;
+        }else if(c.eng===4){ // Classic: spectral wave to saw to pulse, all read from band-limited tables
+          const CL=E.classicTabs(),mh=Math.max(1,Math.floor(sr*.5/c.fmax)),m=mh<1024?Math.min(10,Math.ceil(Math.log2(1024/mh))):0,sh=c.cshP+(c.csh-c.cshP)*t,pw=c.cpwP+(c.cpw-c.cpwP)*t,wv=c.cwv,TS=wv<32?CL.s1:CL.s2;
+          for(let u=0;u<nU;u++){
+            let p=ph[u]+inc[u];if(p>=1)p-=1;ph[u]=p;let q=p;
+            if(c.mm===1)q+=c.mai*msrc*.8;
+            if(c.fb>0)q+=c.fbi*this.fbs[o]*.5;
+            q-=Math.floor(q);
+            const sw=frameRd(CL.saw,m,31,q);let s;
+            if(sh<=.5){const spv=frameRd(TS,m,wv&31,q);s=spv+(sw-spv)*sh*2;}
+            else{let q2=q+pw;q2-=Math.floor(q2);const pl=(sw-frameRd(CL.saw,m,31,q2))*.5;s=sw+(pl-sw)*(sh-.5)*2;}
+            if(c.mm===2)s*=(1-c.mai)+c.mai*(msrc*.5+.5);else if(c.mm===3)s*=(1-c.ma)+c.mai*msrc;
+            sumL+=s*gL[u];sumR+=s*gR[u];}
+          this.fbs[o]=(sumL+sumR)*.5;
+        }else if(c.eng===5||c.eng===6){ // Grain and Formant Table
+          const T=E.tab[o];if(T&&T.lv){const G=this.gst||(this.gst=[]);if(!G[o])G[o]=new Float64Array(8).fill(2);const g=G[o];
+            if(this.gnew&&this.gnew[o]){this.gnew[o]=0;g[0]=ph[0];g[1]=ph[0];g[2]=2;g[3]=0;g[4]=0;g[5]=0;g[6]=2;g[7]=0;}
+            let fi=c.pi*(T.nf-1),fa=Math.min(T.nf-1,fi|0),ff=fi-fa;if(c.gip>0)ff=c.gip>=1?0:Math.min(1,Math.max(0,(ff-c.gip*.5)/(1-c.gip)));const fb_=Math.min(T.nf-1,fa+1);
+            let s=0;for(let s2=0;s2<c.gns;s2++){const b=s2*4,iS=inc[0]*(s2?c.gmul1:1),r=s2?c.grt1:c.grt0,m=s2?c.gm1:c.gm0,A=T.lv[m][fa],B=T.lv[m][fb_];
+              let mp=g[b]+iS;if(mp>=1){mp-=1;g[b+3]=1-g[b+3];g[b+1+g[b+3]]=mp;}g[b]=mp;let y=0;
+              for(let j=0;j<2;j++){const a=g[b+1+j];if(a<2){const w=Math.sin(PI*a*.5),pp=a*r-Math.floor(a*r),ix=pp*2048,i0=ix|0,fq=ix-i0,va=A[i0]+(A[i0+1]-A[i0])*fq,vb=B[i0]+(B[i0+1]-B[i0])*fq;y+=w*w*(va+(vb-va)*ff);g[b+1+j]=a+iS;}}
+              s+=y*(c.gns>1?(s2?.45:.75):1);}
+            if(c.mm===2)s*=(1-c.mai)+c.mai*(msrc*.5+.5);else if(c.mm===3)s*=(1-c.ma)+c.mai*msrc;
+            sumL+=s*gL[0];sumR+=s*gR[0];this.fbs[o]=s;}
         }else if(c.eng===1){
           const buf=E.smp[o],Z=buf&&buf.z?buf.z[this.sz[o]|0]:null;
           if(Z){const d=Z.d,bl=d.length,L=smpRegion(Z,c),zg=Z.g===undefined?1:Z.g,rate=Z.sr/sr*Math.pow(2,-(Z.tune||0)/1200),root=Z.root+c.root-60,dir=this.sdir[o];
