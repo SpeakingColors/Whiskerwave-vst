@@ -174,13 +174,22 @@ function drawNoise(c){const g=c.g,W=c.W,H=c.H,sr=48000;g.clearRect(0,0,W,H);g.fi
   g.fillStyle=cssv('--dim');g.font='9px JetBrains Mono,monospace';g.fillText(listOf(specOf('s.nt'))[nt]+(p['s.nz']?'':'  (off)'),4,10);}
 function filterStrip(){const wrap=h('div',{class:'col',style:'gap:4px'});
   const c=cv(452,50);c.dataset.fmod='1';c.dataset.tip='The filter you are editing (bright) and the other two (faint), measured from the real filter code with the extra high-pass and low-pass. Drag left and right to move the cutoff.';
-  let drag=false;const fromPtr=e=>{const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*c.W;setV('f'+S.fsel+'.cut',20*Math.pow(1000,clamp((x-24)/(c.W-24),0,1)));};
+  let drag=false;const fromPtr=e=>{const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*c.W;if(S.fsel<=3)setV('f'+S.fsel+'.cut',20*Math.pow(1000,clamp((x-24)/(c.W-24),0,1)));};
   c.addEventListener('pointerdown',e=>{drag=true;c.setPointerCapture(e.pointerId);fromPtr(e);});c.addEventListener('pointermove',e=>{if(drag)fromPtr(e);});c.addEventListener('pointerup',()=>drag=false);
   c.draw=()=>{drawFilterMod(c);};
-  const tabs=h('div',{class:'seg ftabs','data-tip':'Which filter the knobs below edit. Filter 3 always comes after filters 1 and 2.'},[1,2,3].map(n=>h('b',{text:String(n),onclick:()=>{S.fsel=n;build();}})));
+  const tabs=h('div',{class:'seg ftabs','data-tip':'Which filter the knobs below edit. Filter 3 always comes after filters 1 and 2.'},[1,2,3,4].map(n=>h('b',{text:n===4?'R':String(n),'data-tip':n===4?'Routing and saturation: the saturation stage after filter 1, the filter balance, and quick setups (Serial 4, Serial 6, Parallel 4, Split).':'',onclick:()=>{S.fsel=n;build();}})));
   const link=h('button',{class:'btn sm flink'+(S.flink?' on':''),text:'ALL','data-tip':'All filters at once: turning a knob here moves the same knob on filters 1, 2 and 3 together (cutoffs keep their distance).',onclick:()=>{S.flink=!S.flink;link.classList.toggle('on',S.flink);}});
   const body=h('div',{class:'col',style:'gap:2px'}),typeBox=h('div',{class:'row',style:'flex:none'});
   const build=()=>{$$('b',tabs).forEach((b,i)=>b.classList.toggle('on',i+1===S.fsel));body.innerHTML='';const k='f'+S.fsel+'.';
+    if(S.fsel===4){typeBox.innerHTML='';typeBox.append(selStep('fsat',128));
+      const su=(t,tip,fn)=>h('button',{class:'btn sm fsetup',text:t,'data-tip':tip,onclick:()=>{fn();toast(t+' set up');}}),rts=v=>{for(const o of 'abcdef')setV(o+'.rt',v);setV('s.srt',v);setV('s.rt',v);};
+      body.append(h('div',{class:'row',style:'gap:6px;align-items:flex-start'},[knob('fsd',{sm:true,label:'Sat drive'}),knob('fbal',{sm:true,label:'Balance'}),
+        h('div',{class:'col',style:'gap:3px;margin-left:6px'},[h('span',{class:'cap',text:'Quick setup'}),h('div',{class:'row',style:'gap:3px'},[
+          su('Serial 4','Filter 1 and filter 2 in series, 12 dB each (4 poles in all). Every source goes through both.',()=>{setV('frt',0);setV('f1.type',2);setV('f2.type',2);rts(3);}),
+          su('Serial 6','Filter 1 at 24 dB into filter 2 at 12 dB (6 poles in all). Every source goes through both.',()=>{setV('frt',0);setV('f1.type',3);setV('f2.type',2);rts(3);}),
+          su('Parallel 4','Filter 1 and filter 2 side by side, 12 dB each; Balance blends them. Every source goes through both.',()=>{setV('frt',1);setV('f1.type',2);setV('f2.type',2);rts(3);}),
+          su('Split','OSC A and the sub go to filter 1; OSC B to F and the noise go to filter 2. Filter types stay as they are.',()=>{setV('frt',1);for(const o of 'abcdef')setV(o+'.rt',o==='a'?1:2);setV('s.srt',1);setV('s.rt',2);})])])]),
+        h('span',{class:'cap',style:'white-space:normal;text-transform:none;line-height:1.3',text:'Saturation sits right after filter 1. Balance: Parallel blends filter 1 and 2; Serial lets more of filter 1 alone through when turned left.'}));return;}
     const es=sel(k+'es');es.style.width='84px';es.dataset.tip='Which envelope moves this filter (Env amount knob sets how far).';es.addEventListener('change',()=>{const v=S.p[k+'es'];if(v>=1&&bank_set)bank_set(v);updHandles();});
     typeBox.innerHTML='';typeBox.append(selStep(k+'type',128,{groups:filterGroups()}));
     const cutK=x=>knob(k+x,{sm:true,label:x==='hpf'?'HP cut':'LP cut'}),slope=x=>{const e=sel(k+x);e.style.width='62px';return e;};
@@ -201,7 +210,7 @@ function drawFilterMod(c){const g=c.g,W=c.W,H=c.H;freqHover(c,px=>20*Math.pow(10
   for(const f of [100,1000,10000]){const x=24+Math.log(f/20)/Math.log(1000)*(W-24);g.beginPath();g.moveTo(x,0);g.lineTo(x,H-10);g.stroke();g.fillText(fmtHz(f),x-8,H-1);}
   const col=['--acc4','--m1','--acc2'];
   for(const fi of [1,2,3]){const r=filterRespFull(fi,W-24);if(!r)continue;const me=fi===S.fsel;g.beginPath();r.forEach((v,i)=>{const y=toY(v),x=24+i;i?g.lineTo(x,y):g.moveTo(x,y);});g.strokeStyle=cssv(me?'--acc':col[fi-1]);g.globalAlpha=me?1:.35;g.lineWidth=me?2:1;g.stroke();g.globalAlpha=1;}
-  const k='f'+S.fsel+'.';g.fillStyle=cssv('--acc4');g.fillText('F'+S.fsel+'  '+D.FT[S.p[k+'type']][0]+'  '+fmtHz(S.p[k+'cut'])+'Hz',30,10);}
+  if(S.fsel>3){g.fillStyle=cssv('--acc4');g.fillText('Sat '+listOf(specOf('fsat'))[S.p.fsat|0]+'  Balance '+Math.round(S.p.fbal*100)+'%',30,10);return;}const k='f'+S.fsel+'.';g.fillStyle=cssv('--acc4');g.fillText('F'+S.fsel+'  '+D.FT[S.p[k+'type']][0]+'  '+fmtHz(S.p[k+'cut'])+'Hz',30,10);}
 function soundPage(){const pg=h('div',{class:'page on','data-page':'sound',style:'flex-direction:column'});
   const top=h('div',{class:'row',style:'gap:8px'},[oscPair(0),oscPair(1),oscPair(2)]);
   const kr=(pre,l)=>h('div',{class:'row',style:'gap:1px;align-items:flex-start;justify-content:center'},l.map(x=>knob(pre+x[0],{sm:true,label:x[1]})));

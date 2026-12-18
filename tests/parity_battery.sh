@@ -114,3 +114,8 @@ run "grain shift 12" "a.eng=5;a.pos=1;a.gfs=12"
 run "formant -5" "a.eng=6;a.pos=.6;a.gfs=-5"
 run "grain complex" "a.eng=5;a.pos=.4;a.gtm=1;a.gsp=.3;a.gld=.4;a.gip=.5"
 run "formant complex lfo" "a.eng=6;a.gtm=1;a.gsp=.5;slot=l1>a.gfs:.5;l1.rate=1"
+# Analog 1 to 4 pole, saturation stage, balance (v0.8)
+for t in 56 57 58 59; do run "analog pole $t" "a.rt=1;f1.type=$t;f1.cut=800;f1.res=.7;f1.drv=.4"; done
+for s in 1 2 3 4 5 6 7 8 9 10 11; do run "sat $s" "a.rt=1;fsat=$s;fsd=.6"; done
+run "serial bal" "a.rt=3;f1.type=3;f2.type=6;fsat=2;fbal=-.6"
+run "parallel bal" "a.rt=3;frt=1;f1.type=2;f2.type=6;fbal=.4"

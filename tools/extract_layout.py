@@ -47,6 +47,8 @@ async def main():
         await pg.evaluate("()=>{setV('a.eng',5);setV('b.eng',5);setV('c.eng',5);}"); await pg.wait_for_timeout(300); out['sound_gt']=await pg.evaluate(JS)
         await pg.evaluate("()=>{for(const k of 'abc')setV(k+'.alg',0);}"); await pg.wait_for_timeout(200)
         await pg.evaluate("()=>{setV('a.eng',0);setV('b.eng',0);setV('c.eng',0);}"); await pg.wait_for_timeout(200)
+        await pg.evaluate("()=>document.querySelector('.ftabs b:nth-child(4)').click()"); await pg.wait_for_timeout(300); out['sound_fr']=await pg.evaluate(JS)
+        await pg.evaluate("()=>document.querySelector('.ftabs b:nth-child(1)').click()"); await pg.wait_for_timeout(300)
         for m in (1,2,3,4,5):
             await pg.evaluate("(m)=>{setV('e1.mode',m);}",m); await pg.wait_for_timeout(300); out['sound_m%d'%m]=await pg.evaluate(JS); await pg.screenshot(path=f'/tmp/ref_sound_m{m}.png')
         await pg.evaluate("()=>{setV('e1.mode',0);}")

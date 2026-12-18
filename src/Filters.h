@@ -72,6 +72,7 @@ struct VFilt {
     type = t; sr = sr_; mix = mx; res = rs_; sh = shp; dm = dmode; dg = 1 + drv * 7; mk = 1 / std::sqrt(dg);
     fcut = clampd(fcut, 20, sr * .45); fc = fcut; const double q = 2 - 1.96 * res;
     if (t == 1 || t == 5 || t == 46) { a = 1 - std::exp(-kTau * fcut / sr); G = res * 2 - 1; }
+    else if (t >= 56 && t <= 59) { const double g = std::tan(kPi * fcut / sr); gg = g / (1 + g); kfb = res * 4.3; }
     else if (t == 47 || t == 49 || t == 52) { const double g = std::tan(kPi * fcut / sr); gg = g / (1 + g); kfb = res * (t == 47 ? 4.2 : t == 49 ? 3.9 : 4.0); }
     else if (t == 48) su(0, fcut, 1.35);
     else if (t == 50) { su(0, fcut, 1.848); su(1, fcut, std::max(.04, .765 * (1 - res * .97))); }
@@ -187,6 +188,7 @@ struct VFilt {
       case 44: return o4p(ch, u(ch, 0, xi, 4), sh44, 0);
       case 45: return u(ch, 0, xi, 4) * 1.3;
       case 46: { s[o + 20] += a * (xi - s[o + 20]); const double lp = s[o + 20], hp = xi - lp, tl = G; return lp * (1 + tl) + hp * (1 - tl); }
+      case 56: case 57: case 58: case 59: { lad(ch, fastTanh(xi * 1.2) * .85, true); return fastTanh(s[o + t - 40] * (1 + .5 * res) * 1.1) * .95; } // Analog 1 to 4 pole: the ladder after that many poles, overload in and out
       case 47: { lad(ch, fastTanh(xi * .9) * 1.11, true); return fastTanh(s[o + 19] * (1 + .35 * res) * 1.2) * .85; }
       case 48: { const double xin = xi - res * 2.8 * fastTanh(s[o + 20] * 2.5), y = u(ch, 0, xin, 0); s[o + 20] = y; return y * (1 + .7 * res); }
       case 49: { lad(ch, xi, false); const double y = s[o + 19] * (1 + .9 * res); return fastTanh(y * .8) * 1.25; }

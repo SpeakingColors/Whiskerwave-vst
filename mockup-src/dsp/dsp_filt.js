@@ -12,7 +12,8 @@ const FT=[
  ['Dual Peak','Creative'],['Dual Notch','Creative'],['Harmonic Bank','Creative'],['Odd Bank','Creative'],['DJ Filter','Creative'],
  ['Rate Crush','Creative'],['Fold LP','Creative'],['Scream','Creative'],['Wah','Creative'],['Tilt','Creative'],
  ['MG Ladder 24','Analog'],['MS-style 12','Analog'],['Jupiter-style 24','Analog'],['JP-style 24','Digital'],['SEM-style 12','Analog'],['Prophet-style 24','Analog'],['Digital 24','Digital'],
- ['Morph LP-BP-HP','Clean'],['Vocal','Voice']
+ ['Morph LP-BP-HP','Clean'],['Vocal','Voice'],
+ ['Analog 1 Pole','Analog'],['Analog 2 Pole','Analog'],['Analog 3 Pole','Analog'],['Analog 4 Pole','Analog']
 ];
 G.FT=FT;LISTS.ftype=FT.map(f=>f[0]);LISTS.dmode=['Warm','Clean','Hard','Fold'];
 const FTIP=[
@@ -35,7 +36,8 @@ const FTIP=[
  'Four pole low-pass in the style of the 80s American poly chip: punchy, bass thins out as resonance rises.',
  'Pure digital Butterworth 24 dB: no colour at all, resonance only sharpens the corner.',
  'Morphing state variable filter: Shape sweeps it from low-pass through band-pass to high-pass, so a modulator on Shape morphs the filter type.',
- 'Vocal filter: three formants make a vowel. Shape moves through A, E, I, O, U; Cutoff shifts the voice up or down (1 kHz is natural); Resonance makes it sharper.'
+ 'Vocal filter: three formants make a vowel. Shape moves through A, E, I, O, U; Cutoff shifts the voice up or down (1 kHz is natural); Resonance makes it sharper.',
+ 'Analog ladder, 1 pole (6 dB) out of the 4: soft slope, the resonance still comes from the whole ladder. Pushes into warm overload with Drive and loud notes, self oscillates near the top.','Analog ladder tapped at 2 poles (12 dB): open and squelchy, overloads warmly, self oscillates.','Analog ladder tapped at 3 poles (18 dB): the classic squelchy middle ground, overloads warmly, self oscillates.','Analog ladder, all 4 poles (24 dB): fat and round, overloads warmly, self oscillates. Put Filter 2 after it in Serial for a 5 or 6 pole slope.'
 ];
 G.FTIP=FTIP;
 const fastTanh=x=>{if(x>3)return 1;if(x<-3)return -1;const x2=x*x;return x*(27+x2)/(27+9*x2);};
@@ -127,6 +129,7 @@ class VFilt{
     else if(t===43){this.su(0,fc,1.2);this.fg=1+res*6;}
     else if(t===44||t===45){this.su(0,fc,t===44?1.2:Math.max(q,.25));}
     else if(t===46){}
+    else if(t>=56&&t<=59){const g=Math.tan(Math.PI*fc/sr);this.gg=g/(1+g);this.kfb=res*4.3;}
     else if(t===47||t===49||t===52){const g=Math.tan(Math.PI*fc/sr);this.gg=g/(1+g);this.kfb=res*(t===47?4.2:t===49?3.9:4.0);}
     else if(t===48){this.su(0,fc,1.35);}
     else if(t===50){this.su(0,fc,1.848);this.su(1,fc,Math.max(.04,.765*(1-res*.97)));}
@@ -205,6 +208,7 @@ class VFilt{
       case 45:return this.u(ch,0,xi,4)*1.3;
       case 46:{s[o+20]+=this.a*(xi-s[o+20]);const lp=s[o+20],hp=xi-lp,tl=this.G;return lp*(1+tl)+hp*(1-tl);}
       case 47:{this.lad(ch,fastTanh(xi*.9)*1.11,true);return fastTanh(s[o+19]*(1+.35*res)*1.2)*.85;}
+      case 56:case 57:case 58:case 59:{this.lad(ch,fastTanh(xi*1.2)*.85,true);return fastTanh(s[o+t-40]*(1+.5*res)*1.1)*.95;} // Analog 1 to 4 pole: the ladder output after that many poles, with overload in and out
       case 48:{const xin=xi-res*2.8*fastTanh(s[o+20]*2.5),y=this.u(ch,0,xin,0);s[o+20]=y;return y*(1+.7*res);}
       case 49:{this.lad(ch,xi,false);const y=s[o+19]*(1+.9*res);return fastTanh(y*.8)*1.25;}
       case 50:return this.u(ch,1,this.u(ch,0,xi,0),0)*(1-.35*res);

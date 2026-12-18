@@ -38,6 +38,7 @@ const fromN=(key,n)=>{const p=PR[key];n=clamp(n,0,1);
 G.PR=PR;G.toN=toN;G.fromN=fromN;G.def=def;
 
 const LISTS={
+ fsat:['Off','Light','Soft','Medium','Hard','Digital','Shaper','Rectify','Bit Reduce','Rate Reduce','Low Pass','High Pass'],
  eng:['Wavetable','Sample','Granular','Algorithm','Classic','Grain Table','Formant Table'],gtm:['Simple','Complex'],
  alg:['FM 2-op','FM 4-op','FM 6-op','String','Modal','Vowel','Additive','Speech'],
  spm:['Whole text','Word per key','Syllable per key'],
@@ -197,6 +198,9 @@ for(const f of ['f1','f2','f3']){
   def(f+'.mix','Mix',0,1,1,{vo:true,tip:'Dry and filtered mix.'});
 }
 def('frt','Routing',0,1,0,{k:'list',list:'frt',tip:'Serial runs filter 1 into filter 2. Parallel runs both and adds them.'});
+def('fbal','Balance',-1,1,0,{vo:true,tip:'Filter balance for sources sent to F1+F2. Parallel: left is filter 1 only, right is filter 2 only, the middle is both. Serial: the middle and right play the whole chain, left lets more of filter 1 alone through.'});
+def('fsat','Saturation',0,11,0,{k:'list',list:'fsat',tip:'Saturation stage right after filter 1 (before filter 2 in Serial). Light, Soft, Medium, Hard and Digital are clip curves; Shaper folds the wave; Rectify adds even harmonics; Bit and Rate Reduce are lo-fi; Low Pass and High Pass add a gentle extra 6 dB filter. Level is compensated so louder does not fool you.'});
+def('fsd','Sat drive',0,1,.5,{vo:true,tip:'How hard the saturation stage works (for Bit, Rate, Low and High Pass: how far it goes).'});
 // envelopes
 for(let i=1;i<=16;i++){
   const d=[[2,0,400,.7,180],[2,0,550,.35,200],[5,0,300,0,300],[2,0,120,0,100],[3,0,350,.5,300],[3,0,250,0,250],[40,0,600,.6,500],[1,0,80,0,80]][i-1]||[5,0,300,0,300];

@@ -469,8 +469,10 @@ void Ed::Widget::paintDisplay(juce::Graphics& g, juce::Rectangle<float> r)
             const auto rs = ed.filterRespFull(fi, n); juce::Path p; for (int i = 0; i < n; ++i) { const float y = toY(rs[(size_t) i]), x = r.getX() + 24 + i; if (i) p.lineTo(x, y); else p.startNewSubPath(x, y); }
             g.setColour(me ? cAcc : cols[fi - 1].withAlpha(.35f)); g.strokePath(p, juce::PathStrokeType(me ? 2.f : 1.f));
         }
-        const juce::String k = "f" + juce::String(ed.fSel) + "."; const double cut = pvk(k + "cut"); g.setColour(cGold);
-        g.drawText("F" + juce::String(ed.fSel) + "  " + juce::String(kFilterNames[juce::jlimit(0, kNumFilterTypes - 1, (int) pvk(k + "type"))]) + "  " + (cut >= 1000 ? juce::String(cut / 1000, 1) + "k" : juce::String((int) cut)) + "Hz", juce::Rectangle<float>(r.getX() + 30, r.getY() + 1, W - 40, 10), juce::Justification::centredLeft, false);
+        if (ed.fSel > 3) { g.setColour(cGold); g.setFont(font(8, 400, true)); const int sv = juce::jlimit(0, 11, (int) pvk("fsat")); static const char* SN[12] = {"Off", "Light", "Soft", "Medium", "Hard", "Digital", "Shaper", "Rectify", "Bit Reduce", "Rate Reduce", "Low Pass", "High Pass"};
+            g.drawText(juce::String("Sat ") + SN[sv] + "  Balance " + juce::String(juce::roundToInt(pvk("fbal") * 100)) + "%", juce::Rectangle<float>(r.getX() + 30, r.getY() + 1, W - 40, 10), juce::Justification::centredLeft, false); }
+        else { const juce::String k = "f" + juce::String(ed.fSel) + "."; const double cut = pvk(k + "cut"); g.setColour(cGold);
+        g.drawText("F" + juce::String(ed.fSel) + "  " + juce::String(kFilterNames[juce::jlimit(0, kNumFilterTypes - 1, (int) pvk(k + "type"))]) + "  " + (cut >= 1000 ? juce::String(cut / 1000, 1) + "k" : juce::String((int) cut)) + "Hz", juce::Rectangle<float>(r.getX() + 30, r.getY() + 1, W - 40, 10), juce::Justification::centredLeft, false); }
     }
     else if (kind == 6 || kind == 8) // filter curve measured from the real filter code, with dB and Hz scales (kind 8: both filters together)
     {
@@ -999,7 +1001,7 @@ Ed::WhiskerwaveEditor(WhiskerwaveProcessor& p) : juce::AudioProcessorEditor(&p),
     if (juce::SystemStats::getEnvironmentVariable("WW_ROLLTEST", {}).isNotEmpty()) { const auto r = proc.rollSelfTest(); std::cout << r << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
     const auto snapDir = juce::SystemStats::getEnvironmentVariable("WW_SNAPSHOT_DIR", {});
     { const auto set = juce::SystemStats::getEnvironmentVariable("WW_SNAPSET", {}); // Development aid: "a.eng=4;b.on=1" sets parameters before the snapshots
-      for (auto it : juce::StringArray::fromTokens(set, ";", "")) { const auto k = it.upToFirstOccurrenceOf("=", false, false).replace(".", "_"); if (auto* p = proc.apvts.getParameter(k)) p->setValueNotifyingHost(p->convertTo0to1(it.fromFirstOccurrenceOf("=", false, false).getFloatValue())); } }
+      for (auto it : juce::StringArray::fromTokens(set, ";", "")) { const auto k = it.upToFirstOccurrenceOf("=", false, false).replace(".", "_"); if (k == "fsel") { fSel = it.fromFirstOccurrenceOf("=", false, false).getIntValue(); continue; } if (auto* p = proc.apvts.getParameter(k)) p->setValueNotifyingHost(p->convertTo0to1(it.fromFirstOccurrenceOf("=", false, false).getFloatValue())); } }
     if (snapDir.isNotEmpty())
     {
         juce::Component::SafePointer<Ed> self(this);
@@ -1027,7 +1029,7 @@ Ed::~WhiskerwaveEditor() { stopTimer(); for (int c = 0; c < 128; ++c) if (qDown[
 void Ed::paint(juce::Graphics& g) { g.fillAll(cBg); const float s = getHeight() / kH; catui::drawWoodCheeks(g, getLocalBounds(), (int) std::ceil(kCheek * s)); }
 void Ed::resized() { if (stage == nullptr) return; proc.editorW = getWidth(); proc.editorH = getHeight(); const float s = getHeight() / kH; stage->setTransform(juce::AffineTransform::scale(s).translated(kCheek * s, 0)); }
 void Ed::timerCallback() { if (!isShowing()) return; if (auto* pr = getPeer()) if (pr->isMinimised()) return; // nothing is drawn while the window is hidden
-    { int vs = envMode() + envSel * 8; for (int g2 = 1; g2 <= 3; ++g2) { const std::string k(1, "abcdef"[oscOf(g2)]); vs = vs * 8 + (int) proc.paramValue(pidx(k + ".eng")) * 2 + ((int) proc.paramValue(pidx(k + ".alg")) == 7 ? 1 : 0); } /* engine and Speech change the oscillator panel */ if (vs != varSig) { varSig = vs; stage->syncVars(); } }
+    { int vs = (envMode() + envSel * 8) * 8 + fSel; for (int g2 = 1; g2 <= 3; ++g2) { const std::string k(1, "abcdef"[oscOf(g2)]); vs = vs * 16 + (int) proc.paramValue(pidx(k + ".eng")) * 2 + ((int) proc.paramValue(pidx(k + ".alg")) == 7 ? 1 : 0); } /* engine and Speech change the oscillator panel */ if (vs != varSig) { varSig = vs; stage->syncVars(); } }
     { int os = 0; for (int o = 0; o < 6; ++o) os = os * 2 + (proc.paramValue(pidx(std::string(1, "abcdef"[o]) + ".on")) >= .5f ? 1 : 0); /* an oscillator switched on or off: redraw its panel (dimmed or not) at once */ if (os != onSig) { onSig = os; for (auto* w : stage->widgets) w->repaint(); stage->repaint(); } }
     cutAuto(true);
     if ((++histTick % 30) == 0 && !juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()) proc.histCommit(); // one undo step per finished change
@@ -1129,7 +1131,7 @@ juce::String Ed::keyFor(const char* key, int grp) const
     juce::String k(key); if (k.isEmpty()) return k;
     if (grp >= 1 && grp <= 3 && k.length() > 2 && k[1] == '.') return juce::String::charToString((juce::juce_wchar) "abcdef"[oscOf(grp)]) + k.substring(1);
     if (grp == 4 && k.startsWith("e1.")) return "e" + juce::String(envSel) + k.substring(2);
-    if (grp == 5 && k.length() > 3 && k[0] == 'f' && k[1] == '1' && k[2] == '.') return "f" + juce::String(fSel) + k.substring(2); // FILTER module: the filter picked with 1, 2, 3
+    if (grp == 5 && k.length() > 3 && k[0] == 'f' && k[1] == '1' && k[2] == '.') return "f" + juce::String(juce::jmin(3, fSel)) + k.substring(2); // FILTER module: the filter picked with 1, 2, 3
     return k;
 }
 void Ed::showPresetBrowser() { stage->pbrowser->open(); }
@@ -1175,6 +1177,12 @@ void Ed::action(int id, int grp)
             w->addTextEditor("t", proc.sayText[o], "Words"); w->addButton("OK", 1, juce::KeyPress(juce::KeyPress::returnKey)); w->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
             juce::Component::SafePointer<WhiskerwaveEditor> self(this);
             w->enterModalState(true, juce::ModalCallbackFunction::create([self, w, o](int r) { if (r == 1 && self != nullptr) { self->proc.setSay(o, w->getTextEditorContents("t")); self->proc.histCommit("Speech words"); self->stage->repaint(); } }), true); return; } // Speech: type the words
+        case 43: case 44: case 45: case 46: { // filter quick setups (R tab): Serial 4, Serial 6, Parallel 4, Split (mockup: same buttons)
+            auto setP = [this](const char* k, float v) { if (auto* p = proc.apvts.getParameter(juce::String(k).replace(".", "_"))) { p->beginChangeGesture(); p->setValueNotifyingHost(p->convertTo0to1(v)); p->endChangeGesture(); } };
+            static const char* RT[8] = {"a.rt", "b.rt", "c.rt", "d.rt", "e.rt", "f.rt", "s.srt", "s.rt"};
+            if (id == 46) { setP("frt", 1); for (int q = 0; q < 8; ++q) setP(RT[q], (q == 0 || q == 6) ? 1.f : 2.f); }
+            else { setP("frt", id == 45 ? 1.f : 0.f); setP("f1.type", id == 44 ? 3.f : 2.f); setP("f2.type", 2.f); for (auto* k : RT) setP(k, 3.f); }
+            break; }
         case 41: { const juce::String k = juce::String::charToString((juce::juce_wchar) "abcdef"[o]); auto* src = stage->getComponentAt(getMouseXYRelative()); juce::Rectangle<int> r(getMouseXYRelative().x - 8, getMouseXYRelative().y - 8, 16, 16); juce::ignoreUnused(src);
             juce::CallOutBox::launchAsynchronously(std::make_unique<WaveEnvEd>(proc.apvts, k), localAreaToGlobal(r), nullptr); return; } // wave envelope editor of this oscillator
         case 40: fLink = !fLink; stage->repaint(); return; // FILTER module ALL: one knob moves the same knob on the three filters
@@ -1231,6 +1239,7 @@ int Ed::envMode() const { return juce::jlimit(0, 3, (int) proc.paramValue(pidx((
 bool Ed::varOn(int var, int grp) const
 {
     if (var == 0) return true;
+    if (var & 0x10000) return (var & (fSel == 4 ? 2 : 1)) != 0; // filter panel: filters 1 to 3, or the R tab (saturation, balance, quick setups)
     if (var & 0x100) { if (grp < 1 || grp > 3) return true; const int eng = (int) proc.paramValue(pidx(std::string(1, "abcdef"[oscOf(grp)]) + ".eng")); return (var & (eng == 0 ? 1 : eng == 3 ? ((int) proc.paramValue(idx().osc[oscOf(grp)].alg) == 7 ? 8 : 4) : eng == 2 ? 16 : eng == 4 ? 32 : eng >= 5 ? 64 : 2)) != 0; }
     if (var & 0x1000) return (var & (1 << envMode())) != 0;
     return true;

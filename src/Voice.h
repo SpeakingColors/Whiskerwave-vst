@@ -178,7 +178,8 @@ public:
   double sv[kNumSrc] = {};
   double ph[6][16] = {}, inc[6][16] = {}, gl[6][16] = {}, gr[6][16] = {}, spos[6][16] = {}, sdir[6][16] = {}; int sz[6] = {}; int nU[6] = {1, 1, 1, 1, 1, 1};
   AlgState alg[6]; SpVoice sp[6]; double ckp[6] = {-1, -1, -1, -1, -1, -1}, ckr[6] = {1, 1, 1, 1, 1, 1}, ckz[6] = {}, ckh[6] = {}, trp[6] = {}, kph[16] = {}; const std::vector<float>* ckb[6] = {};
-  double wxp[6][16][2] = {}; unsigned char whas[6][16][2] = {}; double gst[6][8] = {}; unsigned char gnew[6] = {}; // Grain and Formant Table: per stream master phase, two grain ages, which slot is newest
+  double wxp[6][16][2] = {}; unsigned char whas[6][16][2] = {}; double satS[64] = {}, fbv = 0, fsdv = .5; // saturation stage memory, balance and drive (set in control())
+  double gst[6][8] = {}; unsigned char gnew[6] = {}; // Grain and Formant Table: per stream master phase, two grain ages, which slot is newest
   double last[8] = {}, mpv[6] = {}, fbs[6] = {}, oh[6][512] = {}, olp[6][16] = {}; int ow[6][16] = {};
   double diveT[6] = {};
   Grain grains[6][24]; int ngr[6] = {}; double gacc[6] = {};
@@ -410,6 +411,7 @@ inline bool Voice::control(int n) {
     c.jp = eng == 0 && us == 2 && nu > 1; if (c.jp) { const double fh = std::min(.45 * sr, mtof(base)); c.jg = std::tan(kPi * fh / sr); }
     c.gp = R(x.gp); c.gs = R(x.gs); c.gd = R(x.gd); c.gj = pv[x.gj]; c.root = pv[x.sroot]; c.loop = (int)pv[x.sloop]; c.sst = pv[x.sst]; c.sen = pv[x.sen]; c.sls = pv[x.sls]; c.sle = pv[x.sle]; c.sxf = pv[x.sxf]; c.skt = (int)pv[x.skt]; c.pr = std::pow(2.0, (base - c.root) / 12);
   }
+  fbv = R(I.fbal); fsdv = R(I.fsd);
   // filters
   const double keyOct = (note - 60) / 12.0;
   for (int f = 0; f < 3; f++) {
@@ -441,6 +443,15 @@ inline void Voice::render(int n) {
   bool eo[8]; int eIdx[8];
   for (int q = 0; q < 8; q++) { eo[q] = pv[I.srcEnv[q][5]] != 0; eIdx[q] = (int)pv[I.srcEnv[q][4]] & 15; }
   const bool serial_ = pv[I.frt] == 0, f3on = pv[I.filt[2].type] != 0; double out[2], o2[2]; double evS[8];
+  // saturation stage after filter 1, and the filter balance (same maths as the mockup)
+  const int st_ = (int)pv[I.fsat]; const double bal = fbv, bg1 = std::cos((bal + 1) * kPi / 4), bg2 = std::sin((bal + 1) * kPi / 4), bs = bal < 0 ? -bal : 0;
+  const double sd = fsdv, sg_ = 1 + sd * 15;
+  auto sf = [st_](double x) { return st_ == 1 ? .5 * x + .5 * std::tanh(x) : st_ == 2 ? std::tanh(x) : st_ == 3 ? x / (1 + std::fabs(x)) : st_ == 4 ? std::max(-1.0, std::min(1.0, x)) : st_ == 5 ? (std::fabs(x) < 1.5 ? x - x * x * x * 4 / 27 : (x > 0 ? 1.0 : -1.0)) : std::sin(x); };
+  const double scomp = st_ == 6 ? std::pow(sg_, -.9) : (st_ >= 1 && st_ <= 5) ? .25 / sf(.25 * sg_) : 1, sq = std::pow(2.0, 15 - 14 * sd); const int sN = 1 + (int)std::lround(sd * 31);
+  const double sa = 1 - std::exp(-kTau * std::min(.45 * sr, 20000 * std::pow(2.0, -sd * 9.3)) / sr), sh_ = 1 - std::exp(-kTau * 20 * std::pow(2.0, sd * 9.3) / sr), sdc = 1 - std::exp(-kTau * 5 / sr);
+  auto sat = [&](double x, int b) { double* SA = satS; switch (st_) { case 0: return x; case 7: SA[b] += sdc * (std::fabs(x) - SA[b]); return x * (1 - sd) + (std::fabs(x) - SA[b]) * sd;
+      case 8: return std::round(x * sq) / sq; case 9: if (++SA[b + 1] >= sN) { SA[b + 1] = 0; SA[b] = x; } return SA[b]; case 10: SA[b] += sa * (x - SA[b]); return SA[b]; case 11: SA[b] += sh_ * (x - SA[b]); return x - SA[b];
+      default: return sf(x * sg_) * scomp; } };
   const double e1a = evP, e1b = ev;
   const auto& FIR = fir4();
   double qpk[8] = {};
@@ -591,10 +602,10 @@ inline void Voice::render(int n) {
       if (rr != 0) {
         VFilt& f1 = flt[s][0]; VFilt& f2 = flt[s][1];
         if (rr == 4) { flt[s][2].proc(l, r, out); l = out[0]; r = out[1]; } // F3: filter 3 only
-        else if (rr == 1) { f1.proc(l, r, out); l = out[0]; r = out[1]; }
+        else if (rr == 1) { f1.proc(l, r, out); l = sat(out[0], s * 8); r = sat(out[1], s * 8 + 4); }
         else if (rr == 2) { f2.proc(l, r, out); l = out[0]; r = out[1]; }
-        else if (serial_) { f1.proc(l, r, out); f2.proc(out[0], out[1], o2); l = o2[0]; r = o2[1]; }
-        else { f1.proc(l, r, out); const double a = out[0], b = out[1]; f2.proc(l, r, out); l = (a + out[0]) * .707; r = (b + out[1]) * .707; }
+        else if (serial_) { f1.proc(l, r, out); const double a = sat(out[0], s * 8), b = sat(out[1], s * 8 + 4); f2.proc(a, b, o2); l = o2[0] + (a - o2[0]) * bs; r = o2[1] + (b - o2[1]) * bs; }
+        else { f1.proc(l, r, out); const double a = sat(out[0], s * 8), b = sat(out[1], s * 8 + 4); f2.proc(l, r, out); l = a * bg1 + out[0] * bg2; r = b * bg1 + out[1] * bg2; }
         if (f3on && rr != 4) { flt[s][2].proc(l, r, out); l = out[0]; r = out[1]; } // filter 3 comes after filters 1 and 2 on every filtered source
       }
       if (!srcAct[s]) { const double a = std::fabs(l) + std::fabs(r); if (a > qpk[s]) qpk[s] = a; }

@@ -353,6 +353,7 @@ class Voice{
       c.jp=eng===0&&us===2&&nU>1;if(c.jp){const fh=Math.min(.45*E.sr,mtof(base));c.jg=Math.tan(PI*fh/E.sr);}
       c.gp=R(k+'.gp');c.gs=R(k+'.gs');c.gd=R(k+'.gd');c.gj=pv[k+'.gj'];c.root=pv[k+'.sroot'];c.loop=pv[k+'.sloop']|0;c.sst=pv[k+'.sst']||0;c.sen=pv[k+'.sen']===undefined?1:pv[k+'.sen'];c.sls=pv[k+'.sls']||0;c.sle=pv[k+'.sle']===undefined?1:pv[k+'.sle'];c.sxf=pv[k+'.sxf']||0;c.skt=pv[k+'.skt']===undefined?1:pv[k+'.skt'];c.pr=Math.pow(2,(base-c.root)/12);
     }
+    this.fbv=R('fbal');this.fsdv=R('fsd');
     // filters
     const keyOct=(this.note-60)/12;
     for(let f=0;f<3;f++){const k='f'+(f+1)+'.';const es=pv[k+'es']|0,envv=es?this.sv['e'+es]:0;
@@ -409,6 +410,12 @@ class Voice{
     const rt=[pv['a.rt'],pv['b.rt'],pv['c.rt'],pv['s.srt'],pv['s.rt'],pv['d.rt'],pv['e.rt'],pv['f.rt']];
     const eo=[pv['a.eo'],pv['b.eo'],pv['c.eo'],pv['sub.eo'],pv['nz.eo'],pv['d.eo'],pv['e.eo'],pv['f.eo']];
     const serial=pv.frt===0,out=this.tmp,o2=[0,0],f3on=pv['f3.type']!==0;
+    const st_=pv.fsat|0,SA=this.sat||(this.sat=new Float64Array(64)),bal=this.fbv||0,bg1=Math.cos((bal+1)*PI/4),bg2=Math.sin((bal+1)*PI/4),bs=bal<0?-bal:0; // saturation stage after filter 1; balance
+    const sd=this.fsdv===undefined?.5:this.fsdv,sg_=1+sd*15,sf=x=>st_===1?.5*x+.5*Math.tanh(x):st_===2?Math.tanh(x):st_===3?x/(1+Math.abs(x)):st_===4?Math.max(-1,Math.min(1,x)):st_===5?(Math.abs(x)<1.5?x-x*x*x*4/27:(x>0?1:-1)):Math.sin(x),
+      scomp=st_===6?Math.pow(sg_,-.9):st_>=1&&st_<=5?.25/sf(.25*sg_):1,sq=Math.pow(2,15-14*sd),sN=1+Math.round(sd*31),sa=1-Math.exp(-TAU*Math.min(.45*sr,20000*Math.pow(2,-sd*9.3))/sr),sh_=1-Math.exp(-TAU*20*Math.pow(2,sd*9.3)/sr),sdc=1-Math.exp(-TAU*5/sr);
+    const sat=(x,b)=>{switch(st_){case 0:return x;case 7:SA[b]+=sdc*(Math.abs(x)-SA[b]);return x*(1-sd)+(Math.abs(x)-SA[b])*sd;
+      case 8:return Math.round(x*sq)/sq;case 9:if(++SA[b+1]>=sN){SA[b+1]=0;SA[b]=x;}return SA[b];case 10:SA[b]+=sa*(x-SA[b]);return SA[b];case 11:SA[b]+=sh_*(x-SA[b]);return x-SA[b];
+      default:return sf(x*sg_)*scomp;}};
     const e1a=this.evP,e1b=this.ev,sA=this.senP,sB=this.senV;
     const sl=this.fo;
     const eIdx=[pv['a.env'],pv['b.env'],pv['c.env'],pv['sub.env'],pv['nz.env'],pv['d.env'],pv['e.env'],pv['f.env']].map(x=>x|0),evS=[0,0,0,0,0,0,0,0],envP=this.envP,envV=this.envV;
@@ -534,10 +541,10 @@ class Voice{
         if(rr!==0&&this.flt[s][0]&&(l!==0||r!==0||true)){
           const f1=this.flt[s][0],f2=this.flt[s][1];
           if(rr===4){this.flt[s][2].proc(l,r,out);l=out[0];r=out[1];} // F3: filter 3 only
-          else if(rr===1){f1.proc(l,r,out);l=out[0];r=out[1];}
+          else if(rr===1){f1.proc(l,r,out);l=sat(out[0],s*8);r=sat(out[1],s*8+4);}
           else if(rr===2){f2.proc(l,r,out);l=out[0];r=out[1];}
-          else if(serial){f1.proc(l,r,out);f2.proc(out[0],out[1],o2);l=o2[0];r=o2[1];}
-          else{f1.proc(l,r,out);const a=out[0],b=out[1];f2.proc(l,r,out);l=(a+out[0])*.707;r=(b+out[1])*.707;}
+          else if(serial){f1.proc(l,r,out);const a=sat(out[0],s*8),b=sat(out[1],s*8+4);f2.proc(a,b,o2);l=o2[0]+(a-o2[0])*bs;r=o2[1]+(b-o2[1])*bs;}
+          else{f1.proc(l,r,out);const a=sat(out[0],s*8),b=sat(out[1],s*8+4);f2.proc(l,r,out);l=a*bg1+out[0]*bg2;r=b*bg1+out[1]*bg2;}
           if(f3on&&rr!==4){this.flt[s][2].proc(l,r,out);l=out[0];r=out[1];} // filter 3 comes after filters 1 and 2 on every filtered source
         }
         const T=E.tk[TKOF[s]];T.l[i]+=l*kg*this.pgL;T.r[i]+=r*kg*this.pgR;
