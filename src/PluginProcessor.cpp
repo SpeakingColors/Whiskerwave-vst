@@ -230,6 +230,8 @@ void WhiskerwaveProcessor::applyPatch(const juce::var& st, const juce::String& n
     for (int o = 0; o < 6; ++o) setSay(o, st["say"].getProperty(juce::Identifier(juce::String("abcdef").substring(o, o + 1)), "hello world").toString()); // Speech words
     for (int o = 0; o < 6; ++o) { const auto nm = st["smpb"].getProperty(juce::Identifier(juce::String("abcdef").substring(o, o + 1)), {}).toString(); // a built-in sample the preset names
         if (nm.isNotEmpty() && smpPath[o] != "builtin:" + nm) { if (juce::MessageManager::getInstance()->isThisTheMessageThread()) loadBuiltinSample(o, nm); else { auto ok = alive; juce::MessageManager::callAsync([this, ok, o, nm] { if (ok->load()) loadBuiltinSample(o, nm); }); } } }
+    if ((int) st.getProperty("v", 0) < 7 && po != nullptr && (double) po->getProperty("f3.type") != 0.0) // v0.8.1: filter 3 no longer follows F1/F2 on its own; old saves keep their sound (F1 becomes F1+F3 and so on)
+        for (const char* k : { "a.rt", "b.rt", "c.rt", "d.rt", "e.rt", "f.rt", "s.srt", "s.rt" }) { const int pi = pidx(k); if (pi >= 0) { const float v = paramValue(pi); if (v >= 1.f && v <= 3.f) setParamValue(kParams[pi].id, v + 4.f); } }
     // modulation routes
     slots.clear();
     if (auto* a = st["slots"].getArray()) for (auto& s : *a) { SlotDesc d; d.s = s["s"].toString(); d.d = s["d"].toString(); d.a = (double) s["a"]; d.u = juce::jlimit(0, 2, (int) s["u"]); d.c = s.hasProperty("c") ? juce::jlimit(0, 3, (int) s["c"]) : 0; d.sm = s.hasProperty("sm") ? juce::jlimit(0.0, 2000.0, (double) s["sm"]) : 0.0; d.b = s.hasProperty("b") && (int) s["b"] != 0; d.v = s.hasProperty("v") ? s["v"].toString() : juce::String(); slots.push_back(d); }
@@ -269,7 +271,7 @@ void WhiskerwaveProcessor::applyPatch(const juce::var& st, const juce::String& n
 }
 juce::var WhiskerwaveProcessor::capturePatch() const
 {
-    auto* o = new juce::DynamicObject(); juce::var v(o); o->setProperty("v", 6);
+    auto* o = new juce::DynamicObject(); juce::var v(o); o->setProperty("v", 7);
     auto* p = new juce::DynamicObject();
     for (int i = 0; i < kNumParams; ++i) { const float val = rawP[(size_t) i]->load(); if (std::fabs(val - kParams[i].def) > 1.0e-7f) p->setProperty(kParams[i].key, (double) val); }
     o->setProperty("p", juce::var(p));

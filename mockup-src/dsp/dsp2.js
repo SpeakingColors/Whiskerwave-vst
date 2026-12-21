@@ -555,12 +555,12 @@ class Voice{
         const rr=rt[s];
         if(rr!==0&&this.flt[s][0]&&(l!==0||r!==0||true)){
           const f1=this.flt[s][0],f2=this.flt[s][1];
-          if(rr===4){this.flt[s][2].proc(l,r,out);l=out[0];r=out[1];} // F3: filter 3 only
-          else if(rr===1){f1.proc(l,r,out);l=sat(out[0],s*8);r=sat(out[1],s*8+4);}
-          else if(rr===2){f2.proc(l,r,out);l=out[0];r=out[1];}
-          else if(serial){f1.proc(l,r,out);const a=sat(out[0],s*8),b=sat(out[1],s*8+4);f2.proc(a,b,o2);l=o2[0]+(a-o2[0])*bs;r=o2[1]+(b-o2[1])*bs;}
-          else{f1.proc(l,r,out);const a=sat(out[0],s*8),b=sat(out[1],s*8+4);f2.proc(l,r,out);l=a*bg1+out[0]*bg2;r=b*bg1+out[1]*bg2;}
-          if(f3on&&rr!==4){this.flt[s][2].proc(l,r,out);l=out[0];r=out[1];} // filter 3 comes after filters 1 and 2 on every filtered source
+          const r12=rr<4?rr:rr-4; // route: 1 F1, 2 F2, 3 F1+F2, 4 F3, 5 F1+F3, 6 F2+F3, 7 F1+F2+F3
+          if(r12===1){f1.proc(l,r,out);l=sat(out[0],s*8);r=sat(out[1],s*8+4);}
+          else if(r12===2){f2.proc(l,r,out);l=out[0];r=out[1];}
+          else if(r12===3&&serial){f1.proc(l,r,out);const a=sat(out[0],s*8),b=sat(out[1],s*8+4);f2.proc(a,b,o2);l=o2[0]+(a-o2[0])*bs;r=o2[1]+(b-o2[1])*bs;}
+          else if(r12===3){f1.proc(l,r,out);const a=sat(out[0],s*8),b=sat(out[1],s*8+4);f2.proc(l,r,out);l=a*bg1+out[0]*bg2;r=b*bg1+out[1]*bg2;}
+          if(rr>=4){this.flt[s][2].proc(l,r,out);l=out[0];r=out[1];} // filter 3 last
         }
         const T=E.tk[TKOF[s]];T.l[i]+=l*kg*this.pgL;T.r[i]+=r*kg*this.pgR;
       }

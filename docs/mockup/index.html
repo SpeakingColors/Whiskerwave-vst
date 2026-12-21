@@ -468,7 +468,7 @@ const LISTS={
  spr:['Never','After a pause'],
  warp:['Off','Sync','Bend +','Bend -','Bend +/-','PWM','Mirror','Asym','Quantize','Fold','Clip','Crush','Flip','Shape','Sine Fold','Rectify','Ring','Cubic','Phase Dist','Formant'],
  ustyle:['Classic','Supersaw','JP Super','Octaves','Power','Minor','HyperSaw'],
- rt:['Dry','F1','F2','F1+F2','F3'],
+ rt:['Dry','F1','F2','F1+F2','F3','F1+F3','F2+F3','F1+F2+F3'],
  msrc:['Osc A','Osc B','Osc C','Sub','Osc D','Osc E','Osc F','Noise','Triangle','Pos Triangle'],
  mmode:['Mod off','FM','AM','Ring mod','Lin FM'],
  clicks:['Off', 'Click soft', 'Click hard', 'Click tok', 'Kick punch', 'Kick hard', 'Sub thump', 'Snare crack', 'Snare tight', 'Clap', 'Rim', 'Hat closed', 'Hat open', 'Pluck soft', 'Pluck hard', 'Pluck pizz', 'Pluck glass', 'Chime', 'Zap', 'Air puff', 'Piano hammer', 'Piano tick', 'Kick click', 'Kick beater', 'Kick knock', 'Bow bite', 'Bow chiff', 'Breath chiff', 'Pick attack', 'Mallet tok', 'Key thock', 'Brass blat', 'Vinyl pop', 'Tine ping', 'Piano thump', 'Piano body', 'Piano felt', 'Pizz knock', 'Click fat', 'Hammer thud'],
@@ -565,7 +565,7 @@ for(const o of ['a','b','c','d','e','f']){
   def(o+'.dv','Dive',-24,24,0,{u:' st',tip:'Pitch dive at note start. The note starts this far off and falls into tune. Used for hoover sounds.'});
   def(o+'.dt','Dive time',5,2000,120,{k:'exp',u:' ms',tip:'How long the dive takes.'});
   def(o+'.fb','Feedback',0,1,0,{vo:true,tip:'Feeds the oscillator output back into its own phase. Adds screech and growl.'});
-  def(o+'.rt','Route',0,4,o==='a'?1:1,{k:'list',list:'rt',tip:'Send this oscillator to filter 1, filter 2, both, filter 3 only, or none (Dry). When filter 3 is on, it also follows filters 1 and 2.'});
+  def(o+'.rt','Route',0,7,o==='a'?1:1,{k:'list',list:'rt',tip:'Which filters this oscillator goes through, or none (Dry). Every mix is here: F1, F2, F1+F2 (serial or parallel, as set in the filter section), F3, F1+F3, F2+F3 and F1+F2+F3. Filter 3 always comes last.'});
   def(o+'.sroot','Root',24,96,60,{k:'int',tip:'Root key of the loaded sample.'});
   def(o+'.sloop','Loop',0,2,1,{k:'list',list:'sloop',tip:'Off plays the sample once (from Start to End). Loop repeats the loop part while the key is held. Ping-pong plays the loop part forwards and backwards.'});
   def(o+'.sst','Start',0,1,0,{tip:'Where the sample starts playing (0 is the beginning).'});
@@ -588,7 +588,7 @@ def('s.nz','Noise',0,1,0,{k:'int',tip:'Turn the noise generator on or off.'});
 def('s.nt','Noise type',0,23,0,{k:'list',list:'nzt',tip:'Twenty-four noise colours and textures: white, pink, brown, crackle, blue, violet, dust, sample and hold, vinyl, wind, chaos (a chaotic map at audio rate), Geiger (nuclear counter ticks), digital (a stepped shift register), 8-bit (coarse random steps), static (radio bursts), rain, fire (rumble and pops), hum (mains buzz), storm, snowstorm, stream, ocean waves, tape hiss and VHS. The weather and tape noises move by themselves over time. Density and S&H rate shape most of them.'});
 def('s.nl','Noise level',0,1,.3,{vo:true,tip:'Noise level.'});
 def('s.pk','Punch',0,1,0,{tip:'Short click at the start of each note.'});
-def('s.rt','Route',0,4,0,{k:'list',list:'rt',tip:'Send the noise to filter 1, filter 2, both, filter 3 only, or none (Dry). When filter 3 is on, it also follows filters 1 and 2.'});
+def('s.rt','Route',0,7,0,{k:'list',list:'rt',tip:'Which filters the noise goes through, or none (Dry). Every mix is here: F1, F2, F1+F2 (serial or parallel, as set in the filter section), F3, F1+F3, F2+F3 and F1+F2+F3. Filter 3 always comes last.'});
 
 def('s.sfn','Sub fine',-100,100,0,{u:' ct',vo:true,tip:'Fine tune of the sub in cents.'});
 def('s.spn','Sub pan',-1,1,0,{vo:true,tip:'Sub position left or right.'});
@@ -600,7 +600,7 @@ def('s.sdr','Sub drive',0,1,0,{vo:true,tip:'Soft saturation adds harmonics so th
 def('s.skt','Key track',0,1,1,{k:'int',tip:'On: the sub follows the keyboard. Off: the sub stays at the fixed frequency.'});
 def('s.sfh','Fixed Hz',20,200,55,{k:'exp',u:' Hz',vo:true,tip:'Sub frequency when key track is off.'});
 def('s.srs','Retrig',0,1,0,{k:'int',tip:'On: the sub wave restarts at every note so every hit has the same punch.'});
-def('s.srt','Sub route',0,4,0,{k:'list',list:'rt',tip:'Send the sub to filter 1, filter 2, both, filter 3 only, or none (Dry). When filter 3 is on, it also follows filters 1 and 2.'});
+def('s.srt','Sub route',0,7,0,{k:'list',list:'rt',tip:'Which filters the sub goes through, or none (Dry). Every mix is here: F1, F2, F1+F2 (serial or parallel, as set in the filter section), F3, F1+F3, F2+F3 and F1+F2+F3. Filter 3 always comes last.'});
 def('s.npn','Noise pan',-1,1,0,{vo:true,tip:'Noise position left or right.'});
 def('s.nw','Noise width',0,1,0,{vo:true,tip:'0 is mono noise. Higher values use different noise in each ear for a wide wash.'});
 def('s.nhp','Noise HP',20,20000,20,{k:'exp',u:' Hz',vo:true,tip:'High-pass: removes low rumble from the noise.'});
@@ -1898,12 +1898,12 @@ class Voice{
         const rr=rt[s];
         if(rr!==0&&this.flt[s][0]&&(l!==0||r!==0||true)){
           const f1=this.flt[s][0],f2=this.flt[s][1];
-          if(rr===4){this.flt[s][2].proc(l,r,out);l=out[0];r=out[1];} // F3: filter 3 only
-          else if(rr===1){f1.proc(l,r,out);l=sat(out[0],s*8);r=sat(out[1],s*8+4);}
-          else if(rr===2){f2.proc(l,r,out);l=out[0];r=out[1];}
-          else if(serial){f1.proc(l,r,out);const a=sat(out[0],s*8),b=sat(out[1],s*8+4);f2.proc(a,b,o2);l=o2[0]+(a-o2[0])*bs;r=o2[1]+(b-o2[1])*bs;}
-          else{f1.proc(l,r,out);const a=sat(out[0],s*8),b=sat(out[1],s*8+4);f2.proc(l,r,out);l=a*bg1+out[0]*bg2;r=b*bg1+out[1]*bg2;}
-          if(f3on&&rr!==4){this.flt[s][2].proc(l,r,out);l=out[0];r=out[1];} // filter 3 comes after filters 1 and 2 on every filtered source
+          const r12=rr<4?rr:rr-4; // route: 1 F1, 2 F2, 3 F1+F2, 4 F3, 5 F1+F3, 6 F2+F3, 7 F1+F2+F3
+          if(r12===1){f1.proc(l,r,out);l=sat(out[0],s*8);r=sat(out[1],s*8+4);}
+          else if(r12===2){f2.proc(l,r,out);l=out[0];r=out[1];}
+          else if(r12===3&&serial){f1.proc(l,r,out);const a=sat(out[0],s*8),b=sat(out[1],s*8+4);f2.proc(a,b,o2);l=o2[0]+(a-o2[0])*bs;r=o2[1]+(b-o2[1])*bs;}
+          else if(r12===3){f1.proc(l,r,out);const a=sat(out[0],s*8),b=sat(out[1],s*8+4);f2.proc(l,r,out);l=a*bg1+out[0]*bg2;r=b*bg1+out[1]*bg2;}
+          if(rr>=4){this.flt[s][2].proc(l,r,out);l=out[0];r=out[1];} // filter 3 last
         }
         const T=E.tk[TKOF[s]];T.l[i]+=l*kg*this.pgL;T.r[i]+=r*kg*this.pgR;
       }
@@ -4821,10 +4821,10 @@ function soundPage(){const pg=h('div',{class:'page on','data-page':'sound',style
   const ns=(k,w)=>{const e=sel(k);e.style.width=w+'px';return e;};
   const subC=cv(282,46),nzC=cv(282,46);subC.dataset.disp='sub';nzC.dataset.disp='noise';subC.dataset.tip='One and a half cycles of the sub as it is set now: wave, pulse width, phase, Thick (left channel) and Drive.';nzC.dataset.tip='A short stretch of the noise as it is set now: type, density, HP, LP and tone. Crackle, dust and vinyl show their pops.';
   subC.draw=()=>drawSubWave(subC);nzC.draw=()=>drawNoise(nzC);['s.sw','s.spw','s.sph','s.sth','s.sdr','s.sub'].forEach(k=>bind(k,()=>{if(!alive(subC))return false;subC.draw();}));['s.nt','s.nd','s.nhp','s.nlp','s.ntn','s.nr','s.nz'].forEach(k=>bind(k,()=>{if(!alive(nzC))return false;nzC.draw();}));setTimeout(()=>{subC.draw();nzC.draw();},0);
-  const sub=panel('SUB',[h('div',{class:'row',style:'align-items:center;gap:4px;justify-content:center'},[tog('s.sub','On'),selStep('s.sw',72),ns('s.srt',56),ns('sub.env',58)]),subC,
+  const sub=panel('SUB',[h('div',{class:'row',style:'align-items:center;gap:4px;justify-content:center'},[tog('s.sub','On'),selStep('s.sw',72),ns('s.srt',76),ns('sub.env',58)]),subC,
     kr('s.',[['so','Oct'],['sfn','Fine'],['sl','Level'],['spn','Pan'],['sph','Phase'],['spw','PW']]),
     h('div',{class:'row',style:'gap:1px;align-items:flex-start;justify-content:center'},[knob('s.sth',{sm:true,label:'Thick'}),knob('s.sfm',{sm:true,label:'FM A'}),knob('s.sdr',{sm:true,label:'Drive'}),knob('s.sfh',{sm:true,label:'Fixed'}),h('div',{class:'col',style:'gap:3px;margin-left:6px'},[tog('s.skt','Key track'),tog('s.srs','Retrig')])])],'width:300px');
-  const nz=panel('NOISE',[h('div',{class:'row',style:'align-items:center;gap:4px;justify-content:center'},[tog('s.nz','On'),selStep('s.nt',94),ns('s.rt',56),ns('nz.env',58)]),nzC,
+  const nz=panel('NOISE',[h('div',{class:'row',style:'align-items:center;gap:4px;justify-content:center'},[tog('s.nz','On'),selStep('s.nt',94),ns('s.rt',76),ns('nz.env',58)]),nzC,
     kr('s.',[['nl','Level'],['npn','Pan'],['nw','Width'],['nhp','HP'],['nlp','LP'],['pk','Punch']]),
     kr('s.',[['ntn','Tone'],['nd','Density'],['nr','S&H rate']])],'width:300px');
   const glob=panel('VOICES AND MASTER',[h('div',{class:'row',style:'align-items:center'},[seg('vmode',{short:['Poly','Mono','Legato']}),tog('lim','Limiter')]),h('div',{class:'row w'},[...[['poly','Voices'],['glide','Glide'],['bendr','Bend'],['vel','Vel'],['anlg','Analog'],['bpm','Tempo'],['master','Master'],['ceil','Ceil']].map(x=>knob(x[0],{sm:true,label:x[1]})),h('button',{class:'btn sm','data-tip':'Sets every active oscillator to Supersaw style: 7 voices, a centre voice plus detuned sides, wide spread, free phase. Works with any wavetable, not only saws. Fine tune with each oscillator\'s Detune, Blend and Spread.',text:'Supersaw all',style:'align-self:center;margin-left:6px;width:120px',onclick:supersawAll})])],'width:296px');
@@ -7149,7 +7149,7 @@ function seedBuild(seed,cat){const r=seedRng(seed),R=SEED_RULES,g={p:{},sec:{},t
 /* the full preset of a seed */
 function seedPreset(seed){const g=seedBuild(seed);const chains=D.defaultChains();for(const b in g.chains)chains[b]=g.chains[b].map(n=>D.newNode(n.type,n.p));
   const tabs={a:'Sine to Saw',b:'Sine to Saw',c:'Sine to Saw',d:'Sine to Saw',e:'Sine to Saw',f:'Sine to Saw'};Object.assign(tabs,g.tabs);
-  return {name:'Seed '+seed,type:g.cat,genre:'Seed',v:6,p:Object.assign({},g.p),slots:g.slots,chains,tabs,smpb:g.smpb};}
+  return {name:'Seed '+seed,type:g.cat,genre:'Seed',v:7,p:Object.assign({},g.p),slots:g.slots,chains,tabs,smpb:g.smpb};}
 /* sections of the target on the current sound: Amount blends smooth values, switches change from 50 percent */
 function seedMerge(cur,g,mask,amt){const st=JSON.parse(JSON.stringify(cur));st.p=st.p||{};
   for(const k in g.p){const s=g.sec[k];if(!(mask&(1<<s))||!PR[k])continue;const sp=PR[k],c=st.p[k]!==undefined?st.p[k]:sp.d,t=g.p[k];
@@ -7799,7 +7799,7 @@ const MASTERS={"Classic PWM Lead":7.0,"HyperSaw Anthem":6.2,"Punchy Analog Bass"
 for(const f of FACT)if((f.type==='Bass'||f.name==='Dark Drone'||f.name==='Impact Boom')&&!(f.chains.mst||[]).some(n=>n[0]==='image'||n[0]==='split')){f.chains=Object.assign({},f.chains);f.chains.mst=(f.chains.mst||[]).concat([['split',{x1:150},{n:2,b:[[['util',{mono:1}]],[]]}]]);}
 {const seen={};for(const f of FACT){const n=seen[f.name]=(seen[f.name]||0)+1;const key=n>1?f.name+'#'+n:f.name;if(MASTERS[key]!==undefined&&f.p.master===undefined)f.p.master=MASTERS[key];}}
 const TYPES=['All','Lead','Pluck','Bass','Keys','Pad','Arp','FX'];
-function presetState(){const p={};for(const k in S.p)if(S.p[k]!==PR[k].d)p[k]=S.p[k];return {v:6,mnames:S.mnames.slice(),p,slots:JSON.parse(JSON.stringify(S.slots)),chains:JSON.parse(JSON.stringify(S.chains)),tabs:Object.assign({},S.tabs),say:Object.assign({},S.say),smpb:(()=>{const r={};if(S.samples)for(const o in S.samples)if(S.samples[o].builtin)r['abcdef'[o]]=S.samples[o].builtin;return r;})(),smpe:(()=>{const r={};if(S.samples)for(const o in S.samples)if(S.samples[o].edits)r['abcdef'[o]]=S.samples[o].edits;return r;})(),seq:JSON.parse(JSON.stringify(S.seq)),draw:JSON.parse(JSON.stringify(S.draw)),envpts:JSON.parse(JSON.stringify(S.envpts)),custom:JSON.parse(JSON.stringify(S.custom))};}
+function presetState(){const p={};for(const k in S.p)if(S.p[k]!==PR[k].d)p[k]=S.p[k];return {v:7,mnames:S.mnames.slice(),p,slots:JSON.parse(JSON.stringify(S.slots)),chains:JSON.parse(JSON.stringify(S.chains)),tabs:Object.assign({},S.tabs),say:Object.assign({},S.say),smpb:(()=>{const r={};if(S.samples)for(const o in S.samples)if(S.samples[o].builtin)r['abcdef'[o]]=S.samples[o].builtin;return r;})(),smpe:(()=>{const r={};if(S.samples)for(const o in S.samples)if(S.samples[o].edits)r['abcdef'[o]]=S.samples[o].edits;return r;})(),seq:JSON.parse(JSON.stringify(S.seq)),draw:JSON.parse(JSON.stringify(S.draw)),envpts:JSON.parse(JSON.stringify(S.envpts)),custom:JSON.parse(JSON.stringify(S.custom))};}
 /* Older saves had 4 tracks (A+D, B+E, C+F, Sub+Noise). Now every oscillator, the sub and the noise have their own channel:
    the second oscillator of each old pair (and the noise) gets a copy of the old track's effects and settings, so the sound stays the same. */
 function splitOldTracks(st){const reid=n=>{const c=JSON.parse(JSON.stringify(n));const walk=x=>{x.id='n'+Math.floor(Math.random()*1e9).toString(36)+'c';if(x.bands)x.bands.forEach(b=>b.forEach(walk));};walk(c);return c;};
@@ -7815,6 +7815,7 @@ function loadState(st,name,id){
   if(st.chainsSpec){S.chains=D.defaultChains();for(const b in st.chainsSpec)S.chains[b]=st.chainsSpec[b].map(mkNode);}else if(st.chains)S.chains=JSON.parse(JSON.stringify(st.chains));else S.chains=D.defaultChains();
   if(st.chainsSpec&&Object.keys(st.chainsSpec).length===0)S.chains=D.defaultChains();
   for(const b of ['t0','t1','t2','t3','t4','t5','t6','t7','x1','x2','mst'])if(!S.chains[b])S.chains[b]=[];
+  if((st.v||0)<7&&S.p['f3.type'])for(const k of ['a.rt','b.rt','c.rt','d.rt','e.rt','f.rt','s.srt','s.rt'])if(S.p[k]>=1&&S.p[k]<=3)S.p[k]+=4; // v0.8.1: filter 3 no longer follows F1/F2 on its own; old saves keep their sound (F1 becomes F1+F3 and so on)
   if((st.v||0)<6)splitOldTracks(st); // v1.9.17: one mixer channel per oscillator, sub and noise
   for(let i=2;i<=16;i++){const k='e'+i+'.';if(S.p[k+'mode']===3){S.p[k+'mode']=2;S.p[k+'lsh']=D.RSHAPE[S.p[k+'rsh']|0];}} // v1.9.5: Random type is now an LFO shape
   S.say=Object.assign({a:'hello world',b:'hello world',c:'hello world',d:'hello world',e:'hello world',f:'hello world'},st.say||{}); // Speech words

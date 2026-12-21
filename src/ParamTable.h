@@ -1345,7 +1345,7 @@ inline const ParamSpec kParams[kNumParams] = {
   {"a.dv", "a_dv", "Dive", -24.0f, 24.0f, 0.0f, PK::Lin, false, " st", "", "Pitch dive at note start. The note starts this far off and falls into tune. Used for hoover sounds."},
   {"a.dt", "a_dt", "Dive time", 5.0f, 2000.0f, 120.0f, PK::Exp, false, " ms", "", "How long the dive takes."},
   {"a.fb", "a_fb", "Feedback", 0.0f, 1.0f, 0.0f, PK::Lin, true, "", "", "Feeds the oscillator output back into its own phase. Adds screech and growl."},
-  {"a.rt", "a_rt", "Route", 0.0f, 4.0f, 1.0f, PK::List, false, "", "rt", "Send this oscillator to filter 1, filter 2, both, filter 3 only, or none (Dry). When filter 3 is on, it also follows filters 1 and 2."},
+  {"a.rt", "a_rt", "Route", 0.0f, 7.0f, 1.0f, PK::List, false, "", "rt", "Which filters this oscillator goes through, or none (Dry). Every mix is here: F1, F2, F1+F2 (serial or parallel, as set in the filter section), F3, F1+F3, F2+F3 and F1+F2+F3. Filter 3 always comes last."},
   {"a.sroot", "a_sroot", "Root", 24.0f, 96.0f, 60.0f, PK::Int, false, "", "", "Root key of the loaded sample."},
   {"a.sloop", "a_sloop", "Loop", 0.0f, 2.0f, 1.0f, PK::List, false, "", "sloop", "Off plays the sample once (from Start to End). Loop repeats the loop part while the key is held. Ping-pong plays the loop part forwards and backwards."},
   {"a.sst", "a_sst", "Start", 0.0f, 1.0f, 0.0f, PK::Lin, false, "", "", "Where the sample starts playing (0 is the beginning)."},
@@ -1414,7 +1414,7 @@ inline const ParamSpec kParams[kNumParams] = {
   {"b.dv", "b_dv", "Dive", -24.0f, 24.0f, 0.0f, PK::Lin, false, " st", "", "Pitch dive at note start. The note starts this far off and falls into tune. Used for hoover sounds."},
   {"b.dt", "b_dt", "Dive time", 5.0f, 2000.0f, 120.0f, PK::Exp, false, " ms", "", "How long the dive takes."},
   {"b.fb", "b_fb", "Feedback", 0.0f, 1.0f, 0.0f, PK::Lin, true, "", "", "Feeds the oscillator output back into its own phase. Adds screech and growl."},
-  {"b.rt", "b_rt", "Route", 0.0f, 4.0f, 1.0f, PK::List, false, "", "rt", "Send this oscillator to filter 1, filter 2, both, filter 3 only, or none (Dry). When filter 3 is on, it also follows filters 1 and 2."},
+  {"b.rt", "b_rt", "Route", 0.0f, 7.0f, 1.0f, PK::List, false, "", "rt", "Which filters this oscillator goes through, or none (Dry). Every mix is here: F1, F2, F1+F2 (serial or parallel, as set in the filter section), F3, F1+F3, F2+F3 and F1+F2+F3. Filter 3 always comes last."},
   {"b.sroot", "b_sroot", "Root", 24.0f, 96.0f, 60.0f, PK::Int, false, "", "", "Root key of the loaded sample."},
   {"b.sloop", "b_sloop", "Loop", 0.0f, 2.0f, 1.0f, PK::List, false, "", "sloop", "Off plays the sample once (from Start to End). Loop repeats the loop part while the key is held. Ping-pong plays the loop part forwards and backwards."},
   {"b.sst", "b_sst", "Start", 0.0f, 1.0f, 0.0f, PK::Lin, false, "", "", "Where the sample starts playing (0 is the beginning)."},
@@ -1483,7 +1483,7 @@ inline const ParamSpec kParams[kNumParams] = {
   {"c.dv", "c_dv", "Dive", -24.0f, 24.0f, 0.0f, PK::Lin, false, " st", "", "Pitch dive at note start. The note starts this far off and falls into tune. Used for hoover sounds."},
   {"c.dt", "c_dt", "Dive time", 5.0f, 2000.0f, 120.0f, PK::Exp, false, " ms", "", "How long the dive takes."},
   {"c.fb", "c_fb", "Feedback", 0.0f, 1.0f, 0.0f, PK::Lin, true, "", "", "Feeds the oscillator output back into its own phase. Adds screech and growl."},
-  {"c.rt", "c_rt", "Route", 0.0f, 4.0f, 1.0f, PK::List, false, "", "rt", "Send this oscillator to filter 1, filter 2, both, filter 3 only, or none (Dry). When filter 3 is on, it also follows filters 1 and 2."},
+  {"c.rt", "c_rt", "Route", 0.0f, 7.0f, 1.0f, PK::List, false, "", "rt", "Which filters this oscillator goes through, or none (Dry). Every mix is here: F1, F2, F1+F2 (serial or parallel, as set in the filter section), F3, F1+F3, F2+F3 and F1+F2+F3. Filter 3 always comes last."},
   {"c.sroot", "c_sroot", "Root", 24.0f, 96.0f, 60.0f, PK::Int, false, "", "", "Root key of the loaded sample."},
   {"c.sloop", "c_sloop", "Loop", 0.0f, 2.0f, 1.0f, PK::List, false, "", "sloop", "Off plays the sample once (from Start to End). Loop repeats the loop part while the key is held. Ping-pong plays the loop part forwards and backwards."},
   {"c.sst", "c_sst", "Start", 0.0f, 1.0f, 0.0f, PK::Lin, false, "", "", "Where the sample starts playing (0 is the beginning)."},
@@ -1552,7 +1552,7 @@ inline const ParamSpec kParams[kNumParams] = {
   {"d.dv", "d_dv", "Dive", -24.0f, 24.0f, 0.0f, PK::Lin, false, " st", "", "Pitch dive at note start. The note starts this far off and falls into tune. Used for hoover sounds."},
   {"d.dt", "d_dt", "Dive time", 5.0f, 2000.0f, 120.0f, PK::Exp, false, " ms", "", "How long the dive takes."},
   {"d.fb", "d_fb", "Feedback", 0.0f, 1.0f, 0.0f, PK::Lin, true, "", "", "Feeds the oscillator output back into its own phase. Adds screech and growl."},
-  {"d.rt", "d_rt", "Route", 0.0f, 4.0f, 1.0f, PK::List, false, "", "rt", "Send this oscillator to filter 1, filter 2, both, filter 3 only, or none (Dry). When filter 3 is on, it also follows filters 1 and 2."},
+  {"d.rt", "d_rt", "Route", 0.0f, 7.0f, 1.0f, PK::List, false, "", "rt", "Which filters this oscillator goes through, or none (Dry). Every mix is here: F1, F2, F1+F2 (serial or parallel, as set in the filter section), F3, F1+F3, F2+F3 and F1+F2+F3. Filter 3 always comes last."},
   {"d.sroot", "d_sroot", "Root", 24.0f, 96.0f, 60.0f, PK::Int, false, "", "", "Root key of the loaded sample."},
   {"d.sloop", "d_sloop", "Loop", 0.0f, 2.0f, 1.0f, PK::List, false, "", "sloop", "Off plays the sample once (from Start to End). Loop repeats the loop part while the key is held. Ping-pong plays the loop part forwards and backwards."},
   {"d.sst", "d_sst", "Start", 0.0f, 1.0f, 0.0f, PK::Lin, false, "", "", "Where the sample starts playing (0 is the beginning)."},
@@ -1621,7 +1621,7 @@ inline const ParamSpec kParams[kNumParams] = {
   {"e.dv", "e_dv", "Dive", -24.0f, 24.0f, 0.0f, PK::Lin, false, " st", "", "Pitch dive at note start. The note starts this far off and falls into tune. Used for hoover sounds."},
   {"e.dt", "e_dt", "Dive time", 5.0f, 2000.0f, 120.0f, PK::Exp, false, " ms", "", "How long the dive takes."},
   {"e.fb", "e_fb", "Feedback", 0.0f, 1.0f, 0.0f, PK::Lin, true, "", "", "Feeds the oscillator output back into its own phase. Adds screech and growl."},
-  {"e.rt", "e_rt", "Route", 0.0f, 4.0f, 1.0f, PK::List, false, "", "rt", "Send this oscillator to filter 1, filter 2, both, filter 3 only, or none (Dry). When filter 3 is on, it also follows filters 1 and 2."},
+  {"e.rt", "e_rt", "Route", 0.0f, 7.0f, 1.0f, PK::List, false, "", "rt", "Which filters this oscillator goes through, or none (Dry). Every mix is here: F1, F2, F1+F2 (serial or parallel, as set in the filter section), F3, F1+F3, F2+F3 and F1+F2+F3. Filter 3 always comes last."},
   {"e.sroot", "e_sroot", "Root", 24.0f, 96.0f, 60.0f, PK::Int, false, "", "", "Root key of the loaded sample."},
   {"e.sloop", "e_sloop", "Loop", 0.0f, 2.0f, 1.0f, PK::List, false, "", "sloop", "Off plays the sample once (from Start to End). Loop repeats the loop part while the key is held. Ping-pong plays the loop part forwards and backwards."},
   {"e.sst", "e_sst", "Start", 0.0f, 1.0f, 0.0f, PK::Lin, false, "", "", "Where the sample starts playing (0 is the beginning)."},
@@ -1690,7 +1690,7 @@ inline const ParamSpec kParams[kNumParams] = {
   {"f.dv", "f_dv", "Dive", -24.0f, 24.0f, 0.0f, PK::Lin, false, " st", "", "Pitch dive at note start. The note starts this far off and falls into tune. Used for hoover sounds."},
   {"f.dt", "f_dt", "Dive time", 5.0f, 2000.0f, 120.0f, PK::Exp, false, " ms", "", "How long the dive takes."},
   {"f.fb", "f_fb", "Feedback", 0.0f, 1.0f, 0.0f, PK::Lin, true, "", "", "Feeds the oscillator output back into its own phase. Adds screech and growl."},
-  {"f.rt", "f_rt", "Route", 0.0f, 4.0f, 1.0f, PK::List, false, "", "rt", "Send this oscillator to filter 1, filter 2, both, filter 3 only, or none (Dry). When filter 3 is on, it also follows filters 1 and 2."},
+  {"f.rt", "f_rt", "Route", 0.0f, 7.0f, 1.0f, PK::List, false, "", "rt", "Which filters this oscillator goes through, or none (Dry). Every mix is here: F1, F2, F1+F2 (serial or parallel, as set in the filter section), F3, F1+F3, F2+F3 and F1+F2+F3. Filter 3 always comes last."},
   {"f.sroot", "f_sroot", "Root", 24.0f, 96.0f, 60.0f, PK::Int, false, "", "", "Root key of the loaded sample."},
   {"f.sloop", "f_sloop", "Loop", 0.0f, 2.0f, 1.0f, PK::List, false, "", "sloop", "Off plays the sample once (from Start to End). Loop repeats the loop part while the key is held. Ping-pong plays the loop part forwards and backwards."},
   {"f.sst", "f_sst", "Start", 0.0f, 1.0f, 0.0f, PK::Lin, false, "", "", "Where the sample starts playing (0 is the beginning)."},
@@ -1711,7 +1711,7 @@ inline const ParamSpec kParams[kNumParams] = {
   {"s.nt", "s_nt", "Noise type", 0.0f, 23.0f, 0.0f, PK::List, false, "", "nzt", "Twenty-four noise colours and textures: white, pink, brown, crackle, blue, violet, dust, sample and hold, vinyl, wind, chaos (a chaotic map at audio rate), Geiger (nuclear counter ticks), digital (a stepped shift register), 8-bit (coarse random steps), static (radio bursts), rain, fire (rumble and pops), hum (mains buzz), storm, snowstorm, stream, ocean waves, tape hiss and VHS. The weather and tape noises move by themselves over time. Density and S&H rate shape most of them."},
   {"s.nl", "s_nl", "Noise level", 0.0f, 1.0f, 0.3f, PK::Lin, true, "", "", "Noise level."},
   {"s.pk", "s_pk", "Punch", 0.0f, 1.0f, 0.0f, PK::Lin, false, "", "", "Short click at the start of each note."},
-  {"s.rt", "s_rt", "Route", 0.0f, 4.0f, 0.0f, PK::List, false, "", "rt", "Send the noise to filter 1, filter 2, both, filter 3 only, or none (Dry). When filter 3 is on, it also follows filters 1 and 2."},
+  {"s.rt", "s_rt", "Route", 0.0f, 7.0f, 0.0f, PK::List, false, "", "rt", "Which filters the noise goes through, or none (Dry). Every mix is here: F1, F2, F1+F2 (serial or parallel, as set in the filter section), F3, F1+F3, F2+F3 and F1+F2+F3. Filter 3 always comes last."},
   {"s.sfn", "s_sfn", "Sub fine", -100.0f, 100.0f, 0.0f, PK::Lin, true, " ct", "", "Fine tune of the sub in cents."},
   {"s.spn", "s_spn", "Sub pan", -1.0f, 1.0f, 0.0f, PK::Lin, true, "", "", "Sub position left or right."},
   {"s.sph", "s_sph", "Sub phase", 0.0f, 1.0f, 0.0f, PK::Lin, true, "", "", "Start phase offset of the sub wave."},
@@ -1722,7 +1722,7 @@ inline const ParamSpec kParams[kNumParams] = {
   {"s.skt", "s_skt", "Key track", 0.0f, 1.0f, 1.0f, PK::Int, false, "", "", "On: the sub follows the keyboard. Off: the sub stays at the fixed frequency."},
   {"s.sfh", "s_sfh", "Fixed Hz", 20.0f, 200.0f, 55.0f, PK::Exp, true, " Hz", "", "Sub frequency when key track is off."},
   {"s.srs", "s_srs", "Retrig", 0.0f, 1.0f, 0.0f, PK::Int, false, "", "", "On: the sub wave restarts at every note so every hit has the same punch."},
-  {"s.srt", "s_srt", "Sub route", 0.0f, 4.0f, 0.0f, PK::List, false, "", "rt", "Send the sub to filter 1, filter 2, both, filter 3 only, or none (Dry). When filter 3 is on, it also follows filters 1 and 2."},
+  {"s.srt", "s_srt", "Sub route", 0.0f, 7.0f, 0.0f, PK::List, false, "", "rt", "Which filters the sub goes through, or none (Dry). Every mix is here: F1, F2, F1+F2 (serial or parallel, as set in the filter section), F3, F1+F3, F2+F3 and F1+F2+F3. Filter 3 always comes last."},
   {"s.npn", "s_npn", "Noise pan", -1.0f, 1.0f, 0.0f, PK::Lin, true, "", "", "Noise position left or right."},
   {"s.nw", "s_nw", "Noise width", 0.0f, 1.0f, 0.0f, PK::Lin, true, "", "", "0 is mono noise. Higher values use different noise in each ear for a wide wash."},
   {"s.nhp", "s_nhp", "Noise HP", 20.0f, 20000.0f, 20.0f, PK::Exp, true, " Hz", "", "High-pass: removes low rumble from the noise."},
@@ -2550,7 +2550,7 @@ inline const char* const kList_spm[] = {"Whole text", "Word per key", "Syllable 
 inline const char* const kList_spr[] = {"Never", "After a pause"};
 inline const char* const kList_warp[] = {"Off", "Sync", "Bend +", "Bend -", "Bend +/-", "PWM", "Mirror", "Asym", "Quantize", "Fold", "Clip", "Crush", "Flip", "Shape", "Sine Fold", "Rectify", "Ring", "Cubic", "Phase Dist", "Formant"};
 inline const char* const kList_ustyle[] = {"Classic", "Supersaw", "JP Super", "Octaves", "Power", "Minor", "HyperSaw"};
-inline const char* const kList_rt[] = {"Dry", "F1", "F2", "F1+F2", "F3"};
+inline const char* const kList_rt[] = {"Dry", "F1", "F2", "F1+F2", "F3", "F1+F3", "F2+F3", "F1+F2+F3"};
 inline const char* const kList_msrc[] = {"Osc A", "Osc B", "Osc C", "Sub", "Osc D", "Osc E", "Osc F", "Noise", "Triangle", "Pos Triangle"};
 inline const char* const kList_mmode[] = {"Mod off", "FM", "AM", "Ring mod", "Lin FM"};
 inline const char* const kList_clicks[] = {"Off", "Click soft", "Click hard", "Click tok", "Kick punch", "Kick hard", "Sub thump", "Snare crack", "Snare tight", "Clap", "Rim", "Hat closed", "Hat open", "Pluck soft", "Pluck hard", "Pluck pizz", "Pluck glass", "Chime", "Zap", "Air puff", "Piano hammer", "Piano tick", "Kick click", "Kick beater", "Kick knock", "Bow bite", "Bow chiff", "Breath chiff", "Pick attack", "Mallet tok", "Key thock", "Brass blat", "Vinyl pop", "Tine ping", "Piano thump", "Piano body", "Piano felt", "Pizz knock", "Click fat", "Hammer thud"};
@@ -2601,7 +2601,7 @@ inline const ListSpec kLists[] = {
   {"spr", 2, kList_spr},
   {"warp", 20, kList_warp},
   {"ustyle", 7, kList_ustyle},
-  {"rt", 5, kList_rt},
+  {"rt", 8, kList_rt},
   {"msrc", 10, kList_msrc},
   {"mmode", 5, kList_mmode},
   {"clicks", 40, kList_clicks},

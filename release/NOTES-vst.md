@@ -4,7 +4,12 @@ Free and open source wavetable synth by Studio 87. This is a **test build**: the
 
 **Download the one zip below.** Inside: installers for Windows (.exe), macOS (.pkg) and Linux (Flatpak extensions and a plain .vst3), the PDF manual with a numbered tour of every page, INSTALL.txt and SHA-256 sums. Everything works offline. It collects nothing.
 
-### In this build (v0.8.0): Virus style and vaporwave pack
+### In this build (v0.8.1)
+- **Every filter route**: oscillators, sub and noise can now go to Dry, F1, F2, F1+F2, F3, F1+F3, F2+F3 or F1+F2+F3. Filter 3 always comes last.
+- Filter 3 no longer joins F1 and F2 on its own: pick a route with F3 in it. Your older saves keep their sound (when filter 3 was on, F1 becomes F1+F3 and so on).
+- Wider route menus on the sub and noise so the full name shows.
+
+### Earlier (v0.8.0): Virus style and vaporwave pack
 - **Three new oscillator types**: Classic (analog style shape from sine to saw to pulse, with Pulse width and 64 spectral waves), Grain Table and Formant Table (pitch-synced grains with Formant shift, Spread, Local detune, Interpolation, Simple or Complex).
 - **31 new wavetables**: 24 Spectral tables and 7 Vapor tables (Tine Piano, Mellow Brass, Glass Marimba, Dreamy Pad, Chorus Organ, Warm Triangle, Soft Square). All our own, made from scratch.
 - **Filter section R tab**: Analog 1, 2, 3 and 4 pole filters; Saturation after filter 1 (11 types); Balance between filters; quick setups Serial 4, Serial 6, Parallel 4 and Split.

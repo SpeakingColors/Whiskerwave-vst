@@ -455,7 +455,7 @@ inline void Voice::render(int n) {
   int rt[8] = {(int)pv[I.osc[0].rt], (int)pv[I.osc[1].rt], (int)pv[I.osc[2].rt], (int)pv[I.srt_], (int)pv[I.srtn], (int)pv[I.osc[3].rt], (int)pv[I.osc[4].rt], (int)pv[I.osc[5].rt]};
   bool eo[8]; int eIdx[8];
   for (int q = 0; q < 8; q++) { eo[q] = pv[I.srcEnv[q][5]] != 0; eIdx[q] = (int)pv[I.srcEnv[q][4]] & 15; }
-  const bool serial_ = pv[I.frt] == 0, f3on = pv[I.filt[2].type] != 0; double out[2], o2[2]; double evS[8];
+  const bool serial_ = pv[I.frt] == 0; double out[2], o2[2]; double evS[8];
   // saturation stage after filter 1, and the filter balance (same maths as the mockup)
   const int st_ = (int)pv[I.fsat]; const double bal = fbv, bg1 = std::cos((bal + 1) * kPi / 4), bg2 = std::sin((bal + 1) * kPi / 4), bs = bal < 0 ? -bal : 0;
   const double sd = fsdv, sg_ = 1 + sd * 15;
@@ -616,12 +616,12 @@ inline void Voice::render(int n) {
       const int rr = rt[s];
       if (rr != 0) {
         VFilt& f1 = flt[s][0]; VFilt& f2 = flt[s][1];
-        if (rr == 4) { flt[s][2].proc(l, r, out); l = out[0]; r = out[1]; } // F3: filter 3 only
-        else if (rr == 1) { f1.proc(l, r, out); l = sat(out[0], s * 8); r = sat(out[1], s * 8 + 4); }
-        else if (rr == 2) { f2.proc(l, r, out); l = out[0]; r = out[1]; }
-        else if (serial_) { f1.proc(l, r, out); const double a = sat(out[0], s * 8), b = sat(out[1], s * 8 + 4); f2.proc(a, b, o2); l = o2[0] + (a - o2[0]) * bs; r = o2[1] + (b - o2[1]) * bs; }
-        else { f1.proc(l, r, out); const double a = sat(out[0], s * 8), b = sat(out[1], s * 8 + 4); f2.proc(l, r, out); l = a * bg1 + out[0] * bg2; r = b * bg1 + out[1] * bg2; }
-        if (f3on && rr != 4) { flt[s][2].proc(l, r, out); l = out[0]; r = out[1]; } // filter 3 comes after filters 1 and 2 on every filtered source
+        const int r12 = rr < 4 ? rr : rr - 4; // route: 1 F1, 2 F2, 3 F1+F2, 4 F3, 5 F1+F3, 6 F2+F3, 7 F1+F2+F3
+        if (r12 == 1) { f1.proc(l, r, out); l = sat(out[0], s * 8); r = sat(out[1], s * 8 + 4); }
+        else if (r12 == 2) { f2.proc(l, r, out); l = out[0]; r = out[1]; }
+        else if (r12 == 3 && serial_) { f1.proc(l, r, out); const double a = sat(out[0], s * 8), b = sat(out[1], s * 8 + 4); f2.proc(a, b, o2); l = o2[0] + (a - o2[0]) * bs; r = o2[1] + (b - o2[1]) * bs; }
+        else if (r12 == 3) { f1.proc(l, r, out); const double a = sat(out[0], s * 8), b = sat(out[1], s * 8 + 4); f2.proc(l, r, out); l = a * bg1 + out[0] * bg2; r = b * bg1 + out[1] * bg2; }
+        if (rr >= 4) { flt[s][2].proc(l, r, out); l = out[0]; r = out[1]; } // filter 3 last
       }
       if (!srcAct[s]) { const double a = std::fabs(l) + std::fabs(r); if (a > qpk[s]) qpk[s] = a; }
       Track& T = E.tk[TKOF[s]]; T.l[i] += (float)(l * kg * pgL); T.r[i] += (float)(r * kg * pgR);
