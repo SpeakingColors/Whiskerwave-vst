@@ -14,7 +14,7 @@ public:
     ~WhiskerwaveProcessor() override { alive->store(false); stopTimer(); }
     void prepareToPlay(double sr, int bs) override;
     void releaseResources() override {}
-    bool isBusesLayoutSupported(const BusesLayout& l) const override { return l.getMainOutputChannelSet() == juce::AudioChannelSet::stereo(); }
+    bool isBusesLayoutSupported(const BusesLayout& l) const override { if (l.getMainOutputChannelSet() != juce::AudioChannelSet::stereo()) return false; if (l.outputBuses.size() > 1 && ! l.outputBuses[1].isDisabled() && l.outputBuses[1] != juce::AudioChannelSet::stereo()) return false; const auto in = l.getMainInputChannelSet(); return in.isDisabled() || in == juce::AudioChannelSet::stereo() || in == juce::AudioChannelSet::mono(); } // the audio input (Input follower, Input modulation) is optional
     void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
@@ -57,7 +57,7 @@ public:
     void setSampleEdits(int osc, const juce::String& edits);
     bool loadSample(int osc, const juce::File& f); void clearSample(int osc); bool loadSampleFiles(int osc, const juce::Array<juce::File>& files); bool loadBuiltinSample(int osc, const juce::String& name);
     bool loadSamplePath(int osc, const juce::String& spec); bool loadSoundFont(int osc, const juce::File& f, int preset); bool loadSfz(int osc, const juce::File& f);
-    juce::StringArray soundFontPresets(const juce::File& f, juce::Array<int>& index) const; void loopOnIfNeeded(int osc, const whisker::Sample& s); juce::String sfSelfTest(const juce::String& dir); juce::StringArray builtinSampleNames() const; void installSample(int osc, std::shared_ptr<whisker::Sample> s, const juce::String& path); std::atomic<int> smpVer { 0 };
+    juce::StringArray soundFontPresets(const juce::File& f, juce::Array<int>& index) const; void loopOnIfNeeded(int osc, const whisker::Sample& s); juce::String sfSelfTest(const juce::String& dir); juce::String sfDump(const juce::String& path); juce::StringArray builtinSampleNames() const; void installSample(int osc, std::shared_ptr<whisker::Sample> s, const juce::String& path); std::atomic<int> smpVer { 0 };
     // ---- mixer mute and solo (not part of a preset, like on a mixing desk)
     std::atomic<bool> muted[11], solo[whisker::kNTk]; bool busSilent(int b) const { bool any = false; for (auto& s : solo) any = any || s.load(); return muted[b].load() || (any && b < whisker::kNTk && !solo[b].load()); } // b: t0..t7, x1, x2, fx
     // ---- demo player: plays a pattern on the sound that is loaded. It never touches the preset.
@@ -126,7 +126,7 @@ private:
 public: // sound quality: 0 Normal (same as the mockup), 1 High (the synth runs at twice the rate, then a half-band filter), 2 High only when the DAW renders offline
     std::atomic<int> quality { 0 }; void setQuality(int q);
 private:
-    int osNow = 1, maxBlock = 0; whisker::HalfbandDown dec; std::vector<float> hiL, hiR; float dlyL[16] = {}, dlyR[16] = {}; int dlyP = 0; void applyRate();
+    int osNow = 1, maxBlock = 0; whisker::HalfbandDown dec; std::vector<float> hiL, hiR, inCL, inCR, inHL, inHR; /* inC: a copy of the audio input; inH: the same at the 2x rate */ float dlyL[16] = {}, dlyR[16] = {}; int dlyP = 0; void applyRate();
     bool sustain = false, keyDown[128] = {}, keySus[128] = {}; // sustain pedal (CC 64)
     std::atomic<const whisker::Sample*> smpPtr[6] {}; std::vector<std::pair<std::shared_ptr<whisker::Sample>, uint64_t>> smpGrave;
     int busOfParam[whisker::kNumParams]; juce::MidiBuffer blockMidi; juce::AudioFormatManager formats;

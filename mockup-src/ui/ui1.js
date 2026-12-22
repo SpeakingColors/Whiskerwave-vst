@@ -61,7 +61,7 @@ async function startAudio_(){
     eng={post:m=>node.port.postMessage(m),mode:'worklet'};ok=true;}
   catch(err){console.warn('worklet unavailable, using fallback',err&&err.message);}
   if(!ok){const E=new D.Engine(actx.sampleRate);const sp=actx.createScriptProcessor(1024,0,2);
-    sp.onaudioprocess=e=>{E.process(e.outputBuffer.getChannelData(0),e.outputBuffer.getChannelData(1),1024);};sp.connect(actx.destination);
+    sp.onaudioprocess=e=>{const oL=e.outputBuffer.getChannelData(0),oR=e.outputBuffer.getChannelData(1);E.process(oL,oR,1024);const sb=S.p.surr||0;if(sb>0){const gf=Math.cos(sb*Math.PI/2);for(let i=0;i<1024;i++){oL[i]*=gf;oR[i]*=gf;}}}; // Surround: the test page has no Rear output, so the front just gets quieter (as the plugin does without a Rear output)sp.connect(actx.destination);
     eng={post:m=>E.msg(m),mode:'script'};vlocal=E;}
   syncAll();$('#audiobtn').classList.remove('pulse');$('#audiobtn').textContent='Audio on';$('#audiobtn').classList.add('on');
   if(actx.state==='suspended')actx.resume();return true;}

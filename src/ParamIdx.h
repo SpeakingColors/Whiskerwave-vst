@@ -8,7 +8,7 @@ inline int pidx(const std::string& key) {
   static const std::unordered_map<std::string, int> m = [] { std::unordered_map<std::string, int> r; for (int i = 0; i < kNumParams; i++) r[kParams[i].key] = i; return r; }();
   auto it = m.find(key); return it == m.end() ? -1 : it->second;
 }
-struct OscIdx { int we[6]; int alg, ash, amd, spm, spr, ck, ckl, ckt, ckh, tr, trr, trs, frn, vin, on, eng, pos, w1, w1a, w2, w2a, sw, sk, oct, semi, fine, lvl, pan, ph, rnd, uv, ud, us, ub, usp, anl, mm, ms, ma, dv, dt, fb, rt, sroot, sloop, sst, sen, sls, sle, sxf, skt, gp, gs, gd, gj, csh, cwv, cpw, gtm, gfs, gsp, gld, gip, pit, ea, ed, es, er, env, eo; };
+struct OscIdx { int we[6]; int sch, hsy, hsb, alg, ash, amd, spm, spr, ck, ckl, ckt, ckh, tr, trr, trs, frn, vin, on, eng, pos, w1, w1a, w2, w2a, sw, sk, oct, semi, fine, lvl, pan, ph, rnd, uv, ud, us, ub, usp, anl, mm, ms, ma, dv, dt, fb, rt, sroot, sloop, sst, sen, sls, sle, sxf, skt, gp, gs, gd, gj, csh, cwv, cpw, gtm, gfs, gsp, gld, gip, pit, ea, ed, es, er, env, eo; };
 struct EnvIdx { int a, h, d, s, r, c, ca, mode, lr, lsy, lsh, rsh, lph, lsm, lfd, len, sync, loop, ls, le, slew, tb, em, lmd, ldl, elp, dly, ka, kb, ksa, ksb, kc, kbl, ken, pth, px, py; };
 struct LfoIdx { int shape, rate, sync, ph, fade, mode, sm, dly; };
 struct FiltIdx { int type, cut, res, drv, kt, env, es, mix, sh, dm, hpf, hps, lpf, lps, rc; };
@@ -16,7 +16,7 @@ struct Idx {
   OscIdx osc[6]; EnvIdx env[16]; LfoIdx lfo[4]; FiltIdx filt[3];
   int srcEnv[8][6];            // ea ed es er env eo for a b c sub nz d e f order
   int sub, sw, so, sl, nz, nt, nl, pk, sfn, spn, sph, spw, sth, sfm, sdr, skt, sfh, srs, srt_, srtn, npn, nw, nhp, nlp, ntn, nd, nr;
-  int cinv = -1, master, poly, vmode, glide, bendr, stk, stkd, stkw, stki, stkv, stkdr, bpm, vel, lim, ceil, frt, fbal, fsat, fsd, punch, m[8];
+  int cinv = -1, master, poly, vmode, glide, bendr, stk, stkd, stkw, stki, stkv, stkdr, bpm, vel, lim, ceil, frt, fbal, fsat, fsd, punch, infSrc, infAtt, infRel, infGain, m[8];
   int arpRhy = -1, arpOn, arpMode, arpRate, arpOct, arpGate, arpSwing, arpHold, arpType;
   int busVol[11], busPan[11], busWid[12], busS1[8], busS2[8], busDest[8], fxDest; // t0..t7, x1, x2, fx (busWid also mst)
 };
@@ -27,7 +27,7 @@ inline const Idx& idx() {
       const std::string k = std::string(1, O[o]) + "."; OscIdx& x = r.osc[o];
       #define G(n) x.n = pidx(k + #n);
       for (int n = 0; n < 6; n++) x.we[n] = pidx(k + "we" + std::to_string(n + 1));
-      G(csh) G(cwv) G(cpw) G(gtm) G(gfs) G(gsp) G(gld) G(gip) G(alg) G(ash) G(amd) G(spm) G(spr) G(ckh) G(tr) G(trr) G(trs) G(frn) G(vin) G(on) G(eng) G(pos) G(w1) G(w1a) G(w2) G(w2a) G(sw) G(sk) G(oct) G(semi) G(fine) G(lvl) G(pan) G(ph) G(rnd) G(uv) G(ud) G(us) G(ub) G(usp) G(anl) G(mm) G(ms) G(ma) G(dv) G(dt) G(fb) G(rt) G(sroot) G(sloop) G(sst) G(sen) G(sls) G(sle) G(sxf) G(skt) G(gp) G(gs) G(gd) G(gj) G(pit) G(ea) G(ed) G(es) G(er) G(env) G(eo) G(ck) G(ckl) G(ckt)
+      G(sch) G(hsy) G(hsb) G(csh) G(cwv) G(cpw) G(gtm) G(gfs) G(gsp) G(gld) G(gip) G(alg) G(ash) G(amd) G(spm) G(spr) G(ckh) G(tr) G(trr) G(trs) G(frn) G(vin) G(on) G(eng) G(pos) G(w1) G(w1a) G(w2) G(w2a) G(sw) G(sk) G(oct) G(semi) G(fine) G(lvl) G(pan) G(ph) G(rnd) G(uv) G(ud) G(us) G(ub) G(usp) G(anl) G(mm) G(ms) G(ma) G(dv) G(dt) G(fb) G(rt) G(sroot) G(sloop) G(sst) G(sen) G(sls) G(sle) G(sxf) G(skt) G(gp) G(gs) G(gd) G(gj) G(pit) G(ea) G(ed) G(es) G(er) G(env) G(eo) G(ck) G(ckl) G(ckt)
       #undef G
     }
     for (int i = 0; i < 16; i++) {
@@ -43,7 +43,7 @@ inline const Idx& idx() {
     S(sub) S(sw) S(so) S(sl) S(nz) S(nt) S(nl) S(pk) S(sfn) S(spn) S(sph) S(spw) S(sth) S(sfm) S(sdr) S(skt) S(sfh) S(srs) S(npn) S(nw) S(nhp) S(nlp) S(ntn) S(nd) S(nr)
     #undef S
     r.srt_ = pidx("s.srt"); r.srtn = pidx("s.rt");
-    r.cinv = pidx("cinv"); r.fbal = pidx("fbal"); r.fsat = pidx("fsat"); r.fsd = pidx("fsd"); r.punch = pidx("punch"); r.master = pidx("master"); r.poly = pidx("poly"); r.vmode = pidx("vmode"); r.glide = pidx("glide"); r.bendr = pidx("bendr"); r.stk = pidx("stk"); r.stkd = pidx("stkd"); r.stkw = pidx("stkw"); r.stki = pidx("stki"); r.stkv = pidx("stkv"); r.stkdr = pidx("stkdr"); r.bpm = pidx("bpm"); r.vel = pidx("vel"); r.lim = pidx("lim"); r.ceil = pidx("ceil"); r.frt = pidx("frt");
+    r.cinv = pidx("cinv"); r.fbal = pidx("fbal"); r.fsat = pidx("fsat"); r.fsd = pidx("fsd"); r.punch = pidx("punch"); r.infSrc = pidx("inf.src"); r.infAtt = pidx("inf.att"); r.infRel = pidx("inf.rel"); r.infGain = pidx("inf.gain"); r.master = pidx("master"); r.poly = pidx("poly"); r.vmode = pidx("vmode"); r.glide = pidx("glide"); r.bendr = pidx("bendr"); r.stk = pidx("stk"); r.stkd = pidx("stkd"); r.stkw = pidx("stkw"); r.stki = pidx("stki"); r.stkv = pidx("stkv"); r.stkdr = pidx("stkdr"); r.bpm = pidx("bpm"); r.vel = pidx("vel"); r.lim = pidx("lim"); r.ceil = pidx("ceil"); r.frt = pidx("frt");
     for (int i = 0; i < 8; i++) r.m[i] = pidx("m" + std::to_string(i + 1));
     r.arpRhy = pidx("arp.rhy"); r.arpOn = pidx("arp.on"); r.arpType = pidx("arp.type"); r.arpMode = pidx("arp.mode"); r.arpRate = pidx("arp.rate"); r.arpOct = pidx("arp.oct"); r.arpGate = pidx("arp.gate"); r.arpSwing = pidx("arp.swing"); r.arpHold = pidx("arp.hold");
     const char* B[12] = {"t0", "t1", "t2", "t3", "t4", "t5", "t6", "t7", "x1", "x2", "fx", "mst"};

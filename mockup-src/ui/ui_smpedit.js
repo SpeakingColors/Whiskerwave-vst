@@ -5,17 +5,18 @@ const SMPED=[['norm','Normalize','Raises the sound so its loudest peak sits at -
  ['fi','Fade in','Fades the first 10 ms in, to remove a click at the start.'],['fo','Fade out','Fades the last 15 percent out (at most 300 ms), for a smooth end.'],
  ['trim','Trim silence','Cuts the silence (below -60 dB of the peak) at the start and the end.'],['dc','Remove DC offset','Removes a constant offset, which can cause clicks and wastes headroom.'],
  ['up3','Gain +3 dB','Makes the sound 3 dB louder.'],['dn3','Gain -3 dB','Makes the sound 3 dB quieter.']];
-function smpEditZone(z,op){let d=z.d;const n=d.length;if(!n)return;
-  if(op==='norm'){let pk=0;for(let i=0;i<n;i++)pk=Math.max(pk,Math.abs(d[i]));if(pk>1e-6){const g=Math.fround(Math.pow(10,-.3/20)/pk);for(let i=0;i<n;i++)d[i]*=g;}}
-  else if(op==='rev'){d.reverse();if(z.le>z.ls){const ls=z.ls,le=z.le;z.ls=Math.max(0,n-le);z.le=Math.min(n,n-ls);}}
-  else if(op==='fi'){const m=Math.min(n,Math.round(z.sr*.01));for(let i=0;i<m;i++)d[i]*=Math.fround(i/m);}
-  else if(op==='fo'){const m=Math.min(n,Math.round(z.sr*.3),Math.max(1,Math.round(n*.15)));for(let i=0;i<m;i++)d[n-1-i]*=Math.fround(i/m);}
+function smpEditZone(z,op){let d=z.d;const n=d.length;if(!n)return;const sd=z.sd&&z.sd.length===n?z.sd:null; // sd: the side of a stereo sample (left = d + sd, right = d - sd): every edit treats it the same way
+  const pkOf=()=>{let pk=0;for(let i=0;i<n;i++)pk=Math.max(pk,sd?Math.max(Math.abs(d[i]+sd[i]),Math.abs(d[i]-sd[i])):Math.abs(d[i]));return pk;};
+  if(op==='norm'){const pk=pkOf();if(pk>1e-6){const g=Math.fround(Math.pow(10,-.3/20)/pk);for(let i=0;i<n;i++){d[i]*=g;if(sd)sd[i]*=g;}}}
+  else if(op==='rev'){d.reverse();if(sd)sd.reverse();if(z.le>z.ls){const ls=z.ls,le=z.le;z.ls=Math.max(0,n-le);z.le=Math.min(n,n-ls);}}
+  else if(op==='fi'){const m=Math.min(n,Math.round(z.sr*.01));for(let i=0;i<m;i++){const g=Math.fround(i/m);d[i]*=g;if(sd)sd[i]*=g;}}
+  else if(op==='fo'){const m=Math.min(n,Math.round(z.sr*.3),Math.max(1,Math.round(n*.15)));for(let i=0;i<m;i++){const g=Math.fround(i/m);d[n-1-i]*=g;if(sd)sd[n-1-i]*=g;}}
   else if(op==='trim'){let pk=0;for(let i=0;i<n;i++)pk=Math.max(pk,Math.abs(d[i]));if(pk<1e-6)return;const th=Math.fround(pk*.001);let a=0;while(a<n&&Math.abs(d[a])<th)a++;let b=n-1;while(b>a&&Math.abs(d[b])<th)b--;
-    a=Math.max(0,a-Math.round(z.sr*.001));b=Math.min(n-1,b+Math.round(z.sr*.005));if(a===0&&b===n-1)return;z.d=d.slice(a,b+1);const m=z.d.length;
+    a=Math.max(0,a-Math.round(z.sr*.001));b=Math.min(n-1,b+Math.round(z.sr*.005));if(a===0&&b===n-1)return;z.d=d.slice(a,b+1);if(sd)z.sd=sd.slice(a,b+1);const m=z.d.length;
     if(z.le>z.ls){z.ls=clamp(z.ls-a,0,m);z.le=clamp(z.le-a,0,m);if(z.le<=z.ls){z.ls=0;z.le=0;}}}
-  else if(op==='dc'){let s=0;for(let i=0;i<n;i++)s+=d[i];const m=Math.fround(s/n);for(let i=0;i<n;i++)d[i]-=m;}
-  else if(op==='up3'||op==='dn3'){const g=Math.fround(Math.pow(10,(op==='up3'?3:-3)/20));for(let i=0;i<n;i++)d[i]*=g;}}
-function smpApplyEdits(zs,edits){const out=zs.map(z=>Object.assign({},z,{d:Float32Array.from(z.d)}));if(!edits)return out;for(const op of edits.split(','))if(SMPED.some(e=>e[0]===op))for(const z of out)smpEditZone(z,op);return out;}
+  else if(op==='dc'){for(const x of sd?[d,sd]:[d]){let s=0;for(let i=0;i<n;i++)s+=x[i];const m=Math.fround(s/n);for(let i=0;i<n;i++)x[i]-=m;}}
+  else if(op==='up3'||op==='dn3'){const g=Math.fround(Math.pow(10,(op==='up3'?3:-3)/20));for(let i=0;i<n;i++){d[i]*=g;if(sd)sd[i]*=g;}}}
+function smpApplyEdits(zs,edits){const out=zs.map(z=>Object.assign({},z,{d:Float32Array.from(z.d)},z.sd?{sd:Float32Array.from(z.sd)}:{}));if(!edits)return out;for(const op of edits.split(','))if(SMPED.some(e=>e[0]===op))for(const z of out)smpEditZone(z,op);return out;}
 function smpSetEdits(o,edits){const b=S.samples&&S.samples[o];if(!b)return;if(!b.raw)b.raw=b.z;b.edits=edits||'';b.z=smpApplyEdits(b.raw,b.edits);smpSend(o);smpEdRedraw();}
 function smpOp(o,op){const b=S.samples&&S.samples[o];if(!b)return;const L=(b.edits||'').split(',').filter(Boolean);
   if(op==='undo'){if(!L.length)return;L.pop();}else if(op==='revert')L.length=0;else L.push(op);smpSetEdits(o,L.join(','));if(typeof histMark==='function')histMark('Sample edit');}

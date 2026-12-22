@@ -25,7 +25,7 @@ function smpDetect(d,sr){let pk=0;for(let i=0;i<d.length;i++)pk=Math.max(pk,Math
   return 69+12*Math.log2(sr/tt/440);}
 /* zones from decoded files: root from the file name, else from the pitch; files on the same root become velocity layers */
 function smpZonesFrom(list){const zs=list.map(f=>{const nm=smpNoteFromName(f.name);let root=60,tune=0;if(nm>=0)root=nm;else{const p=smpDetect(f.d,f.sr);if(p>=0){root=Math.round(p);tune=Math.round((p-root)*100);}}
-    return {d:f.d,sr:f.sr,root:clamp(root,0,127),tune,lo:0,hi:127,vlo:0,vhi:127,ls:f.lp?f.lp[0]:0,le:f.lp?f.lp[1]:0,name:f.name};}); // a WAV with its own loop (smpl chunk) keeps it
+    return {d:f.d,sd:f.sd||null,sr:f.sr,root:clamp(root,0,127),tune,lo:0,hi:127,vlo:0,vhi:127,ls:f.lp?f.lp[0]:0,le:f.lp?f.lp[1]:0,name:f.name};}); // a WAV with its own loop (smpl chunk) keeps it
   zs.sort((a,b)=>a.root-b.root||(a.name<b.name?-1:1));const roots=[...new Set(zs.map(z=>z.root))];
   roots.forEach((r,i)=>{const lo=i?Math.floor((roots[i-1]+r)/2)+1:0,hi=i<roots.length-1?Math.floor((r+roots[i+1])/2):127,L=zs.filter(z=>z.root===r);
     L.forEach((z,j)=>{z.lo=lo;z.hi=hi;z.vlo=Math.round(j*128/L.length);z.vhi=Math.round((j+1)*128/L.length)-1;});});
@@ -36,7 +36,7 @@ async function smpLoadBuiltin(o,name,quiet){const zs=await smpBuiltinZones(name)
   S.samples=S.samples||{};S.samples[o]={name,builtin:name,z:zs};smpSend(o);if(!quiet){smpEngOn(o);toast(name+' loaded into '+OSCN['abcdef'[o]]);}return true;}
 async function smpLoadFiles(o,files){files=[...files];const sf=files.find(f=>SF_EXT.test(f.name)),sz=files.find(f=>SFZ_EXT.test(f.name));if(sf){sfontPick(o,sf);return;}if(sz){sfzOpen(o,sz,files);return;}
   files=files.filter(f=>AUDIO_EXT.test(f.name)).slice(0,64);if(!files.length){toast('Pick audio files (WAV, AIFF, FLAC, OGG, MP3), a SoundFont (.sf2, .sf3) or an .sfz');return;}
-  const list=[];for(const f of files){const ab=await readAB(f).catch(()=>null);if(!ab)continue;const a=await decodeBytes(ab).catch(()=>null);if(!a)continue;const n=Math.min(a.d.length,a.sr*20),lp=wavLoop(ab);list.push({name:f.name,d:a.d.slice(0,n),sr:a.sr,lp:lp&&lp[1]<=n?lp:null});}
+  const list=[];for(const f of files){const ab=await readAB(f).catch(()=>null);if(!ab)continue;const a=await decodeBytes(ab).catch(()=>null);if(!a)continue;const n=Math.min(a.d.length,a.sr*20),lp=wavLoop(ab);list.push({name:f.name,d:a.d.slice(0,n),sd:a.sd?a.sd.slice(0,n):null,sr:a.sr,lp:lp&&lp[1]<=n?lp:null});}
   if(!list.length){toast('Could not read those files');return;}const zs=smpZonesFrom(list);S.samples=S.samples||{};
   S.samples[o]={name:list.length>1?list.length+' samples':list[0].name.replace(/\.[^.]+$/,''),z:zs};smpSend(o);smpEngOn(o);
   toast(list.length>1?list.length+' samples mapped across the keys of '+OSCN['abcdef'[o]]:'Sample loaded into '+OSCN['abcdef'[o]]+', root '+noteName(zs[0].root)+(zs[0].tune?' '+(zs[0].tune>0?'+':'')+zs[0].tune+' ct':''));}

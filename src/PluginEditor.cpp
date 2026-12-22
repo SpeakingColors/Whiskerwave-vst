@@ -313,19 +313,20 @@ void Ed::Widget::paintDisplay(juce::Graphics& g, juce::Rectangle<float> r)
             paintText(g, juce::String(sb->name) + (sb->z.size() > 1 ? "  " + juce::String((int) sb->z.size()) + " zones" : juce::String()) + "  " + juce::String(n / Z.sr, 2) + " s", rc(r.getX() + 6, r.getY() + 2, W - 12, 11), cDim, font(10, 400, true), juce::Justification::centredLeft);
         }
     }
-    else if (kind == 4 && (int) P.paramValue(idx().osc[ed.oscOf(c->grp)].eng) == 4 && P.clsTabs[0] && P.clsTabs[1] && P.clsTabs[2]) // engine Classic: two cycles of the wave it plays (same tables and maths as the engine; mockup drawClassic)
+    else if (kind == 4 && ((int) P.paramValue(idx().osc[ed.oscOf(c->grp)].eng) == 4 || (int) P.paramValue(idx().osc[ed.oscOf(c->grp)].eng) == 8) && P.clsTabs[0] && P.clsTabs[1] && P.clsTabs[2]) // engine Classic: two cycles of the wave it plays (same tables and maths as the engine; mockup drawClassic)
     {
         const int o = ed.oscOf(c->grp); const auto& I = idx(); const double sh = P.paramValue(I.osc[o].csh), pw = P.paramValue(I.osc[o].cpw) / 100; const int wv = juce::jlimit(0, 63, (int) P.paramValue(I.osc[o].cwv) - 1);
         const whisker::Table* TS = wv < 32 ? P.clsTabs[0] : P.clsTabs[1]; const whisker::Table* SW = P.clsTabs[2];
         auto rd = [](const whisker::Table* T, int f, double q) { const float* A = T->frame(3, f); const double ix = q * 2048; const int i0 = (int) ix; const double fq = ix - i0; return A[i0] + (A[i0 + 1] - A[i0]) * fq; };
         g.setColour(cGrid.withAlpha(.6f)); g.fillRect(r.getX(), r.getCentreY(), r.getWidth(), 1.f); juce::Path pth;
+        const bool hs = (int) P.paramValue(I.osc[o].eng) == 8; const double hr = 1 + P.paramValue(I.osc[o].hsy) * 7, hb = P.paramValue(I.osc[o].hsb), hg = 1 / (1 + .5 * hb); /* HyperSaw: one saw with its sync and sub */
         for (int i = 0; i < 512; ++i) { const double q = std::fmod(i / 512.0 * 2, 1.0), sw = rd(SW, 31, q); double y;
-            if (sh <= .5) { const double sp = rd(TS, wv & 31, q), x = sh * 2; y = sp + (sw - sp) * x * x * x; } else { const double pl = (sw - rd(SW, 31, std::fmod(q + pw, 1.0))) * .5; y = sw + (pl - sw) * (sh - .5) * 2; }
+            if (hs) y = (rd(SW, 31, std::fmod(q * hr, 1.0)) + hb * rd(SW, 31, i / 512.0)) * hg; else if (sh <= .5) { const double sp = rd(TS, wv & 31, q), x = sh * 2; y = sp + (sw - sp) * x * x * x; } else { const double pl = (sw - rd(SW, 31, std::fmod(q + pw, 1.0))) * .5; y = sw + (pl - sw) * (sh - .5) * 2; }
             const float X = r.getX() + 6 + i / 511.f * (r.getWidth() - 12), Y = r.getCentreY() - (float) y * (r.getHeight() / 2 - 14); if (i) pth.lineTo(X, Y); else pth.startNewSubPath(X, Y); }
         g.setColour(cAcc); g.strokePath(pth, juce::PathStrokeType(1.5f));
         const int wn = wv + 1, pwi = juce::roundToInt(pw * 100);
         const juce::String lab = sh < .02 ? "wave " + juce::String(wn) : sh < .48 ? "wave " + juce::String(wn) + " to saw" : sh <= .52 ? juce::String("saw") : sh > .98 ? "pulse " + juce::String(pwi) + "%" : "saw to pulse " + juce::String(pwi) + "%";
-        g.setColour(cText.withAlpha(.6f)); g.setFont(font(9)); g.drawText("Classic: " + lab, r.withTrimmedLeft(5).withHeight(14), juce::Justification::centredLeft);
+        g.setColour(cText.withAlpha(.6f)); g.setFont(font(9)); g.drawText(hs ? "HyperSaw: sync " + juce::String(juce::roundToInt(P.paramValue(I.osc[o].hsy) * 100)) + "%, sub " + juce::String(juce::roundToInt(hb * 100)) + "%" : "Classic: " + lab, r.withTrimmedLeft(5).withHeight(14), juce::Justification::centredLeft);
     }
     else if (kind == 4 && (int) P.paramValue(idx().osc[ed.oscOf(c->grp)].eng) == 3 && (int) P.paramValue(idx().osc[ed.oscOf(c->grp)].alg) == 7) // Speech: the loudness of the whole text said once at a low note (real engine code)
     {
@@ -994,6 +995,7 @@ Ed::WhiskerwaveEditor(WhiskerwaveProcessor& p) : juce::AudioProcessorEditor(&p),
         std::cout << out << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); });
     }
     if (juce::SystemStats::getEnvironmentVariable("WW_HQTEST", {}).isNotEmpty()) { const auto r = proc.hqSelfTest(juce::SystemStats::getEnvironmentVariable("WW_HQTEST", {})); std::cout << r << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
+    if (juce::SystemStats::getEnvironmentVariable("WW_SFDUMP", {}).isNotEmpty()) { std::cout << proc.sfDump(juce::SystemStats::getEnvironmentVariable("WW_SFDUMP", {})) << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
     if (juce::SystemStats::getEnvironmentVariable("WW_SFTEST", {}).isNotEmpty()) { const auto r = proc.sfSelfTest(juce::SystemStats::getEnvironmentVariable("WW_SFTEST", {})); std::cout << r << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
     if (juce::SystemStats::getEnvironmentVariable("WW_PMEASURE", {}).isNotEmpty()) { const auto r = proc.presetMeasure(juce::SystemStats::getEnvironmentVariable("WW_PMEASURE", {}), juce::SystemStats::getEnvironmentVariable("WW_PMDIR", {})); std::cout << r << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
     if (juce::SystemStats::getEnvironmentVariable("WW_SEEDTEST", {}).isNotEmpty()) { const auto r = proc.seedSelfTest(); std::cout << r << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
@@ -1005,7 +1007,8 @@ Ed::WhiskerwaveEditor(WhiskerwaveProcessor& p) : juce::AudioProcessorEditor(&p),
           r << "fm " << juce::String(proc.paramValue(pidx("a.ma")), 4) << "," << juce::String(proc.paramValue(pidx("b.ma")), 4) << " "; }
         { auto* o = new juce::DynamicObject(); juce::var v(o); o->setProperty("v", 8); auto* p = new juce::DynamicObject(); p->setProperty("a.eng", 4); p->setProperty("a.csh", 0.2); p->setProperty("b.csh", 0.8); o->setProperty("p", juce::var(p)); proc.applyPatch(v, "t");
           r << "csh " << juce::String(proc.paramValue(pidx("a.csh")), 4) << "," << juce::String(proc.paramValue(pidx("b.csh")), 4) << " "; }
-        std::cout << "MIGTEST " << r << "(want 5,7,4 1,3,4 1,3,4 fm 0.5195,0.8000 csh 0.3684,0.8000)" << std::endl; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
+        for (int fct = 0; fct < 2; ++fct) { auto* o = new juce::DynamicObject(); juce::var v(o); o->setProperty("v", 9); if (fct) o->setProperty("fact", 1); o->setProperty("p", juce::var(new juce::DynamicObject())); proc.applyPatch(v, "t"); r << (fct ? "," : "sch ") << (int) proc.paramValue(pidx("a.sch")); }
+        std::cout << "MIGTEST " << r << "(want 5,7,4 1,3,4 1,3,4 fm 0.5195,0.8000 csh 0.3684,0.8000 sch 0,1)" << std::endl; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
     if (juce::SystemStats::getEnvironmentVariable("WW_SMPTEST", {}).isNotEmpty()) { const auto r = proc.smpSelfTest(); std::cout << r << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
     if (juce::SystemStats::getEnvironmentVariable("WW_KEYTEST", {}).isNotEmpty()) { std::cout << RollPanel::keyTest() << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
     if (juce::SystemStats::getEnvironmentVariable("WW_ROLLTEST", {}).isNotEmpty()) { const auto r = proc.rollSelfTest(); std::cout << r << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
@@ -1251,7 +1254,7 @@ bool Ed::varOn(int var, int grp) const
 {
     if (var == 0) return true;
     if (var & 0x10000) return (var & (fSel == 4 ? 2 : 1)) != 0; // filter panel: filters 1 to 3, or the R tab (saturation, balance, quick setups)
-    if (var & 0x100) { if (grp < 1 || grp > 3) return true; const int eng = (int) proc.paramValue(pidx(std::string(1, "abcdef"[oscOf(grp)]) + ".eng")); return (var & (eng == 0 ? 1 : eng == 3 ? ((int) proc.paramValue(idx().osc[oscOf(grp)].alg) == 7 ? 8 : 4) : eng == 2 ? 16 : eng == 4 ? 32 : eng >= 5 ? 64 : 2)) != 0; }
+    if (var & 0x100000) { if (grp < 1 || grp > 3) return true; const int eng = (int) proc.paramValue(pidx(std::string(1, "abcdef"[oscOf(grp)]) + ".eng")); return (var & (eng == 0 ? 1 : eng == 3 ? ((int) proc.paramValue(idx().osc[oscOf(grp)].alg) == 7 ? 8 : 4) : eng == 2 ? 16 : eng == 4 ? 32 : eng == 7 ? 128 : eng == 8 ? 256 : eng >= 5 ? 64 : 2)) != 0; }
     if (var & 0x1000) return (var & (1 << envMode())) != 0;
     return true;
 }

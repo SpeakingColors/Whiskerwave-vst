@@ -4,11 +4,11 @@ JS=${1:-/home/claude/ww-src/ww-dsp.js}
 run() { # name scenario
   c=$(/tmp/parity_render data/ww_tables.bin "$2"); j=$(node tools/parity_js.js "$JS" "$2")
   node -e '
-const p=s=>{const m=s.match(/peak ([\d.]+) rms (-?[\d.]+)dB centroid (\d+)Hz/);return m?[+m[1],+m[2],+m[3]]:null};
+const p=s=>{const m=s.match(/peak ([\d.]+) rms (-?[\d.]+)dB centroid (\d+)Hz.*?side (-?[\d.]+)dB/);return m?[+m[1],+m[2],+m[3],+m[4]]:null};
 const c=p(process.argv[2]),j=p(process.argv[3]);
 if(!c||!j){console.log("FAIL",process.argv[1],process.argv[2],"|",process.argv[3]);process.exit()}
 const dr=Math.abs(c[1]-j[1]),dc=Math.abs(c[2]-j[2])/Math.max(50,j[2]);
-const bad=dr>1.5||dc>.25;console.log((bad?"DIFF ":"ok   ")+process.argv[1].padEnd(22)+"C++ "+c.join(" ")+" | JS "+j.join(" "))' "$1" "$c" "$j"
+const bad=dr>1.5||dc>.25||(/stereo/.test(process.argv[1])&&Math.abs(c[3]-j[3])>1.5);console.log((bad?"DIFF ":"ok   ")+process.argv[1].padEnd(22)+"C++ "+c.join(" ")+" | JS "+j.join(" "))' "$1" "$c" "$j"
 }
 for t in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46; do
   run "filter $t" "a.rt=1;f1.type=$t;f1.cut=1500;f1.res=.4;f1.sh=.5;a.uv=2"; done
@@ -143,3 +143,22 @@ run "off chain c to b to a" "b.on=0;c.on=0;a.mm=1;a.ms=1;a.ma=.5;b.mm=1;b.ms=2;b
 run "sub fm with a off" "a.on=0;b.on=1;s.sub=1;s.sfm=.8"
 run "am from off osc" "b.on=0;a.mm=2;a.ms=1;a.ma=.8"
 run "classic shape 35" "a.eng=4;a.csh=.35;a.cwv=20"
+run "stereo sample" "smps=2;a.eng=1;a.sloop=1;b.on=0;c.on=0;a.sch=1"
+run "stereo sample mono" "smps=2;a.eng=1;a.sloop=1;b.on=0;c.on=0;a.sch=0"
+run "stereo sample unison" "smps=2;a.eng=1;a.sloop=2;a.uv=3;a.ud=.3;b.on=0;c.on=0;a.sch=1"
+run "stereo sample am" "smps=2;a.eng=1;a.mm=2;a.ms=1;a.ma=.6;b.on=0;c.on=0;a.sch=1"
+run "stereo granular" "smps=1;a.eng=2;b.on=0;c.on=0;a.sch=1;a.gd=40"
+run "wt pwm 50" "a.eng=7;a.pos=1;a.cpw=50"
+run "wt pwm unison" "a.eng=7;a.pos=1;a.cpw=85;a.uv=5;a.ud=.4"
+run "wt pwm lfo" "a.eng=7;a.pos=.5;a.cpw=70;slot=l1>a.cpw:.4;l1.rate=2"
+run "hypersaw" "a.eng=8;a.uv=9;a.ud=.5"
+run "hypersaw sync" "a.eng=8;a.uv=7;a.ud=.4;a.hsy=.6"
+run "hypersaw sub" "a.eng=8;a.uv=5;a.hsb=.8"
+run "hypersaw sync lfo" "a.eng=8;a.uv=7;a.hsy=.3;a.hsb=.5;slot=l1>a.hsy:.5;l1.rate=.5"
+run "arp step to pos" "arp.on=1;chord=60,64,67;a.pos=0;slot=ap>a.pos:1"
+run "arp accent to cut" "arp.on=1;chord=60,64,67;arp.rate=3;slot=av>f1.cut:-.5;a.rt=1;f1.type=1;f1.cut=3000"
+run "input ring" "insine=300;a.mm=3;a.ms=10;a.ma=1"
+run "input fm" "insine=300;a.mm=1;a.ms=10;a.ma=.5"
+run "input follower cut" "insine=300;slot=in>f1.cut:.6;a.rt=1;f1.type=1;f1.cut=300"
+run "test beat ring" "inf.src=1;a.mm=3;a.ms=10;a.ma=1"
+run "test beat follower" "inf.src=1;slot=in>f1.cut:.7;a.rt=1;f1.type=1;f1.cut=200;bpm=128"

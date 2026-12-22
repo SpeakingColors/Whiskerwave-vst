@@ -39,14 +39,14 @@ G.PR=PR;G.toN=toN;G.fromN=fromN;G.def=def;
 
 const LISTS={
  fsat:['Off','Light','Soft','Medium','Hard','Digital','Shaper','Rectify','Bit Reduce','Rate Reduce','Low Pass','High Pass'],
- eng:['Wavetable','Sample','Granular','Algorithm','Classic','Grain Table','Formant Table'],gtm:['Simple','Complex'],
+ eng:['Wavetable','Sample','Granular','Algorithm','Classic','Grain Table','Formant Table','WT PWM','HyperSaw'],gtm:['Simple','Complex'],
  alg:['FM 2-op','FM 4-op','FM 6-op','String','Modal','Vowel','Additive','Speech'],
  spm:['Whole text','Word per key','Syllable per key'],
  spr:['Never','After a pause'],
  warp:['Off','Sync','Bend +','Bend -','Bend +/-','PWM','Mirror','Asym','Quantize','Fold','Clip','Crush','Flip','Shape','Sine Fold','Rectify','Ring','Cubic','Phase Dist','Formant'],
  ustyle:['Classic','Supersaw','JP Super','Octaves','Power','Minor','HyperSaw'],
  rt:['Dry','F1','F2','F1+F2','F3','F1+F3','F2+F3','F1+F2+F3'],
- msrc:['Osc A','Osc B','Osc C','Sub','Osc D','Osc E','Osc F','Noise','Triangle','Pos Triangle'],
+ msrc:['Osc A','Osc B','Osc C','Sub','Osc D','Osc E','Osc F','Noise','Triangle','Pos Triangle','Input'],
  mmode:['Mod off','FM','AM','Ring mod','Lin FM'],
  clicks:['Off', 'Click soft', 'Click hard', 'Click tok', 'Kick punch', 'Kick hard', 'Sub thump', 'Snare crack', 'Snare tight', 'Clap', 'Rim', 'Hat closed', 'Hat open', 'Pluck soft', 'Pluck hard', 'Pluck pizz', 'Pluck glass', 'Chime', 'Zap', 'Air puff', 'Piano hammer', 'Piano tick', 'Kick click', 'Kick beater', 'Kick knock', 'Bow bite', 'Bow chiff', 'Breath chiff', 'Pick attack', 'Mallet tok', 'Key thock', 'Brass blat', 'Vinyl pop', 'Tine ping', 'Piano thump', 'Piano body', 'Piano felt', 'Pizz knock', 'Click fat', 'Hammer thud'],
  ftype:['Off','LP 12','LP 24 Ladder','LP 18 Acid','HP 12','HP 24','BP','Notch','Peak','Comb +','Comb -','Formant','Phaser'],
@@ -55,7 +55,7 @@ const LISTS={
  travel:['Off','Loop','Once','Ping-pong','Env Once','Env Loop'],
  flm:['Together','Opposite','Half'],
  frn:['Retrig','Free'],
- sloop:['Off','Loop','Ping-pong'],vin:['Off','8-bit','Stepped','Lo-fi','PPG','12-bit','Raw','Lo-fi 64'],
+ insrc:['Audio in','Test beat'],sloop:['Off','Loop','Ping-pong'],sch:['Mono','Stereo'],vin:['Off','8-bit','Stepped','Lo-fi','PPG','12-bit','Raw','Lo-fi 64'],
  lmode:['Retrigger','Free (global)','Envelope (once)'],
  sync:['Hz','1/1','1/2','1/4','1/8','1/16','1/32','1/4T','1/8T','1/16T','1/4.','1/8.','1/16.'],
  vmode:['Poly','Mono','Legato'],cinv:['Off','Oct 1:1','Oct 1:2','Oct 1:3','Oct 1:4','Oct 1:5','Oct 1:6','Oct 1:7','Oct 2:1','Oct 2:2','Oct 2:3','Oct 2:4','Oct 2:5','Oct 2:6','Oct 2:7','Even 1:1','Even 1:2','Even 1:3','Even 1:4','Odd 1:1','Odd 1:2','Odd 1:3','Odd 1:4','Shuffle 1','Shuffle 2','Shuffle 3','Shuffle 4'],stki:['Unison','Octave up','Fifth','Octave and fifth','Octave down','Octaves up (1, 2, 3)','Fifths and octaves','Octave down and up','Power (fifth, sub)','Fourths and octaves','Wide octaves'],
@@ -77,6 +77,11 @@ def('master','Master',-60,18,-6,{u:' dB',tip:'Master output level before the lim
 def('poly','Voices',1,256,32,{k:'int',tip:'Maximum number of notes playing at once, up to 256. Releasing notes are stolen first. More voices use more CPU only while they are playing, and memory only once you set the limit that high.'});
 def('vmode','Voice mode',0,2,0,{k:'list',list:'vmode',tip:'Poly plays chords. Mono plays one note with retrigger. Legato glides without retriggering envelopes.'});
 def('glide','Glide',0,2000,0,{u:' ms',tip:'Portamento time between notes.',vo:true});
+def('surr','Surround',0,1,0,{tip:'Moves the sound from the main output to the Rear output (enable the plugin\'s second output pair in your DAW, for 4.0 or 5.1 mixes). 0% is all front. Without a Rear output the main output simply gets quieter.'});
+def('inf.src','Input',0,1,0,{k:'list',list:'insrc',tip:'What feeds the Input follower and the Input modulation source: the audio of the track the plugin sits on (enable the plugin input in your DAW), or a built-in test beat (kick and hat at the song tempo) to try it out.'});
+def('inf.att','In attack',1,500,10,{k:'exp',u:' ms',tip:'Input follower: how fast it rises when the input gets louder.'});
+def('inf.rel','In release',10,3000,200,{k:'exp',u:' ms',tip:'Input follower: how fast it falls when the input gets quieter.'});
+def('inf.gain','In gain',-24,24,0,{u:' dB',tip:'Level of the audio input, for the Input follower and for oscillators that use Input as their modulation source (ring mod, AM or FM with your track).'});
 def('stk','Stack',1,16,1,{k:'int',tip:'Plays every note with this many whole voices at once (all oscillators, filters and envelopes), detuned, spread and drifting: a much thicker sound. Polyphony still counts notes, so stacking never cuts it.'});
 def('stkd','Stack detune',0,100,20,{u:' ct',tip:'How far the stacked voices are detuned from each other, in cents.'});
 def('stkw','Stack width',0,1,.6,{tip:'How far the stacked voices are spread across the stereo field.'});
@@ -92,15 +97,17 @@ def('ceil','Ceiling',-12,0,-0.3,{u:' dB',tip:'Output limiter ceiling.'});
 for(const o of ['a','b','c','d','e','f']){
   const nm=o.toUpperCase();
   def(o+'.on','OSC '+nm,0,1,o==='a'?1:0,{k:'int',tip:'Turn this oscillator on or off.'});
-  def(o+'.eng','Engine',0,6,0,{k:'list',list:'eng',tip:'Classic is a virtual analog oscillator: Shape morphs from a spectral wave (Wave picks one of 64) through saw to pulse (Pulse width). Grain Table plays the wavetable as pitch-synced grains, so Formant shift moves its tone up or down without changing the note. Formant Table does the same but keeps the formants fixed across the keyboard, like a voice. Wavetable plays a morphing wavetable. Sample plays a loaded sound across the keys. Granular plays grains from the loaded sound. Algorithm plays one of the sound algorithms (FM, String, Modal, Vowel, Additive); pick them in the wavetable browser under Algorithms.'});
+  def(o+'.eng','Engine',0,8,0,{k:'list',list:'eng',tip:'HyperSaw plays bright saws spread like HyperSaw unison (set the number with Voices and the width with Detune), each with its own sync oscillator (Sync) and a saw one octave down (Sub). WT PWM (Wavetable PWM) plays the wavetable twice, the second copy moved by Pulse width, and subtracts them: a saw becomes a pulse you can sweep, and other waves get new hollow tones. Classic is a virtual analog oscillator: Shape morphs from a spectral wave (Wave picks one of 64) through saw to pulse (Pulse width). Grain Table plays the wavetable as pitch-synced grains, so Formant shift moves its tone up or down without changing the note. Formant Table does the same but keeps the formants fixed across the keyboard, like a voice. Wavetable plays a morphing wavetable. Sample plays a loaded sound across the keys. Granular plays grains from the loaded sound. Algorithm plays one of the sound algorithms (FM, String, Modal, Vowel, Additive); pick them in the wavetable browser under Algorithms.'});
   def(o+'.alg','Algorithm',0,7,0,{k:'list',list:'alg',tip:'Sound algorithm (engine Algorithm). FM 2-op, 4-op and 6-op: Shape sets the operator ratios, Mod the FM depth. String: a plucked string, Shape brightness, Mod sustain. Modal: struck modes from harmonic to bell or bar, Shape inharmonic, Mod decay. Vowel: a voice through three formants, Shape A E I O U, Mod breath. Additive: 24 harmonics, Shape brightness, Mod takes out the even harmonics (hollow, square-like). Speech: says the words you type at the pitch of the key, Shape speed, Mod voice size.'});
   def(o+'.spm','Plays',0,2,0,{k:'list',list:'spm',tip:'Speech: what each key says. Whole text: every key says all of it. Word per key: each new key says the next word. Syllable per key: each new key sings the next syllable, so you can play lyrics one note at a time (best in Mono). While the key is held the vowel is held.'});
   def(o+'.spr','Restart',0,1,1,{k:'list',list:'spr',tip:'Speech, Word or Syllable per key: After a pause starts the text again from the first word when no key was held for 2 seconds. Never keeps going round.'});
   def(o+'.ash','Shape',0,1,.5,{vo:true,tip:'Algorithm Shape: its job changes per algorithm (see the Algorithm menu tip). Modulate it like any knob.'});
   def(o+'.amd','Mod',0,1,.3,{vo:true,tip:'Algorithm Mod: its job changes per algorithm (see the Algorithm menu tip). Modulate it like any knob.'});
+  def(o+'.hsy','Sync',0,1,0,{vo:true,tip:'HyperSaw: each saw restarts with its own hidden oscillator, up to 8 times faster: sweep it for the classic sync scream. 0% is off.'});
+  def(o+'.hsb','Sub',0,1,0,{vo:true,tip:'HyperSaw: a saw one octave below each saw, following its detune. More weight under a big lead.'});
   def(o+'.csh','Shape',0,1,.5,{vo:true,tip:'Classic: morphs the wave. 0%: the wave picked with Wave, which holds most of the way to about 35%, then turns into a sawtooth at 50%. 50% to 100%: sawtooth to pulse, with the width from Pulse width. Switching an oscillator to Classic starts Shape at 0% so you hear the wave right away.'});
   def(o+'.cwv','Wave',1,64,1,{k:'int',tip:'Classic: the spectral wave on the left half of Shape. 1 is a sine, 2 a triangle, 3 to 64 are our own spectra from soft to bright, hollow, vocal and bell-like.'});
-  def(o+'.cpw','Pulse width',50,98,50,{u:'%',vo:true,tip:'Classic: pulse width on the right half of Shape. 50% is a square; higher is thinner and nasal. Modulate it for PWM.'});
+  def(o+'.cpw','Pulse width',50,98,50,{u:'%',vo:true,tip:'Classic and Wavetable PWM. Wavetable PWM: how far the second copy of the wave is moved (50% is the widest pulse, higher is thinner). Classic: pulse width on the right half of Shape. 50% is a square; higher is thinner and nasal. Modulate it for PWM.'});
   def(o+'.gtm','Grain mode',0,1,0,{k:'list',list:'gtm',tip:'Grain and Formant Table: Simple plays one grain stream. Complex adds a second stream an octave up and the Spread and Local detune knobs, for a richer, moving tone.'});
   def(o+'.gfs','Formant shift',-48,48,0,{u:' st',vo:true,tip:'Grain and Formant Table: moves the tone colour (the formants) up or down by up to 4 octaves while the note stays the same.'});
   def(o+'.gsp','Formant spread',0,1,0,{vo:true,tip:'Complex only: pulls the formants of the two streams apart, one up and one down, up to an octave each.'});
@@ -127,7 +134,7 @@ for(const o of ['a','b','c','d','e','f']){
   def(o+'.usp','Spread',0,1,.7,{vo:true,tip:'Stereo spread of the unison voices.'});
   def(o+'.anl','Analog',0,1,0,{tip:'Analog life for this oscillator. Each voice and unison voice gets a tiny fixed pitch offset plus a slow drift, like a real analog poly; filter cutoff and envelope times of the voice get a small spread too (the highest Analog of the playing oscillators sets that part). Chords and unison breathe and sound wider and warmer. At 100%: about 5 cents fixed, 3 cents drift, 3% cutoff, 5% envelope times. 0% is exact and digital.'});
   def(o+'.mm','Mod type',0,4,0,{k:'list',list:'mmode',tip:'How another sound source modulates this oscillator. FM bends its pitch at audio rate (bells, growls, metal). AM changes its level (tremolo to buzz). Ring mod multiplies the two (clangy, robotic). Lin FM moves the frequency itself (like old analog FM: the pitch drifts with deep amounts). Pick who does it in the menu on the right (Triangle and Pos Triangle are a triangle at the own pitch of this oscillator, for classic VA FM), and how much with Mod amt.'});
-  def(o+'.ms','Mod from',0,9,o==='a'?1:0,{k:'list',list:'msrc',tip:'Which source does the modulating: any of the six oscillators, the sub or the noise. The source does not need to be heard: it still modulates when it is switched off or its Level is down.'});
+  def(o+'.ms','Mod from',0,10,o==='a'?1:0,{k:'list',list:'msrc',tip:'Which source does the modulating: any of the six oscillators, the sub or the noise. The source does not need to be heard: it still modulates when it is switched off or its Level is down.'});
   def(o+'.vin','Vintage',0,7,0,{k:'list',list:'vin',tip:'Old wavetable synth modes. 8-bit rounds the wave to 8 bits and steps from frame to frame (no smooth morph). Stepped only steps the frames. Lo-fi adds a coarse 128 point wave for extra grit, Lo-fi 64 a coarser 64 point one. PPG: 8 bits, stepped frames, no smoothing between samples and no band limiting, so high notes alias and buzz like the early digital wavetable synths. 12-bit: a 12-bit sampler grain with the smooth morph. Raw: the clean morph but no band limiting (bright, aliasing). Off is the clean modern sound.'});
   def(o+'.frn','Phase mode',0,1,0,{k:'list',list:'frn',tip:'Retrig: every note starts the wave at the Phase knob (plus Rand), so the attack is the same each time. Free: the oscillator keeps running between notes and a new note starts wherever it is, like an analog synth.'});
   def(o+'.tr','Travel',0,5,0,{k:'list',list:'travel',tip:'Wave travel: the wavetable position moves by itself with each note. Loop wraps around the table, Once runs from Wave Pos to the end and stays there, Ping-pong goes to the end and back. Env Once and Env Loop follow your own 6 point wave envelope (Env button). Off: the position only moves with the knob and modulation.'});
@@ -149,6 +156,7 @@ for(const o of ['a','b','c','d','e','f']){
   def(o+'.sen','End',0,1,1,{tip:'Where the sample stops (1 is the end).'});
   def(o+'.sls','Loop start',0,1,0,{tip:'Start of the loop part, inside Start to End. Left at 0 and 1, a sample that has its own loop points uses them.'});
   def(o+'.sle','Loop end',0,1,1,{tip:'End of the loop part, inside Start to End.'});
+  def(o+'.sch','Channels',0,1,1,{k:'list',list:'sch',tip:'Stereo plays a stereo sample, SoundFont or SFZ with its left and right sides. Mono plays both sides mixed to the middle (tighter, and the same in every speaker). Mono files sound the same either way.'});
   def(o+'.sxf','Crossfade',0,1,.1,{tip:'Fades the end of the loop into its start so the loop point does not click.'});
   def(o+'.skt','Key track',0,1,1,{k:'int',tip:'On: the sample follows the keys. Off: every key plays it at its own pitch (drum hits, one shots).'});
   def(o+'.gp','Grain pos',0,1,0,{vo:true,tip:'Where in the sample the grains are read.'});

@@ -4,7 +4,17 @@ Free and open source wavetable synth by Studio 87. This is a **test build**: the
 
 **Download the one zip below.** Inside: installers for Windows (.exe), macOS (.pkg) and Linux (Flatpak extensions and a plain .vst3), the PDF manual with a numbered tour of every page, INSTALL.txt and SHA-256 sums. Everything works offline. It collects nothing.
 
-### In this build (v0.8.3)
+### In this build (v0.8.4): Virus TI extras and stereo samples
+- **Stereo samples**: samples, SoundFonts (.sf2, .sf3) and SFZ now play in stereo. A new **Channels** menu on each sample oscillator picks Stereo or Mono (both modes work). Granular plays stereo too. Your older saves keep playing their samples in mono, as before.
+- **Tested with real files**: a 137 preset SoundFont as .sf2 and as .sf3 (same zones, same loop points, so SF3 loops are now checked) and SFZ test maps with stereo and looped WAVs.
+- **WT PWM oscillator** (Wavetable PWM): two copies of the wavetable pulled apart by Pulse width, like PWM on any wave.
+- **HyperSaw oscillator**: band-limited saws spread like HyperSaw unison, each with its own **Sync** oscillator and a **Sub** saw an octave down.
+- **Arp to matrix**: new modulation sources **Arp step** and **Arp accent**.
+- **Audio input**: the plugin has an optional audio input (enable it in your DAW). New **Input follower** modulation source, and **Input** as a modulation source for ring mod, AM and FM on any oscillator. **In gain**, **In attack** and **In release** on the ARP page, plus a built-in **Test beat** to try it without routing audio.
+- **Surround**: a new **Surround** knob moves the sound to an optional **Rear** output pair (for 4.0 or 5.1 mixes).
+- Soft Knobs and Velocity Map from the Virus are already here as **Macros 1 to 8** and **Velocity** in the matrix.
+
+### Earlier (v0.8.3)
 - **No macOS installer in this build**: GitHub's macOS build machines did not start (two tries, 15 minutes each). Windows and Linux are in the zip; macOS will be added when GitHub's Mac machines work again. Mac users can keep v0.8.2 for now.
 - **Classic Shape**: the picked Wave now holds most of the left half (to about 35%) before it turns into a saw at 50%; 50% to 100% stays saw to pulse.
 - **Switching an oscillator to Classic** starts Shape at 0% (when you had not moved it), so you hear the Wave you picked right away.

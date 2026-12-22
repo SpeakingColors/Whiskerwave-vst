@@ -162,7 +162,7 @@ struct Ed::PresetBrowser : public juce::Component, private juce::ChangeListener,
     // seed sounds and the section randomizer: the same rules and random numbers as the mockup (SeedGen.h)
     juce::var seedPatch(uint32_t seed) const
     {
-        const auto g = seedgen::build(seed); auto* o = new juce::DynamicObject(); juce::var v(o); o->setProperty("v", 9);
+        const auto g = seedgen::build(seed); auto* o = new juce::DynamicObject(); juce::var v(o); o->setProperty("v", 10);
         auto* p = new juce::DynamicObject(); for (auto& kv : g.p) p->setProperty(juce::Identifier(kv.first), kv.second); o->setProperty("p", juce::var(p));
         auto* tb = new juce::DynamicObject(); for (auto k : { "a", "b", "c", "d", "e", "f" }) tb->setProperty(k, "Sine to Saw"); for (auto& kv : g.tabs) tb->setProperty(juce::Identifier(kv.first), kv.second); o->setProperty("tabs", juce::var(tb));
         auto* sb = new juce::DynamicObject(); for (auto& kv : g.smpb) sb->setProperty(juce::Identifier(kv.first), kv.second); o->setProperty("smpb", juce::var(sb));

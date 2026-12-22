@@ -8,13 +8,13 @@
 
 using namespace whisker;
 namespace {
-const char* const kSrcIds[kNumSrc] = {"e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8", "e9", "e10", "e11", "e12", "e13", "e14", "e15", "e16", "l1", "l2", "l3", "l4", "m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8", "vel", "key", "wheel", "bend", "at", "rnd", "out", "y1", "y2", "y3", "y4", "y5", "y6", "y7", "y8", "y9", "y10", "y11", "y12", "y13", "y14", "y15", "y16", "q1", "q2", "q3", "q4", "r1", "r2"};
+const char* const kSrcIds[kNumSrc] = {"e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8", "e9", "e10", "e11", "e12", "e13", "e14", "e15", "e16", "l1", "l2", "l3", "l4", "m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8", "vel", "key", "wheel", "bend", "at", "rnd", "out", "y1", "y2", "y3", "y4", "y5", "y6", "y7", "y8", "y9", "y10", "y11", "y12", "y13", "y14", "y15", "y16", "q1", "q2", "q3", "q4", "r1", "r2", "ap", "av", "in"};
 int srcIndex(const juce::String& s) { for (int i = 0; i < kNumSrc; ++i) if (s == kSrcIds[i]) return i; return -1; }
 int tableIndex(const juce::String& n) { for (int i = 0; i < kNumTables; ++i) if (n == kTableNames[i]) return i; return 0; }
 }
 
 WhiskerwaveProcessor::WhiskerwaveProcessor()
-    : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
+    : AudioProcessor(BusesProperties().withInput("Input", juce::AudioChannelSet::stereo(), false).withOutput("Output", juce::AudioChannelSet::stereo(), true).withOutput("Rear", juce::AudioChannelSet::stereo(), false)),
       apvts(*this, nullptr, "STATE", makeLayout())
 {
     tables.setSource(WhiskerBinary::ww_tables_bin, (size_t) WhiskerBinary::ww_tables_binSize);
@@ -71,7 +71,7 @@ void WhiskerwaveProcessor::applyPendingConfig()
 void WhiskerwaveProcessor::applyRate() // the engine runs at the host rate, or twice it for High; called with processing stopped
 {
     const int q = quality.load(); osNow = (q == 1 || (q == 2 && isNonRealtime())) ? 2 : 1;
-    hiL.assign((size_t) std::max(maxBlock, 8192) * 2, 0.f); hiR.assign(hiL.size(), 0.f); dec.reset(); std::memset(dlyL, 0, sizeof dlyL); std::memset(dlyR, 0, sizeof dlyR); dlyP = 0;
+    hiL.assign((size_t) std::max(maxBlock, 8192) * 2, 0.f); hiR.assign(hiL.size(), 0.f); inCL.assign((size_t) std::max(maxBlock, 8192), 0.f); inCR.assign(inCL.size(), 0.f); inHL.assign(hiL.size(), 0.f); inHR.assign(hiL.size(), 0.f); dec.reset(); std::memset(dlyL, 0, sizeof dlyL); std::memset(dlyR, 0, sizeof dlyR); dlyP = 0;
     engine->setSampleRate(sampleRate * osNow); engine->panic(); fx->setSampleRate(sampleRate * osNow); fx->wantReset = true; syncParams(true);
 }
 void WhiskerwaveProcessor::setQuality(int q) { q = juce::jlimit(0, 2, q); if (q == quality.load()) return; suspendProcessing(true); quality = q; applyRate(); suspendProcessing(false); }
@@ -95,7 +95,10 @@ void WhiskerwaveProcessor::syncParams(bool all)
 void WhiskerwaveProcessor::processBlock(juce::AudioBuffer<float>& buf, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals nd;
-    const int num = buf.getNumSamples(); buf.clear(); blockCounter.fetch_add(1);
+    const int num = buf.getNumSamples(); blockCounter.fetch_add(1);
+    bool hasIn = false; // the audio input, copied before the buffer is cleared (input and output share it)
+    if (auto* ib = getBus(true, 0)) if (ib->isEnabled() && getTotalNumInputChannels() > 0 && (size_t) num <= inCL.size()) { const auto in = getBusBuffer(buf, true, 0); if (in.getNumChannels() > 0) { hasIn = true; std::memcpy(inCL.data(), in.getReadPointer(0), sizeof(float) * (size_t) num); std::memcpy(inCR.data(), in.getReadPointer(in.getNumChannels() > 1 ? 1 : 0), sizeof(float) * (size_t) num); } }
+    buf.clear();
     if (buf.getNumChannels() < 2) return;
     applyPendingConfig();
     if (wantPanic.exchange(false)) { engine->panic(); fx->wantReset = true; sustain = false; for (int n = 0; n < 128; ++n) keyDown[n] = keySus[n] = false; }
@@ -128,7 +131,8 @@ void WhiskerwaveProcessor::processBlock(juce::AudioBuffer<float>& buf, juce::Mid
     if (auto* ph = getPlayHead()) if (auto pi = ph->getPosition()) if (auto bpm = pi->getBpm()) if (*bpm > 20) engine->S.pv[I.bpm] = *bpm;
     auto* L = buf.getWritePointer(0); auto* R = buf.getWritePointer(1);
     int pos = 0; const int os = (osNow == 2 && (size_t) num * 2 <= hiL.size()) ? 2 : 1; // a block longer than prepared stays at the host rate (never allocate here)
-    auto renderTo = [&](int end) { if (end > pos) { if (os == 2) { engine->outBase = pos * 2; engine->process(hiL.data() + pos * 2, hiR.data() + pos * 2, (end - pos) * 2); } else { engine->outBase = pos; engine->process(L + pos, R + pos, end - pos); } pos = end; } };
+    if (hasIn && os == 2) for (int i = 0; i < num; i++) { const float nl = i + 1 < num ? inCL[(size_t) i + 1] : inCL[(size_t) i], nr = i + 1 < num ? inCR[(size_t) i + 1] : inCR[(size_t) i]; inHL[(size_t) i * 2] = inCL[(size_t) i]; inHL[(size_t) i * 2 + 1] = (inCL[(size_t) i] + nl) * .5f; inHR[(size_t) i * 2] = inCR[(size_t) i]; inHR[(size_t) i * 2 + 1] = (inCR[(size_t) i] + nr) * .5f; } // the input at the 2x rate (linear)
+    auto renderTo = [&](int end) { if (end > pos) { if (os == 2) { engine->outBase = pos * 2; engine->setInput(hasIn ? inHL.data() + pos * 2 : nullptr, hasIn ? inHR.data() + pos * 2 : nullptr); engine->process(hiL.data() + pos * 2, hiR.data() + pos * 2, (end - pos) * 2); } else { engine->outBase = pos; engine->setInput(hasIn ? inCL.data() + pos : nullptr, hasIn ? inCR.data() + pos : nullptr); engine->process(L + pos, R + pos, end - pos); } pos = end; } };
     for (const auto meta : blockMidi)
     {
         renderTo(juce::jmin(num, meta.samplePosition));
@@ -149,6 +153,11 @@ void WhiskerwaveProcessor::processBlock(juce::AudioBuffer<float>& buf, juce::Mid
         if (rollMidiOut.load()) for (int i = 0; i < engine->nOut; ++i) { const auto& e = engine->outEv[i]; midiOutBuf.addEvent(e.on ? juce::MidiMessage::noteOn(1, juce::jlimit(0, 127, e.n), (float) juce::jlimit(0.01, 1.0, e.v)) : juce::MidiMessage::noteOff(1, juce::jlimit(0, 127, e.n)), juce::jlimit(0, num - 1, e.pos / os)); }
         engine->nOut = 0; midi.swapWith(midiOutBuf); midiOutBuf.clear();
     }
+    { // Surround: moves the sound from the main output to the Rear output (equal power); without a Rear output the main output gets quieter as the knob turns, as the mockup does
+        const int si = pidx("surr"); const double sb = si >= 0 ? juce::jlimit(0.0, 1.0, (double) paramValue(si)) : 0.0;
+        if (sb > 0) { const float gf = (float) std::cos(sb * juce::MathConstants<double>::halfPi), gr = (float) std::sin(sb * juce::MathConstants<double>::halfPi);
+            if (auto* rb = getBus(false, 1)) if (rb->isEnabled()) { auto rear = getBusBuffer(buf, false, 1); if (rear.getNumChannels() >= 2) for (int c = 0; c < 2; ++c) { rear.copyFrom(c, 0, buf, c, 0, num); rear.applyGain(c, 0, num, gr); } }
+            buf.applyGain(0, 0, num, gf); buf.applyGain(1, 0, num, gf); } }
     outL = juce::jmax(outL.load() * .9f, buf.getMagnitude(0, 0, num)); outR = juce::jmax(outR.load() * .9f, buf.getMagnitude(1, 0, num)); limGr = (float) engine->limGR;
     seqStepUi = engine->uiStep(); laneStepUi = engine->qStep;
     int vo = 0; for (auto& v : engine->vs()) if (v->active) ++vo; voicesOn = vo;
@@ -230,6 +239,8 @@ void WhiskerwaveProcessor::applyPatch(const juce::var& st, const juce::String& n
     for (int o = 0; o < 6; ++o) setSay(o, st["say"].getProperty(juce::Identifier(juce::String("abcdef").substring(o, o + 1)), "hello world").toString()); // Speech words
     for (int o = 0; o < 6; ++o) { const auto nm = st["smpb"].getProperty(juce::Identifier(juce::String("abcdef").substring(o, o + 1)), {}).toString(); // a built-in sample the preset names
         if (nm.isNotEmpty() && smpPath[o] != "builtin:" + nm) { if (juce::MessageManager::getInstance()->isThisTheMessageThread()) loadBuiltinSample(o, nm); else { auto ok = alive; juce::MessageManager::callAsync([this, ok, o, nm] { if (ok->load()) loadBuiltinSample(o, nm); }); } } }
+    if (st.hasProperty("v") && (int) st.getProperty("v", 0) < 10 && ! st.hasProperty("fact")) // v0.8.4: stereo samples; older saves keep playing their samples in mono
+        for (const char* o : { "a", "b", "c", "d", "e", "f" }) { const int ci = pidx(std::string(o) + ".sch"); if (ci >= 0) setParamValue(kParams[ci].id, 0.f); }
     if ((int) st.getProperty("v", 0) < 9) // v0.8.3: Classic Shape curve; old saves keep their sound
         for (const char* o : { "a", "b", "c", "d", "e", "f" }) { const int ci = pidx(std::string(o) + ".csh"); if (ci < 0) continue; const double c = paramValue(ci); if (c > 0 && c < .5) setParamValue(kParams[ci].id, (float) (std::round(std::cbrt(c * 2) / 2 * 1e6) / 1e6)); }
     if ((int) st.getProperty("v", 0) < 8) // v0.8.2: FM depth is deeper at the top; old saves keep their sound
@@ -276,7 +287,7 @@ void WhiskerwaveProcessor::applyPatch(const juce::var& st, const juce::String& n
 }
 juce::var WhiskerwaveProcessor::capturePatch() const
 {
-    auto* o = new juce::DynamicObject(); juce::var v(o); o->setProperty("v", 9);
+    auto* o = new juce::DynamicObject(); juce::var v(o); o->setProperty("v", 10);
     auto* p = new juce::DynamicObject();
     for (int i = 0; i < kNumParams; ++i) { const float val = rawP[(size_t) i]->load(); if (std::fabs(val - kParams[i].def) > 1.0e-7f) p->setProperty(kParams[i].key, (double) val); }
     o->setProperty("p", juce::var(p));
@@ -356,6 +367,7 @@ bool WhiskerwaveProcessor::loadSampleFiles(int o, const juce::Array<juce::File>&
         juce::AudioBuffer<float> b((int) juce::jmax<unsigned>(1, rd->numChannels), n); rd->read(&b, 0, n, 0, true, true);
         Z z; z.name = f.getFileName(); z.z.sr = rd->sampleRate; z.z.d.resize((size_t) n);
         for (int i = 0; i < n; ++i) { float v = 0; for (int c = 0; c < b.getNumChannels(); ++c) v += b.getSample(c, i); z.z.d[(size_t) i] = b.getNumChannels() > 1 ? (b.getNumChannels() == 2 ? v * .5f : v / (float) b.getNumChannels()) : v; }
+        if (b.getNumChannels() > 1) { z.z.sd.resize((size_t) n); for (int i = 0; i < n; ++i) z.z.sd[(size_t) i] = (b.getSample(0, i) - b.getSample(1, i)) * .5f; } // the side, for stereo playback
         { double a, b; if (sfmt::wavLoop(*rd, a, b) && b <= n) { z.z.ls = a; z.z.le = b; } } // a WAV with its own loop (smpl chunk) keeps it
         const int nm = smpNoteFromName(z.name); if (nm >= 0) z.z.root = nm; else { const double p = whisker::smpDetect(z.z.d.data(), n, z.z.sr); if (p >= 0) { z.z.root = (int) std::lround(p); z.z.tune = (double) std::lround((p - z.z.root) * 100); } }
         z.z.root = juce::jlimit(0, 127, z.z.root); zs.push_back(std::move(z)); paths.add(f.getFullPathName());
@@ -608,6 +620,16 @@ juce::String WhiskerwaveProcessor::hqSelfTest(const juce::String& dir)
         out << "quality " << q << ": latency " << P.getLatencySamples() << ", first sound at sample " << first << ", rms " << juce::String(10 * std::log10(e / (all.size() - 24000) + 1e-30), 2) << " dB\n";
         juce::File(dir).getChildFile("hq" + juce::String(q) + ".f32").replaceWithData(all.data(), all.size() * sizeof(float));
     }
+    return out;
+}
+// Development aid (WW_SFDUMP=<file.sf2, .sf3 or .sfz>): the zones the loaders make from any file, to compare with the mockup's loaders
+juce::String WhiskerwaveProcessor::sfDump(const juce::String& path)
+{
+    juce::String out; const juce::File f(path);
+    if (f.hasFileExtension("sfz")) return "sfz\n" + sfmt::zoneSummary(sfmt::sfzLoad(f, formats));
+    sfmt::SF2 F; if (!F.load(f)) return "not read\n";
+    out << "presets "; for (size_t i = 0; i < F.presets.size(); ++i) out << (i ? ", " : "") << F.presets[i].bank << ":" << F.presets[i].prog << " " << F.presets[i].name << " #" << F.presets[i].i; out << "\n";
+    for (auto& p : F.presets) out << "preset " << p.name << "\n" << sfmt::zoneSummary(F.load(p.i));
     return out;
 }
 // Development aid (WW_SFTEST=<tests/fixtures>): the zones the loaders make, in the same form as smpZoneSummary in the mockup

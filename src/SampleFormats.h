@@ -9,11 +9,12 @@ namespace sfmt {
 using whisker::SZone;
 
 // mono floats of a reader (2 or more channels: the first two averaged, as the mockup does); at most maxLen frames
-inline std::vector<float> readMono(juce::AudioFormatReader& rd, juce::int64 maxLen)
+inline std::vector<float> readMono(juce::AudioFormatReader& rd, juce::int64 maxLen, std::vector<float>* side = nullptr) // side: half of left minus right, for stereo playback (left = mid + side)
 {
     const int n = (int) std::min<juce::int64>(rd.lengthInSamples, maxLen); std::vector<float> d((size_t) std::max(0, n)); if (n <= 0) return d;
     juce::AudioBuffer<float> b((int) juce::jmax<unsigned>(1, rd.numChannels), n); rd.read(&b, 0, n, 0, true, true);
     for (int i = 0; i < n; ++i) d[(size_t) i] = b.getNumChannels() > 1 ? (b.getSample(0, i) + b.getSample(1, i)) * .5f : b.getSample(0, i);
+    if (side != nullptr) { side->clear(); if (b.getNumChannels() > 1) { side->resize((size_t) n); for (int i = 0; i < n; ++i) (*side)[(size_t) i] = (b.getSample(0, i) - b.getSample(1, i)) * .5f; } }
     return d;
 }
 // the loop a WAV file carries (smpl chunk), as [start, end) in frames; false when it has none
@@ -83,7 +84,7 @@ struct SF2
         }
         return out;
     }
-    struct Smp { std::vector<float> d; double sr = 44100; bool rel = false; };
+    struct Smp { std::vector<float> d, sd; double sr = 44100; bool rel = false; };
     Smp one(const Sh& s) const // one sample: 16 bit (plus sm24), or Ogg Vorbis in .sf3
     {
         Smp r; const size_t o = ck.at("smpl").o;
@@ -91,7 +92,7 @@ struct SF2
         {
             if (o + s.end > size || s.end <= s.start) return r; juce::OggVorbisAudioFormat ogg;
             std::unique_ptr<juce::AudioFormatReader> rd(ogg.createReaderFor(new juce::MemoryInputStream(u + o + s.start, s.end - s.start, false), true)); if (rd == nullptr) return r;
-            r.d = readMono(*rd, (juce::int64) 1 << 26); r.sr = rd->sampleRate; r.rel = true; return r;
+            r.d = readMono(*rd, (juce::int64) 1 << 26, &r.sd); r.sr = rd->sampleRate; r.rel = true; return r;
         }
         const size_t n = s.end > s.start ? s.end - s.start : 0; r.d.assign(n, 0.f); r.sr = s.sr; auto it = ck.find("sm24"); const bool sm = it != ck.end() && it->second.ok;
         for (size_t i = 0; i < n; ++i) { const size_t k = s.start + i; if (o + k * 2 + 1 >= size) break; int y = s16(o + k * 2) * 256; if (sm && it->second.o + k < size) y += u[it->second.o + k]; r.d[i] = (float) (y / 8388608.0); }
@@ -106,14 +107,14 @@ struct SF2
             if (!cache.count(z.si))
             {
                 Smp a = one(S);
-                if ((S.type & 7) == 4 && S.link < (int) shdr.size() && (shdr[(size_t) S.link].type & 7) == 2) { Smp b = one(shdr[(size_t) S.link]); const size_t n = std::min(a.d.size(), b.d.size()); a.d.resize(n); for (size_t i = 0; i < n; ++i) a.d[i] = (a.d[i] + b.d[i]) * .5f; }
+                if ((S.type & 7) == 4 && S.link < (int) shdr.size() && (shdr[(size_t) S.link].type & 7) == 2) { Smp b = one(shdr[(size_t) S.link]); const size_t n = std::min(a.d.size(), b.d.size()); a.d.resize(n); a.sd.assign(n, 0.f); for (size_t i = 0; i < n; ++i) { a.sd[i] = (a.d[i] - b.d[i]) * .5f; a.d[i] = (a.d[i] + b.d[i]) * .5f; } } /* a linked left and right pair becomes one stereo zone */
                 cache[z.si] = std::move(a);
             }
             const Smp& A = cache[z.si]; const int n = (int) A.d.size(); if (n < 2) continue;
             // in .sf2 the loop points count from the start of the whole sample data; in .sf3 (compressed) from the start of this sample
             const double ls0 = A.rel ? (double) S.sl : (double) S.sl - S.start, le0 = A.rel ? (double) S.el : (double) S.el - S.start;
             const int a = juce::jlimit(0, n - 1, z.os), b = juce::jlimit(a + 1, n, n + z.oe);
-            SZone Z; Z.d.assign(A.d.begin() + a, A.d.begin() + b); Z.sr = A.sr; Z.root = z.root; Z.tune = z.tune; Z.lo = z.lo; Z.hi = z.hi; Z.vlo = z.vlo; Z.vhi = z.vhi; Z.g = z.g;
+            SZone Z; Z.d.assign(A.d.begin() + a, A.d.begin() + b); if (A.sd.size() == A.d.size()) Z.sd.assign(A.sd.begin() + a, A.sd.begin() + b); Z.sr = A.sr; Z.root = z.root; Z.tune = z.tune; Z.lo = z.lo; Z.hi = z.hi; Z.vlo = z.vlo; Z.vhi = z.vhi; Z.g = z.g;
             const double ls = juce::jlimit(0.0, (double) Z.d.size(), ls0 + z.ols - a), le = juce::jlimit(0.0, (double) Z.d.size(), le0 + z.ole - a);
             Z.nl = z.nl || le - ls < 16; Z.ls = Z.nl ? 0 : ls; Z.le = Z.nl ? 0 : le; out.push_back(std::move(Z));
         }
@@ -164,14 +165,14 @@ inline std::vector<Region> sfzParse(juce::String text)
 }
 inline std::vector<SZone> sfzLoad(const juce::File& sfz, juce::AudioFormatManager& fm)
 {
-    std::vector<SZone> out; const auto regs = sfzParse(sfz.loadFileAsString()); struct C { std::vector<float> d; double sr = 0, ls = -1, le = -1; bool ok = false; }; std::map<juce::String, C> cache;
+    std::vector<SZone> out; const auto regs = sfzParse(sfz.loadFileAsString()); struct C { std::vector<float> d, sd; double sr = 0, ls = -1, le = -1; bool ok = false; }; std::map<juce::String, C> cache;
     for (auto r : regs)
     {
         auto has = [&](const char* k) { return r.count(k) > 0; }; auto num = [&](const char* k, double d) { if (!has(k)) return d; const auto s = r[k].trim(); return s.containsAnyOf("0123456789") ? s.getDoubleValue() : d; };
         auto note = [&](const char* k, double d) { if (!has(k)) return d; const double x = sfzNote(r[k]); return std::isfinite(x) ? x : d; };
         if (!has("sample") || r["sample"].startsWithChar('*')) continue;
         const juce::String path = (has("default_path") ? r["default_path"] : juce::String()) + r["sample"]; const auto f = sfz.getParentDirectory().getChildFile(path.replaceCharacter('\\', '/'));
-        if (!cache.count(path)) { C c; std::unique_ptr<juce::AudioFormatReader> rd(fm.createReaderFor(f)); if (rd != nullptr) { c.d = readMono(*rd, (juce::int64) 1 << 26); c.sr = rd->sampleRate; double a, b; if (wavLoop(*rd, a, b)) { c.ls = a; c.le = b; } c.ok = !c.d.empty(); } cache[path] = std::move(c); }
+        if (!cache.count(path)) { C c; std::unique_ptr<juce::AudioFormatReader> rd(fm.createReaderFor(f)); if (rd != nullptr) { c.d = readMono(*rd, (juce::int64) 1 << 26, &c.sd); c.sr = rd->sampleRate; double a, b; if (wavLoop(*rd, a, b)) { c.ls = a; c.le = b; } c.ok = !c.d.empty(); } cache[path] = std::move(c); }
         const C& A = cache[path]; if (!A.ok) continue;
         double lo = note("lokey", 0), hi = note("hikey", 127), pc = note("pitch_keycenter", 60);
         if (has("key")) { const double k = sfzNote(r["key"]); if (std::isfinite(k)) { lo = hi = pc = k; if (has("pitch_keycenter")) pc = note("pitch_keycenter", k); } }
@@ -179,7 +180,7 @@ inline std::vector<SZone> sfzLoad(const juce::File& sfz, juce::AudioFormatManage
         const juce::String lm = (has("loop_mode") ? r["loop_mode"] : has("loopmode") ? r["loopmode"] : juce::String()).toLowerCase(); double ls = -1, le = -1;
         if (has("loop_start") || has("loopstart")) { ls = num("loop_start", num("loopstart", 0)); le = num("loop_end", num("loopend", n - 1)) + 1; } else if (A.ls >= 0) { ls = A.ls; le = A.le; }
         const bool loops = lm == "loop_continuous" || lm == "loop_sustain" || (lm.isEmpty() && ls >= 0); ls -= a; le -= a;
-        SZone Z; Z.d.assign(A.d.begin() + a, A.d.begin() + b); Z.sr = A.sr; const bool ok = loops && ls >= 0 && le - ls >= 16 && le <= (double) Z.d.size();
+        SZone Z; Z.d.assign(A.d.begin() + a, A.d.begin() + b); if (A.sd.size() == A.d.size()) Z.sd.assign(A.sd.begin() + a, A.sd.begin() + b); Z.sr = A.sr; const bool ok = loops && ls >= 0 && le - ls >= 16 && le <= (double) Z.d.size();
         Z.root = juce::jlimit(0, 127, (int) pc); Z.tune = -(num("tune", 0) + num("transpose", 0) * 100); Z.lo = juce::jlimit(0, 127, (int) lo); Z.hi = juce::jlimit(0, 127, (int) hi);
         Z.vlo = juce::jlimit(0, 127, (int) num("lovel", 0)); Z.vhi = juce::jlimit(0, 127, (int) num("hivel", 127)); Z.ls = ok ? ls : 0; Z.le = ok ? le : 0; Z.nl = !ok; Z.g = std::pow(10.0, num("volume", 0) / 20); out.push_back(std::move(Z));
     }
@@ -187,7 +188,7 @@ inline std::vector<SZone> sfzLoad(const juce::File& sfz, juce::AudioFormatManage
 }
 inline juce::String zoneSummary(const std::vector<SZone>& zs)
 {
-    juce::String o; for (auto& z : zs) { double a = 0; for (float x : z.d) a += std::abs(x); o << juce::String(a, 2) << " " << z.root << " " << z.lo << " " << z.hi << " " << z.vlo << " " << z.vhi << " " << (int) z.d.size() << " " << (int) std::lround(z.ls) << " " << (int) std::lround(z.le) << " " << (z.nl ? 1 : 0) << " " << (int) std::lround(z.tune) << " " << juce::String(z.g, 3) << "\n"; }
+    juce::String o; for (auto& z : zs) { double a = 0; for (float x : z.d) a += std::abs(x); o << juce::String(a, 2) << " " << z.root << " " << z.lo << " " << z.hi << " " << z.vlo << " " << z.vhi << " " << (int) z.d.size() << " " << (int) std::lround(z.ls) << " " << (int) std::lround(z.le) << " " << (z.nl ? 1 : 0) << " " << (int) std::lround(z.tune) << " " << juce::String(z.g, 3); if (z.sd.size() == z.d.size() && !z.sd.empty()) { double b = 0; for (float x : z.sd) b += std::abs(x); o << " st " << juce::String(b, 2); } o << "\n"; }
     return o;
 }
 } // namespace sfmt

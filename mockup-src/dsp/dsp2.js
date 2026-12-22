@@ -57,9 +57,9 @@ for(let i=1;i<=16;i++){
 LISTS.emode=['ADSR','Draw','LFO','Random','Komplex','Path'];LISTS.pth=['Circle','Figure 8','Lissajous','Square','Triangle','Star','Spiral','Manual XY'];LISTS.kcurve=['Step','Linear','Smooth','Saw','Curve'];LISTS.etb=['ms','BPM'];LISTS.ltrig=['Retrig','Env'];LISTS.eem=['Digital','Analog','PPG'];LISTS.elp=['Off','AD loop','ADSR loop'];LISTS.rshape=['S&H','Smooth','Steps 4','Steps 8','Slew','Walk','Noise','Gate','Ramp'];G.RSHAPE=[5,6,8,9,10,11,12,13,14];LISTS.esync=['Off','1/16','1/8','1/4','1/2','1 bar','2 bars','4 bars','8 bars'];LISTS.eloop=['Once (envelope)','Loop','Hold at marker','Loop markers'];G.ESYNCB=[0,.25,.5,1,2,4,8,16,32];LISTS.envsel=[];for(let i=1;i<=16;i++)LISTS.envsel.push('Env '+i);LISTS.fenvsel=['None'].concat(LISTS.envsel);
 for(const k in PR){if(/^(e(1[0-6]|[1-9])|l[1-4])\.(a|h|d|s|r|c|ca|rate|ph|fade|sm|len|lr|lph|lsm|lfd)$/.test(k))PR[k].vo=true;}
 for(const k of ['glide'])PR[k].vo=false;
-const SRCS=['e1','e2','e3','e4','e5','e6','e7','e8','e9','e10','e11','e12','e13','e14','e15','e16','l1','l2','l3','l4','m1','m2','m3','m4','m5','m6','m7','m8','vel','key','wheel','bend','at','rnd','out','y1','y2','y3','y4','y5','y6','y7','y8','y9','y10','y11','y12','y13','y14','y15','y16','q1','q2','q3','q4','r1','r2'];
-const SRCNAME={e9:'Env 9',e10:'Env 10',e11:'Env 11',e12:'Env 12',e13:'Env 13',e14:'Env 14',e15:'Env 15',e16:'Env 16',e1:'Env 1',e2:'Env 2',e3:'Env 3',e4:'Env 4',e5:'Env 5',e6:'Env 6',e7:'Env 7',e8:'Env 8',l1:'LFO 1',l2:'LFO 2',l3:'LFO 3',l4:'LFO 4',m1:'Macro 1',m2:'Macro 2',m3:'Macro 3',m4:'Macro 4',m5:'Macro 5',m6:'Macro 6',m7:'Macro 7',m8:'Macro 8',vel:'Velocity',key:'Key',wheel:'Mod Wheel',bend:'Pitch Bend',at:'Aftertouch',rnd:'Random',out:'Audio Out'};for(let i=1;i<=16;i++)SRCNAME['y'+i]='Mod '+i+' Y';for(let i=1;i<=4;i++)SRCNAME['q'+i]='Seq lane '+i;SRCNAME.r1='Roll lane A';SRCNAME.r2='Roll lane B';
-const SRCGLOBAL={q1:1,q2:1,q3:1,q4:1,r1:1,r2:1,l1:1,l2:1,l3:1,l4:1,m1:1,m2:1,m3:1,m4:1,m5:1,m6:1,m7:1,m8:1,vel:1,key:1,wheel:1,bend:1,at:1,out:1};
+const SRCS=['e1','e2','e3','e4','e5','e6','e7','e8','e9','e10','e11','e12','e13','e14','e15','e16','l1','l2','l3','l4','m1','m2','m3','m4','m5','m6','m7','m8','vel','key','wheel','bend','at','rnd','out','y1','y2','y3','y4','y5','y6','y7','y8','y9','y10','y11','y12','y13','y14','y15','y16','q1','q2','q3','q4','r1','r2','ap','av','in'];
+const SRCNAME={e9:'Env 9',e10:'Env 10',e11:'Env 11',e12:'Env 12',e13:'Env 13',e14:'Env 14',e15:'Env 15',e16:'Env 16',e1:'Env 1',e2:'Env 2',e3:'Env 3',e4:'Env 4',e5:'Env 5',e6:'Env 6',e7:'Env 7',e8:'Env 8',l1:'LFO 1',l2:'LFO 2',l3:'LFO 3',l4:'LFO 4',m1:'Macro 1',m2:'Macro 2',m3:'Macro 3',m4:'Macro 4',m5:'Macro 5',m6:'Macro 6',m7:'Macro 7',m8:'Macro 8',vel:'Velocity',key:'Key',wheel:'Mod Wheel',bend:'Pitch Bend',at:'Aftertouch',rnd:'Random',out:'Audio Out'};for(let i=1;i<=16;i++)SRCNAME['y'+i]='Mod '+i+' Y';for(let i=1;i<=4;i++)SRCNAME['q'+i]='Seq lane '+i;SRCNAME.r1='Roll lane A';SRCNAME.r2='Roll lane B';SRCNAME.ap='Arp step';SRCNAME.av='Arp accent';SRCNAME.in='Input follower';
+const SRCGLOBAL={in:1,ap:1,av:1,q1:1,q2:1,q3:1,q4:1,r1:1,r2:1,l1:1,l2:1,l3:1,l4:1,m1:1,m2:1,m3:1,m4:1,m5:1,m6:1,m7:1,m8:1,vel:1,key:1,wheel:1,bend:1,at:1,out:1};
 G.SRCS=SRCS;G.SRCNAME=SRCNAME;G.SRCGLOBAL=SRCGLOBAL;
 
 const g_=(x,k)=>Math.abs(k)<1e-3?x:(1-Math.exp(-k*x))/(1-Math.exp(-k));
@@ -233,6 +233,7 @@ class Voice{
       this.rnd=Math.random()*2-1;this.punch=1;if(E.pv['s.srs']){this.subph=0;this.subph2=.31;this.subph3=.67;}
       for(let o=0;o<6;o++){const k=OSK[o];const rnd=E.pv[k+'.rnd'],ph=E.pv[k+'.ph'];
         const fr=E.pv[k+'.frn']===1&&E.fph;{const b=E.smp[o],zi=smpZone(b,note,vel);this.sz[o]=zi;const Z=b&&b.z?b.z[zi]:null,p0=Z?clamp(E.pv[k+'.sst']||0,0,1)*(Z.d.length-1):0;for(let u=0;u<16;u++){this.ph[o][u]=fr?E.fph[o*16+u]:(ph+Math.random()*rnd)%1;this.spos[o][u]=p0;this.sdir[o][u]=1;}}
+        if(this.hss)for(let u=0;u<16;u++){this.hss[o*16+u]=0;this.hsy1[o*16+u]=0;}
         this.diveT[o]=0;this.grains[o].length=0;(this.gnew||(this.gnew=new Uint8Array(6)))[o]=1;(this.alg||(this.alg=[]))[o]=algInit(this.alg[o],this.note,o);
         if(E.pv[k+'.eng']===3&&(E.pv[k+'.alg']|0)===7){if(!E.spProg)for(let q=0;q<6;q++)E.setSay(q,'hello world');const P=E.spProg[o],md=E.pv[k+'.spm']|0;let seg=null; // Speech: pick what this key says
           if(P){if(md===0)seg=P.segA[0];else{const L=md===1?P.segW:P.segS;if(L.length){if(E.pv[k+'.spr']===1&&E.spIdle>2*E.sr)E.spCnt[o]=0;seg=L[E.spCnt[o]%L.length];E.spCnt[o]++;}}}
@@ -296,7 +297,7 @@ class Voice{
       if(pv[k+'mode']===1){this.sv['l'+(i+1)]=E.gl[i];}
       else{const lf=this.lfo[i];lf.os=pv[k+'mode']===2;lf.dl=R(k+'dly');this.sv['l'+(i+1)]=lf.tick(dt,rate,R(k+'shape'),R(k+'sm'),R(k+'fade'),E.custom[i]);}}
     for(let i=1;i<=8;i++)this.sv['m'+i]=R('m'+i);
-    this.sv.vel=this.vel;this.sv.key=clamp((this.note-36)/60,0,1);this.sv.wheel=E.wheel;this.sv.bend=E.bend;this.sv.at=E.at;this.sv.rnd=this.rnd;this.sv.out=E.outLev||0;this.sv.q1=E.qv[0];this.sv.q2=E.qv[1];this.sv.q3=E.qv[2];this.sv.q4=E.qv[3];this.sv.r1=E.rv[0];this.sv.r2=E.rv[1];
+    this.sv.vel=this.vel;this.sv.key=clamp((this.note-36)/60,0,1);this.sv.wheel=E.wheel;this.sv.bend=E.bend;this.sv.at=E.at;this.sv.rnd=this.rnd;this.sv.out=E.outLev||0;this.sv.q1=E.qv[0];this.sv.q2=E.qv[1];this.sv.q3=E.qv[2];this.sv.q4=E.qv[3];this.sv.r1=E.rv[0];this.sv.r2=E.rv[1];this.sv.ap=E.ap||0;this.sv.av=E.av||0;this.sv.in=E.inf||0;
     this.evP=this.ev;this.ev=this.env[0].v;
     if(!this.envV){this.envV=new Float64Array(16);this.envP=new Float64Array(16);}
     for(let i=0;i<16;i++){this.envP[i]=this.envV[i];this.envV[i]=this.sv['e'+(i+1)];}
@@ -316,10 +317,10 @@ class Voice{
     for(let o=0;o<6;o++){const k=OSK[o];sil[o]=need[o]&&!pv[k+'.on']?1:0;if(!need[o]){this.nU[o]=0;continue;}
       const dv=R(k+'.dv'),dtm=R(k+'.dt');this.diveT[o]+=dt*1000;
       const diveSt=dv*Math.exp(-this.diveT[o]/dtm*3);
-      const eng=pv[k+'.eng'];
+      const eng0=pv[k+'.eng'],eng=eng0===7?0:eng0; // 7 Wavetable PWM: the wavetable engine reading two copies of the wave
       const base=this.noteCur+R(k+'.oct')*12+R(k+'.semi')+R(k+'.fine')/100+R(k+'.pit')+bend+diveSt;
-      let nU=(eng>=2&&eng!==4)?1:pv[k+'.uv'];nU=Math.max(1,nU);this.nU[o]=nU;
-      const ud=R(k+'.ud'),us=pv[k+'.us'],ub=R(k+'.ub'),usp=R(k+'.usp');
+      let nU=(eng>=2&&eng!==4&&eng!==8)?1:pv[k+'.uv'];nU=Math.max(1,nU);this.nU[o]=nU;
+      const ud=R(k+'.ud'),us=eng===8?6:pv[k+'.us'],ub=R(k+'.ub'),usp=R(k+'.usp');
       const maxc=Math.pow(ud,1.6)*120;
       let gsum=0;const g=this.gl[o],gr=this.gr[o],gg=new Float64Array(16);
       for(let u=0;u<nU;u++){
@@ -347,10 +348,10 @@ class Voice{
       c.posP=c.pos;c.w1aP=c.w1a;c.w2aP=c.w2a;c.maP=c.ma;c.fbP=c.fb;c.lvlP=c.lvl;c.cshP=c.csh;c.cpwP=c.cpw;
       c.vin=pv[k+'.vin']|0;c.pos=R(k+'.pos');{const tr=pv[k+'.tr']|0;if(tr>0){const tp=this.trp||(this.trp=new Float64Array(6)),ts=pv[k+'.trs']|0,rate=ts>0?pv.bpm/60/SYNCDIV[ts]:R(k+'.trr');tp[o]+=rate*dt; // wave travel: the position moves by itself
         const q=tp[o],u=tr>=4?wenv(pv,k,q,tr===5):tr===1?q-Math.floor(q):tr===2?Math.min(1,q):(q%2<1?q%2:2-q%2);c.pos=tr===1?(c.pos+u)%1:c.pos+u*(1-c.pos);}}c.w1=pv[k+'.w1'];c.w1a=R(k+'.w1a');c.w2=pv[k+'.w2'];c.w2a=R(k+'.w2a');c.lvl=R(k+'.lvl');
-      c.ckl=pv[k+'.ckl'];c.ckk=1-Math.exp(-TAU*pv[k+'.ckt']/E.sr);c.ckhk=1-Math.exp(-TAU*(pv[k+'.ckh']||20)/E.sr);c.mm=pv[k+'.mm'];c.ms=pv[k+'.ms'];c.ma=R(k+'.ma');if(c.mm===1||c.mm===4)c.ma=fmDepth(c.ma);c.fb=R(k+'.fb');c.eng=eng;c.os=eng===0&&((c.w1>0&&c.w1a>0)||(c.w2>0&&c.w2a>0)||(c.mm>0&&c.ma>0)||c.fb>0);c.fmax=this.inc[o][0]*E.sr;if(eng===3){c.alg=pv[k+'.alg']|0;c.ash=R(k+'.ash');c.amd=R(k+'.amd');if(this.alg&&this.alg[o])algCtl(this.alg[o],c.alg,c.ash,c.amd,c.fmax,E.sr);}
-      c.csh=R(k+'.csh');c.cpw=R(k+'.cpw')/100;c.cwv=Math.max(0,Math.min(63,(pv[k+'.cwv']|0)-1));
+      c.wpm=eng0===7;c.ckl=pv[k+'.ckl'];c.ckk=1-Math.exp(-TAU*pv[k+'.ckt']/E.sr);c.ckhk=1-Math.exp(-TAU*(pv[k+'.ckh']||20)/E.sr);c.mm=pv[k+'.mm'];c.ms=pv[k+'.ms'];c.ma=R(k+'.ma');if(c.mm===1||c.mm===4)c.ma=fmDepth(c.ma);c.fb=R(k+'.fb');c.eng=eng;c.os=eng===0&&((c.w1>0&&c.w1a>0)||(c.w2>0&&c.w2a>0)||(c.mm>0&&c.ma>0)||c.fb>0);c.fmax=this.inc[o][0]*E.sr;if(eng===3){c.alg=pv[k+'.alg']|0;c.ash=R(k+'.ash');c.amd=R(k+'.amd');if(this.alg&&this.alg[o])algCtl(this.alg[o],c.alg,c.ash,c.amd,c.fmax,E.sr);}
+      c.hsy=R(k+'.hsy');c.hsb=R(k+'.hsb');c.csh=R(k+'.csh');c.cpw=R(k+'.cpw')/100;c.cwv=Math.max(0,Math.min(63,(pv[k+'.cwv']|0)-1));
       if(c.posP===undefined||c.cshP===undefined||this.pfresh){c.posP=c.pos;c.w1aP=c.w1a;c.w2aP=c.w2a;c.maP=c.ma;c.fbP=c.fb;c.lvlP=c.lvl;c.cshP=c.csh;c.cpwP=c.cpw;}
-      let fm=0;for(let u=0;u<nU;u++)fm=Math.max(fm,this.inc[o][u]*E.sr);c.fmax=fm;if(eng===0){const f0=Math.max(c.fmax,1e-9);const sy=(w,a,b)=>w===1||w===19?1+Math.max(a,b)*7:1;c.fmax*=sy(c.w1,c.w1a,c.w1aP)*sy(c.w2,c.w2a,c.w2aP);if(c.mm===1){const so=c.ms<3?c.ms:c.ms>=4&&c.ms<=6?c.ms-1:c.ms>=8?o:-1,fmod=so>=0?this.inc[so][0]*E.sr:f0;c.fmax*=1+2*Math.PI*.8*Math.max(c.ma,c.maP)*fmod/f0;}} /* Sync and Formant read the wave up to 8 times faster: band-limit for that speed */
+      let fm=0;for(let u=0;u<nU;u++)fm=Math.max(fm,this.inc[o][u]*E.sr);c.fmax=fm;if(eng===8)c.fmax*=1+c.hsy*7;if(eng===0){const f0=Math.max(c.fmax,1e-9);const sy=(w,a,b)=>w===1||w===19?1+Math.max(a,b)*7:1;c.fmax*=sy(c.w1,c.w1a,c.w1aP)*sy(c.w2,c.w2a,c.w2aP);if(c.mm===1){const so=c.ms<3?c.ms:c.ms>=4&&c.ms<=6?c.ms-1:c.ms>=8?o:-1,fmod=so>=0?this.inc[so][0]*E.sr:f0;c.fmax*=1+2*Math.PI*.8*Math.max(c.ma,c.maP)*fmod/f0;}} /* Sync and Formant read the wave up to 8 times faster: band-limit for that speed */
       if(c.mm===4)c.fmax*=1+4*Math.max(c.ma,c.maP); // Lin FM: band-limit for the widest swing
       if(eng===4&&c.mm===1){const f0=Math.max(c.fmax,1e-9),so=c.ms<3?c.ms:c.ms>=4&&c.ms<=6?c.ms-1:c.ms>=8?o:-1,fmod=so>=0?this.inc[so][0]*E.sr:f0;c.fmax*=1+2*Math.PI*.8*Math.max(c.ma,c.maP)*fmod/f0;} // Classic FM: band-limit for the fastest read
       if(eng===5||eng===6){ // Grain and Formant Table: up to two pitch-synced grain streams (see grainTick)
@@ -359,7 +360,7 @@ class Voice{
         for(let s2=0;s2<c.gns;s2++){const fS=f0*(s2?c.gmul1:1),base_=eng===6?261.6256*fsr/Math.max(fS,1e-9):fsr,r=base_*Math.pow(2,(s2?-1:1)*sp);
           if(s2)c.grt1=r;else c.grt0=r;const fr=Math.max(fS,r*fS),mh=Math.max(1,Math.floor(E.sr*.5/fr)),m=mh<1024?Math.min(10,Math.ceil(Math.log2(1024/mh))):0;if(s2)c.gm1=m;else c.gm0=m;}}
       c.jp=eng===0&&us===2&&nU>1;if(c.jp){const fh=Math.min(.45*E.sr,mtof(base));c.jg=Math.tan(PI*fh/E.sr);}
-      c.gp=R(k+'.gp');c.gs=R(k+'.gs');c.gd=R(k+'.gd');c.gj=pv[k+'.gj'];c.root=pv[k+'.sroot'];c.loop=pv[k+'.sloop']|0;c.sst=pv[k+'.sst']||0;c.sen=pv[k+'.sen']===undefined?1:pv[k+'.sen'];c.sls=pv[k+'.sls']||0;c.sle=pv[k+'.sle']===undefined?1:pv[k+'.sle'];c.sxf=pv[k+'.sxf']||0;c.skt=pv[k+'.skt']===undefined?1:pv[k+'.skt'];c.pr=Math.pow(2,(base-c.root)/12);
+      c.gp=R(k+'.gp');c.gs=R(k+'.gs');c.gd=R(k+'.gd');c.gj=pv[k+'.gj'];c.root=pv[k+'.sroot'];c.loop=pv[k+'.sloop']|0;c.sch=pv[k+'.sch']===undefined?1:pv[k+'.sch']|0;c.sst=pv[k+'.sst']||0;c.sen=pv[k+'.sen']===undefined?1:pv[k+'.sen'];c.sls=pv[k+'.sls']||0;c.sle=pv[k+'.sle']===undefined?1:pv[k+'.sle'];c.sxf=pv[k+'.sxf']||0;c.skt=pv[k+'.skt']===undefined?1:pv[k+'.skt'];c.pr=Math.pow(2,(base-c.root)/12);
     }
     this.fbv=R('fbal');this.fsdv=R('fsd');this.pchA=R('punch')*1.8;this.pkd=Math.exp(-1/(.012*E.sr));if(this.pke===undefined)this.pke=0;
     // filters
@@ -411,7 +412,8 @@ class Voice{
     if(pcs.hpc>0){S.hp1+=pcs.hpc*(x-S.hp1);S.hp2+=pcs.hpc*(x-S.hp1-S.hp2);x=x-S.hp1-S.hp2;}
     if(pcs.ntn>0.001){const g=pcs.ng,q=.04;S.v1+=g*S.v2;const hi=x-S.v1-q*S.v2;S.v2+=g*hi;if(!isFinite(S.v2)){S.v1=0;S.v2=0;}x=x*(1-pcs.ntn)+S.v2*pcs.tc*pcs.ntn;}
     return x;}
-  tableRead(o,p){const c=this.pcache[o],T=this.E.tab[o];if(!T)return 0;
+  tableRead(o,p){const c=this.pcache[o];if(c.wpm){let p2=p+c.cpw;p2-=Math.floor(p2);return (this.tableRead1(o,p)-this.tableRead1(o,p2))*.6;}return this.tableRead1(o,p);} // Wavetable PWM: the wave minus a copy moved by Pulse width (a saw turns into a pulse)
+  tableRead1(o,p){const c=this.pcache[o],T=this.E.tab[o];if(!T)return 0;
     const lv=T.lv;if(!lv)return 0;
     const vn=c.vin|0;const maxH=Math.max(1,Math.floor(this.E.sr*.5/c.fmax));let m=0;if(maxH<1024&&vn!==4&&vn!==6)m=Math.min(10,Math.ceil(Math.log2(1024/maxH))); // PPG and Raw read the full table: it aliases like the old machines
     const fr=lv[m],fi=(c.pi!==undefined?c.pi:c.pos)*(T.nf-1),f0=Math.min(T.nf-1,fi|0),f1=Math.min(T.nf-1,f0+1),ff=fi-f0;
@@ -446,7 +448,7 @@ class Voice{
         const nU=this.nU[o];if(nU===0)continue;const sl_=SLOT[o];const c=this.pcache[o];
         c.pi=c.posP+(c.pos-c.posP)*t;c.a1i=c.w1aP+(c.w1a-c.w1aP)*t;c.a2i=c.w2aP+(c.w2a-c.w2aP)*t;c.mai=c.maP+(c.ma-c.maP)*t;c.fbi=c.fbP+(c.fb-c.fbP)*t;c.lvi=c.lvlP+(c.lvl-c.lvlP)*t;
         let sumL=0,sumR=0;const ph=this.ph[o],inc=this.inc[o],gL=this.gl[o],gR=this.gr[o];
-        const msrc=c.mm>0?(c.ms>=8?(c.ms===8?1-4*Math.abs(ph[0]-.5):1-2*Math.abs(ph[0]-.5)):this.last[MSL[c.ms]]):0, // 8 Triangle, 9 Pos Triangle: a triangle at this oscillator's own pitch
+        const msrc=c.mm>0?(c.ms===10?(E.inM?E.inM[i]:0):c.ms>=8?(c.ms===8?1-4*Math.abs(ph[0]-.5):1-2*Math.abs(ph[0]-.5)):this.last[MSL[c.ms]]):0, // 8 Triangle, 9 Pos Triangle: a triangle at this oscillator's own pitch
           mprev=this.mpv[o];this.mpv[o]=msrc; /* the modulator moves smoothly across the 4 sub-samples */
         if(c.mm===4){let la=this.lfa[o]+c.mai*msrc*inc[0]*4;la-=Math.floor(la);this.lfa[o]=la;} // Lin FM: the modulator moves the frequency (its integral moves the phase)
         if(c.eng===0&&c.os){
@@ -477,6 +479,18 @@ class Voice{
             if(c.mm===2)s*=(1-c.mai)+c.mai*(msrc*.5+.5);else if(c.mm===3)s*=(1-c.ma)+c.mai*msrc;
             sumL+=s*gL[u];sumR+=s*gR[u];}
           this.fbs[o]=(sumL+sumR)*.5;
+        }else if(c.eng===8){ // HyperSaw: band-limited saws spread like HyperSaw unison, each with its own sync oscillator (Sync) and a saw one octave down (Sub)
+          const CL=E.classicTabs(),mh=Math.max(1,Math.floor(sr*.5/c.fmax)),m=mh<1024?Math.min(10,Math.ceil(Math.log2(1024/mh))):0,r=1+c.hsy*7,sub=c.hsb,gN=1/(1+.5*sub),SS=this.hss||(this.hss=new Float64Array(96)),Y1=this.hsy1||(this.hsy1=new Float64Array(96));
+          for(let u=0;u<nU;u++){
+            let p=ph[u]+inc[u];const wr=p>=1;if(wr)p-=1;ph[u]=p;let q=p;
+            if(c.mm===1)q+=c.mai*msrc*.8;else if(c.mm===4)q+=this.lfa[o];
+            if(c.fb>0)q+=c.fbi*this.fbs[o]*.5;
+            q-=Math.floor(q);const b=o*16+u;let s=frameRd(CL.saw,m,31,(q*r)%1);
+            if(r>1.0001&&wr&&inc[u]>0){const f=p/inc[u];if(f<1){const J=frameRd(CL.saw,m,31,0)-frameRd(CL.saw,m,31,(r*(1-1e-9))%1);s-=J*(1-f)*(1-f)*.5;Y1[b]+=J*f*f*.5;}} // the sync reset, smoothed over two samples (polyBLEP) so it does not alias
+            SS[b]+=inc[u]*.5;if(SS[b]>=1)SS[b]-=1;if(sub>0)s+=sub*frameRd(CL.saw,m,31,SS[b]);s*=gN;
+            if(c.mm===2)s*=(1-c.mai)+c.mai*(msrc*.5+.5);else if(c.mm===3)s*=(1-c.ma)+c.mai*msrc;
+            const out=Y1[b];Y1[b]=s;sumL+=out*gL[u];sumR+=out*gR[u];}
+          this.fbs[o]=(sumL+sumR)*.5;
         }else if(c.eng===4){ // Classic: spectral wave to saw to pulse, all read from band-limited tables
           const CL=E.classicTabs(),mh=Math.max(1,Math.floor(sr*.5/c.fmax)),m=mh<1024?Math.min(10,Math.ceil(Math.log2(1024/mh))):0,sh=c.cshP+(c.csh-c.cshP)*t,pw=c.cpwP+(c.cpw-c.cpwP)*t,wv=c.cwv,TS=wv<32?CL.s1:CL.s2;
           for(let u=0;u<nU;u++){
@@ -502,27 +516,28 @@ class Voice{
             sumL+=s*gL[0];sumR+=s*gR[0];this.fbs[o]=s;}
         }else if(c.eng===1){
           const buf=E.smp[o],Z=buf&&buf.z?buf.z[this.sz[o]|0]:null;
-          if(Z){const d=Z.d,bl=d.length,L=smpRegion(Z,c),zg=Z.g===undefined?1:Z.g,rate=Z.sr/sr*Math.pow(2,-(Z.tune||0)/1200),root=Z.root+c.root-60,dir=this.sdir[o];
-            for(let u=0;u<nU;u++){const step=(c.skt?inc[u]*sr/mtof(root):1)*rate;let pos=this.spos[o][u],s=0;const fo=c.mm===1?c.mai*msrc*.8*step/Math.max(inc[u],1e-9):0,rd=x=>smpRead(d,fo?clamp(x+fo,0,bl-1):x); // FM: the read point moves by up to 0.8 cycles, as on a wavetable
-              if(c.loop===2&&L.lp){pos+=step*dir[u];if(pos>=L.le){pos=L.le-(pos-L.le);dir[u]=-1;}if(pos<L.ls&&dir[u]<0){pos=L.ls+(L.ls-pos);dir[u]=1;}pos=clamp(pos,0,bl-1);s=rd(pos);}
-              else if(c.loop===1&&L.lp){pos+=step;if(pos>=L.le)pos=L.ls+((pos-L.ls)%(L.le-L.ls));s=rd(pos);const xl=c.sxf*.5*(L.le-L.ls);if(xl>1&&pos>L.le-xl){const w=(pos-(L.le-xl))/xl;s=s*(1-w)+rd(pos-(L.le-L.ls))*w;}}
-              else{pos+=step;if(pos<L.en)s=rd(pos);else pos=L.en;}
-              if(c.mm===2)s*=(1-c.mai)+c.mai*(msrc*.5+.5);else if(c.mm===3)s*=(1-c.ma)+c.mai*msrc; // AM and ring mod, as on a wavetable
-              this.spos[o][u]=pos;s*=zg;sumL+=s*gL[u];sumR+=s*gR[u];}}
+          if(Z){const d=Z.d,sdv=c.sch&&Z.sd&&Z.sd.length===Z.d.length?Z.sd:null,bl=d.length,L=smpRegion(Z,c),zg=Z.g===undefined?1:Z.g,rate=Z.sr/sr*Math.pow(2,-(Z.tune||0)/1200),root=Z.root+c.root-60,dir=this.sdir[o];
+            for(let u=0;u<nU;u++){const step=(c.skt?inc[u]*sr/mtof(root):1)*rate;let pos=this.spos[o][u],s=0;const fo=c.mm===1?c.mai*msrc*.8*step/Math.max(inc[u],1e-9):0,rd=x=>smpRead(d,fo?clamp(x+fo,0,bl-1):x),rs=x=>sdv?smpRead(sdv,fo?clamp(x+fo,0,bl-1):x):0;let ss=0; // rs: the side (left minus right) of a stereo sample; FM: the read point moves by up to 0.8 cycles, as on a wavetable
+              if(c.loop===2&&L.lp){pos+=step*dir[u];if(pos>=L.le){pos=L.le-(pos-L.le);dir[u]=-1;}if(pos<L.ls&&dir[u]<0){pos=L.ls+(L.ls-pos);dir[u]=1;}pos=clamp(pos,0,bl-1);s=rd(pos);ss=rs(pos);}
+              else if(c.loop===1&&L.lp){pos+=step;if(pos>=L.le)pos=L.ls+((pos-L.ls)%(L.le-L.ls));s=rd(pos);ss=rs(pos);const xl=c.sxf*.5*(L.le-L.ls);if(xl>1&&pos>L.le-xl){const w=(pos-(L.le-xl))/xl;s=s*(1-w)+rd(pos-(L.le-L.ls))*w;ss=ss*(1-w)+rs(pos-(L.le-L.ls))*w;}}
+              else{pos+=step;if(pos<L.en){s=rd(pos);ss=rs(pos);}else pos=L.en;}
+              if(c.mm===2){const k_=(1-c.mai)+c.mai*(msrc*.5+.5);s*=k_;ss*=k_;}else if(c.mm===3){const k_=(1-c.ma)+c.mai*msrc;s*=k_;ss*=k_;} // AM and ring mod, as on a wavetable
+              this.spos[o][u]=pos;s*=zg;ss*=zg;sumL+=(s+ss)*gL[u];sumR+=(s-ss)*gR[u];}}
         }else if(c.eng===3){
           if(c.alg===7){if(this.sp&&this.sp[o]&&E.spProg){const s=spTick(this.sp[o],E.spProg[o],c.ash,c.amd,inc[0],sr,this.gate);sumL+=s*gL[0];sumR+=s*gR[0];this.fbs[o]=s;}}
           else if(this.alg&&this.alg[o]){const s=algTick(this.alg[o],c.alg,c.ash,c.amd,inc[0],sr);sumL+=s*gL[0];sumR+=s*gR[0];this.fbs[o]=s;}
         }else{
           const buf0=E.smp[o],buf=buf0&&buf0.z?buf0.z[0]:null;
           if(buf){const bl=buf.d.length,G_=this.grains[o];
+            const gsd=c.sch&&buf.sd&&buf.sd.length===buf.d.length?buf.sd:null; // stereo grains: left = mid + side, right = mid - side
             this.gacc[o]+=c.gd/sr;
             while(this.gacc[o]>=1&&G_.length<24){this.gacc[o]-=1;
               G_.push({pos:clamp(c.gp+(Math.random()*2-1)*c.gj*.5,0,1)*(bl-1),age:0,len:c.gs*.001*sr,pan:Math.random()*2-1,rate:c.pr*buf.sr/sr});}
             if(this.gacc[o]>=1)this.gacc[o]=0;
             for(let g=G_.length-1;g>=0;g--){const gr=G_[g];if(gr.age>=gr.len){G_.splice(g,1);continue;}
               const w=.5-.5*Math.cos(TAU*gr.age/gr.len);gr.pos+=gr.rate;if(gr.pos>=bl-1)gr.pos-=bl-1;
-              const i0=gr.pos|0,fq=gr.pos-i0,s=(buf.d[i0]*(1-fq)+buf.d[i0+1]*fq)*w*.5;gr.age++;
-              const pp=gr.pan*.5+.5;sumL+=s*Math.cos(pp*PI/2)*1.4;sumR+=s*Math.sin(pp*PI/2)*1.4;}}
+              const i0=gr.pos|0,fq=gr.pos-i0,s=(buf.d[i0]*(1-fq)+buf.d[i0+1]*fq)*w*.5,ss=gsd?(gsd[i0]*(1-fq)+gsd[i0+1]*fq)*w*.5:0;gr.age++;
+              const pp=gr.pan*.5+.5;sumL+=(s+ss)*Math.cos(pp*PI/2)*1.4;sumR+=(s-ss)*Math.sin(pp*PI/2)*1.4;}}
         }
         if(c.jp){const S=this.jps||(this.jps=new Float64Array(24)),b=o*4,g=c.jg,dn=1/(1+SQ2*g+g*g);
           let hp=(sumL-(SQ2+g)*S[b]-S[b+1])*dn,bp=g*hp+S[b];S[b]=g*hp+bp;S[b+1]+=2*g*bp;sumL=hp; // 2-pole high-pass at the note (JP-8000 style)
