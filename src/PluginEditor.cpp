@@ -320,7 +320,7 @@ void Ed::Widget::paintDisplay(juce::Graphics& g, juce::Rectangle<float> r)
         auto rd = [](const whisker::Table* T, int f, double q) { const float* A = T->frame(3, f); const double ix = q * 2048; const int i0 = (int) ix; const double fq = ix - i0; return A[i0] + (A[i0 + 1] - A[i0]) * fq; };
         g.setColour(cGrid.withAlpha(.6f)); g.fillRect(r.getX(), r.getCentreY(), r.getWidth(), 1.f); juce::Path pth;
         for (int i = 0; i < 512; ++i) { const double q = std::fmod(i / 512.0 * 2, 1.0), sw = rd(SW, 31, q); double y;
-            if (sh <= .5) { const double sp = rd(TS, wv & 31, q); y = sp + (sw - sp) * sh * 2; } else { const double pl = (sw - rd(SW, 31, std::fmod(q + pw, 1.0))) * .5; y = sw + (pl - sw) * (sh - .5) * 2; }
+            if (sh <= .5) { const double sp = rd(TS, wv & 31, q), x = sh * 2; y = sp + (sw - sp) * x * x * x; } else { const double pl = (sw - rd(SW, 31, std::fmod(q + pw, 1.0))) * .5; y = sw + (pl - sw) * (sh - .5) * 2; }
             const float X = r.getX() + 6 + i / 511.f * (r.getWidth() - 12), Y = r.getCentreY() - (float) y * (r.getHeight() / 2 - 14); if (i) pth.lineTo(X, Y); else pth.startNewSubPath(X, Y); }
         g.setColour(cAcc); g.strokePath(pth, juce::PathStrokeType(1.5f));
         const int wn = wv + 1, pwi = juce::roundToInt(pw * 100);
@@ -596,7 +596,8 @@ void Ed::Widget::mouseDown(const juce::MouseEvent& e)
                 return;
             }
             b.begin(); dragging = true; startN = type == 'f' ? 0 : b.toN(b.get()); if (type == 'f') mouseDrag(e); break;
-        case 's': if (b.valid()) { juce::Component::SafePointer<Widget> self(this); menuFor(b.items, (int) std::lround(b.get()), [self](int i) { if (self == nullptr) return; self->b.begin(); self->b.set(i); self->b.end(); const auto k = self->b.key;
+        case 's': if (b.valid()) { juce::Component::SafePointer<Widget> self(this); menuFor(b.items, (int) std::lround(b.get()), [self](int i) { if (self == nullptr) return; const bool toCls = i == 4 && self->b.key.length() == 5 && self->b.key.endsWith(".eng") && (int) std::lround(self->b.get()) != 4; self->b.begin(); self->b.set(i); self->b.end(); const auto k = self->b.key;
+                if (toCls) { const int ci = pidx((k.substring(0, 1) + ".csh").toStdString()); if (ci >= 0 && std::abs(self->ed.proc.paramValue(ci) - .5f) < 1e-6f) if (auto* q = self->ed.proc.apvts.getParameter(kParams[ci].id)) { q->beginChangeGesture(); q->setValueNotifyingHost(q->convertTo0to1(0.f)); q->endChangeGesture(); } } // switching to Classic with Shape untouched: start on the picked wave
                 if (i == 7 && k.endsWith(".lsh")) self->ed.showShapeEditor("l" + juce::String(3 + k.substring(1).getIntValue())); else if (i == 7 && k.startsWithChar('l') && k.endsWith(".shape")) self->ed.showShapeEditor("l" + juce::String(k.substring(1).getIntValue() - 1)); }); } break;
         case 'I': smpMenu(); break;
         case 'd': { juce::Component::SafePointer<Widget> self(this); juce::StringArray n; for (auto& d : ed.proc.demos) n.add(d.name); menuFor(n, ed.proc.demoSel.load(), [self](int i) { if (self != nullptr) { self->ed.proc.demoSel.store(i); self->repaint(); } }); break; }
@@ -1002,7 +1003,9 @@ Ed::WhiskerwaveEditor(WhiskerwaveProcessor& p) : juce::AudioProcessorEditor(&p),
         run(6, true); run(6, false); run(7, true);
         { auto* o = new juce::DynamicObject(); juce::var v(o); o->setProperty("v", 7); auto* p = new juce::DynamicObject(); p->setProperty("a.mm", 1); p->setProperty("a.ma", 0.8); p->setProperty("b.mm", 2); p->setProperty("b.ma", 0.8); o->setProperty("p", juce::var(p)); proc.applyPatch(v, "t");
           r << "fm " << juce::String(proc.paramValue(pidx("a.ma")), 4) << "," << juce::String(proc.paramValue(pidx("b.ma")), 4) << " "; }
-        std::cout << "MIGTEST " << r << "(want 5,7,4 1,3,4 1,3,4 fm 0.5195,0.8000)" << std::endl; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
+        { auto* o = new juce::DynamicObject(); juce::var v(o); o->setProperty("v", 8); auto* p = new juce::DynamicObject(); p->setProperty("a.eng", 4); p->setProperty("a.csh", 0.2); p->setProperty("b.csh", 0.8); o->setProperty("p", juce::var(p)); proc.applyPatch(v, "t");
+          r << "csh " << juce::String(proc.paramValue(pidx("a.csh")), 4) << "," << juce::String(proc.paramValue(pidx("b.csh")), 4) << " "; }
+        std::cout << "MIGTEST " << r << "(want 5,7,4 1,3,4 1,3,4 fm 0.5195,0.8000 csh 0.3684,0.8000)" << std::endl; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
     if (juce::SystemStats::getEnvironmentVariable("WW_SMPTEST", {}).isNotEmpty()) { const auto r = proc.smpSelfTest(); std::cout << r << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
     if (juce::SystemStats::getEnvironmentVariable("WW_KEYTEST", {}).isNotEmpty()) { std::cout << RollPanel::keyTest() << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
     if (juce::SystemStats::getEnvironmentVariable("WW_ROLLTEST", {}).isNotEmpty()) { const auto r = proc.rollSelfTest(); std::cout << r << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }

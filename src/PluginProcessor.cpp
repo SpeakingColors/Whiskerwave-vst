@@ -230,6 +230,8 @@ void WhiskerwaveProcessor::applyPatch(const juce::var& st, const juce::String& n
     for (int o = 0; o < 6; ++o) setSay(o, st["say"].getProperty(juce::Identifier(juce::String("abcdef").substring(o, o + 1)), "hello world").toString()); // Speech words
     for (int o = 0; o < 6; ++o) { const auto nm = st["smpb"].getProperty(juce::Identifier(juce::String("abcdef").substring(o, o + 1)), {}).toString(); // a built-in sample the preset names
         if (nm.isNotEmpty() && smpPath[o] != "builtin:" + nm) { if (juce::MessageManager::getInstance()->isThisTheMessageThread()) loadBuiltinSample(o, nm); else { auto ok = alive; juce::MessageManager::callAsync([this, ok, o, nm] { if (ok->load()) loadBuiltinSample(o, nm); }); } } }
+    if ((int) st.getProperty("v", 0) < 9) // v0.8.3: Classic Shape curve; old saves keep their sound
+        for (const char* o : { "a", "b", "c", "d", "e", "f" }) { const int ci = pidx(std::string(o) + ".csh"); if (ci < 0) continue; const double c = paramValue(ci); if (c > 0 && c < .5) setParamValue(kParams[ci].id, (float) (std::round(std::cbrt(c * 2) / 2 * 1e6) / 1e6)); }
     if ((int) st.getProperty("v", 0) < 8) // v0.8.2: FM depth is deeper at the top; old saves keep their sound
         for (const char* o : { "a", "b", "c", "d", "e", "f" }) { const int mi = pidx(std::string(o) + ".mm"), ai = pidx(std::string(o) + ".ma"); if (mi < 0 || ai < 0) continue; const int mm = (int) paramValue(mi); const double m = paramValue(ai);
             if ((mm == 1 || mm == 4) && m > 0) { double x = m; for (int i = 0; i < 30; i++) x -= (x + 2 * x * x * x - m) / (1 + 6 * x * x); setParamValue(kParams[ai].id, (float) (std::round(x * 1e6) / 1e6)); } }
@@ -274,7 +276,7 @@ void WhiskerwaveProcessor::applyPatch(const juce::var& st, const juce::String& n
 }
 juce::var WhiskerwaveProcessor::capturePatch() const
 {
-    auto* o = new juce::DynamicObject(); juce::var v(o); o->setProperty("v", 8);
+    auto* o = new juce::DynamicObject(); juce::var v(o); o->setProperty("v", 9);
     auto* p = new juce::DynamicObject();
     for (int i = 0; i < kNumParams; ++i) { const float val = rawP[(size_t) i]->load(); if (std::fabs(val - kParams[i].def) > 1.0e-7f) p->setProperty(kParams[i].key, (double) val); }
     o->setProperty("p", juce::var(p));

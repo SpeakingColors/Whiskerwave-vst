@@ -98,7 +98,7 @@ for(const o of ['a','b','c','d','e','f']){
   def(o+'.spr','Restart',0,1,1,{k:'list',list:'spr',tip:'Speech, Word or Syllable per key: After a pause starts the text again from the first word when no key was held for 2 seconds. Never keeps going round.'});
   def(o+'.ash','Shape',0,1,.5,{vo:true,tip:'Algorithm Shape: its job changes per algorithm (see the Algorithm menu tip). Modulate it like any knob.'});
   def(o+'.amd','Mod',0,1,.3,{vo:true,tip:'Algorithm Mod: its job changes per algorithm (see the Algorithm menu tip). Modulate it like any knob.'});
-  def(o+'.csh','Shape',0,1,.5,{vo:true,tip:'Classic: morphs the wave. Left: the spectral wave picked with Wave. Centre: sawtooth. Right: pulse, with the width from Pulse width.'});
+  def(o+'.csh','Shape',0,1,.5,{vo:true,tip:'Classic: morphs the wave. 0%: the wave picked with Wave, which holds most of the way to about 35%, then turns into a sawtooth at 50%. 50% to 100%: sawtooth to pulse, with the width from Pulse width. Switching an oscillator to Classic starts Shape at 0% so you hear the wave right away.'});
   def(o+'.cwv','Wave',1,64,1,{k:'int',tip:'Classic: the spectral wave on the left half of Shape. 1 is a sine, 2 a triangle, 3 to 64 are our own spectra from soft to bright, hollow, vocal and bell-like.'});
   def(o+'.cpw','Pulse width',50,98,50,{u:'%',vo:true,tip:'Classic: pulse width on the right half of Shape. 50% is a square; higher is thinner and nasal. Modulate it for PWM.'});
   def(o+'.gtm','Grain mode',0,1,0,{k:'list',list:'gtm',tip:'Grain and Formant Table: Simple plays one grain stream. Complex adds a second stream an octave up and the Spread and Local detune knobs, for a richer, moving tone.'});

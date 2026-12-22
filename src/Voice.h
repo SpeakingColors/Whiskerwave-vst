@@ -524,7 +524,7 @@ inline void Voice::render(int n) {
             if (c.fb > 0) q += c.fbi * fbs[o] * .5;
             q -= std::floor(q);
             const double sw = rd(SW, 31, q); double s;
-            if (sh <= .5) { const double spv = rd(TS, wv & 31, q); s = spv + (sw - spv) * sh * 2; }
+            if (sh <= .5) { const double spv = rd(TS, wv & 31, q), x = sh * 2; s = spv + (sw - spv) * x * x * x; } /* the wave holds most of the left half, then turns into the saw */
             else { double q2 = q + pw; q2 -= std::floor(q2); const double pl = (sw - rd(SW, 31, q2)) * .5; s = sw + (pl - sw) * (sh - .5) * 2; }
             if (c.mm == 2) s *= (1 - c.mai) + c.mai * (msrc * .5 + .5); else if (c.mm == 3) s *= (1 - c.ma) + c.mai * msrc;
             sumL += s * gL[u]; sumR += s * gR[u];

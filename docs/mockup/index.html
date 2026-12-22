@@ -521,7 +521,7 @@ for(const o of ['a','b','c','d','e','f']){
   def(o+'.spr','Restart',0,1,1,{k:'list',list:'spr',tip:'Speech, Word or Syllable per key: After a pause starts the text again from the first word when no key was held for 2 seconds. Never keeps going round.'});
   def(o+'.ash','Shape',0,1,.5,{vo:true,tip:'Algorithm Shape: its job changes per algorithm (see the Algorithm menu tip). Modulate it like any knob.'});
   def(o+'.amd','Mod',0,1,.3,{vo:true,tip:'Algorithm Mod: its job changes per algorithm (see the Algorithm menu tip). Modulate it like any knob.'});
-  def(o+'.csh','Shape',0,1,.5,{vo:true,tip:'Classic: morphs the wave. Left: the spectral wave picked with Wave. Centre: sawtooth. Right: pulse, with the width from Pulse width.'});
+  def(o+'.csh','Shape',0,1,.5,{vo:true,tip:'Classic: morphs the wave. 0%: the wave picked with Wave, which holds most of the way to about 35%, then turns into a sawtooth at 50%. 50% to 100%: sawtooth to pulse, with the width from Pulse width. Switching an oscillator to Classic starts Shape at 0% so you hear the wave right away.'});
   def(o+'.cwv','Wave',1,64,1,{k:'int',tip:'Classic: the spectral wave on the left half of Shape. 1 is a sine, 2 a triangle, 3 to 64 are our own spectra from soft to bright, hollow, vocal and bell-like.'});
   def(o+'.cpw','Pulse width',50,98,50,{u:'%',vo:true,tip:'Classic: pulse width on the right half of Shape. 50% is a square; higher is thinner and nasal. Modulate it for PWM.'});
   def(o+'.gtm','Grain mode',0,1,0,{k:'list',list:'gtm',tip:'Grain and Formant Table: Simple plays one grain stream. Complex adds a second stream an octave up and the Spread and Local detune knobs, for a richer, moving tone.'});
@@ -1828,7 +1828,7 @@ class Voice{
             if(c.fb>0)q+=c.fbi*this.fbs[o]*.5;
             q-=Math.floor(q);
             const sw=frameRd(CL.saw,m,31,q);let s;
-            if(sh<=.5){const spv=frameRd(TS,m,wv&31,q);s=spv+(sw-spv)*sh*2;}
+            if(sh<=.5){const spv=frameRd(TS,m,wv&31,q),x=sh*2;s=spv+(sw-spv)*x*x*x;} // the wave holds most of the left half, then turns into the saw
             else{let q2=q+pw;q2-=Math.floor(q2);const pl=(sw-frameRd(CL.saw,m,31,q2))*.5;s=sw+(pl-sw)*(sh-.5)*2;}
             if(c.mm===2)s*=(1-c.mai)+c.mai*(msrc*.5+.5);else if(c.mm===3)s*=(1-c.ma)+c.mai*msrc;
             sumL+=s*gL[u];sumR+=s*gR[u];}
@@ -4189,6 +4189,7 @@ function refresh(key){const l=S.binds[key];if(!l)return;for(let i=l.length-1;i>=
 function refreshAll(){updHandles();for(const k in S.binds)refresh(k);for(const k of S.knobs)if(k.isConnected)k.draw();else S.knobs.delete(k);}
 let chainsDirty=false;function markChains(){chainsDirty=true;}
 function setV(key,v,quiet){const f=parseKey(key),sp=specOf(key);if(!sp)return;v=clamp(v,sp.min,sp.max);if(sp.k==='int'||sp.k==='list')v=Math.round(v);
+  if(!quiet&&/^[a-f]\.eng$/.test(key)&&v===4&&S.p[key]!==4&&Math.abs((S.p[key[0]+'.csh']??.5)-.5)<1e-6)setV(key[0]+'.csh',0,true); // switching to Classic with Shape untouched: start on the picked wave
   {const m=S.flink&&!quiet&&/^f([123])\.(cut|res|env|drv|kt|sh|mix|hpf|lpf)$/.exec(key);if(m&&!setV.linking){const old=getV(key);setV.linking=true; // ALL: the same knob on the other filters follows (frequencies by ratio, the rest by the same step)
     try{for(const o of ['1','2','3'])if(o!==m[1]){const ok='f'+o+'.'+m[2],osp=specOf(ok);if(!osp)continue;const cur=getV(ok);const lm=S.p.flm|0,ex=lm===1?-1:lm===2?.5:1;setV(ok,clamp(/cut|hpf|lpf/.test(m[2])?cur*Math.pow(v/Math.max(old,1e-6),ex):cur+(v-old)*ex,osp.min,osp.max));}}finally{setV.linking=false;}}}
   if(f){const n=S.idx[f.id];if(!n)return;n.p[f.pk]=v;markChains();}else{S.p[key]=v;send({t:'set',k:key,v});}
@@ -4665,7 +4666,7 @@ function drawAlg(c,k){const g=c.g,W=c.W,H=c.H,w=algWave(k),ca=cssv('--acc');g.cl
 let CLT=null;
 function classicWave(k,n){if(!CLT){const mk=nm=>{const t=D.makeTable(nm,32);t.build(0,0);return t;};CLT={s1:mk('Spectral Waves 1'),s2:mk('Spectral Waves 2'),saw:mk('Sine to Saw')};}
   const sh=S.p[k+'.csh'],pw=S.p[k+'.cpw']/100,wv=Math.max(0,Math.min(63,(S.p[k+'.cwv']|0)-1)),TS=wv<32?CLT.s1:CLT.s2,m=3,rd=(T,f,p)=>{const A=T.lv[m][f],ix=p*2048,i0=ix|0,fq=ix-i0;return A[i0]+(A[i0+1]-A[i0])*fq;},w=new Float32Array(n);
-  for(let i=0;i<n;i++){const q=(i/n*2)%1,sw=rd(CLT.saw,31,q);if(sh<=.5){const sp=rd(TS,wv&31,q);w[i]=sp+(sw-sp)*sh*2;}else{const q2=(q+pw)%1,pl=(sw-rd(CLT.saw,31,q2))*.5;w[i]=sw+(pl-sw)*(sh-.5)*2;}}return w;}
+  for(let i=0;i<n;i++){const q=(i/n*2)%1,sw=rd(CLT.saw,31,q);if(sh<=.5){const sp=rd(TS,wv&31,q),x=sh*2;w[i]=sp+(sw-sp)*x*x*x;}else{const q2=(q+pw)%1,pl=(sw-rd(CLT.saw,31,q2))*.5;w[i]=sw+(pl-sw)*(sh-.5)*2;}}return w;}
 function drawClassic(c,k){const g=c.g,W=c.W,H=c.H,w=classicWave(k,512),ca=cssv('--acc');g.clearRect(0,0,W,H);g.fillStyle=cssv('--disp');g.fillRect(0,0,W,H);
   g.strokeStyle=cssv('--grid');g.globalAlpha=.6;g.beginPath();g.moveTo(0,H/2);g.lineTo(W,H/2);g.stroke();g.globalAlpha=1;
   g.beginPath();for(let i=0;i<w.length;i++){const x=6+i/(w.length-1)*(W-12),y=H/2-w[i]*(H/2-14);i?g.lineTo(x,y):g.moveTo(x,y);}g.strokeStyle=ca;g.lineWidth=1.5;g.shadowColor=ca;g.shadowBlur=5;g.stroke();g.shadowBlur=0;
@@ -7154,7 +7155,7 @@ function seedBuild(seed,cat){const r=seedRng(seed),R=SEED_RULES,g={p:{},sec:{},t
 /* the full preset of a seed */
 function seedPreset(seed){const g=seedBuild(seed);const chains=D.defaultChains();for(const b in g.chains)chains[b]=g.chains[b].map(n=>D.newNode(n.type,n.p));
   const tabs={a:'Sine to Saw',b:'Sine to Saw',c:'Sine to Saw',d:'Sine to Saw',e:'Sine to Saw',f:'Sine to Saw'};Object.assign(tabs,g.tabs);
-  return {name:'Seed '+seed,type:g.cat,genre:'Seed',v:8,p:Object.assign({},g.p),slots:g.slots,chains,tabs,smpb:g.smpb};}
+  return {name:'Seed '+seed,type:g.cat,genre:'Seed',v:9,p:Object.assign({},g.p),slots:g.slots,chains,tabs,smpb:g.smpb};}
 /* sections of the target on the current sound: Amount blends smooth values, switches change from 50 percent */
 function seedMerge(cur,g,mask,amt){const st=JSON.parse(JSON.stringify(cur));st.p=st.p||{};
   for(const k in g.p){const s=g.sec[k];if(!(mask&(1<<s))||!PR[k])continue;const sp=PR[k],c=st.p[k]!==undefined?st.p[k]:sp.d,t=g.p[k];
@@ -7804,7 +7805,7 @@ const MASTERS={"Classic PWM Lead":7.0,"HyperSaw Anthem":6.2,"Punchy Analog Bass"
 for(const f of FACT)if((f.type==='Bass'||f.name==='Dark Drone'||f.name==='Impact Boom')&&!(f.chains.mst||[]).some(n=>n[0]==='image'||n[0]==='split')){f.chains=Object.assign({},f.chains);f.chains.mst=(f.chains.mst||[]).concat([['split',{x1:150},{n:2,b:[[['util',{mono:1}]],[]]}]]);}
 {const seen={};for(const f of FACT){const n=seen[f.name]=(seen[f.name]||0)+1;const key=n>1?f.name+'#'+n:f.name;if(MASTERS[key]!==undefined&&f.p.master===undefined)f.p.master=MASTERS[key];}}
 const TYPES=['All','Lead','Pluck','Bass','Keys','Pad','Arp','FX'];
-function presetState(){const p={};for(const k in S.p)if(S.p[k]!==PR[k].d)p[k]=S.p[k];return {v:8,mnames:S.mnames.slice(),p,slots:JSON.parse(JSON.stringify(S.slots)),chains:JSON.parse(JSON.stringify(S.chains)),tabs:Object.assign({},S.tabs),say:Object.assign({},S.say),smpb:(()=>{const r={};if(S.samples)for(const o in S.samples)if(S.samples[o].builtin)r['abcdef'[o]]=S.samples[o].builtin;return r;})(),smpe:(()=>{const r={};if(S.samples)for(const o in S.samples)if(S.samples[o].edits)r['abcdef'[o]]=S.samples[o].edits;return r;})(),seq:JSON.parse(JSON.stringify(S.seq)),draw:JSON.parse(JSON.stringify(S.draw)),envpts:JSON.parse(JSON.stringify(S.envpts)),custom:JSON.parse(JSON.stringify(S.custom))};}
+function presetState(){const p={};for(const k in S.p)if(S.p[k]!==PR[k].d)p[k]=S.p[k];return {v:9,mnames:S.mnames.slice(),p,slots:JSON.parse(JSON.stringify(S.slots)),chains:JSON.parse(JSON.stringify(S.chains)),tabs:Object.assign({},S.tabs),say:Object.assign({},S.say),smpb:(()=>{const r={};if(S.samples)for(const o in S.samples)if(S.samples[o].builtin)r['abcdef'[o]]=S.samples[o].builtin;return r;})(),smpe:(()=>{const r={};if(S.samples)for(const o in S.samples)if(S.samples[o].edits)r['abcdef'[o]]=S.samples[o].edits;return r;})(),seq:JSON.parse(JSON.stringify(S.seq)),draw:JSON.parse(JSON.stringify(S.draw)),envpts:JSON.parse(JSON.stringify(S.envpts)),custom:JSON.parse(JSON.stringify(S.custom))};}
 /* Older saves had 4 tracks (A+D, B+E, C+F, Sub+Noise). Now every oscillator, the sub and the noise have their own channel:
    the second oscillator of each old pair (and the noise) gets a copy of the old track's effects and settings, so the sound stays the same. */
 function splitOldTracks(st){const reid=n=>{const c=JSON.parse(JSON.stringify(n));const walk=x=>{x.id='n'+Math.floor(Math.random()*1e9).toString(36)+'c';if(x.bands)x.bands.forEach(b=>b.forEach(walk));};walk(c);return c;};
@@ -7820,6 +7821,7 @@ function loadState(st,name,id){
   if(st.chainsSpec){S.chains=D.defaultChains();for(const b in st.chainsSpec)S.chains[b]=st.chainsSpec[b].map(mkNode);}else if(st.chains)S.chains=JSON.parse(JSON.stringify(st.chains));else S.chains=D.defaultChains();
   if(st.chainsSpec&&Object.keys(st.chainsSpec).length===0)S.chains=D.defaultChains();
   for(const b of ['t0','t1','t2','t3','t4','t5','t6','t7','x1','x2','mst'])if(!S.chains[b])S.chains[b]=[];
+  if((st.v||0)<9)for(const o of 'abcdef'){const c=S.p[o+'.csh'];if(c>0&&c<.5)S.p[o+'.csh']=Math.round(Math.cbrt(c*2)/2*1e6)/1e6;} // v0.8.3: Classic Shape curve; old saves keep their sound
   if((st.v||0)<8)for(const o of 'abcdef'){const mm=S.p[o+'.mm']|0,m=S.p[o+'.ma'];if((mm===1||mm===4)&&m>0){let x=m;for(let i=0;i<30;i++)x-=(x+2*x*x*x-m)/(1+6*x*x);S.p[o+'.ma']=Math.round(x*1e6)/1e6;}} // v0.8.2: FM depth is deeper at the top; old saves keep their sound
   if((st.v||0)<7&&S.p['f3.type'])for(const k of ['a.rt','b.rt','c.rt','d.rt','e.rt','f.rt','s.srt','s.rt'])if(S.p[k]>=1&&S.p[k]<=3)S.p[k]+=4; // v0.8.1: filter 3 no longer follows F1/F2 on its own; old saves keep their sound (F1 becomes F1+F3 and so on)
   if((st.v||0)<6)splitOldTracks(st); // v1.9.17: one mixer channel per oscillator, sub and noise

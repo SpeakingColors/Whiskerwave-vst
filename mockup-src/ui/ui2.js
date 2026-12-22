@@ -56,7 +56,7 @@ function drawAlg(c,k){const g=c.g,W=c.W,H=c.H,w=algWave(k),ca=cssv('--acc');g.cl
 let CLT=null;
 function classicWave(k,n){if(!CLT){const mk=nm=>{const t=D.makeTable(nm,32);t.build(0,0);return t;};CLT={s1:mk('Spectral Waves 1'),s2:mk('Spectral Waves 2'),saw:mk('Sine to Saw')};}
   const sh=S.p[k+'.csh'],pw=S.p[k+'.cpw']/100,wv=Math.max(0,Math.min(63,(S.p[k+'.cwv']|0)-1)),TS=wv<32?CLT.s1:CLT.s2,m=3,rd=(T,f,p)=>{const A=T.lv[m][f],ix=p*2048,i0=ix|0,fq=ix-i0;return A[i0]+(A[i0+1]-A[i0])*fq;},w=new Float32Array(n);
-  for(let i=0;i<n;i++){const q=(i/n*2)%1,sw=rd(CLT.saw,31,q);if(sh<=.5){const sp=rd(TS,wv&31,q);w[i]=sp+(sw-sp)*sh*2;}else{const q2=(q+pw)%1,pl=(sw-rd(CLT.saw,31,q2))*.5;w[i]=sw+(pl-sw)*(sh-.5)*2;}}return w;}
+  for(let i=0;i<n;i++){const q=(i/n*2)%1,sw=rd(CLT.saw,31,q);if(sh<=.5){const sp=rd(TS,wv&31,q),x=sh*2;w[i]=sp+(sw-sp)*x*x*x;}else{const q2=(q+pw)%1,pl=(sw-rd(CLT.saw,31,q2))*.5;w[i]=sw+(pl-sw)*(sh-.5)*2;}}return w;}
 function drawClassic(c,k){const g=c.g,W=c.W,H=c.H,w=classicWave(k,512),ca=cssv('--acc');g.clearRect(0,0,W,H);g.fillStyle=cssv('--disp');g.fillRect(0,0,W,H);
   g.strokeStyle=cssv('--grid');g.globalAlpha=.6;g.beginPath();g.moveTo(0,H/2);g.lineTo(W,H/2);g.stroke();g.globalAlpha=1;
   g.beginPath();for(let i=0;i<w.length;i++){const x=6+i/(w.length-1)*(W-12),y=H/2-w[i]*(H/2-14);i?g.lineTo(x,y):g.moveTo(x,y);}g.strokeStyle=ca;g.lineWidth=1.5;g.shadowColor=ca;g.shadowBlur=5;g.stroke();g.shadowBlur=0;

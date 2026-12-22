@@ -134,7 +134,7 @@ function seedBuild(seed,cat){const r=seedRng(seed),R=SEED_RULES,g={p:{},sec:{},t
 /* the full preset of a seed */
 function seedPreset(seed){const g=seedBuild(seed);const chains=D.defaultChains();for(const b in g.chains)chains[b]=g.chains[b].map(n=>D.newNode(n.type,n.p));
   const tabs={a:'Sine to Saw',b:'Sine to Saw',c:'Sine to Saw',d:'Sine to Saw',e:'Sine to Saw',f:'Sine to Saw'};Object.assign(tabs,g.tabs);
-  return {name:'Seed '+seed,type:g.cat,genre:'Seed',v:8,p:Object.assign({},g.p),slots:g.slots,chains,tabs,smpb:g.smpb};}
+  return {name:'Seed '+seed,type:g.cat,genre:'Seed',v:9,p:Object.assign({},g.p),slots:g.slots,chains,tabs,smpb:g.smpb};}
 /* sections of the target on the current sound: Amount blends smooth values, switches change from 50 percent */
 function seedMerge(cur,g,mask,amt){const st=JSON.parse(JSON.stringify(cur));st.p=st.p||{};
   for(const k in g.p){const s=g.sec[k];if(!(mask&(1<<s))||!PR[k])continue;const sp=PR[k],c=st.p[k]!==undefined?st.p[k]:sp.d,t=g.p[k];

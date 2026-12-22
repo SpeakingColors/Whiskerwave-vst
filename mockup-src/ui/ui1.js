@@ -35,6 +35,7 @@ function refresh(key){const l=S.binds[key];if(!l)return;for(let i=l.length-1;i>=
 function refreshAll(){updHandles();for(const k in S.binds)refresh(k);for(const k of S.knobs)if(k.isConnected)k.draw();else S.knobs.delete(k);}
 let chainsDirty=false;function markChains(){chainsDirty=true;}
 function setV(key,v,quiet){const f=parseKey(key),sp=specOf(key);if(!sp)return;v=clamp(v,sp.min,sp.max);if(sp.k==='int'||sp.k==='list')v=Math.round(v);
+  if(!quiet&&/^[a-f]\.eng$/.test(key)&&v===4&&S.p[key]!==4&&Math.abs((S.p[key[0]+'.csh']??.5)-.5)<1e-6)setV(key[0]+'.csh',0,true); // switching to Classic with Shape untouched: start on the picked wave
   {const m=S.flink&&!quiet&&/^f([123])\.(cut|res|env|drv|kt|sh|mix|hpf|lpf)$/.exec(key);if(m&&!setV.linking){const old=getV(key);setV.linking=true; // ALL: the same knob on the other filters follows (frequencies by ratio, the rest by the same step)
     try{for(const o of ['1','2','3'])if(o!==m[1]){const ok='f'+o+'.'+m[2],osp=specOf(ok);if(!osp)continue;const cur=getV(ok);const lm=S.p.flm|0,ex=lm===1?-1:lm===2?.5:1;setV(ok,clamp(/cut|hpf|lpf/.test(m[2])?cur*Math.pow(v/Math.max(old,1e-6),ex):cur+(v-old)*ex,osp.min,osp.max));}}finally{setV.linking=false;}}}
   if(f){const n=S.idx[f.id];if(!n)return;n.p[f.pk]=v;markChains();}else{S.p[key]=v;send({t:'set',k:key,v});}

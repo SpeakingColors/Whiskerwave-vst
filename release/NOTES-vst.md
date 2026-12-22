@@ -4,7 +4,12 @@ Free and open source wavetable synth by Studio 87. This is a **test build**: the
 
 **Download the one zip below.** Inside: installers for Windows (.exe), macOS (.pkg) and Linux (Flatpak extensions and a plain .vst3), the PDF manual with a numbered tour of every page, INSTALL.txt and SHA-256 sums. Everything works offline. It collects nothing.
 
-### In this build (v0.8.2)
+### In this build (v0.8.3)
+- **Classic Shape**: the picked Wave now holds most of the left half (to about 35%) before it turns into a saw at 50%; 50% to 100% stays saw to pulse.
+- **Switching an oscillator to Classic** starts Shape at 0% (when you had not moved it), so you hear the Wave you picked right away.
+- Older saves keep their sound (Shape values are converted on load).
+
+### Earlier (v0.8.2)
 - **Switched-off oscillators still modulate**: if osc A uses osc B for FM, AM or ring mod, B works as the modulator even when its On button is off (it stays silent). Same for the sub's FM from osc A. Like the Virus.
 - **Mod amt goes much deeper for FM and Lin FM**: still 0 to 100%, gentle at the bottom, about 3 times deeper at the top, so one knob is enough to get wild FM. Feedback stays a separate effect.
 - Your older saves and the factory presets keep their sound (their FM amounts are converted on load).
