@@ -5,6 +5,7 @@ Free and open source wavetable synth by Studio 87. This is a **test build**: the
 **Download the one zip below.** Inside: installers for Windows (.exe), macOS (.pkg) and Linux (Flatpak extensions and a plain .vst3), the PDF manual with a numbered tour of every page, INSTALL.txt and SHA-256 sums. Everything works offline. It collects nothing.
 
 ### In this build (v0.8.4): Virus TI extras and stereo samples
+- **No macOS installer in this build either**: GitHub's macOS build machines are still not starting (over 30 minutes in the queue). Windows and Linux are in the zip; Mac users can keep v0.8.2 for now. macOS comes back in the next build once GitHub's Macs work again.
 - **Stereo samples**: samples, SoundFonts (.sf2, .sf3) and SFZ now play in stereo. A new **Channels** menu on each sample oscillator picks Stereo or Mono (both modes work). Granular plays stereo too. Your older saves keep playing their samples in mono, as before.
 - **Tested with real files**: a 137 preset SoundFont as .sf2 and as .sf3 (same zones, same loop points, so SF3 loops are now checked) and SFZ test maps with stereo and looped WAVs.
 - **WT PWM oscillator** (Wavetable PWM): two copies of the wavetable pulled apart by Pulse width, like PWM on any wave.
