@@ -11,6 +11,11 @@ on:
         description: 'Publish a pre-release with this tag (for example v0.1.0). Leave empty to only build.'
         required: false
         default: ''
+      skip_macos:
+        description: 'Skip the macOS build (only when GitHub macOS runners are stuck)'
+        type: boolean
+        required: false
+        default: false
 permissions:
   contents: read
 env:
@@ -66,6 +71,7 @@ jobs:
 
   macos:
     needs: manual
+    if: ${{ inputs.skip_macos != true }}
     runs-on: macos-15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -153,6 +159,7 @@ jobs:
       id-token: write
       attestations: write
     needs: [manual, windows, macos, linux-native, linux-flatpak]
+    if: ${{ !cancelled() && needs.manual.result == 'success' && needs.windows.result == 'success' && needs.linux-native.result == 'success' && needs.linux-flatpak.result == 'success' && (needs.macos.result == 'success' || needs.macos.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -162,7 +169,7 @@ jobs:
         run: |
           tag="$GITHUB_REF_NAME"; if [ "$GITHUB_REF_TYPE" != "tag" ]; then tag="${TAGIN:-dev}"; fi
           d="$NAME-$tag"; mkdir -p "$d/windows" "$d/macos" "$d/linux"
-          cp parts/windows/*.exe "$d/windows/"; cp parts/macos/*.pkg "$d/macos/"
+          cp parts/windows/*.exe "$d/windows/"; if ls parts/macos/*.pkg >/dev/null 2>&1; then cp parts/macos/*.pkg "$d/macos/"; else rmdir "$d/macos"; fi
           cp parts/linux-native/* parts/flatpak-*/* "$d/linux/"
           cp parts/manual/*.pdf "$d/"; cp LICENSE "$d/"
           cp packaging/INSTALL.txt "$d/INSTALL.txt"

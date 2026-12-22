@@ -5,6 +5,7 @@ Free and open source wavetable synth by Studio 87. This is a **test build**: the
 **Download the one zip below.** Inside: installers for Windows (.exe), macOS (.pkg) and Linux (Flatpak extensions and a plain .vst3), the PDF manual with a numbered tour of every page, INSTALL.txt and SHA-256 sums. Everything works offline. It collects nothing.
 
 ### In this build (v0.8.3)
+- **No macOS installer in this build**: GitHub's macOS build machines did not start (two tries, 15 minutes each). Windows and Linux are in the zip; macOS will be added when GitHub's Mac machines work again. Mac users can keep v0.8.2 for now.
 - **Classic Shape**: the picked Wave now holds most of the left half (to about 35%) before it turns into a saw at 50%; 50% to 100% stays saw to pulse.
 - **Switching an oscillator to Classic** starts Shape at 0% (when you had not moved it), so you hear the Wave you picked right away.
 - Older saves keep their sound (Shape values are converted on load).
