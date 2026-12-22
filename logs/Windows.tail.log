@@ -25,7 +25,7 @@ Call Stack (most recent call first):
   CMakeLists.txt:11 (juce_add_plugin)
 
 
--- Configuring done (110.0s)
+-- Configuring done (104.0s)
 -- Generating done (0.1s)
 CMake Warning (unused-cli):
   Manually-specified variables were not used by the project:
@@ -48,7 +48,7 @@ MSBuild version 18.13.1-1.26561.2+ed0dd0e9b for .NET Framework
   -- Check for working CXX compiler: C:/Program Files/Microsoft Visual Studio/18/Enterprise/VC/Tools/MSVC/14.52.37025/bin/Hostx64/x64/cl.exe - skipped
   -- Detecting CXX compile features
   -- Detecting CXX compile features - done
-  -- Configuring done (1.7s)
+  -- Configuring done (1.6s)
   -- Generating done (0.0s)
   -- Build files have been written to: D:/a/Whiskerwave-vst/Whiskerwave-vst/build/vst3_helpers/Whiskerwave
   MSBuild version 18.13.1-1.26561.2+ed0dd0e9b for .NET Framework
@@ -66,18 +66,18 @@ MSBuild version 18.13.1-1.26561.2+ed0dd0e9b for .NET Framework
   juce_gui_basics.cpp
   juce_gui_basics_2.cpp
   Building Custom Rule D:/a/Whiskerwave-vst/Whiskerwave-vst/CMakeLists.txt
+  BinaryData1.cpp
   juce_gui_basics_3.cpp
   juce_gui_basics_4.cpp
-  BinaryData1.cpp
   juce_gui_basics_5.cpp
   BinaryData2.cpp
   BinaryData3.cpp
   BinaryData4.cpp
-  juce_graphics.cpp
   BinaryData5.cpp
   BinaryData6.cpp
   BinaryData7.cpp
   BinaryData8.cpp
+  juce_graphics.cpp
   BinaryData9.cpp
   BinaryData10.cpp
   BinaryData11.cpp
@@ -85,8 +85,8 @@ MSBuild version 18.13.1-1.26561.2+ed0dd0e9b for .NET Framework
   BinaryData13.cpp
   Generating Code...
   juce_graphics_Harfbuzz.cpp
-  juce_events.cpp
   WhiskerBinary.vcxproj -> D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Release\WhiskerBinary.lib
+  juce_events.cpp
   juce_core.cpp
   juce_core_CompilationTime.cpp
   juce_data_structures.cpp
@@ -118,22 +118,22 @@ D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Voice.h(425,16): warning C4458: declara
       see declaration of 'whisker::Voice::s2'
   
 D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Voice.h(493,62): warning C4456: declaration of 't' hides previous local declaration [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
-  (compiling source file '../src/PluginEditor.cpp')
+  (compiling source file '../src/PluginProcessor.cpp')
       D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Voice.h(477,18):
       see declaration of 't'
   
 D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Voice.h(493,62): warning C4456: declaration of 't' hides previous local declaration [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
-  (compiling source file '../src/PluginProcessor.cpp')
+  (compiling source file '../src/PluginEditor.cpp')
       D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Voice.h(477,18):
       see declaration of 't'
   
 D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Voice.h(542,20): warning C4458: declaration of 's2' hides class member [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
-  (compiling source file '../src/PluginEditor.cpp')
+  (compiling source file '../src/PluginProcessor.cpp')
       D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Voice.h(176,22):
       see declaration of 'whisker::Voice::s2'
   
 D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Voice.h(542,20): warning C4458: declaration of 's2' hides class member [D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave.vcxproj]
-  (compiling source file '../src/PluginProcessor.cpp')
+  (compiling source file '../src/PluginEditor.cpp')
       D:\a\Whiskerwave-vst\Whiskerwave-vst\src\Voice.h(176,22):
       see declaration of 'whisker::Voice::s2'
   
@@ -382,8 +382,8 @@ C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025
   juce_audio_plugin_client_AAX_utils.cpp
   juce_audio_plugin_client_ARA.cpp
   juce_audio_plugin_client_LV2.cpp
-  juce_audio_plugin_client_Standalone.cpp
   juce_audio_plugin_client_Unity.cpp
+  juce_audio_plugin_client_Standalone.cpp
   juce_audio_plugin_client_VST2.cpp
   juce_audio_plugin_client_VST3.cpp
   Whiskerwave_Standalone.vcxproj -> D:\a\Whiskerwave-vst\Whiskerwave-vst\build\Whiskerwave_artefacts\Release\Standalone\WhiskerWave.exe
