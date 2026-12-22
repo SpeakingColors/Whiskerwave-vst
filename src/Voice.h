@@ -177,7 +177,7 @@ public:
   bool active = false, gate = false, pfresh = true; int note = 60; double noteCur = 60, vel = 1; int age = 0, serial = 0;
   Env env[16]; Lfo elfo[16], lfo[4]; Env sen[8]; double senV[8] = {}, senP[8] = {};
   double sv[kNumSrc] = {};
-  double ph[6][16] = {}, inc[6][16] = {}, gl[6][16] = {}, gr[6][16] = {}, spos[6][16] = {}, sdir[6][16] = {}; int sz[6] = {}; int nU[6] = {1, 1, 1, 1, 1, 1};
+  double ph[6][16] = {}, inc[6][16] = {}, gl[6][16] = {}, gr[6][16] = {}, spos[6][16] = {}, sdir[6][16] = {}; int sz[6] = {}; int nU[6] = {1, 1, 1, 1, 1, 1}; bool need[6] = {}, sil[6] = {};
   AlgState alg[6]; SpVoice sp[6]; double ckp[6] = {-1, -1, -1, -1, -1, -1}, ckr[6] = {1, 1, 1, 1, 1, 1}, ckz[6] = {}, ckh[6] = {}, trp[6] = {}, kph[16] = {}; const std::vector<float>* ckb[6] = {};
   double wxp[6][16][2] = {}; unsigned char whas[6][16][2] = {}; double lfa[6] = {}, pke = 0, pchA = 0, pkd = 1; // Lin FM phase offset per oscillator
   double satS[64] = {}, fbv = 0, fsdv = .5; // saturation stage memory, balance and drive (set in control())
@@ -366,8 +366,13 @@ inline bool Voice::control(int n) {
   if (!alive) { kill(); return false; }
   // oscillator control
   stkT += dt; const double bend = E.bend * pv[I.bendr] + stkOff + (drA != 0 ? drA * std::sin(kTau * (drP + drR * stkT)) : 0); // stacked voices sit a little off the note and drift on their own
+  { // an oscillator that is off still runs, silent, when another one uses it for FM, AM or ring mod
+    for (int o = 0; o < 6; o++) need[o] = pv[I.osc[o].on] != 0;
+    if (pv[I.sub] != 0 && pv[I.sfm] > 0) need[0] = true;
+    for (int it = 0; it < 6; it++) { bool ch = false; for (int o = 0; o < 6; o++) { if (!need[o]) continue; const int mm = (int) pv[I.osc[o].mm], ms = (int) pv[I.osc[o].ms]; if (mm > 0) { const int so = ms < 3 ? ms : (ms >= 4 && ms <= 6 ? ms - 1 : -1); if (so >= 0 && !need[so]) { need[so] = true; ch = true; } } } if (!ch) break; }
+  }
   for (int o = 0; o < 6; o++) {
-    const OscIdx& x = I.osc[o]; if (!pv[x.on]) { nU[o] = 0; continue; }
+    const OscIdx& x = I.osc[o]; sil[o] = need[o] && pv[x.on] == 0; if (!need[o]) { nU[o] = 0; continue; }
     const double dv = R(x.dv), dtm = R(x.dt); diveT[o] += dt * 1000;
     const double diveSt = dv * std::exp(-diveT[o] / dtm * 3);
     const int eng = (int)pv[x.eng];
@@ -404,7 +409,7 @@ inline bool Voice::control(int n) {
     { const int tr = x.tr >= 0 ? (int)pv[x.tr] : 0; if (tr > 0) { const int ts = (int)pv[x.trs]; const double rate = ts > 0 ? pv[I.bpm] / 60 / kSyncDiv[ts] : R(x.trr); trp[o] += rate * dt; // wave travel
         const double q = trp[o], u = tr >= 4 ? wenv(pv, x, q, tr == 5) : tr == 1 ? q - std::floor(q) : tr == 2 ? std::min(1.0, q) : (std::fmod(q, 2.0) < 1 ? std::fmod(q, 2.0) : 2 - std::fmod(q, 2.0)); c.pos = tr == 1 ? std::fmod(c.pos + u, 1.0) : c.pos + u * (1 - c.pos); } }
     c.w1 = (int)pv[x.w1]; c.w1a = R(x.w1a); c.w2 = (int)pv[x.w2]; c.w2a = R(x.w2a); c.lvl = R(x.lvl);
-    c.ckl = pv[x.ckl]; c.ckk = 1 - std::exp(-kTau * pv[x.ckt] / sr); c.ckhk = 1 - std::exp(-kTau * (x.ckh >= 0 ? pv[x.ckh] : 20.0) / sr); c.mm = (int)pv[x.mm]; c.ms = (int)pv[x.ms]; c.ma = R(x.ma); c.fb = R(x.fb); c.eng = eng;
+    c.ckl = pv[x.ckl]; c.ckk = 1 - std::exp(-kTau * pv[x.ckt] / sr); c.ckhk = 1 - std::exp(-kTau * (x.ckh >= 0 ? pv[x.ckh] : 20.0) / sr); c.mm = (int)pv[x.mm]; c.ms = (int)pv[x.ms]; c.ma = R(x.ma); if (c.mm == 1 || c.mm == 4) c.ma = c.ma + 2 * c.ma * c.ma * c.ma; /* FM and Lin FM depth: gentle at the bottom, 3 times deeper at 100% (v0.8.2) */ c.fb = R(x.fb); c.eng = eng;
     c.os = eng == 0 && ((c.w1 > 0 && c.w1a > 0) || (c.w2 > 0 && c.w2a > 0) || (c.mm > 0 && c.ma > 0) || c.fb > 0);
     c.csh = R(x.csh); c.cpw = R(x.cpw) / 100; c.cwv = std::max(0, std::min(63, (int)pv[x.cwv] - 1));
     if (!c.init || pfresh) { c.posP = c.pos; c.w1aP = c.w1a; c.w2aP = c.w2a; c.maP = c.ma; c.fbP = c.fb; c.lvlP = c.lvl; c.cshP = c.csh; c.cpwP = c.cpw; c.init = true; }
@@ -584,7 +589,7 @@ inline void Voice::render(int n) {
       double amp = c.lvi * .5; const double own = senP[sl_] + (senV[sl_] - senP[sl_]) * t;
       amp *= sg(sl_, eo[sl_] ? own : own * evS[sl_]);
       if (eo[sl_]) amp *= velg;
-      outL[sl_] = sumL * amp + ckv * c.lvi * .5; outR[sl_] = sumR * amp + ckv * c.lvi * .5; last[sl_] = (sumL + sumR) * .5; // the attack click starts with the note: level only, not shaped by the amp envelope's attack
+      if (sil[o]) { outL[sl_] = 0; outR[sl_] = 0; } else { outL[sl_] = sumL * amp + ckv * c.lvi * .5; outR[sl_] = sumR * amp + ckv * c.lvi * .5; } last[sl_] = (sumL + sumR) * .5; // the attack click starts with the note: level only, not shaped by the amp envelope's attack
     }
     // sub
     if (pv[I.sub]) {

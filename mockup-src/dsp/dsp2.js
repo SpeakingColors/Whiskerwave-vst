@@ -9,6 +9,7 @@ const SQ2=Math.SQRT2;
 const BLK=32;
 G.BLK=BLK;
 // extra params: pitch mod, attack curve, per-source envelopes, draw envelopes
+const fmDepth=x=>x+2*x*x*x; // FM and Lin FM depth: gentle at the bottom, 3 times deeper at 100% (v0.8.2)
 const OSK='abcdef',SLOT=[0,1,2,5,6,7],MSL=[0,1,2,3,5,6,7,4],TKOF=[0,1,2,3,7,4,5,6]; // mixer channel of each source slot: A B C Sub Noise D E F
 for(const o of OSK)def(o+'.pit','Pitch',-48,48,0,{u:' st',vo:true,tip:'Pitch offset in semitones. Modulate it with an envelope for pitch drops and bends.'});
 for(const x of ['a','b','c','sub','nz','d','e','f']){
@@ -308,7 +309,11 @@ class Voice{
     if(!alive){this.kill();return false;}
     // oscillator control
     this.stkT=(this.stkT||0)+dt;const bend=E.bend*pv.bendr+this.stkOff+(this.drA?this.drA*Math.sin(TAU*(this.drP+this.drR*this.stkT)):0); // stacked voices sit a little off the note and drift on their own
-    for(let o=0;o<6;o++){const k=OSK[o];if(!pv[k+'.on']){this.nU[o]=0;continue;}
+    const need=this.need||(this.need=new Uint8Array(6)),sil=this.sil||(this.sil=new Uint8Array(6)); // an oscillator that is off still runs, silent, when another one uses it for FM, AM or ring mod
+    for(let o=0;o<6;o++)need[o]=pv[OSK[o]+'.on']?1:0;
+    if(pv['s.sub']&&pv['s.sfm']>0)need[0]=1;
+    for(let it=0;it<6;it++){let ch=false;for(let o=0;o<6;o++){if(!need[o])continue;const k=OSK[o],mm=pv[k+'.mm']|0,ms=pv[k+'.ms']|0;if(mm>0){const so=ms<3?ms:ms>=4&&ms<=6?ms-1:-1;if(so>=0&&!need[so]){need[so]=1;ch=true;}}}if(!ch)break;}
+    for(let o=0;o<6;o++){const k=OSK[o];sil[o]=need[o]&&!pv[k+'.on']?1:0;if(!need[o]){this.nU[o]=0;continue;}
       const dv=R(k+'.dv'),dtm=R(k+'.dt');this.diveT[o]+=dt*1000;
       const diveSt=dv*Math.exp(-this.diveT[o]/dtm*3);
       const eng=pv[k+'.eng'];
@@ -342,7 +347,7 @@ class Voice{
       c.posP=c.pos;c.w1aP=c.w1a;c.w2aP=c.w2a;c.maP=c.ma;c.fbP=c.fb;c.lvlP=c.lvl;c.cshP=c.csh;c.cpwP=c.cpw;
       c.vin=pv[k+'.vin']|0;c.pos=R(k+'.pos');{const tr=pv[k+'.tr']|0;if(tr>0){const tp=this.trp||(this.trp=new Float64Array(6)),ts=pv[k+'.trs']|0,rate=ts>0?pv.bpm/60/SYNCDIV[ts]:R(k+'.trr');tp[o]+=rate*dt; // wave travel: the position moves by itself
         const q=tp[o],u=tr>=4?wenv(pv,k,q,tr===5):tr===1?q-Math.floor(q):tr===2?Math.min(1,q):(q%2<1?q%2:2-q%2);c.pos=tr===1?(c.pos+u)%1:c.pos+u*(1-c.pos);}}c.w1=pv[k+'.w1'];c.w1a=R(k+'.w1a');c.w2=pv[k+'.w2'];c.w2a=R(k+'.w2a');c.lvl=R(k+'.lvl');
-      c.ckl=pv[k+'.ckl'];c.ckk=1-Math.exp(-TAU*pv[k+'.ckt']/E.sr);c.ckhk=1-Math.exp(-TAU*(pv[k+'.ckh']||20)/E.sr);c.mm=pv[k+'.mm'];c.ms=pv[k+'.ms'];c.ma=R(k+'.ma');c.fb=R(k+'.fb');c.eng=eng;c.os=eng===0&&((c.w1>0&&c.w1a>0)||(c.w2>0&&c.w2a>0)||(c.mm>0&&c.ma>0)||c.fb>0);c.fmax=this.inc[o][0]*E.sr;if(eng===3){c.alg=pv[k+'.alg']|0;c.ash=R(k+'.ash');c.amd=R(k+'.amd');if(this.alg&&this.alg[o])algCtl(this.alg[o],c.alg,c.ash,c.amd,c.fmax,E.sr);}
+      c.ckl=pv[k+'.ckl'];c.ckk=1-Math.exp(-TAU*pv[k+'.ckt']/E.sr);c.ckhk=1-Math.exp(-TAU*(pv[k+'.ckh']||20)/E.sr);c.mm=pv[k+'.mm'];c.ms=pv[k+'.ms'];c.ma=R(k+'.ma');if(c.mm===1||c.mm===4)c.ma=fmDepth(c.ma);c.fb=R(k+'.fb');c.eng=eng;c.os=eng===0&&((c.w1>0&&c.w1a>0)||(c.w2>0&&c.w2a>0)||(c.mm>0&&c.ma>0)||c.fb>0);c.fmax=this.inc[o][0]*E.sr;if(eng===3){c.alg=pv[k+'.alg']|0;c.ash=R(k+'.ash');c.amd=R(k+'.amd');if(this.alg&&this.alg[o])algCtl(this.alg[o],c.alg,c.ash,c.amd,c.fmax,E.sr);}
       c.csh=R(k+'.csh');c.cpw=R(k+'.cpw')/100;c.cwv=Math.max(0,Math.min(63,(pv[k+'.cwv']|0)-1));
       if(c.posP===undefined||c.cshP===undefined||this.pfresh){c.posP=c.pos;c.w1aP=c.w1a;c.w2aP=c.w2a;c.maP=c.ma;c.fbP=c.fb;c.lvlP=c.lvl;c.cshP=c.csh;c.cpwP=c.cpw;}
       let fm=0;for(let u=0;u<nU;u++)fm=Math.max(fm,this.inc[o][u]*E.sr);c.fmax=fm;if(eng===0){const f0=Math.max(c.fmax,1e-9);const sy=(w,a,b)=>w===1||w===19?1+Math.max(a,b)*7:1;c.fmax*=sy(c.w1,c.w1a,c.w1aP)*sy(c.w2,c.w2a,c.w2aP);if(c.mm===1){const so=c.ms<3?c.ms:c.ms>=4&&c.ms<=6?c.ms-1:c.ms>=8?o:-1,fmod=so>=0?this.inc[so][0]*E.sr:f0;c.fmax*=1+2*Math.PI*.8*Math.max(c.ma,c.maP)*fmod/f0;}} /* Sync and Formant read the wave up to 8 times faster: band-limit for that speed */
@@ -527,7 +532,7 @@ class Voice{
         const own=sA[sl_]+(sB[sl_]-sA[sl_])*t;
         amp*=this.sg(sl_,eo[sl_]?own:own*evS[sl_]);
         if(eo[sl_])amp*=velg;
-        outL[sl_]=sumL*amp+ckv*lv;outR[sl_]=sumR*amp+ckv*lv; // the attack click starts with the note: level only, not shaped by the amp envelope's attack
+        if(this.sil[o]){outL[sl_]=0;outR[sl_]=0;}else{outL[sl_]=sumL*amp+ckv*lv;outR[sl_]=sumR*amp+ckv*lv;} // the attack click starts with the note: level only, not shaped by the amp envelope's attack
         this.last[sl_]=(sumL+sumR)*.5;
       }
       // sub

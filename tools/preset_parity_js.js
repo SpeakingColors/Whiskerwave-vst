@@ -5,6 +5,7 @@
 const fs = require('fs'); const G = {}; new Function('G', fs.readFileSync(process.argv[2], 'utf8') + ';WWMAKE(G);')(G);
 const P = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'))[+process.argv[4]]; const TN = fs.readFileSync('src/TableNames.h', 'utf8').split('kTableNames[kNumTables] = {')[1].split('};')[0].match(/"[^"]+"/g).map(s => JSON.parse(s));
 const e = new G.Engine(44100); const pv = {}; for (const k in G.PR) pv[k] = G.PR[k].d; Object.assign(pv, P.p);
+if ((P.v || 0) < 8) for (const o of 'abcdef') { const mm = pv[o + '.mm'] | 0, m = pv[o + '.ma']; if ((mm === 1 || mm === 4) && m > 0) { let x = m; for (let i = 0; i < 30; i++) x -= (x + 2 * x * x * x - m) / (1 + 6 * x * x); pv[o + '.ma'] = Math.round(x * 1e6) / 1e6; } } // same as the plugin's load (v0.8.2 FM depth)
 for (const o of 'abcdef') { pv[o + '.anl'] = 0; pv[o + '.rnd'] = 0; } pv['s.sph'] = pv['s.sph'] || 0;
 for (const k in pv) e.setParam(k, pv[k]);
 let flat = ''; for (const k in pv) flat += `P ${k} ${pv[k]}\n`;

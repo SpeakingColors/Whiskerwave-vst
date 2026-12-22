@@ -4,7 +4,12 @@ Free and open source wavetable synth by Studio 87. This is a **test build**: the
 
 **Download the one zip below.** Inside: installers for Windows (.exe), macOS (.pkg) and Linux (Flatpak extensions and a plain .vst3), the PDF manual with a numbered tour of every page, INSTALL.txt and SHA-256 sums. Everything works offline. It collects nothing.
 
-### In this build (v0.8.1)
+### In this build (v0.8.2)
+- **Switched-off oscillators still modulate**: if osc A uses osc B for FM, AM or ring mod, B works as the modulator even when its On button is off (it stays silent). Same for the sub's FM from osc A. Like the Virus.
+- **Mod amt goes much deeper for FM and Lin FM**: still 0 to 100%, gentle at the bottom, about 3 times deeper at the top, so one knob is enough to get wild FM. Feedback stays a separate effect.
+- Your older saves and the factory presets keep their sound (their FM amounts are converted on load).
+
+### Earlier (v0.8.1)
 - **Every filter route**: oscillators, sub and noise can now go to Dry, F1, F2, F1+F2, F3, F1+F3, F2+F3 or F1+F2+F3. Filter 3 always comes last.
 - Filter 3 no longer joins F1 and F2 on its own: pick a route with F3 in it. Your older saves keep their sound (when filter 3 was on, F1 becomes F1+F3 and so on).
 - Wider route menus on the sub and noise so the full name shows.

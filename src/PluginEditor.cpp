@@ -999,7 +999,10 @@ Ed::WhiskerwaveEditor(WhiskerwaveProcessor& p) : juce::AudioProcessorEditor(&p),
     if (juce::SystemStats::getEnvironmentVariable("WW_MIGTEST", {}).isNotEmpty()) { // old saves with filter 3 on keep their sound: routes 1..3 become 5..7
         juce::String r; auto run = [&](int ver, bool f3) { auto* o = new juce::DynamicObject(); juce::var v(o); o->setProperty("v", ver); auto* p = new juce::DynamicObject(); if (f3) p->setProperty("f3.type", 2); p->setProperty("a.rt", 1); p->setProperty("s.rt", 3); p->setProperty("s.srt", 4); o->setProperty("p", juce::var(p));
             proc.applyPatch(v, "t"); r << (int) proc.paramValue(pidx("a.rt")) << "," << (int) proc.paramValue(pidx("s.rt")) << "," << (int) proc.paramValue(pidx("s.srt")) << " "; };
-        run(6, true); run(6, false); run(7, true); std::cout << "MIGTEST " << r << "(want 5,7,4 1,3,4 1,3,4)" << std::endl; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
+        run(6, true); run(6, false); run(7, true);
+        { auto* o = new juce::DynamicObject(); juce::var v(o); o->setProperty("v", 7); auto* p = new juce::DynamicObject(); p->setProperty("a.mm", 1); p->setProperty("a.ma", 0.8); p->setProperty("b.mm", 2); p->setProperty("b.ma", 0.8); o->setProperty("p", juce::var(p)); proc.applyPatch(v, "t");
+          r << "fm " << juce::String(proc.paramValue(pidx("a.ma")), 4) << "," << juce::String(proc.paramValue(pidx("b.ma")), 4) << " "; }
+        std::cout << "MIGTEST " << r << "(want 5,7,4 1,3,4 1,3,4 fm 0.5195,0.8000)" << std::endl; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
     if (juce::SystemStats::getEnvironmentVariable("WW_SMPTEST", {}).isNotEmpty()) { const auto r = proc.smpSelfTest(); std::cout << r << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
     if (juce::SystemStats::getEnvironmentVariable("WW_KEYTEST", {}).isNotEmpty()) { std::cout << RollPanel::keyTest() << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }
     if (juce::SystemStats::getEnvironmentVariable("WW_ROLLTEST", {}).isNotEmpty()) { const auto r = proc.rollSelfTest(); std::cout << r << std::flush; juce::MessageManager::callAsync([] { juce::JUCEApplicationBase::quit(); }); }

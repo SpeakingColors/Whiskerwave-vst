@@ -550,7 +550,7 @@ for(const o of ['a','b','c','d','e','f']){
   def(o+'.usp','Spread',0,1,.7,{vo:true,tip:'Stereo spread of the unison voices.'});
   def(o+'.anl','Analog',0,1,0,{tip:'Analog life for this oscillator. Each voice and unison voice gets a tiny fixed pitch offset plus a slow drift, like a real analog poly; filter cutoff and envelope times of the voice get a small spread too (the highest Analog of the playing oscillators sets that part). Chords and unison breathe and sound wider and warmer. At 100%: about 5 cents fixed, 3 cents drift, 3% cutoff, 5% envelope times. 0% is exact and digital.'});
   def(o+'.mm','Mod type',0,4,0,{k:'list',list:'mmode',tip:'How another sound source modulates this oscillator. FM bends its pitch at audio rate (bells, growls, metal). AM changes its level (tremolo to buzz). Ring mod multiplies the two (clangy, robotic). Lin FM moves the frequency itself (like old analog FM: the pitch drifts with deep amounts). Pick who does it in the menu on the right (Triangle and Pos Triangle are a triangle at the own pitch of this oscillator, for classic VA FM), and how much with Mod amt.'});
-  def(o+'.ms','Mod from',0,9,o==='a'?1:0,{k:'list',list:'msrc',tip:'Which source does the modulating: any of the six oscillators, the sub or the noise. The source does not need to be heard: turn its Level down and it still modulates.'});
+  def(o+'.ms','Mod from',0,9,o==='a'?1:0,{k:'list',list:'msrc',tip:'Which source does the modulating: any of the six oscillators, the sub or the noise. The source does not need to be heard: it still modulates when it is switched off or its Level is down.'});
   def(o+'.vin','Vintage',0,7,0,{k:'list',list:'vin',tip:'Old wavetable synth modes. 8-bit rounds the wave to 8 bits and steps from frame to frame (no smooth morph). Stepped only steps the frames. Lo-fi adds a coarse 128 point wave for extra grit, Lo-fi 64 a coarser 64 point one. PPG: 8 bits, stepped frames, no smoothing between samples and no band limiting, so high notes alias and buzz like the early digital wavetable synths. 12-bit: a 12-bit sampler grain with the smooth morph. Raw: the clean morph but no band limiting (bright, aliasing). Off is the clean modern sound.'});
   def(o+'.frn','Phase mode',0,1,0,{k:'list',list:'frn',tip:'Retrig: every note starts the wave at the Phase knob (plus Rand), so the attack is the same each time. Free: the oscillator keeps running between notes and a new note starts wherever it is, like an analog synth.'});
   def(o+'.tr','Travel',0,5,0,{k:'list',list:'travel',tip:'Wave travel: the wavetable position moves by itself with each note. Loop wraps around the table, Once runs from Wave Pos to the end and stays there, Ping-pong goes to the end and back. Env Once and Env Loop follow your own 6 point wave envelope (Env button). Off: the position only moves with the knob and modulation.'});
@@ -561,7 +561,7 @@ for(const o of ['a','b','c','d','e','f']){
   def(o+'.ckl','Attack level',0,1.5,.7,{tip:'Level of the attack sound.'});
   def(o+'.ckt','Attack high cut',300,16000,5000,{k:'exp',u:' Hz',tip:'Low-pass of the attack sound: lower is rounder and less clicky.'});
   def(o+'.ckh','Attack low cut',20,4000,20,{k:'exp',u:' Hz',tip:'High-pass of the attack sound: raise it to keep only the click and take out its thump. 20 Hz is off.'});
-  def(o+'.ma','Mod amt',0,1,0,{vo:true,tip:'Amount of FM, AM or ring modulation.'});
+  def(o+'.ma','Mod amt',0,1,0,{vo:true,tip:'Amount of FM, AM or ring modulation, 0 to 100%. This knob alone is enough: Feedback is a separate effect. For FM the top of the range goes wild. The source oscillator can be switched off: it still modulates.'});
   def(o+'.dv','Dive',-24,24,0,{u:' st',tip:'Pitch dive at note start. The note starts this far off and falls into tune. Used for hoover sounds.'});
   def(o+'.dt','Dive time',5,2000,120,{k:'exp',u:' ms',tip:'How long the dive takes.'});
   def(o+'.fb','Feedback',0,1,0,{vo:true,tip:'Feeds the oscillator output back into its own phase. Adds screech and growl.'});
@@ -1352,6 +1352,7 @@ const SQ2=Math.SQRT2;
 const BLK=32;
 G.BLK=BLK;
 // extra params: pitch mod, attack curve, per-source envelopes, draw envelopes
+const fmDepth=x=>x+2*x*x*x; // FM and Lin FM depth: gentle at the bottom, 3 times deeper at 100% (v0.8.2)
 const OSK='abcdef',SLOT=[0,1,2,5,6,7],MSL=[0,1,2,3,5,6,7,4],TKOF=[0,1,2,3,7,4,5,6]; // mixer channel of each source slot: A B C Sub Noise D E F
 for(const o of OSK)def(o+'.pit','Pitch',-48,48,0,{u:' st',vo:true,tip:'Pitch offset in semitones. Modulate it with an envelope for pitch drops and bends.'});
 for(const x of ['a','b','c','sub','nz','d','e','f']){
@@ -1651,7 +1652,11 @@ class Voice{
     if(!alive){this.kill();return false;}
     // oscillator control
     this.stkT=(this.stkT||0)+dt;const bend=E.bend*pv.bendr+this.stkOff+(this.drA?this.drA*Math.sin(TAU*(this.drP+this.drR*this.stkT)):0); // stacked voices sit a little off the note and drift on their own
-    for(let o=0;o<6;o++){const k=OSK[o];if(!pv[k+'.on']){this.nU[o]=0;continue;}
+    const need=this.need||(this.need=new Uint8Array(6)),sil=this.sil||(this.sil=new Uint8Array(6)); // an oscillator that is off still runs, silent, when another one uses it for FM, AM or ring mod
+    for(let o=0;o<6;o++)need[o]=pv[OSK[o]+'.on']?1:0;
+    if(pv['s.sub']&&pv['s.sfm']>0)need[0]=1;
+    for(let it=0;it<6;it++){let ch=false;for(let o=0;o<6;o++){if(!need[o])continue;const k=OSK[o],mm=pv[k+'.mm']|0,ms=pv[k+'.ms']|0;if(mm>0){const so=ms<3?ms:ms>=4&&ms<=6?ms-1:-1;if(so>=0&&!need[so]){need[so]=1;ch=true;}}}if(!ch)break;}
+    for(let o=0;o<6;o++){const k=OSK[o];sil[o]=need[o]&&!pv[k+'.on']?1:0;if(!need[o]){this.nU[o]=0;continue;}
       const dv=R(k+'.dv'),dtm=R(k+'.dt');this.diveT[o]+=dt*1000;
       const diveSt=dv*Math.exp(-this.diveT[o]/dtm*3);
       const eng=pv[k+'.eng'];
@@ -1685,7 +1690,7 @@ class Voice{
       c.posP=c.pos;c.w1aP=c.w1a;c.w2aP=c.w2a;c.maP=c.ma;c.fbP=c.fb;c.lvlP=c.lvl;c.cshP=c.csh;c.cpwP=c.cpw;
       c.vin=pv[k+'.vin']|0;c.pos=R(k+'.pos');{const tr=pv[k+'.tr']|0;if(tr>0){const tp=this.trp||(this.trp=new Float64Array(6)),ts=pv[k+'.trs']|0,rate=ts>0?pv.bpm/60/SYNCDIV[ts]:R(k+'.trr');tp[o]+=rate*dt; // wave travel: the position moves by itself
         const q=tp[o],u=tr>=4?wenv(pv,k,q,tr===5):tr===1?q-Math.floor(q):tr===2?Math.min(1,q):(q%2<1?q%2:2-q%2);c.pos=tr===1?(c.pos+u)%1:c.pos+u*(1-c.pos);}}c.w1=pv[k+'.w1'];c.w1a=R(k+'.w1a');c.w2=pv[k+'.w2'];c.w2a=R(k+'.w2a');c.lvl=R(k+'.lvl');
-      c.ckl=pv[k+'.ckl'];c.ckk=1-Math.exp(-TAU*pv[k+'.ckt']/E.sr);c.ckhk=1-Math.exp(-TAU*(pv[k+'.ckh']||20)/E.sr);c.mm=pv[k+'.mm'];c.ms=pv[k+'.ms'];c.ma=R(k+'.ma');c.fb=R(k+'.fb');c.eng=eng;c.os=eng===0&&((c.w1>0&&c.w1a>0)||(c.w2>0&&c.w2a>0)||(c.mm>0&&c.ma>0)||c.fb>0);c.fmax=this.inc[o][0]*E.sr;if(eng===3){c.alg=pv[k+'.alg']|0;c.ash=R(k+'.ash');c.amd=R(k+'.amd');if(this.alg&&this.alg[o])algCtl(this.alg[o],c.alg,c.ash,c.amd,c.fmax,E.sr);}
+      c.ckl=pv[k+'.ckl'];c.ckk=1-Math.exp(-TAU*pv[k+'.ckt']/E.sr);c.ckhk=1-Math.exp(-TAU*(pv[k+'.ckh']||20)/E.sr);c.mm=pv[k+'.mm'];c.ms=pv[k+'.ms'];c.ma=R(k+'.ma');if(c.mm===1||c.mm===4)c.ma=fmDepth(c.ma);c.fb=R(k+'.fb');c.eng=eng;c.os=eng===0&&((c.w1>0&&c.w1a>0)||(c.w2>0&&c.w2a>0)||(c.mm>0&&c.ma>0)||c.fb>0);c.fmax=this.inc[o][0]*E.sr;if(eng===3){c.alg=pv[k+'.alg']|0;c.ash=R(k+'.ash');c.amd=R(k+'.amd');if(this.alg&&this.alg[o])algCtl(this.alg[o],c.alg,c.ash,c.amd,c.fmax,E.sr);}
       c.csh=R(k+'.csh');c.cpw=R(k+'.cpw')/100;c.cwv=Math.max(0,Math.min(63,(pv[k+'.cwv']|0)-1));
       if(c.posP===undefined||c.cshP===undefined||this.pfresh){c.posP=c.pos;c.w1aP=c.w1a;c.w2aP=c.w2a;c.maP=c.ma;c.fbP=c.fb;c.lvlP=c.lvl;c.cshP=c.csh;c.cpwP=c.cpw;}
       let fm=0;for(let u=0;u<nU;u++)fm=Math.max(fm,this.inc[o][u]*E.sr);c.fmax=fm;if(eng===0){const f0=Math.max(c.fmax,1e-9);const sy=(w,a,b)=>w===1||w===19?1+Math.max(a,b)*7:1;c.fmax*=sy(c.w1,c.w1a,c.w1aP)*sy(c.w2,c.w2a,c.w2aP);if(c.mm===1){const so=c.ms<3?c.ms:c.ms>=4&&c.ms<=6?c.ms-1:c.ms>=8?o:-1,fmod=so>=0?this.inc[so][0]*E.sr:f0;c.fmax*=1+2*Math.PI*.8*Math.max(c.ma,c.maP)*fmod/f0;}} /* Sync and Formant read the wave up to 8 times faster: band-limit for that speed */
@@ -1870,7 +1875,7 @@ class Voice{
         const own=sA[sl_]+(sB[sl_]-sA[sl_])*t;
         amp*=this.sg(sl_,eo[sl_]?own:own*evS[sl_]);
         if(eo[sl_])amp*=velg;
-        outL[sl_]=sumL*amp+ckv*lv;outR[sl_]=sumR*amp+ckv*lv; // the attack click starts with the note: level only, not shaped by the amp envelope's attack
+        if(this.sil[o]){outL[sl_]=0;outR[sl_]=0;}else{outL[sl_]=sumL*amp+ckv*lv;outR[sl_]=sumR*amp+ckv*lv;} // the attack click starts with the note: level only, not shaped by the amp envelope's attack
         this.last[sl_]=(sumL+sumR)*.5;
       }
       // sub
@@ -7149,7 +7154,7 @@ function seedBuild(seed,cat){const r=seedRng(seed),R=SEED_RULES,g={p:{},sec:{},t
 /* the full preset of a seed */
 function seedPreset(seed){const g=seedBuild(seed);const chains=D.defaultChains();for(const b in g.chains)chains[b]=g.chains[b].map(n=>D.newNode(n.type,n.p));
   const tabs={a:'Sine to Saw',b:'Sine to Saw',c:'Sine to Saw',d:'Sine to Saw',e:'Sine to Saw',f:'Sine to Saw'};Object.assign(tabs,g.tabs);
-  return {name:'Seed '+seed,type:g.cat,genre:'Seed',v:7,p:Object.assign({},g.p),slots:g.slots,chains,tabs,smpb:g.smpb};}
+  return {name:'Seed '+seed,type:g.cat,genre:'Seed',v:8,p:Object.assign({},g.p),slots:g.slots,chains,tabs,smpb:g.smpb};}
 /* sections of the target on the current sound: Amount blends smooth values, switches change from 50 percent */
 function seedMerge(cur,g,mask,amt){const st=JSON.parse(JSON.stringify(cur));st.p=st.p||{};
   for(const k in g.p){const s=g.sec[k];if(!(mask&(1<<s))||!PR[k])continue;const sp=PR[k],c=st.p[k]!==undefined?st.p[k]:sp.d,t=g.p[k];
@@ -7799,7 +7804,7 @@ const MASTERS={"Classic PWM Lead":7.0,"HyperSaw Anthem":6.2,"Punchy Analog Bass"
 for(const f of FACT)if((f.type==='Bass'||f.name==='Dark Drone'||f.name==='Impact Boom')&&!(f.chains.mst||[]).some(n=>n[0]==='image'||n[0]==='split')){f.chains=Object.assign({},f.chains);f.chains.mst=(f.chains.mst||[]).concat([['split',{x1:150},{n:2,b:[[['util',{mono:1}]],[]]}]]);}
 {const seen={};for(const f of FACT){const n=seen[f.name]=(seen[f.name]||0)+1;const key=n>1?f.name+'#'+n:f.name;if(MASTERS[key]!==undefined&&f.p.master===undefined)f.p.master=MASTERS[key];}}
 const TYPES=['All','Lead','Pluck','Bass','Keys','Pad','Arp','FX'];
-function presetState(){const p={};for(const k in S.p)if(S.p[k]!==PR[k].d)p[k]=S.p[k];return {v:7,mnames:S.mnames.slice(),p,slots:JSON.parse(JSON.stringify(S.slots)),chains:JSON.parse(JSON.stringify(S.chains)),tabs:Object.assign({},S.tabs),say:Object.assign({},S.say),smpb:(()=>{const r={};if(S.samples)for(const o in S.samples)if(S.samples[o].builtin)r['abcdef'[o]]=S.samples[o].builtin;return r;})(),smpe:(()=>{const r={};if(S.samples)for(const o in S.samples)if(S.samples[o].edits)r['abcdef'[o]]=S.samples[o].edits;return r;})(),seq:JSON.parse(JSON.stringify(S.seq)),draw:JSON.parse(JSON.stringify(S.draw)),envpts:JSON.parse(JSON.stringify(S.envpts)),custom:JSON.parse(JSON.stringify(S.custom))};}
+function presetState(){const p={};for(const k in S.p)if(S.p[k]!==PR[k].d)p[k]=S.p[k];return {v:8,mnames:S.mnames.slice(),p,slots:JSON.parse(JSON.stringify(S.slots)),chains:JSON.parse(JSON.stringify(S.chains)),tabs:Object.assign({},S.tabs),say:Object.assign({},S.say),smpb:(()=>{const r={};if(S.samples)for(const o in S.samples)if(S.samples[o].builtin)r['abcdef'[o]]=S.samples[o].builtin;return r;})(),smpe:(()=>{const r={};if(S.samples)for(const o in S.samples)if(S.samples[o].edits)r['abcdef'[o]]=S.samples[o].edits;return r;})(),seq:JSON.parse(JSON.stringify(S.seq)),draw:JSON.parse(JSON.stringify(S.draw)),envpts:JSON.parse(JSON.stringify(S.envpts)),custom:JSON.parse(JSON.stringify(S.custom))};}
 /* Older saves had 4 tracks (A+D, B+E, C+F, Sub+Noise). Now every oscillator, the sub and the noise have their own channel:
    the second oscillator of each old pair (and the noise) gets a copy of the old track's effects and settings, so the sound stays the same. */
 function splitOldTracks(st){const reid=n=>{const c=JSON.parse(JSON.stringify(n));const walk=x=>{x.id='n'+Math.floor(Math.random()*1e9).toString(36)+'c';if(x.bands)x.bands.forEach(b=>b.forEach(walk));};walk(c);return c;};
@@ -7815,6 +7820,7 @@ function loadState(st,name,id){
   if(st.chainsSpec){S.chains=D.defaultChains();for(const b in st.chainsSpec)S.chains[b]=st.chainsSpec[b].map(mkNode);}else if(st.chains)S.chains=JSON.parse(JSON.stringify(st.chains));else S.chains=D.defaultChains();
   if(st.chainsSpec&&Object.keys(st.chainsSpec).length===0)S.chains=D.defaultChains();
   for(const b of ['t0','t1','t2','t3','t4','t5','t6','t7','x1','x2','mst'])if(!S.chains[b])S.chains[b]=[];
+  if((st.v||0)<8)for(const o of 'abcdef'){const mm=S.p[o+'.mm']|0,m=S.p[o+'.ma'];if((mm===1||mm===4)&&m>0){let x=m;for(let i=0;i<30;i++)x-=(x+2*x*x*x-m)/(1+6*x*x);S.p[o+'.ma']=Math.round(x*1e6)/1e6;}} // v0.8.2: FM depth is deeper at the top; old saves keep their sound
   if((st.v||0)<7&&S.p['f3.type'])for(const k of ['a.rt','b.rt','c.rt','d.rt','e.rt','f.rt','s.srt','s.rt'])if(S.p[k]>=1&&S.p[k]<=3)S.p[k]+=4; // v0.8.1: filter 3 no longer follows F1/F2 on its own; old saves keep their sound (F1 becomes F1+F3 and so on)
   if((st.v||0)<6)splitOldTracks(st); // v1.9.17: one mixer channel per oscillator, sub and noise
   for(let i=2;i<=16;i++){const k='e'+i+'.';if(S.p[k+'mode']===3){S.p[k+'mode']=2;S.p[k+'lsh']=D.RSHAPE[S.p[k+'rsh']|0];}} // v1.9.5: Random type is now an LFO shape
