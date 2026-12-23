@@ -29,7 +29,7 @@ struct Ed::RollPanel : public juce::Component, public juce::TooltipClient, priva
 
     explicit RollPanel(Ed& e) : ed(e), proc(e.proc)
     {
-        setBounds(11, 477, 1512, 317); lib = juce::JSON::parse(juce::String::fromUTF8(WhiskerBinary::rolllib_json, (size_t) WhiskerBinary::rolllib_jsonSize)); setWantsKeyboardFocus(true);
+        setBounds(11, 477, (int) kW - 22, (int) (kPageY + kPageH) - 488); lib = juce::JSON::parse(juce::String::fromUTF8(WhiskerBinary::rolllib_json, (size_t) WhiskerBinary::rolllib_jsonSize)); setWantsKeyboardFocus(true);
         for (auto* t : { &seedE, &bpmE }) { t->setFont(font(12)); t->setColour(juce::TextEditor::backgroundColourId, cDisp); t->setColour(juce::TextEditor::textColourId, cText); t->setColour(juce::TextEditor::outlineColourId, cLine); t->setColour(juce::TextEditor::focusedOutlineColourId, cAcc); t->setIndents(6, 0); addAndMakeVisible(*t); }
         seedE.setInputRestrictions(8, "0123456789"); seedE.setText("1", false); seedE.onReturnKey = [this] { generate(juce::jlimit(1, 16777215, seedE.getText().getIntValue())); };
         bpmE.setInputRestrictions(5, "0123456789."); bpmE.setJustification(juce::Justification::centred); bpmE.setTooltip("Tempo of the roll in BPM. Type a number, or scroll on it. Off when Sync is on.");
@@ -276,7 +276,7 @@ struct Ed::RollPanel : public juce::Component, public juce::TooltipClient, priva
             hits.push_back({ r, [this, i] { if (i == cur) return; if ((proc.rollOn.load() || proc.rollHost.load()) && ! chain) { proc.setRollState(toVar(), true); proc.rollPend.store(i); say(juce::String("Slot ") + juce::String::charToString((juce::juce_wchar) ('A' + i)) + " starts at the next bar"); } else gotoSlot(i, true); }, "slot" }); x += w;
         }
         x += 6; x = btn(g, "Chain", x, 8, chain, [this] { chain = ! chain; proc.rollPend.store(-1); push(); }); x += 6; x = btn(g, "Keep playing", x, 8, keepPlay, [this] { keepPlay = ! keepPlay; push(); });
-        float rx = 1512 - 10; auto rb = [&](const juce::String& t, std::function<void()> fn) { const float w = tw(t) + 22; rx -= w; btn(g, t, rx, 8, false, fn); rx -= 6; };
+        float rx = (float) getWidth() - 10; auto rb = [&](const juce::String& t, std::function<void()> fn) { const float w = tw(t) + 22; rx -= w; btn(g, t, rx, 8, false, fn); rx -= 6; };
         rb("Clear", [this] { setAll({}, bars, {}); }); rb("Export MIDI", [this] { exportMidi(); }); rb("Import MIDI", [this] { importMidi(); });
         // row 2: key and scale, zoom, patterns, status; generator on the right
         x = cap(g, "KEY", 10, 36); x = btn(g, "Scale", x, 36, scaleOn, [this] { scaleOn = ! scaleOn; push(); });
@@ -288,7 +288,7 @@ struct Ed::RollPanel : public juce::Component, public juce::TooltipClient, priva
         x = btn(g, "Pattern library...", x, 36, false, [this] { juce::PopupMenu m; const auto gs = lib["groups"]; for (int gi = 0; gi < gs.size(); ++gi) { juce::PopupMenu sub; const auto its = gs[gi]["items"]; for (int i = 0; i < its.size(); ++i) sub.addItem(gi * 1000 + i + 1, its[i][0].toString()); m.addSubMenu(gs[gi]["name"].toString(), sub); } menu(m, [this](int r) { loadPattern((r - 1) / 1000, (r - 1) % 1000); }); }, true);
         x = cap(g, "LANE", x, 36); x = btn(g, LNAME[lane], x, 36, false, [this] { juce::PopupMenu m; for (int i = 0; i < 6; ++i) m.addItem(i + 1, LNAME[i], true, i == lane); menu(m, [this](int r) { lane = r - 1; repaint(); }); }, true);
         x = btn(g, "MIDI out", x, 36, midiOut, [this] { midiOut = ! midiOut; push(); }); x = btn(g, "Drag MIDI", x, 36, false, [this] { dragOut(); });
-        float gx2 = 1512 - 10; { const float w = tw("Generate") + 22; gx2 -= w; btn(g, "Generate", gx2, 36, true, [this] { generate(0); }); gx2 -= 6 + 72; seedE.setTopLeftPosition((int) gx2, 36); gx2 -= 6;
+        float gx2 = (float) getWidth() - 10; { const float w = tw("Generate") + 22; gx2 -= w; btn(g, "Generate", gx2, 36, true, [this] { generate(0); }); gx2 -= 6 + 72; seedE.setTopLeftPosition((int) gx2, 36); gx2 -= 6;
             const juce::String sn = jpurrr::melodyStyleName(style); const float w2 = tw(sn) + 30; gx2 -= w2; btn(g, sn, gx2, 36, false, [this] { juce::PopupMenu m; for (int i = 0; i < 6; ++i) m.addItem(i + 1, jpurrr::melodyStyleName(i), true, i == style); menu(m, [this](int r) { style = r - 1; push(); }); }, true);
             gx2 -= 6; const float w3 = tw("GENERATE", 10) + 8 * 1.2f + 6; gx2 -= w3; paintText(g, "GENERATE", rc(gx2, 36, w3, 24), cDim, font(10, 600, false, 1.f), juce::Justification::centredLeft); }
         { const int ns = nSel(); const juce::String st = status.isNotEmpty() ? status : (hover >= 0 ? nName(hover) + "   " : juce::String()) + (notes.empty() ? juce::String() : juce::String((int) notes.size()) + " notes" + (ns ? ", " + juce::String(ns) + " selected" : juce::String())) + (name.isNotEmpty() ? "   " + name : juce::String());

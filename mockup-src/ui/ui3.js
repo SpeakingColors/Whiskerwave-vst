@@ -163,7 +163,7 @@ function applyMix(){for(const b of ['t0','t1','t2','t3','t4','t5','t6','t7','x1'
 function muteBtn(b,tip){return h('button',{class:'btn sm'+(S.muted[b]?' on':''),text:'Mute','data-mute':b,'data-tip':tip,onclick:()=>{S.muted[b]=!S.muted[b];applyMix();}});}
 function soloBtn(b){return h('button',{class:'btn sm solo'+(S.solo[b]?' on':''),text:'Solo','data-solo':b,'data-tip':'Hear only this track. Sends are post-fader, so only the soloed track feeds the FX buses. Click again to release. Several tracks can be soloed together. A track routed into another track is cut with it, so solo the last track in the chain.',onclick:()=>{S.solo[b]=!S.solo[b];applyMix();}});}
 function mixerPage(){const pg=h('div',{class:'page','data-page':'mixer'});
-  for(const [b,nm] of STRIPS){const strip=h('div',{class:'strip'+(b==='mst'?' mst':''),'data-bus':b});const mc=cv(36,300,'meter');meterEls[b]=mc;
+  for(const [b,nm] of STRIPS){const strip=h('div',{class:'strip'+(b==='mst'?' mst':''),'data-bus':b});const mc=cv(36,418,'meter');meterEls[b]=mc;
     strip.append(h('h3',{text:nm}));
     if(b[0]==='t'){strip.append(h('div',{class:'row'},[knob('bus.'+b+'.s1',{sm:true,label:'To FX 1'}),knob('bus.'+b+'.s2',{sm:true,label:'To FX 2'})]));}else strip.append(h('div',{style:'height:62px'}));
     strip.append(h('div',{class:'row'},[knob('bus.'+b+'.pan',{sm:true,label:'Pan'}),knob('bus.'+b+'.wid',{sm:true,label:'Width'})]));

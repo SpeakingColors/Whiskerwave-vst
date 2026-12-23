@@ -313,3 +313,19 @@ select.sel:focus,select.sel:focus-visible{outline:none;box-shadow:none}
 .seg b.pend{outline:1px dashed var(--acc4)}
 .pn.drop{outline:2px dashed var(--acc);outline-offset:-3px}
 .btn.xs{padding:2px 7px;font-size:10.5px;height:22px}
+
+/* ---- readable text (2026-12-23): bigger labels, values in the condensed face so they fit, one line per label ---- */
+.knob .v,.mt .cnt,.limgr,.scell .t,.fader .ft i s,.fhover span{font-family:'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.2px}
+.knob .v{font-weight:600;line-height:1.05}.knob .l,.knob.sm .l{white-space:nowrap;max-width:none;overflow:visible;height:auto;line-height:1.1;letter-spacing:.1px;color:var(--lab)}
+.knob.sm{width:47px}.knob.sm .l,.knob.sm .v{font-size:10px}
+.envk .knob.sm .l{height:auto;max-width:none}.envk.env8 .knob.sm{width:47px}.envk.env8 .knob.sm .l{max-width:none;font-size:9px}.envk.env8 .knob.sm .v{font-size:9px;letter-spacing:0}
+.cap{letter-spacing:.4px}.cap,.mt .ml,.mt2 .mnm,.stkgrp .stkh{line-height:1.1}
+:root{--lab:color-mix(in srgb,var(--text) 72%,var(--dim))}
+#pages{height:712px}.bendsel{height:22px;padding:0}
+.knob .l{margin-top:1px}.knob .v{margin-top:1px}
+.seg.tiny b{padding:1px 4px;font-size:9px}
+.sgrow.tight .knob.sm,.sgrow.tight .knob.sm .l{width:47px;max-width:none}.fxg .knob.sm{width:49px}.fxg .knob.sm .l{max-width:none;letter-spacing:0}
+.page[data-page=mixer] .strip{width:auto;flex:1}
+.page[data-page=sound] .ftabs{flex:none}.page[data-page=sound] .ftabs b{min-width:0;padding:2px 8px}
+html.ts-x .mt2 .mnm{font-size:12.5px;letter-spacing:-.1px;max-width:none}html.ts-x .seg.tiny b{font-size:12.5px;padding:1px 2px}html.ts-x .page[data-page=sound] .pn{gap:2px}html.ts-x .page[data-page=sound] .pn>h3{line-height:1}
+html.ts-x .page[data-page=sound]{padding-top:4px;gap:5px}

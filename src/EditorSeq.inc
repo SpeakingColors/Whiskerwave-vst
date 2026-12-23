@@ -6,9 +6,10 @@ struct Ed::SeqPanel : public juce::Component, public juce::TooltipClient, privat
     struct Hit { juce::Rectangle<float> r; std::function<void()> fn; juce::String tip; }; std::vector<Hit> hits;
     struct Drag { int row = -1, i = -1; float y = 0; double v = 0; } dr;
     static constexpr float X0 = 10.6f, Y0 = 229.1f; // the panel's place in the window (mockup units)
-    explicit SeqPanel(Ed& e) : ed(e), proc(e.proc) { setBounds(11, 229, 1512, 240); startTimerHz(30); }
+    explicit SeqPanel(Ed& e) : ed(e), proc(e.proc) { setBounds(11, 229, (int) kW - 22, 240); startTimerHz(30); }
     static juce::Rectangle<float> R(float x, float y, float w, float h) { return { x - X0, y - Y0, w, h }; }
-    juce::Rectangle<float> cell(int row, int i) const { return R(97.1f + i * 88.667f, 286.1f + row * 35.8f, 85.5f, 31.7f); }
+    juce::Rectangle<float> cell(int row, int i) const { const float st = 88.667f + kMore / 16; return R(97.1f + i * st, 286.1f + row * 35.8f, st - 3.2f, 31.7f); }
+    static constexpr float kMore = (float) ((int) kW - 22 - 1512); /* wider than the first design by this much */
     ArpSeq& Q() { return proc.seq; }
     void commit() { proc.commitShapes(); repaint(); }
     void timerCallback() override { if (! isVisible()) return; const int p = proc.seqStepUi.load(), q = proc.laneStepUi.load(); if (p != lastPlay || q != lastQ) { lastPlay = p; lastQ = q; repaint(); } }
@@ -22,9 +23,9 @@ struct Ed::SeqPanel : public juce::Component, public juce::TooltipClient, privat
     {
         hits.clear(); auto& q = Q(); paintBox(g, getLocalBounds().toFloat(), cPanel, cLine, 7);
         paintText(g, "STEP SEQUENCER", R(20.1f, 236.4f, 300, 17), cText, font(13, 700, false, 1.f), juce::Justification::centredLeft);
-        paintText(g, "STEPS", R(20.1f, 263.4f, 30, 12.7f), cDim, font(9.5f, 600, false, .6f), juce::Justification::centredLeft);
-        paintText(g, "PAGE", R(216.2f, 263.4f, 26, 12.7f), cDim, font(9.5f, 600, false, .6f), juce::Justification::centredLeft);
-        paintText(g, "LANE", R(395, 263.4f, 26, 12.7f), cDim, font(9.5f, 600, false, .6f), juce::Justification::centredLeft);
+        paintText(g, "STEPS", R(20.1f, 263.4f, 34, 12.7f), cDim, font(9.5f, 600, false, .1f), juce::Justification::centredLeft);
+        paintText(g, "PAGE", R(215, 263.4f, 30, 12.7f), cDim, font(9.5f, 600, false, .1f), juce::Justification::centredLeft);
+        paintText(g, "LANE", R(394.5f, 263.4f, 30, 12.7f), cDim, font(9.5f, 600, false, .1f), juce::Justification::centredLeft);
         static const int LENS[7] = { 4, 8, 12, 16, 32, 48, 64 }; static const float LX[8] = { 54, 73.2f, 92.2f, 114.5f, 136.8f, 160.9f, 185.4f, 208.8f };
         { std::vector<std::pair<juce::String, juce::Rectangle<float>>> it; int on = -1; for (int i = 0; i < 7; ++i) { it.push_back({ juce::String(LENS[i]), R(LX[i], 259.7f, LX[i + 1] - LX[i], 20.1f) }); if (LENS[i] == q.len) on = i; }
           seg(g, it, on, [](int) { return false; }, [this](int i) { Q().len = LENS[i]; if (page * 16 >= Q().len) page = 0; commit(); }, "Pattern length in steps (up to 64; 16 are shown at a time, pick the page on the right)."); }
@@ -33,15 +34,15 @@ struct Ed::SeqPanel : public juce::Component, public juce::TooltipClient, privat
         { static const float NX[5] = { 424.4f, 441.6f, 460.4f, 479.3f, 497.5f }; std::vector<std::pair<juce::String, juce::Rectangle<float>>> it; for (int i = 0; i < 4; ++i) it.push_back({ juce::String(i + 1), R(NX[i], 259.7f, NX[i + 1] - NX[i], 20.1f) });
           seg(g, it, lane, [](int) { return false; }, [this](int i) { lane = i; repaint(); }, "Which lane the bottom row shows. The 4 lanes are modulation sources (Seq lane 1 to 4): one value per step, moving with the tempo at the arp rate, even when the arp is off."); }
         auto& r = juce::Random::getSystemRandom();
-        button(g, "Random", R(1228.6f, 260.7f, 46.9f, 17.9f), [this, &r] { forSteps([&r](ArpSeq& s, int j) { s.on[j] = r.nextFloat() < .8f ? 1 : 0; s.vel[j] = .5 + .5 * r.nextFloat(); s.semi[j] = r.nextFloat() < .3f ? (double) std::array<int, 5> { -12, -5, 0, 7, 12 }[(size_t) r.nextInt(5)] : 0.0; s.rat[j] = r.nextFloat() < .15f ? 2 : 1; }); }, "Fill the steps with a random pattern (on, velocity, semitones, ratchets).");
-        button(g, "Random lane", R(1281.8f, 260.7f, 65.8f, 17.9f), [this, &r] { const int l = lane; forSteps([&r, l](ArpSeq& s, int j) { s.lane[l][j] = std::round(r.nextFloat() * 100) / 100.0; }); }, "Random values on the lane shown.");
-        button(g, "Clear lane", R(1353.9f, 260.7f, 53.8f, 17.9f), [this] { const int l = lane; forSteps([l](ArpSeq& s, int j) { s.lane[l][j] = 0; }); }, "All values of the lane shown back to 0.");
-        button(g, "Copy page", R(1414.1f, 260.7f, 55.5f, 17.9f), [this] { auto& s = Q(); for (int p2 = 0; p2 < 4; ++p2) if (p2 != page) for (int i = 0; i < 16; ++i) { const int a = page * 16 + i, b = p2 * 16 + i; s.on[b] = s.on[a]; s.vel[b] = s.vel[a]; s.semi[b] = s.semi[a]; s.rat[b] = s.rat[a]; for (auto& l : s.lane) l[b] = l[a]; } commit(); }, "Copies the steps of this page onto the other pages (handy before making a 32 or 64 step variation).");
-        button(g, "Reset", R(1475.9f, 260.7f, 36.7f, 17.9f), [this] { Q() = ArpSeq(); commit(); }, "Back to a plain pattern (lanes cleared).");
+        button(g, "Random", R(kMore + 1228.6f, 260.7f, 46.9f, 17.9f), [this, &r] { forSteps([&r](ArpSeq& s, int j) { s.on[j] = r.nextFloat() < .8f ? 1 : 0; s.vel[j] = .5 + .5 * r.nextFloat(); s.semi[j] = r.nextFloat() < .3f ? (double) std::array<int, 5> { -12, -5, 0, 7, 12 }[(size_t) r.nextInt(5)] : 0.0; s.rat[j] = r.nextFloat() < .15f ? 2 : 1; }); }, "Fill the steps with a random pattern (on, velocity, semitones, ratchets).");
+        button(g, "Random lane", R(kMore + 1281.8f, 260.7f, 65.8f, 17.9f), [this, &r] { const int l = lane; forSteps([&r, l](ArpSeq& s, int j) { s.lane[l][j] = std::round(r.nextFloat() * 100) / 100.0; }); }, "Random values on the lane shown.");
+        button(g, "Clear lane", R(kMore + 1353.9f, 260.7f, 53.8f, 17.9f), [this] { const int l = lane; forSteps([l](ArpSeq& s, int j) { s.lane[l][j] = 0; }); }, "All values of the lane shown back to 0.");
+        button(g, "Copy page", R(kMore + 1414.1f, 260.7f, 55.5f, 17.9f), [this] { auto& s = Q(); for (int p2 = 0; p2 < 4; ++p2) if (p2 != page) for (int i = 0; i < 16; ++i) { const int a = page * 16 + i, b = p2 * 16 + i; s.on[b] = s.on[a]; s.vel[b] = s.vel[a]; s.semi[b] = s.semi[a]; s.rat[b] = s.rat[a]; for (auto& l : s.lane) l[b] = l[a]; } commit(); }, "Copies the steps of this page onto the other pages (handy before making a 32 or 64 step variation).");
+        button(g, "Reset", R(kMore + 1475.9f, 260.7f, 36.7f, 17.9f), [this] { Q() = ArpSeq(); commit(); }, "Back to a plain pattern (lanes cleared).");
         static const char* RN[5] = { "ON", "VELOCITY", "SEMITONES", "RATCHET", "LANE" }; const int play = proc.seqStepUi.load(), qs = proc.laneStepUi.load();
         for (int row = 0; row < 5; ++row)
         {
-            paintText(g, row == 4 ? juce::String("LANE ") + juce::String(lane + 1) : juce::String(RN[row]), R(20.1f, 295.6f + row * 35.8f, 74, 12.7f), cDim, font(9.5f, 600, false, .6f), juce::Justification::centredLeft);
+            paintText(g, row == 4 ? juce::String("LANE ") + juce::String(lane + 1) : juce::String(RN[row]), R(20.1f, 295.6f + row * 35.8f, 74, 12.7f), cDim, font(9.5f, 600, false, .1f), juce::Justification::centredLeft);
             for (int i = 0; i < 16; ++i)
             {
                 const int j = page * 16 + i; const auto c = cell(row, i); const float al = j < q.len ? 1.f : .35f; const bool pl = row == 4 ? j == qs : j == play;

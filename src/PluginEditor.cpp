@@ -49,7 +49,7 @@ struct Ed::Widget : public juce::Component, public juce::SettableTooltipClient
     int smpDrag = -1; double smpA = 0, smpB = 1; const void* pkFor = nullptr; int pkW = 0; std::vector<float> pk; // sampler display: the marker being dragged, the waveform picture
     bool smpMode() const { if (type != 'c' || c->a != 4) return false; const int e2 = (int) ed.proc.paramValue(idx().osc[ed.oscOf(c->grp)].eng); return e2 == 1 || e2 == 2; }
     void smpMenu(); void smpDown(const juce::MouseEvent& e); void smpTo(const juce::MouseEvent& e); void smpEnd(); juce::String smpKey(int i) const { static const char* K[5] = { "sst", "sen", "sls", "sle", "gp" }; return juce::String("abcdef").substring(ed.oscOf(c->grp), ed.oscOf(c->grp) + 1) + "_" + K[i]; }
-    Widget(Ed& e, const Ctl* ctl) : ed(e), c(ctl), type(ctl->type), se(e) { setBounds(juce::Rectangle<float>(c->x, c->y, c->w, c->h).getSmallestIntegerContainer()); rebind(); }
+    Widget(Ed& e, const Ctl* ctl) : ed(e), c(ctl), type(ctl->type), se(e) { setBounds(juce::Rectangle<float>(c->x, c->y, c->w, c->h + (juce::String(c->key) == "master" ? 6.f : 0.f)).getSmallestIntegerContainer()); rebind(); }
     Widget(Ed& e, char t, Bind bb) : ed(e), type(t), b(std::move(bb)), se(e) { setTooltip(b.tip); }
     float ox() const { return c ? c->x - (float) getX() : 0.f; } float oy() const { return c ? c->y - (float) getY() : 0.f; }
     juce::Rectangle<float> area() const { return c ? rc(ox(), oy(), c->w, c->h) : getLocalBounds().toFloat(); }
@@ -164,8 +164,8 @@ void Ed::Widget::paint(juce::Graphics& g)
             int k = 0; for (auto& s : ed.proc.slots) if (s.d == b.key && !s.b) { const float cx = cr.getCentreX(), cy = cr.getCentreY(), rr = cr.getWidth() / 2 - 7, a0 = juce::MathConstants<float>::pi * 1.25f, sw = juce::MathConstants<float>::pi * 1.5f; const double lo = juce::jlimit(0.0, 1.0, n), hi = juce::jlimit(0.0, 1.0, n + s.a);
                 juce::Path p; p.addCentredArc(cx, cy, rr, rr, 0, a0 + sw * (float) std::min(lo, hi), a0 + sw * (float) std::max(lo, hi), true); g.setColour(srcColour(s.s).withMultipliedAlpha(al)); g.strokePath(p, juce::PathStrokeType(2.f)); ++k; }
             const float ly = c ? c->a / 10.f + oy() : cr.getBottom() + 2, vy = c ? c->b / 10.f + oy() : cr.getBottom() + 14, lfs = c ? c->lfs : 9.f, vfs = c ? c->vfs : 9.f;
-            paintText(g, (c ? juce::String::fromUTF8(c->label) : b.label).toUpperCase(), rc(-10, ly - 1, (float) getWidth() + 20, lfs + 3), cDim.withMultipliedAlpha(al), font(lfs, 400, false, .4f));
-            paintText(g, b.text(v).removeCharacters(" "), rc(-10, vy - 1, (float) getWidth() + 20, vfs + 3), cGold.withMultipliedAlpha(al), font(vfs, 400, true, .2f));
+            paintText(g, (c ? juce::String::fromUTF8(c->label) : b.label).toUpperCase(), rc(-10, ly - 1, (float) getWidth() + 20, fpx(lfs) + 3), cDim.interpolatedWith(cText, .72f).withMultipliedAlpha(al), font(lfs, 400, false, .1f));
+            paintText(g, b.text(v).removeCharacters(" "), rc(-10, vy - 1, (float) getWidth() + 20, fpx(vfs) + 3), cGold.withMultipliedAlpha(al), font(vfs, 600));
             break;
         }
         case 's': case 'T': case 'd': case 'I':
@@ -467,7 +467,7 @@ void Ed::Widget::paintDisplay(juce::Graphics& g, juce::Rectangle<float> r)
             NzState S{}; Rng R; const int n = (int) W * 24; std::vector<float> buf((size_t) n); float pk = 1e-6f; for (int i = 0; i < 2000; ++i) Voice::nzGenR(S, nt, c, sr, R); for (int i = 0; i < n; ++i) { buf[(size_t) i] = (float) Voice::nzGenR(S, nt, c, sr, R); pk = std::max(pk, std::abs(buf[(size_t) i])); }
             const float sc = (H / 2 - 4) / std::max(.25f, pk); g.setColour((on ? cPink : cDim).withAlpha(.85f));
             for (int x = 0; x < (int) W; ++x) { float lo = 1e9f, hi = -1e9f; for (int j = 0; j < 24; ++j) { const float v = buf[(size_t) (x * 24 + j)]; lo = std::min(lo, v); hi = std::max(hi, v); } g.fillRect(r.getX() + x, r.getCentreY() - hi * sc, 1.f, std::max(1.f, (hi - lo) * sc)); }
-            g.setColour(cDim); g.setFont(font(9)); g.drawText(juce::String(kList_nzt[juce::jlimit(0, 23, nt)]) + (on ? "" : "  (off)"), r.reduced(4, 1), juce::Justification::topLeft, false);
+            const auto nl = juce::String(kList_nzt[juce::jlimit(0, 23, nt)]) + (on ? "" : "  (off)"); juce::GlyphArrangement ga; ga.addLineOfText(font(9), nl, 0, 0); g.setColour(cDisp.withAlpha(.8f)); g.fillRect(r.getX() + 1, r.getY() + 1, ga.getBoundingBox(0, -1, true).getWidth() + 7, fpx(9) + 4); g.setColour(cText); g.setFont(font(9)); g.drawText(nl, r.reduced(4, 1), juce::Justification::topLeft, false);
         }
     }
     else if (kind == 11) // FILTER module: the filter being edited bright, the other two faint
@@ -737,7 +737,7 @@ struct Ed::MatrixPage : public juce::Component
         x = d.getX() + 22; y += 30;
         if (s.s.startsWithChar('e') && s.s.length() >= 2 && s.s.substring(1).containsOnly("0123456789"))
         {
-            const juce::String k0 = s.s + "."; paintText(g, srcLabel(s.s).toUpperCase(), rc(x, y, 50, 22), srcColour(s.s), font(9, 600), juce::Justification::centredLeft); x += 52; const int md = (int) pv(k0 + "mode"); x = selBox(g, x, y, 80, k0 + "mode");
+            const juce::String k0 = s.s + "."; paintText(g, srcLabel(s.s).toUpperCase(), rc(x, y, 66, 22), srcColour(s.s), font(9, 600), juce::Justification::centredLeft); x += 68; const int md = (int) pv(k0 + "mode"); x = selBox(g, x, y, 80, k0 + "mode");
             if (md == 0) { const char* kk[4] = { "a", "d", "s", "r" }; const char* nn[4] = { "Attack", "Decay", "Sustain", "Release" }; for (int i = 0; i < 4; ++i) { miniKnob(g, x, y - 4, k0 + kk[i], nn[i], k); x += 50; } paintText(g, "ONCE PER NOTE", rc(x, y, 100, 22), cDim, font(9, 400, false, .5f), juce::Justification::centredLeft); }
             else if (md == 1) { x = selBox(g, x, y, 110, k0 + "loop"); miniKnob(g, x, y - 4, k0 + "len", "Length", k); x += 50; x = selBox(g, x, y, 80, k0 + "sync"); }
             else { x = selBox(g, x, y, 100, k0 + (md == 2 ? "lsh" : "rsh")); x = selBox(g, x, y, 70, k0 + "lsy"); miniKnob(g, x, y - 4, k0 + "lr", "Rate", k); x += 50; paintText(g, "LOOPS", rc(x, y, 60, 22), cDim, font(9, 400, false, .5f), juce::Justification::centredLeft); }
@@ -989,11 +989,11 @@ struct Ed::Stage : public juce::Component, public juce::FileDragAndDropTarget
 // ================================================================= editor
 Ed::WhiskerwaveEditor(WhiskerwaveProcessor& p) : juce::AudioProcessorEditor(&p), proc(p)
 {
-    setLookAndFeel(&laf); tip.setLookAndFeel(&laf); Theme::get().apply(proc.theme()); tip.setMillisecondsBeforeTipAppears(proc.tipsOn() ? 500 : 100000000); setWantsKeyboardFocus(true); std::fill(std::begin(qDown), std::end(qDown), -1);
+    setLookAndFeel(&laf); tip.setLookAndFeel(&laf); Theme::get().apply(proc.theme()); TextSize::get().set(proc.textSize()); tip.setMillisecondsBeforeTipAppears(proc.tipsOn() ? 500 : 100000000); setWantsKeyboardFocus(true); std::fill(std::begin(qDown), std::end(qDown), -1);
     stage = std::make_unique<Stage>(*this); addAndMakeVisible(*stage);
     const float aspect = (kW + 2 * kCheek) / kH; limits.setFixedAspectRatio(aspect); limits.setSizeLimits((int) ((kW + 2 * kCheek) * .55f), (int) (kH * .55f), (int) ((kW + 2 * kCheek) * 2.f), (int) (kH * 2.f));
     setConstrainer(&limits); setResizable(true, true);
-    if (proc.editorW > 300 && proc.editorH > 200) setSize(proc.editorW, proc.editorH); else defaultSize(); // the window opens at its default size, or the size you left it at
+    if (proc.editorW > 300 && proc.editorH > 200) setSize((int) std::round(proc.editorH * (kW + 2 * kCheek) / kH), proc.editorH); else defaultSize(); // the window opens at its default size, or the size you left it at
     proc.patchChanged.addChangeListener(this); startTimerHz(30);
     // Development aid: with WW_SNAPSHOT_DIR set, the standalone app saves a picture of every page there and quits (used by CI to check the window).
     if (juce::SystemStats::getEnvironmentVariable("WW_WAVETEST", {}).isNotEmpty())
@@ -1309,10 +1309,11 @@ void Ed::settingsMenu(juce::Component* at)
 {
     juce::PopupMenu m, th; auto& T = Theme::get(); for (int i = 0; i < T.names.size(); ++i) th.addItem(100 + i, T.names[i], true, i == T.cur);
     juce::PopupMenu qm; const int q = proc.quality.load(); qm.addItem(200, "Normal (light, same as the mockup)", true, q == 0); qm.addItem(201, "High (2x inside: cleaner warps on high notes, about twice the CPU, 12 samples latency)", true, q == 1); qm.addItem(202, "High only when the DAW renders (light while you play)", true, q == 2);
-    m.addSubMenu("Colour theme", th); m.addSubMenu("Sound quality", qm); m.addItem(1, "Info bubbles when you hover a control", true, proc.tipsOn()); m.addItem(2, "Window: back to the default size"); m.addItem(3, "Open my presets folder"); m.addItem(4, "Clear the undo history"); m.addItem(5, "Computer keys play notes (A to L, Z and X change octave)", true, proc.qwertyOn());
+    juce::PopupMenu tz; { const char* tn[3] = { "Small", "Large", "Extra large" }; for (int i = 0; i < 3; ++i) tz.addItem(300 + i, tn[i], true, TextSize::get().cur == i); }
+    m.addSubMenu("Text size", tz); m.addSubMenu("Colour theme", th); m.addSubMenu("Sound quality", qm); m.addItem(1, "Info bubbles when you hover a control", true, proc.tipsOn()); m.addItem(2, "Window: back to the default size"); m.addItem(3, "Open my presets folder"); m.addItem(4, "Clear the undo history"); m.addItem(5, "Computer keys play notes (A to L, Z and X change octave)", true, proc.qwertyOn());
     juce::Component::SafePointer<Ed> self(this);
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(at), [self](int r) { if (self == nullptr || r <= 0) return; auto& e = *self;
-        if (r >= 200) e.proc.setQuality(r - 200); else if (r >= 100) e.setTheme(Theme::get().ids[r - 100]); else if (r == 1) { e.proc.setSetting("tips", !e.proc.tipsOn()); e.tip.setMillisecondsBeforeTipAppears(e.proc.tipsOn() ? 500 : 100000000); e.tip.hideTip(); }
+        if (r >= 300) { TextSize::get().set(r - 300); e.proc.setSetting("text", r - 300); e.respCache.clear(); if (e.page == 3) e.stage->fx->rebuild(); e.stage->repaint(); e.repaint(); } else if (r >= 200) e.proc.setQuality(r - 200); else if (r >= 100) e.setTheme(Theme::get().ids[r - 100]); else if (r == 1) { e.proc.setSetting("tips", !e.proc.tipsOn()); e.tip.setMillisecondsBeforeTipAppears(e.proc.tipsOn() ? 500 : 100000000); e.tip.hideTip(); }
         else if (r == 2) e.defaultSize(); else if (r == 3) { e.proc.userPresetDir().createDirectory(); e.proc.userPresetDir().revealToUser(); } else if (r == 4) { e.proc.hist.clear(); e.proc.histPos = -1; e.proc.histCommit("Start"); } else if (r == 5) e.proc.setSetting("qwerty", !e.proc.qwertyOn()); });
 }
 void Ed::shapesMenu(juce::Component* at, const juce::String& key)

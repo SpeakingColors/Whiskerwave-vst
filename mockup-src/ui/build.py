@@ -4,6 +4,16 @@ t=open(d+'template.html').read()
 css=open(d+'style.css').read()+'\n'+open(d+'style2.css').read()
 dsp=open('/home/claude/ww-src/ww-dsp.js').read().replace('</script','<\\/script')
 ui='\n'.join(open(d+f).read().replace("'use strict';\n","",1) if f=='ui1.js' else open(d+f).read() for f in ['ui1.js','ui5.js','ui6.js','ui2.js','ui2b.js','ui3.js','ui7.js','ui7b.js','ui7c.js','ui3b.js','ui3c.js','ui3d.js','ui_rolllib.js','ui_jpgen.js','ui_roll.js','ui_wform.js','ui_smp.js','ui_smpedit.js','ui_sfont.js','ui_seed.js','ui8.js','ui9.js','ui4b.js','ui4.js']).replace('</script','<\\/script')
+# Text size: every size below 16 px goes through a variable, so Settings > Text size can grow small text (n + (16 - n) * k)
+def fsz(t):
+    f=lambda m:m.group(1)+('var(--f'+m.group(2).replace('.','_')+')' if float(m.group(2))<16 else m.group(2)+'px')
+    t=re.sub(r"(font-size:\s*)([0-9.]+)px",f,t)
+    return re.sub(r"(font:(?:bold |[0-9]{3} )?)([0-9.]+)px(?=[ /])",f,t)
+css=fsz(css)
+ui=re.sub(r"font-size:[0-9.]+px",lambda m:fsz(m.group(0)),ui)
+used=sorted({x for x in re.findall(r"--f([0-9_]+)\)",css+ui)},key=lambda x:float(x.replace('_','.')))
+fv=lambda k:''.join('--f%s:%gpx;'%(n,round(float(n.replace('_','.'))+(16-float(n.replace('_','.')))*k,2)) for n in used)
+css=':root{'+fv(.5)+'}\nhtml.ts-s{'+fv(0)+'}\nhtml.ts-x{'+fv(.66)+'}\n'+css
 import base64
 fd=d+'fonts/';ff=''
 for fam,w,fn in [('Barlow Condensed',400,'barlow-condensed-latin-400-normal'),('Barlow Condensed',600,'barlow-condensed-latin-600-normal'),('Barlow Condensed',700,'barlow-condensed-latin-700-normal'),('JetBrains Mono',400,'jetbrains-mono-latin-400-normal'),('JetBrains Mono',600,'jetbrains-mono-latin-600-normal')]:

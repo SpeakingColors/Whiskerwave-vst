@@ -32,8 +32,12 @@ struct Theme
     }
 };
 
+// Text size (Settings): small text grows by px + (16 - px) * k, the same rule as the mockup. Layout.h and all drawing code hold the plain design sizes.
+struct TextSize { int cur = 1; float k = .5f; static TextSize& get() { static TextSize t; return t; } static float kOf(int i) { return i == 0 ? 0.f : i == 2 ? .66f : .5f; } void set(int i) { cur = juce::jlimit(0, 2, i); k = kOf(cur); } };
+inline float fpx(float px) { return px < 16.f ? px + (16.f - px) * TextSize::get().k : px; }
 inline juce::Font font(float px, int weight = 400, bool mono = false, float letterSpacing = 0)
 {
+    if (px < 16.f) mono = false; px = fpx(px); /* small numbers use the condensed face: bigger and still fits */
     static juce::Typeface::Ptr tf[5];
     if (tf[0] == nullptr)
     {

@@ -16,9 +16,11 @@ boxes, texts, ctls, cells, keys = [], [], [], [], []
 def esc(s): return json.dumps(s, ensure_ascii=False)
 def col(c): return '0x' + (c if c else '00000000')
 def inside(r, p): return p[0] <= r[0] + r[2] / 2 <= p[0] + p[2] and p[1] <= r[1] + r[3] / 2 <= p[1] + p[3]
-def ctl(page, typ, key, r, c=None, label='', tip='', grp=0, a=0, b=0, lfs=9, vfs=9):
+def raw(f): # the page is read at Text size Large (k .5): back to the plain design size, the plugin applies the size setting itself
+    return round(2 * f - 16, 1) if f < 16 else f
+def ctl(page, typ, key, r, c=None, label='', tip='', grp=0, a=0, b=0, lfs=12.5, vfs=12.5):
     c = c or [0, 0, 0, 0]
-    ctls.append('{%d, \'%s\', %s, %.1ff, %.1ff, %.1ff, %.1ff, %.1ff, %.1ff, %.1ff, %.1ff, %s, %s, %d, %d, %d, %.1ff, %.1ff, %d}' % (page, typ, esc(key), r[0], r[1], r[2], r[3], c[0], c[1], c[2], c[3], esc(label), esc(tip), grp, a, b, lfs, vfs, CURVAR))
+    ctls.append('{%d, \'%s\', %s, %.1ff, %.1ff, %.1ff, %.1ff, %.1ff, %.1ff, %.1ff, %.1ff, %s, %s, %d, %d, %d, %.1ff, %.1ff, %d}' % (page, typ, esc(key), r[0], r[1], r[2], r[3], c[0], c[1], c[2], c[3], esc(label), esc(tip), grp, a, b, raw(lfs), raw(vfs), CURVAR))
 
 def emit(page, items, glob):
     pidx = -1 if glob else PAGES.index(page)
@@ -87,8 +89,8 @@ def emit(page, items, glob):
             elif i.get('eid') == 'polymax': dyn = 8
             elif i.get('eid', '').startswith('vol_'): dyn = 10 + ENGBUS.index(i['eid'][4:])
             if s.startswith('Studio 87') and 'mockup' in s: s = 'Studio 87 · WhiskerWave'
-            if re.fullmatch(r'C\d', s) and i['fs'] <= 9 and glob: continue
-            texts.append('{%d, %.1ff, %.1ff, %.1ff, %.1ff, %s, %.1ff, %d, %s, %d, %d, %.1ff, %.2ff, %d, %d, %d}' % (pidx, r[0], r[1], r[2], r[3], esc(s), i['fs'], i['fw'], col(i['col']), i['mono'], i['up'], i['ls'], i['op'], g, dyn, CURVAR))
+            if re.fullmatch(r'C\d', s) and raw(i['fs']) <= 9 and glob: continue
+            texts.append('{%d, %.1ff, %.1ff, %.1ff, %.1ff, %s, %.1ff, %d, %s, %d, %d, %.1ff, %.2ff, %d, %d, %d}' % (pidx, r[0], r[1], r[2], r[3], esc(s), raw(i['fs']), i['fw'], col(i['col']), i['mono'], i['up'], i['ls'], i['op'], g, dyn, CURVAR))
         elif t == 'knob':
             ctl(pidx, 'k', i['k'], r, i['c'], i['l'], i['tip'], g, int(round((i['lr'][1] - r[1]) * 10)), int(round((i['vr'][1] - r[1]) * 10)), i['lfs'], i['vfs'])
         elif t == 'sel':

@@ -20,7 +20,7 @@ struct Ed::PresetBrowser : public juce::Component, private juce::ChangeListener,
     void styleEd(juce::TextEditor& t, bool multi = false)
     {
         t.setFont(font(13)); t.setColour(juce::TextEditor::backgroundColourId, cDisp); t.setColour(juce::TextEditor::textColourId, cText); t.setColour(juce::TextEditor::outlineColourId, cLine);
-        t.setColour(juce::TextEditor::focusedOutlineColourId, cAcc); t.setColour(juce::CaretComponent::caretColourId, cAcc); t.setMultiLine(multi, multi); t.setReturnKeyStartsNewLine(false); t.setIndents(8, multi ? 6 : 0); addChildComponent(t);
+        t.setColour(juce::TextEditor::focusedOutlineColourId, cAcc); t.setColour(juce::CaretComponent::caretColourId, cAcc); t.setMultiLine(multi, multi); t.setReturnKeyStartsNewLine(false); t.setIndents(8, multi ? 6 : 0); if (! multi) t.setJustification(juce::Justification::centredLeft); addChildComponent(t);
         t.onEscapeKey = [this] { close(); }; t.addKeyListener(this);
     }
     explicit PresetBrowser(Ed& e) : ed(e), proc(e.proc)

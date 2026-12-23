@@ -358,17 +358,17 @@ struct Ed::FxPage : public juce::Component
             const auto& sp = kFx[n->type]; const auto& ui = FxUi::get(); const float right = (float) width - (sp.mixIdx >= 0 ? 84.f : 10.f); float x = kGX, y = 10, rowH = 0; std::vector<bool> used((size_t) sp.np, false);
             auto addGroup = [&](const juce::String& label, const std::vector<int>& idx) {
                 auto shortLabel = [&](int i) { auto b = bindFx(n, i); if (b.label.startsWithIgnoreCase(label + " ")) b.label = b.label.substring(label.length() + 1); if (b.label.equalsIgnoreCase("threshold")) b.label = "Thresh"; return b.label; };
-                float gw = 8; for (int i : idx) gw += sp.ps[i].kind == PK::List ? 90.f : (shortLabel(i).length() > 9 ? 60.f : 46.f); gw = std::max(gw, 44.f); const float gh = 84;
+                float gw = 8; for (int i : idx) gw += sp.ps[i].kind == PK::List ? 90.f : (shortLabel(i).length() > 11 ? 80.f : shortLabel(i).length() > 7 ? 60.f : 46.f); gw = std::max(gw, 44.f); const float gh = 90;
                 if (x + gw > right && x > kGX) { x = kGX; y += rowH + 6; rowH = 0; } boxes.push_back({ rc(x, y, gw, gh), label }); float cx = x + 4;
                 for (int i : idx) { auto b = bindFx(n, i); if (b.label.startsWithIgnoreCase(label + " ")) b.label = b.label.substring(label.length() + 1); if (b.label.equalsIgnoreCase("threshold")) b.label = "Thresh"; const bool isList = sp.ps[i].kind == PK::List;
                     auto* w = ctl.add(new Widget(pg.ed, isList ? 's' : 'k', b)); addAndMakeVisible(w);
-                    if (isList) { caps.push_back({ rc(cx + 2, y + 34, 86, 10), b.label.toUpperCase() }); w->setBounds((int) cx + 2, (int) y + 46, 86, 22); cx += 90; } else { const int kw = b.label.length() > 9 ? 60 : 46; w->setBounds((int) cx, (int) y + 15, kw, 66); cx += kw; } } // long names get a wider cell so the labels do not run into each other
+                    if (isList) { caps.push_back({ rc(cx + 2, y + 34, 86, 10), b.label.toUpperCase() }); w->setBounds((int) cx + 2, (int) y + 46, 86, 22); cx += 90; } else { const int kw = b.label.length() > 11 ? 80 : b.label.length() > 7 ? 60 : 46; w->setBounds((int) cx, (int) y + 15, kw, 73); cx += kw; } } // long names get a wider cell so the labels do not run into each other
                 x += gw + 6; rowH = std::max(rowH, gh);
             };
             for (auto& gdef : ui.groups[n->type]) { std::vector<int> idx; for (int i : gdef.idx) if ((sp.mixIdx < 0 || i < sp.mixIdx || i > sp.mixIdx + 2) && !used[(size_t) i]) { idx.push_back(i); used[(size_t) i] = true; } if (!idx.empty()) addGroup(gdef.label, idx); }
             { std::vector<int> rest; for (int i = 0; i < sp.np; ++i) if ((sp.mixIdx < 0 || i < sp.mixIdx || i > sp.mixIdx + 2) && !used[(size_t) i]) rest.push_back(i); if (!rest.empty()) addGroup("More", rest); }
             if (sp.mixIdx >= 0) { auto b = bindFx(n, sp.mixIdx); b.label = "MIX"; auto* w = ctl.add(new Widget(pg.ed, 'k', b)); addAndMakeVisible(w); w->setBounds(width - 70, 10, 54, 72);
-                const char* ml[2] = { "MID", "SIDE" }; for (int k = 0; k < 2; ++k) { auto b2 = bindFx(n, sp.mixIdx + 1 + k); b2.label = ml[k]; auto* w2 = ctl.add(new Widget(pg.ed, 'k', b2)); addAndMakeVisible(w2); w2->setBounds(width - 82 + k * 40, 84, 40, 68); } }
+                const char* ml[2] = { "MID", "SIDE" }; for (int k = 0; k < 2; ++k) { auto b2 = bindFx(n, sp.mixIdx + 1 + k); b2.label = ml[k]; auto* w2 = ctl.add(new Widget(pg.ed, 'k', b2)); addAndMakeVisible(w2); w2->setBounds(width - 82 + k * 40, 84, 40, 74); } }
             setSize(width, (int) std::max(172.f, y + rowH + 10)); setMouseCursor(juce::MouseCursor::NormalCursor);
         }
         juce::Rectangle<float> sayR() const { return rc(10, 98, kNameW - 16, 20); } // Talk Box: type a word
@@ -529,7 +529,7 @@ struct Ed::FxPage : public juce::Component
     void scrollTo(const std::string& id) { for (auto* s : strips) if (s->n->id == id) { vp.setViewPosition(0, std::max(0, std::min(s->getY(), rack.getHeight() - vp.getHeight()))); return; } }
     void paint(juce::Graphics& g) override
     {
-        paintBox(g, rc(0, 4, kPageW, 38), cPanel, cLine, 7); paintText(g, "APPLY EFFECTS TO", rc(10, 12, 96, 22), cDim, font(10, 400, false, .8f), juce::Justification::centredLeft);
+        paintBox(g, rc(0, 4, kPageW, 38), cPanel, cLine, 7); paintText(g, "APPLY EFFECTS TO", rc(10, 12, 102, 22), cDim, font(10, 400, false, .1f), juce::Justification::centredLeft);
         static const char* bn[kTabs] = {"Main", "FX 1", "FX 2", "A", "B", "C", "D", "E", "F", "Sub", "Noise"};
         for (int i = 0; i < kTabs; ++i) { const bool on = busOf(i) == bus; paintBox(g, busRect(i), on ? cSelBg : cBtn, on ? cLilac : cLine); paintText(g, bn[i], busRect(i), on ? cMist : cDim, font(11, 600)); }
         paintBox(g, chainPreR(), cSelBg, cLilac); paintText(g, "FX presets", chainPreR(), cMist, font(12));

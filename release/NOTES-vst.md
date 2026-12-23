@@ -4,7 +4,12 @@ Free and open source wavetable synth by Studio 87. This is a **test build**: the
 
 **Download the one zip below.** Inside: installers for Windows (.exe), macOS (.pkg) and Linux (Flatpak extensions and a plain .vst3), the PDF manual with a numbered tour of every page, INSTALL.txt and SHA-256 sums. Everything works offline. It collects nothing.
 
-### In this build (v0.9.1)
+### In this build (v0.9.2): bigger text
+- **Text is about 30% bigger** on every page: knob names, values, menus and display labels. The window is only a little larger (about 5%).
+- **Text size** in Settings: Small (as before), Large (the new default) or Extra large. The choice is remembered.
+- Wider controls so names and values no longer touch, taller mixer meters, and the step sequencer and piano roll use the whole page.
+
+### Earlier (v0.9.1)
 - **Preset browser**: the search box is ready as soon as the browser opens, and typing anywhere in the browser searches.
 - **VA Algo, knob B**: on the three Chaos algorithms it now grows over the whole range (it used to jump to full noise early, then hardly change). It now always works on PWM Tri/Square and PWM Tri Pinch (it did nothing with A at 50%), and starts earlier on VA Crushed. Sounds made in v0.9.0 with these six algorithms can sound a little different.
 - **Chaos Growl Bass** is cleaner: A 7%, B 0%.

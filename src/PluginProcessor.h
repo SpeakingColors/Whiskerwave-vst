@@ -86,6 +86,7 @@ public:
     juce::String freshUserName(const juce::String& base) const;
     juce::StringArray recent; // names of presets loaded in this session, newest first
     juce::String theme() const { return settings.getProperty("theme", "b").toString(); } void setSetting(const juce::Identifier& k, const juce::var& v);
+    int textSize() const { return juce::jlimit(0, 2, (int) settings.getProperty("text", 1)); } // 0 Small, 1 Large, 2 Extra large
     bool tipsOn() const { return (bool) settings.getProperty("tips", true); }
     bool qwertyOn() const { return (bool) settings.getProperty("qwerty", true); } // computer keys play notes while the window has focus
     int editorW = 0, editorH = 0;
