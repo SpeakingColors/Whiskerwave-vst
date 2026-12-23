@@ -1,6 +1,7 @@
 #include "SampleEdit.h"
 #include <optional>
 #include "PluginEditor.h"
+#include "Studio87Link.h"
 #include "SeedGen.h"
 #include <juce_dsp/juce_dsp.h>
 #include <set>
@@ -1219,8 +1220,8 @@ void Ed::action(int id, int grp)
                 juce::Array<juce::var> a; for (auto& t : tg) a.add(t); P.setMetaProp(nm, "tags", a); P.setMetaProp(nm, "note", aw->getTextEditorContents("no")); }), true); break;
         }
         case 4:
-            juce::AlertWindow::showAsync(juce::MessageBoxOptions().withIconType(juce::MessageBoxIconType::NoIcon).withTitle("WhiskerWave").withMessage(juce::String("Version ") + JucePlugin_VersionString + "\nWavetable synth by Studio 87.\n\nFree and open source (AGPL-3.0-or-later).\nCollects nothing: no telemetry, no accounts, no network use.\n\nIf you like it, you can leave a tip on Ko-fi.").withButton("Open Ko-fi").withButton("Close").withAssociatedComponent(this),
-                                         [](int r) { if (r == 1) juce::URL("https://ko-fi.com/studio87").launchInDefaultBrowser(); });
+            juce::AlertWindow::showAsync(juce::MessageBoxOptions().withIconType(juce::MessageBoxIconType::NoIcon).withTitle("WhiskerWave").withMessage(juce::String("Version ") + JucePlugin_VersionString + "\nWavetable synth by Studio 87.\n\nFree and open source (AGPL-3.0-or-later).\nCollects nothing: no telemetry, no accounts, no network use.\n\nIf you like it, you can leave a tip on Ko-fi.\n\n" + studio87link::aboutLine()).withButton("Open Ko-fi").withButton(studio87link::buttonText()).withButton(studio87link::githubButtonText()).withButton("Close").withAssociatedComponent(this),
+                                         [](int r) { if (r == 1) juce::URL("https://ko-fi.com/studio87").launchInDefaultBrowser(); else if (r == 2) studio87link::openUpdater("Whiskerwave-vst"); else if (r == 3) studio87link::openGitHub("Whiskerwave-vst"); });
             break;
         case 5: proc.panicFromUi(); break;
         case 6: if ((int) proc.paramValue(idx().osc[o].eng) == 3) { stepParam(juce::String("abcdef").substring(o, o + 1) + "_alg", -1, kAlgCount - 1); break; } proc.clearUserTable(o); stepParam(juce::String("abcdef").substring(o, o + 1) + "_tab", -1, kNumTables - 1); break;

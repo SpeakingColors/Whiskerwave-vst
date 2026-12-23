@@ -35,6 +35,9 @@ jobs:
           name: Whiskerwave-${{ runner.os }}
           path: build/Whiskerwave_artefacts/
           if-no-files-found: warn
+      - name: Gear Updater link test (Linux)
+        if: runner.os == 'Linux'
+        run: g++ -std=c++17 -Wall tests/test_updater_link.cpp -o /tmp/updlink && /tmp/updlink
       - name: Pictures of the window (Linux)
         if: runner.os == 'Linux'
         run: |
