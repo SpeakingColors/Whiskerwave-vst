@@ -50,9 +50,9 @@ struct VaState
         if (al <= 1) { D[0] = A; D[1] = B; if (al == 0) { spread(B, 4); D[2] = .25 + .17 * std::min(1., B * 20); } }
         else if (al <= 4) { spread(B, 7); D[0] = 1 - .8 * A; D[1] = .36 * A + .04; }
         else if (al == 5 || al == 6) { spread(B, 4); D[0] = .47 * A; D[2] = .25 + .17 * std::min(1., B * 20); }
-        else if (al == 7) { const double w = .05 + .9 * A; D[0] = wl(w); D[1] = wl(w + (1 - 2 * w) * B); }
+        else if (al == 7) { const double w = .05 + .9 * A; D[0] = wl(w + (.95 - w) * .5 * B); D[1] = wl(w - (w - .05) * .9 * B); }
         else if (al == 8) { D[0] = 1 - .95 * A; D[1] = .05 + .9 * B; }
-        else if (al == 9) { const double w = 1 - .93 * A; D[0] = std::max(wm, w); D[1] = std::max(wm, w + (1.07 - 2 * w) * B); }
+        else if (al == 9) { const double w = 1 - .93 * A; D[0] = std::max(wm, w + (1 - w) * .5 * B); D[1] = std::max(wm, w - (w - .07) * .9 * B); }
         else if (al <= 12) { D[0] = rt(std::pow(2., 4 * A)); D[1] = B; }
         else if (al <= 18) { const int i = std::min(11, (int) std::floor(A * 11 + .5)); R[1] = rt(RR[i]); R[2] = rt(RR[i + 1]); D[1] = B; }
         else if (al <= 21) { R[1] = rt(.5 * std::pow(2., 4 * A)); D[1] = B; }
@@ -98,7 +98,7 @@ struct VaState
         { double w = off - offW; w -= std::floor(w + .5); offW = off; off = offP + w; } /* follow the modulation without a jump when it wraps round */
         double sl[2][4] = {}; for (int i = 0; i < 4; i++) d[i] = DP[i] + (D[i] - DP[i]) * t;
         const double od = (off - offP) * .25; constexpr int nq = G == 0 || G == 5 || G == 6 ? 4 : G >= 2 && G <= 4 ? 7 : G >= 13 && G <= 18 ? 3 : (G >= 19 && G <= 21) || (G >= 24 && G <= 26) || G >= 37 ? 2 : 0; double nl = 0, nr = 0;
-        if constexpr (G == 1) { cr = std::pow(2., 6 * (1 - d[1])); cm = std::min(1., d[1] * 20); }
+        if constexpr (G == 1) { cr = std::pow(2., 3.6 * (1 - d[1])); cm = std::min(1., d[1] * 20); }
         for (int u = 0; u < nU; u++)
         {
             double* const q = Q + u * 7; const double xd = inc[u] * .25;
@@ -117,7 +117,7 @@ struct VaState
                     const double J = yb - ya; if (std::abs(J) > .02) { const double e = 1 - (lo + hi) * .5; cur -= J * (1 - e) * (1 - e) * .5; pv += J * e * e * .5; }
                 }
                 sl[0][j] += pv * gL[u]; sl[1][j] += pv * gR[u]; pv = cur; y0 = y; x0 += xd; o0 += od; na += nd;
-                for (int k = 1; k < nq; k++) { constexpr double per = G == 6 ? 2 : 1; double v = q[k] + dq[k]; if (v >= per) { v -= per; if (v >= 1 && G != 6) v = fr(v); if constexpr (G >= 19 && G <= 21) { jr[u] = std::pow(2., d[1] * 1.5 * noise()); dq[1] = std::min(.4, xd * R[1] * jr[u]); } } q[k] = v; }
+                for (int k = 1; k < nq; k++) { constexpr double per = G == 6 ? 2 : 1; double v = q[k] + dq[k]; if (v >= per) { v -= per; if (v >= 1 && G != 6) v = fr(v); if constexpr (G >= 19 && G <= 21) { jr[u] = std::pow(2., d[1] * std::sqrt(d[1]) * 2.5 * (noise() * .7 + .5)); dq[1] = std::min(.4, xd * R[1] * jr[u]); } } q[k] = v; }
             }
             y1[u] = pv; double p = ph[u] + inc[u]; while (p >= 1) { p -= 1; par[u] ^= 1; } while (p < 0) { p += 1; par[u] ^= 1; } ph[u] = p;
         }

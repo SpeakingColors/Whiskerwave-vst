@@ -5,7 +5,8 @@ function browserPopup(c){
   const q=h('input',{type:'text',class:'pbq',placeholder:c.placeholder||'name, type, genre or tag',spellcheck:'false'});
   let vis=[];
   const close=()=>{d.classList.remove('on');document.removeEventListener('keydown',esc,true);};
-  const esc=e=>{if(e.key==='Escape'&&d.classList.contains('on')){close();e.stopPropagation();}};
+  const esc=e=>{if(!d.classList.contains('on'))return;if(e.key==='Escape'){close();e.stopPropagation();return;}
+    const t=e.target,ty=t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable);if(!ty&&e.key.length===1&&e.key!==' '&&!e.ctrlKey&&!e.metaKey&&!e.altKey){q.focus();q.select();e.stopPropagation();}}; // typing anywhere in the browser goes to the search box
   const match=it=>{
     if(st.q){const t=(it.name+' '+(it.sub||'')+' '+Object.values(it.cats||{}).join(' ')+' '+(it.tags||[]).join(' ')).toLowerCase();for(const w of st.q.toLowerCase().split(/\s+/).filter(Boolean))if(!t.includes(w))return false;}
     for(const k in st.f)if(st.f[k]!=null&&![].concat((it.cats||{})[k]||[]).some(v=>String(v).toLowerCase()===String(st.f[k]).toLowerCase()))return false;
@@ -44,7 +45,8 @@ function browserPopup(c){
   const foot=h('div',{class:'pbf'},[cnt,h('span',{class:'sp'}),...(c.footer||[]),h('button',{class:'btn on',text:'Close',onclick:close})]);
   const box=h('div',{class:'pbox'},[h('div',{class:'pbh'},[h('h2',{text:c.title})]),h('div',{class:'pbbody'},[list,right,third].filter(Boolean)),foot]);
   d.appendChild(box);d.classList.add('on');d.onclick=e=>{if(e.target===d)close();};document.addEventListener('keydown',esc,true);
-  c.redraw=redraw;redraw();setTimeout(()=>{const on=list.querySelector('.pbr.on');if(on)on.scrollIntoView({block:'center'});},30);return c;}
+  c.redraw=redraw;redraw();if(!matchMedia('(pointer:coarse)').matches){q.focus();q.select();} // ready to type (not on touch screens, where it would pop up the keyboard)
+  setTimeout(()=>{const on=list.querySelector('.pbr.on');if(on)on.scrollIntoView({block:'center'});},30);return c;}
 
 /* main preset browser */
 let presetPop=null;

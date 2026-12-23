@@ -58,9 +58,9 @@ class VaState{
     if(alg<=1){D[0]=a;D[1]=b;if(alg===0){this.spread(b,4);D[2]=.25+.17*Math.min(1,b*20);}}
     else if(alg<=4){this.spread(b,7);D[0]=1-.8*a;D[1]=.36*a+.04;}
     else if(alg===5||alg===6){this.spread(b,4);D[0]=.47*a;D[2]=.25+.17*Math.min(1,b*20);}
-    else if(alg===7){const w=.05+.9*a;D[0]=wl(w);D[1]=wl(w+(1-2*w)*b);}
+    else if(alg===7){const w=.05+.9*a;D[0]=wl(w+(.95-w)*.5*b);D[1]=wl(w-(w-.05)*.9*b);}
     else if(alg===8){D[0]=1-.95*a;D[1]=.05+.9*b;}
-    else if(alg===9){const w=1-.93*a;D[0]=Math.max(wm,w);D[1]=Math.max(wm,w+(1.07-2*w)*b);}
+    else if(alg===9){const w=1-.93*a;D[0]=Math.max(wm,w+(1-w)*.5*b);D[1]=Math.max(wm,w-(w-.07)*.9*b);}
     else if(alg<=12){D[0]=rt(Math.pow(2,4*a));D[1]=b;}
     else if(alg<=18){const i=Math.min(11,Math.round(a*11));this.R[1]=rt(VA_RR[i]);this.R[2]=rt(VA_RR[i+1]);D[1]=b;}
     else if(alg<=21){this.R[1]=rt(.5*Math.pow(2,4*a));D[1]=b;}
@@ -78,7 +78,7 @@ class VaState{
     if(this.fresh){this.fresh=0;const sc=(alg>=2&&alg<=4)||alg>=13?1:0;for(let u=0;u<16;u++)for(let k=0;k<7;k++)Q[u*7+k]=vaFr(ph[u]+(sc?k*.61803398875:0));this.offP=off;this.offW=off;}
     {let w=off-this.offW;w-=Math.floor(w+.5);this.offW=off;off=this.offP+w;} // follow the modulation without a jump when it wraps round
     for(let i=0;i<4;i++){d[i]=this.DP[i]+(this.D[i]-this.DP[i])*t;sl[i]=0;sr4[i]=0;}
-    const od=(off-this.offP)*.25,nq=alg===0||alg===5||alg===6?4:alg>=2&&alg<=4?7:alg>=13&&alg<=18?3:alg>=19&&alg<=21||alg>=24&&alg<=26||alg>=37?2:0;let nl=0,nr=0;const F=VA_F[alg];if(alg===1){this.cr=Math.pow(2,6*(1-d[1]));this.cm=Math.min(1,d[1]*20);}
+    const od=(off-this.offP)*.25,nq=alg===0||alg===5||alg===6?4:alg>=2&&alg<=4?7:alg>=13&&alg<=18?3:alg>=19&&alg<=21||alg>=24&&alg<=26||alg>=37?2:0;let nl=0,nr=0;const F=VA_F[alg];if(alg===1){this.cr=Math.pow(2,3.6*(1-d[1]));this.cm=Math.min(1,d[1]*20);}
     for(let u=0;u<nU;u++){const b=u*7,xd=inc[u]*.25;
       if(alg===23){const n=this.noise(),g=this.fg,k=.7,hp=(n-(k+g)*this.s1[u]-this.s2[u])/(1+k*g+g*g),bp=g*hp+this.s1[u],lp=g*bp+this.s2[u];this.s1[u]=g*hp+bp;this.s2[u]=g*bp+lp;const m=d[1]*2,v=m<1?lp+(bp-lp)*m:bp+(hp-bp)*(m-1);nl+=v*gL[u];nr+=v*gR[u];ph[u]=vaFr(ph[u]+inc[u]);continue;}
       if(alg>=27&&alg<=29){this.n0[u]=this.n1[u];this.s1[u]+=(this.noise()-this.s1[u])*this.nk;this.n1[u]=clamp(this.s1[u]*this.ng*1.4,-2,2);this.nd=(this.n1[u]-this.n0[u])*.25;}
@@ -90,7 +90,7 @@ class VaState{
           const J=yb-ya;if(Math.abs(J)>.02){const e=1-(lo+hi)*.5;cur-=J*(1-e)*(1-e)*.5;pv+=J*e*e*.5;}}
         sl[j]+=pv*gL[u];sr4[j]+=pv*gR[u];pv=cur;y0=y;
         this.x0+=xd;this.o0+=od;this.na+=this.nd;
-        for(let k=1;k<nq;k++){let q=Q[b+k]+dq[k];if(q>=(alg===6?2:1)){q-=alg===6?2:1;if(q>=1&&alg!==6)q=vaFr(q);if(alg>=19&&alg<=21){this.jr[u]=Math.pow(2,d[1]*1.5*this.noise());dq[1]=Math.min(.4,xd*this.R[1]*this.jr[u]);}}Q[b+k]=q;}}
+        for(let k=1;k<nq;k++){let q=Q[b+k]+dq[k];if(q>=(alg===6?2:1)){q-=alg===6?2:1;if(q>=1&&alg!==6)q=vaFr(q);if(alg>=19&&alg<=21){this.jr[u]=Math.pow(2,d[1]*Math.sqrt(d[1])*2.5*(this.noise()*.7+.5));dq[1]=Math.min(.4,xd*this.R[1]*this.jr[u]);}}Q[b+k]=q;}}
       this.y1[u]=pv;let p=ph[u]+inc[u];while(p>=1){p-=1;this.par[u]^=1;}while(p<0){p+=1;this.par[u]^=1;}ph[u]=p;}
     this.offP=off>=2?off-2:off<=-2?off+2:off;const G=VA_GAIN[alg];
     if(alg===23){this.L=nl*G;this.R0=nr*G;return;}

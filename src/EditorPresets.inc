@@ -96,7 +96,7 @@ struct Ed::PresetBrowser : public juce::Component, private juce::ChangeListener,
     }
     void load(const Row& r) { if (r.user) proc.loadUserPreset(r.file); else proc.setCurrentProgram(r.idx); refresh(); }
     // ------------------------------------------------------------ actions
-    void open() { all = proc.allPresets(); scroll = 0; setVisible(true); toFront(false); syncDetail(); grabKeyboardFocus(); repaint(); }
+    void open() { all = proc.allPresets(); scroll = 0; setVisible(true); toFront(false); syncDetail(); grabKeyboardFocus(); search.grabKeyboardFocus(); search.selectAll(); repaint(); }
     void close() { setVisible(false); syncDetail(); ed.rebindAll(); }
     bool keyPressed(const juce::KeyPress& k, juce::Component*) override
     {
@@ -105,7 +105,12 @@ struct Ed::PresetBrowser : public juce::Component, private juce::ChangeListener,
         items(); if (vis.empty()) return true; int i = -1; for (int j = 0; j < (int) vis.size(); ++j) if (vis[(size_t) j].name == proc.patchName) i = j;
         i = k == juce::KeyPress::downKey ? juce::jmin((int) vis.size() - 1, i + 1) : juce::jmax(0, i < 0 ? 0 : i - 1); load(vis[(size_t) i]); return true;
     }
-    bool keyPressed(const juce::KeyPress& k) override { return keyPressed(k, this); }
+    bool keyPressed(const juce::KeyPress& k) override
+    {
+        const auto ch = k.getTextCharacter(); /* typing anywhere in the browser goes to the search box */
+        if (juce::Component::getCurrentlyFocusedComponent() == this && ch > 32 && ch != 127 && ! k.getModifiers().isCommandDown() && ! k.getModifiers().isCtrlDown() && ! k.getModifiers().isAltDown()) { search.grabKeyboardFocus(); search.selectAll(); search.insertTextAtCaret(juce::String::charToString(ch)); return true; }
+        return keyPressed(k, this);
+    }
     void savePrompt(const juce::String& title, std::function<void(const juce::String&)> done)
     {
         auto* aw = new juce::AlertWindow(title, "Name of your preset:", juce::MessageBoxIconType::NoIcon, &ed); aw->addTextEditor("n", proc.freshUserName(proc.patchName)); aw->addButton("Save", 1, juce::KeyPress(juce::KeyPress::returnKey)); aw->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));

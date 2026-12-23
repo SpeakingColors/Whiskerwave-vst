@@ -4,7 +4,12 @@ Free and open source wavetable synth by Studio 87. This is a **test build**: the
 
 **Download the one zip below.** Inside: installers for Windows (.exe), macOS (.pkg) and Linux (Flatpak extensions and a plain .vst3), the PDF manual with a numbered tour of every page, INSTALL.txt and SHA-256 sums. Everything works offline. It collects nothing.
 
-### In this build (v0.9.0): VA Algo oscillator
+### In this build (v0.9.1)
+- **Preset browser**: the search box is ready as soon as the browser opens, and typing anywhere in the browser searches.
+- **VA Algo, knob B**: on the three Chaos algorithms it now grows over the whole range (it used to jump to full noise early, then hardly change). It now always works on PWM Tri/Square and PWM Tri Pinch (it did nothing with A at 50%), and starts earlier on VA Crushed. Sounds made in v0.9.0 with these six algorithms can sound a little different.
+- **Chaos Growl Bass** is cleaner: A 7%, B 0%.
+
+### Earlier (v0.9.0): VA Algo oscillator
 - **VA Algo**: a new oscillator engine with **40 virtual analog algorithms**, each with two knobs, **A** and **B**: detuned spreads and intervals, PWM types, hard sync with sub, ring mod, chaos (random ring mod), wavefolding, filtered noise, FM, noise AM, fractal sync, reversing waves, windowed sync and metallic tones. The display draws the wave and names what A and B do.
 - A and B are made to be moved: put an envelope, LFO, macro or the mod wheel on them. Unison, FM, Lin FM, AM, ring mod, feedback and the audio input work on it like on the other oscillators.
 - **8 new presets** that use it: Sync Scream Lead, Fractal Bite Lead, Chaos Growl Bass, Ring Glass Pluck, Spread Fifth Stab, PWM Dual Dream Pad, Reverse Creeper, Metal Fold Reese.
