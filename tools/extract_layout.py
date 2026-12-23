@@ -47,6 +47,7 @@ async def main():
         await pg.evaluate("()=>{setV('a.eng',5);setV('b.eng',5);setV('c.eng',5);}"); await pg.wait_for_timeout(300); out['sound_gt']=await pg.evaluate(JS)
         await pg.evaluate("()=>{setV('a.eng',7);setV('b.eng',7);setV('c.eng',7);}"); await pg.wait_for_timeout(300); out['sound_pwm']=await pg.evaluate(JS)
         await pg.evaluate("()=>{setV('a.eng',8);setV('b.eng',8);setV('c.eng',8);}"); await pg.wait_for_timeout(300); out['sound_hs']=await pg.evaluate(JS)
+        await pg.evaluate("()=>{setV('a.eng',9);setV('b.eng',9);setV('c.eng',9);}"); await pg.wait_for_timeout(300); out['sound_va']=await pg.evaluate(JS)
         await pg.evaluate("()=>{for(const k of 'abc')setV(k+'.alg',0);}"); await pg.wait_for_timeout(200)
         await pg.evaluate("()=>{setV('a.eng',0);setV('b.eng',0);setV('c.eng',0);}"); await pg.wait_for_timeout(200)
         await pg.evaluate("()=>document.querySelector('.ftabs b:nth-child(4)').click()"); await pg.wait_for_timeout(300); out['sound_fr']=await pg.evaluate(JS)

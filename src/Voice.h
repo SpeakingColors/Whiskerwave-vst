@@ -7,6 +7,7 @@
 #include "ParamIdx.h"
 #include "Clicks.h"
 #include "Alg.h"
+#include "VaAlgo.h"
 #include "Speech.h"
 namespace whisker {
 inline double fromNorm(int k, double n) {
@@ -178,7 +179,7 @@ public:
   Env env[16]; Lfo elfo[16], lfo[4]; Env sen[8]; double senV[8] = {}, senP[8] = {};
   double sv[kNumSrc] = {};
   double ph[6][16] = {}, inc[6][16] = {}, gl[6][16] = {}, gr[6][16] = {}, spos[6][16] = {}, sdir[6][16] = {}; int sz[6] = {}; int nU[6] = {1, 1, 1, 1, 1, 1}; bool need[6] = {}, sil[6] = {};
-  AlgState alg[6]; SpVoice sp[6]; double ckp[6] = {-1, -1, -1, -1, -1, -1}, ckr[6] = {1, 1, 1, 1, 1, 1}, ckz[6] = {}, ckh[6] = {}, trp[6] = {}, kph[16] = {}; const std::vector<float>* ckb[6] = {};
+  AlgState alg[6]; VaState va[6]; SpVoice sp[6]; double ckp[6] = {-1, -1, -1, -1, -1, -1}, ckr[6] = {1, 1, 1, 1, 1, 1}, ckz[6] = {}, ckh[6] = {}, trp[6] = {}, kph[16] = {}; const std::vector<float>* ckb[6] = {};
   double wxp[6][16][2] = {}; unsigned char whas[6][16][2] = {}; double lfa[6] = {}, pke = 0, pchA = 0, pkd = 1; // Lin FM phase offset per oscillator
   double satS[64] = {}, fbv = 0, fsdv = .5; // saturation stage memory, balance and drive (set in control())
   double hss[6][16] = {}, hsy1[6][16] = {}; // HyperSaw: sub saw phase and the one-sample delay used by the sync smoothing
@@ -221,7 +222,7 @@ public:
         if ((int)E.pv[x.eng] == 3 && (int)E.pv[x.alg] == 7) { const SpProg* P = E.sp[o]; const int md = (int)E.pv[x.spm]; const SpSeg* seg = nullptr; // Speech: pick what this key says
           if (P) { if (md == 0) seg = &P->segA[0]; else { const auto& L = md == 1 ? P->segW : P->segS; if (! L.empty()) { if (E.pv[x.spr] == 1 && E.spIdle > 2 * E.sr) E.spCnt[o] = 0; seg = &L[(size_t)(E.spCnt[o] % (int)L.size())]; E.spCnt[o]++; } } }
           sp[o].start(P, seg, n, o); }
-        { alg[o].init(n, o); trp[o] = 0; const int ck = (int)E.pv[x.ck]; ckz[o] = 0; ckh[o] = 0; if (ck > 0 && ck < kClickCount && E.clicks && E.pv[x.on] != 0 && sc > 0 && E.clicks->d[ck].size() > 2) { ckp[o] = 0; ckb[o] = &E.clicks->d[ck]; ckr[o] = clickKeyed(ck) ? std::pow(2.0, (n - 60) / 12.0) : 1; } else ckp[o] = -1; }
+        { alg[o].init(n, o); if ((int)E.pv[x.eng] == 9) va[o].start(n, o); trp[o] = 0; const int ck = (int)E.pv[x.ck]; ckz[o] = 0; ckh[o] = 0; if (ck > 0 && ck < kClickCount && E.clicks && E.pv[x.on] != 0 && sc > 0 && E.clicks->d[ck].size() > 2) { ckp[o] = 0; ckb[o] = &E.clicks->d[ck]; ckr[o] = clickKeyed(ck) ? std::pow(2.0, (n - 60) / 12.0) : 1; } else ckp[o] = -1; }
       }
     } else { for (auto& e : env) if (e.st == 5) e.on(); }
     fade = 0; pfresh = true; kf = 1; kfd = 0;
@@ -380,7 +381,7 @@ inline bool Voice::control(int n) {
     const double diveSt = dv * std::exp(-diveT[o] / dtm * 3);
     const int eng0 = (int)pv[x.eng], eng = eng0 == 7 ? 0 : eng0; /* 7 Wavetable PWM: the wavetable engine reading two copies of the wave */
     const double base = noteCur + R(x.oct) * 12 + R(x.semi) + R(x.fine) / 100 + R(x.pit) + bend + diveSt;
-    int nu = (eng >= 2 && eng != 4 && eng != 8) ? 1 : (int)pv[x.uv]; nu = std::max(1, nu); nU[o] = nu;
+    int nu = (eng >= 2 && eng != 4 && eng != 8 && eng != 9) ? 1 : (int)pv[x.uv]; nu = std::max(1, nu); nU[o] = nu;
     const double ud = R(x.ud); const int us = eng == 8 ? 6 : (int)pv[x.us]; const double ub = R(x.ub), usp = R(x.usp);
     const double maxc = std::pow(ud, 1.6) * 120;
     double gsum = 0; double gg[16] = {};
@@ -416,7 +417,7 @@ inline bool Voice::control(int n) {
     c.os = eng == 0 && ((c.w1 > 0 && c.w1a > 0) || (c.w2 > 0 && c.w2a > 0) || (c.mm > 0 && c.ma > 0) || c.fb > 0);
     c.hsy = x.hsy >= 0 ? R(x.hsy) : 0; c.hsb = x.hsb >= 0 ? R(x.hsb) : 0; c.csh = R(x.csh); c.cpw = R(x.cpw) / 100; c.cwv = std::max(0, std::min(63, (int)pv[x.cwv] - 1));
     if (!c.init || pfresh) { c.posP = c.pos; c.w1aP = c.w1a; c.w2aP = c.w2a; c.maP = c.ma; c.fbP = c.fb; c.lvlP = c.lvl; c.cshP = c.csh; c.cpwP = c.cpw; c.init = true; }
-    double fm = 0; for (int u = 0; u < nu; u++) fm = std::max(fm, inc[o][u] * sr); c.fmax = fm; if (eng == 8) c.fmax *= 1 + c.hsy * 7; if (eng == 3) { c.alg = (int) pv[x.alg]; c.ash = R(x.ash); c.amd = R(x.amd); alg[o].ctl(c.alg, c.ash, c.amd, c.fmax, E.sr); }
+    double fm = 0; for (int u = 0; u < nu; u++) fm = std::max(fm, inc[o][u] * sr); c.fmax = fm; if (eng == 9) va[o].ctl(std::max(0, std::min(kVaCount - 1, (int) pv[x.vat])), R(x.vaa), R(x.vab), fm / E.sr, E.sr); if (eng == 8) c.fmax *= 1 + c.hsy * 7; if (eng == 3) { c.alg = (int) pv[x.alg]; c.ash = R(x.ash); c.amd = R(x.amd); alg[o].ctl(c.alg, c.ash, c.amd, c.fmax, E.sr); }
     if (eng == 0) { const double f0 = std::max(fm, 1e-9); auto sy = [](int w, double a, double b) { return w == 1 || w == 19 ? 1 + std::max(a, b) * 7 : 1.0; }; fm *= sy(c.w1, c.w1a, c.w1aP) * sy(c.w2, c.w2a, c.w2aP);
       if (c.mm == 1) { const int so = c.ms < 3 ? c.ms : (c.ms >= 4 && c.ms <= 6) ? c.ms - 1 : c.ms >= 8 ? o : -1; const double fmod = so >= 0 ? inc[so][0] * sr : f0; fm *= 1 + 2 * kPi * .8 * std::max(c.ma, c.maP) * fmod / f0; } // FM: the wave runs up to this much faster at the peak of the deviation, so band-limit for it
       c.fmax = fm; }
@@ -531,6 +532,9 @@ inline void Voice::render(int n) {
             const double out = hsy1[o][u]; hsy1[o][u] = s; sumL += out * gL[u]; sumR += out * gR[u]; }
           fbs[o] = (sumL + sumR) * .5;
         }
+      } else if (c.eng == 9) { // VA Algo: 40 virtual analog algorithms, see VaAlgo.h
+        VaState& V = va[o]; V.run(phh, inc_, nu, gL, gR, t, (c.mm == 1 ? c.mai * msrc * .8 : c.mm == 4 ? lfa[o] : 0) + (c.fb > 0 ? c.fbi * fbs[o] * .5 : 0), sr); const double k_ = c.mm == 2 ? (1 - c.mai) + c.mai * (msrc * .5 + .5) : c.mm == 3 ? (1 - c.ma) + c.mai * msrc : 1;
+        sumL += V.L * k_; sumR += V.R0 * k_; fbs[o] = (sumL + sumR) * .5;
       } else if (c.eng == 4) { // Classic: spectral wave to saw to pulse, all read from band-limited tables
         const Table* S1 = E.cls[0]; const Table* S2 = E.cls[1]; const Table* SW = E.cls[2];
         if (S1 && S2 && SW) {

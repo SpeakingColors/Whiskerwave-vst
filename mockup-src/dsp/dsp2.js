@@ -234,7 +234,7 @@ class Voice{
       for(let o=0;o<6;o++){const k=OSK[o];const rnd=E.pv[k+'.rnd'],ph=E.pv[k+'.ph'];
         const fr=E.pv[k+'.frn']===1&&E.fph;{const b=E.smp[o],zi=smpZone(b,note,vel);this.sz[o]=zi;const Z=b&&b.z?b.z[zi]:null,p0=Z?clamp(E.pv[k+'.sst']||0,0,1)*(Z.d.length-1):0;for(let u=0;u<16;u++){this.ph[o][u]=fr?E.fph[o*16+u]:(ph+Math.random()*rnd)%1;this.spos[o][u]=p0;this.sdir[o][u]=1;}}
         if(this.hss)for(let u=0;u<16;u++){this.hss[o*16+u]=0;this.hsy1[o*16+u]=0;}
-        this.diveT[o]=0;this.grains[o].length=0;(this.gnew||(this.gnew=new Uint8Array(6)))[o]=1;(this.alg||(this.alg=[]))[o]=algInit(this.alg[o],this.note,o);
+        this.diveT[o]=0;this.grains[o].length=0;(this.gnew||(this.gnew=new Uint8Array(6)))[o]=1;(this.alg||(this.alg=[]))[o]=algInit(this.alg[o],this.note,o);if(E.pv[k+'.eng']===9){const V=this.va||(this.va=[]);if(V[o])V[o].start(this.note,o);else{V[o]=new VaState();V[o].start(this.note,o);}}
         if(E.pv[k+'.eng']===3&&(E.pv[k+'.alg']|0)===7){if(!E.spProg)for(let q=0;q<6;q++)E.setSay(q,'hello world');const P=E.spProg[o],md=E.pv[k+'.spm']|0;let seg=null; // Speech: pick what this key says
           if(P){if(md===0)seg=P.segA[0];else{const L=md===1?P.segW:P.segS;if(L.length){if(E.pv[k+'.spr']===1&&E.spIdle>2*E.sr)E.spCnt[o]=0;seg=L[E.spCnt[o]%L.length];E.spCnt[o]++;}}}
           (this.sp||(this.sp=[]))[o]=this.sp[o]||spNew();spStart(this.sp[o],P,seg,this.note,o);}
@@ -319,7 +319,7 @@ class Voice{
       const diveSt=dv*Math.exp(-this.diveT[o]/dtm*3);
       const eng0=pv[k+'.eng'],eng=eng0===7?0:eng0; // 7 Wavetable PWM: the wavetable engine reading two copies of the wave
       const base=this.noteCur+R(k+'.oct')*12+R(k+'.semi')+R(k+'.fine')/100+R(k+'.pit')+bend+diveSt;
-      let nU=(eng>=2&&eng!==4&&eng!==8)?1:pv[k+'.uv'];nU=Math.max(1,nU);this.nU[o]=nU;
+      let nU=(eng>=2&&eng!==4&&eng!==8&&eng!==9)?1:pv[k+'.uv'];nU=Math.max(1,nU);this.nU[o]=nU;
       const ud=R(k+'.ud'),us=eng===8?6:pv[k+'.us'],ub=R(k+'.ub'),usp=R(k+'.usp');
       const maxc=Math.pow(ud,1.6)*120;
       let gsum=0;const g=this.gl[o],gr=this.gr[o],gg=new Float64Array(16);
@@ -351,7 +351,7 @@ class Voice{
       c.wpm=eng0===7;c.ckl=pv[k+'.ckl'];c.ckk=1-Math.exp(-TAU*pv[k+'.ckt']/E.sr);c.ckhk=1-Math.exp(-TAU*(pv[k+'.ckh']||20)/E.sr);c.mm=pv[k+'.mm'];c.ms=pv[k+'.ms'];c.ma=R(k+'.ma');if(c.mm===1||c.mm===4)c.ma=fmDepth(c.ma);c.fb=R(k+'.fb');c.eng=eng;c.os=eng===0&&((c.w1>0&&c.w1a>0)||(c.w2>0&&c.w2a>0)||(c.mm>0&&c.ma>0)||c.fb>0);c.fmax=this.inc[o][0]*E.sr;if(eng===3){c.alg=pv[k+'.alg']|0;c.ash=R(k+'.ash');c.amd=R(k+'.amd');if(this.alg&&this.alg[o])algCtl(this.alg[o],c.alg,c.ash,c.amd,c.fmax,E.sr);}
       c.hsy=R(k+'.hsy');c.hsb=R(k+'.hsb');c.csh=R(k+'.csh');c.cpw=R(k+'.cpw')/100;c.cwv=Math.max(0,Math.min(63,(pv[k+'.cwv']|0)-1));
       if(c.posP===undefined||c.cshP===undefined||this.pfresh){c.posP=c.pos;c.w1aP=c.w1a;c.w2aP=c.w2a;c.maP=c.ma;c.fbP=c.fb;c.lvlP=c.lvl;c.cshP=c.csh;c.cpwP=c.cpw;}
-      let fm=0;for(let u=0;u<nU;u++)fm=Math.max(fm,this.inc[o][u]*E.sr);c.fmax=fm;if(eng===8)c.fmax*=1+c.hsy*7;if(eng===0){const f0=Math.max(c.fmax,1e-9);const sy=(w,a,b)=>w===1||w===19?1+Math.max(a,b)*7:1;c.fmax*=sy(c.w1,c.w1a,c.w1aP)*sy(c.w2,c.w2a,c.w2aP);if(c.mm===1){const so=c.ms<3?c.ms:c.ms>=4&&c.ms<=6?c.ms-1:c.ms>=8?o:-1,fmod=so>=0?this.inc[so][0]*E.sr:f0;c.fmax*=1+2*Math.PI*.8*Math.max(c.ma,c.maP)*fmod/f0;}} /* Sync and Formant read the wave up to 8 times faster: band-limit for that speed */
+      let fm=0;for(let u=0;u<nU;u++)fm=Math.max(fm,this.inc[o][u]*E.sr);c.fmax=fm;if(eng===9){const V=this.va||(this.va=[]);if(!V[o]){V[o]=new VaState();V[o].start(this.note,o);}V[o].ctl(pv[k+'.vat']|0,R(k+'.vaa'),R(k+'.vab'),fm/E.sr,E.sr);}if(eng===8)c.fmax*=1+c.hsy*7;if(eng===0){const f0=Math.max(c.fmax,1e-9);const sy=(w,a,b)=>w===1||w===19?1+Math.max(a,b)*7:1;c.fmax*=sy(c.w1,c.w1a,c.w1aP)*sy(c.w2,c.w2a,c.w2aP);if(c.mm===1){const so=c.ms<3?c.ms:c.ms>=4&&c.ms<=6?c.ms-1:c.ms>=8?o:-1,fmod=so>=0?this.inc[so][0]*E.sr:f0;c.fmax*=1+2*Math.PI*.8*Math.max(c.ma,c.maP)*fmod/f0;}} /* Sync and Formant read the wave up to 8 times faster: band-limit for that speed */
       if(c.mm===4)c.fmax*=1+4*Math.max(c.ma,c.maP); // Lin FM: band-limit for the widest swing
       if(eng===4&&c.mm===1){const f0=Math.max(c.fmax,1e-9),so=c.ms<3?c.ms:c.ms>=4&&c.ms<=6?c.ms-1:c.ms>=8?o:-1,fmod=so>=0?this.inc[so][0]*E.sr:f0;c.fmax*=1+2*Math.PI*.8*Math.max(c.ma,c.maP)*fmod/f0;} // Classic FM: band-limit for the fastest read
       if(eng===5||eng===6){ // Grain and Formant Table: up to two pitch-synced grain streams (see grainTick)
@@ -491,6 +491,9 @@ class Voice{
             if(c.mm===2)s*=(1-c.mai)+c.mai*(msrc*.5+.5);else if(c.mm===3)s*=(1-c.ma)+c.mai*msrc;
             const out=Y1[b];Y1[b]=s;sumL+=out*gL[u];sumR+=out*gR[u];}
           this.fbs[o]=(sumL+sumR)*.5;
+        }else if(c.eng===9){ // VA Algo: 40 virtual analog algorithms, see dsp_va.js
+          const V=this.va[o];V.run(ph,inc,nU,gL,gR,t,(c.mm===1?c.mai*msrc*.8:c.mm===4?this.lfa[o]:0)+(c.fb>0?c.fbi*this.fbs[o]*.5:0),sr);const k_=c.mm===2?(1-c.mai)+c.mai*(msrc*.5+.5):c.mm===3?(1-c.ma)+c.mai*msrc:1;
+          sumL+=V.L*k_;sumR+=V.R0*k_;this.fbs[o]=(sumL+sumR)*.5;
         }else if(c.eng===4){ // Classic: spectral wave to saw to pulse, all read from band-limited tables
           const CL=E.classicTabs(),mh=Math.max(1,Math.floor(sr*.5/c.fmax)),m=mh<1024?Math.min(10,Math.ceil(Math.log2(1024/mh))):0,sh=c.cshP+(c.csh-c.cshP)*t,pw=c.cpwP+(c.cpw-c.cpwP)*t,wv=c.cwv,TS=wv<32?CL.s1:CL.s2;
           for(let u=0;u<nU;u++){
