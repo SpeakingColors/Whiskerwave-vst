@@ -4,7 +4,10 @@ Free and open source wavetable synth by Studio 87. This is a **test build**: the
 
 **Download the one zip below.** Inside: installers for Windows (.exe), macOS (.pkg) and Linux (Flatpak extensions and a plain .vst3), the PDF manual with a numbered tour of every page, INSTALL.txt and SHA-256 sums. Everything works offline. It collects nothing.
 
-### In this build (v0.9.5): Bass Hard Bounce tuned
+### In this build (v0.9.6): Neon Paw Pluck
+- **New preset: Neon Paw Pluck** (Pluck, Trance). A snappy analog style pluck made to sit on top of a supersaw stack: two detuned saws and a thin pulse an octave up through a warm four pole filter that snaps shut. The lows are cut, so it leaves room for the rest. Meowdulator has a matching one under the same name.
+
+### Earlier (v0.9.5): Bass Hard Bounce tuned
 - **Bass Hard Bounce**: tuned by ear by its maker. The second oscillator is one octave lower for more weight, and the filter decay is a little longer. Sounds best around C3 (C4 = middle C).
 
 ### Earlier (v0.9.4): Bass Hard Bounce
