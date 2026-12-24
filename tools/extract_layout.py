@@ -31,6 +31,7 @@ async def main():
         await pg.goto('file://'+sys.argv[1]); await pg.wait_for_timeout(1200)
         await pg.evaluate("()=>{VIEW.zoom=950/900;fit();setV('b.on',1);setV('c.on',1);}"); await pg.wait_for_timeout(200)  # the mockup opens at its default size (1280 x 900); the plugin layout is read at 950 high
         out={}
+        out_zoom=await pg.evaluate("()=>{const s=document.querySelector('#app').getBoundingClientRect(),k=VIEW.zoom*VIEW.base,t=document.querySelector('#stage').getBoundingClientRect(),dx=(s.left-t.left)/k,dy=(s.top-t.top)/k;return zoomList().map(z=>[z.n,(z.r[0]-dx)*k,(z.r[1]-dy)*k,z.r[2]*k,z.r[3]*k]);}")
         tabs=await pg.evaluate("()=>[...document.querySelectorAll('#tabs [data-page]')].map(e=>e.dataset.page)")
         for t in [x for x in tabs if x not in ('wave','presets')]:
             await pg.evaluate("(t)=>document.querySelector('#tabs [data-page=\"'+t+'\"]').click()",t); await pg.wait_for_timeout(350)
@@ -55,7 +56,7 @@ async def main():
         for m in (1,2,3,4,5):
             await pg.evaluate("(m)=>{setV('e1.mode',m);}",m); await pg.wait_for_timeout(300); out['sound_m%d'%m]=await pg.evaluate(JS); await pg.screenshot(path=f'/tmp/ref_sound_m{m}.png')
         await pg.evaluate("()=>{setV('e1.mode',0);}")
-        json.dump(out,open('data/layout_raw.json','w'))
+        json.dump(dict(out,zoom=out_zoom),open('data/layout_raw.json','w'))
         for t in out:
             c={}
             for it in out[t]['items']: c[it['t']]=c.get(it['t'],0)+1

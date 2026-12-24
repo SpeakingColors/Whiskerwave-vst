@@ -84,7 +84,7 @@ function oscPanel(o){const k='abcdef'[o],p=k+'.';
   const C1=(key,w,kk,lab,o2)=>h('div',{class:'sg sgc',style:'width:'+w+'px'},[h('div',{class:'sgh'},[w>=80?selStep(key,w-38,o2):msel(key,w-4,o2)]),h('div',{class:'row',style:'gap:0;justify-content:center'},[kn([kk,lab])])]); // one menu with its own knob right under it
   const wtHead=h('span',{style:'display:contents'},[tbar]);const wtRow=h('div',{class:'sgrow'},[SG([wtHead],[['pos','Wave Pos'],['sw','Spec'],['sk','Smear']],3),C1(p+'w1',90,'w1a','Warp 1'),C1(p+'w2',90,'w2a','Warp 2')]);
   const hsRow=h('div',{class:'sgrow',style:'display:none'},[SG(['HyperSaw'],[['hsy','Sync'],['hsb','Sub']],2,'',51)]); // HyperSaw engine: Voices and Detune in the unison row set the saws
-  const vaRow=h('div',{class:'sgrow',style:'display:none'},[SG([selStep(p+'vat',112)],[['vaa','A'],['vab','B']],3,'',52)]); // VA Algo engine
+  const vaRow=h('div',{class:'sgrow',style:'display:none'},[SG([selStep(p+'vat',132)],[['vaa','A'],['vab','B']],3,'',60)]); // VA Algo engine
   const pwHead=h('span',{style:'display:contents'});const pwRow=h('div',{class:'sgrow',style:'display:none'},[SG([pwHead],[['pos','Wave Pos'],['cpw','Pulse W'],['sk','Smear']],3),C1(p+'w1',90,'w1a','Warp 1'),C1(p+'w2',90,'w2a','Warp 2')]); // Wavetable PWM: Pulse width in place of Spectral
   const algHead=h('span',{style:'display:contents'}),sayBtn=h('button',{class:'btn sm saytxt',id:'saytxt-'+k,style:'width:140px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left','data-tip':'Speech: the words this oscillator says. Click to type. Plain English works; for an exact sound type ARPAbet in brackets, like [HH AX L OW]. Commas and full stops make short pauses.',onclick:()=>sayPop(k,sayBtn)}),
     sayG=h('div',{class:'sg','data-tip':'Speech: what it says and how the keys step through it.'},[h('div',{class:'sgh'},[h('span',{class:'cap gc',text:'Speech'})]),h('div',{class:'col',style:'gap:3px;margin-top:4px'},[sayBtn,h('div',{class:'row',style:'gap:4px'},[msel(p+'spm',96),msel(p+'spr',80)])])]),
@@ -111,6 +111,7 @@ function oscPanel(o){const k='abcdef'[o],p=k+'.';
   const ubUpd=()=>{if(!alive(pn))return false;const sp=S.p[p+'us']===1||S.p[p+'us']===2,kb=pn.querySelector('[data-p="'+p+'ub"]');if(kb){kb.style.opacity=sp?1:.35;const l=kb.querySelector('.l');if(l)l.textContent=sp?'Side mix':'Blend';kb.dataset.tip=sp?'Supersaw only: level of the detuned side voices against the centre voice. Raise Voices (7 is the classic) and Detune to hear it.':'Blend only works in the Supersaw style. Set Style to Supersaw to use it.';}};bind(p+'us',ubUpd);setTimeout(ubUpd,0);
   smpDropTarget(pn,o);smpDispMouse(disp,k);
   const offUpd=()=>{if(!alive(pn))return false;pn.classList.toggle('oscoff',!S.p[p+'on']);};bind(p+'on',offUpd);offUpd();
+  pn.dataset.zoom='Osc '+'ABC'[o%3];{const zb=zoomBtn(()=>'Osc '+'ABC'[o%3]);zb.classList.add('zbo');pn.appendChild(zb);}
   return pn;}
 const oscPg=[0,0,0],oscWrap=[];
 function oscSwitch(slot){const L='abcdef',sw=h('div',{class:'seg oscsw','data-tip':'Each oscillator slot has two pages. Switch between OSC '+L[slot].toUpperCase()+' and OSC '+L[slot+3].toUpperCase()+'. A dot means the other page is on.'});

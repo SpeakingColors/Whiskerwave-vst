@@ -130,7 +130,8 @@ function seg(key,o){o=o||{};const sp=specOf(key),l=listOf(sp);const w=h('div',{c
   const upd=()=>{if(!alive(w))return false;bs.forEach((b,i)=>b.classList.toggle('on',i===getV(key)));};bind(key,upd);upd();return w;}
 function tog(key,label,o){const sp=specOf(key);const b=h('button',{class:'btn sm','data-p':key,'data-tip':sp.tip,text:label||sp.l,onclick:()=>setV(key,getV(key)?0:1)});
   const upd=()=>{if(!alive(b))return false;b.classList.toggle('on',!!getV(key));};bind(key,upd);upd();return b;}
-function panel(title,kids,style){return h('div',{class:'pn',style:style||''},[title?h('h3',{text:title}):null].concat(kids));}
+const ZNAME={SUB:'Sub',NOISE:'Noise',FILTER:'Filter',MODULATORS:'Modulators'};
+function panel(title,kids,style){const e=h('div',{class:'pn',style:style||''},[title?h('h3',{text:title}):null].concat(kids)),z=ZNAME[String(title).toUpperCase()];if(z){e.dataset.zoom=z;const b=zoomBtn(()=>z);b.classList.add('zbc');e.appendChild(b);}return e;}
 function knobs(keys,o){return h('div',{class:'row w'},keys.map(k=>Array.isArray(k)?knob(k[0],Object.assign({},o,{label:k[1]})):knob(k,o)));}
 
 /* live value of a modulation source, 0..1 (bipolar sources -1..1), for the rings and the source bar */
@@ -206,7 +207,8 @@ function drawMeter(c,l,r,vertical,pk){const g=c.g,W=c.W,H=c.H;g.clearRect(0,0,W,
   for(const t of [-48,-36,-24,-12,-6,0]){const p=dbpos(t);if(vertical){g.fillRect(10,H-p*H,3,1);g.fillText(t,0,H-p*H+3);}else{g.fillRect(p*W,H-5,1,3);if(t!==-6||W>260)g.fillText(t,Math.min(W-g.measureText(String(t)).width-1,p*W-g.measureText(String(t)).width/2),H-1);}}}
 /* ---------- view scale and handles: the default size is the design size (1520 x 960); a smaller browser window shrinks it to fit, it never opens bigger ---------- */
 const VIEW={zoom:1,base:1,W:1600,H:1000};
-function fit(){const vw=innerWidth,vh=innerHeight;VIEW.base=Math.min(1,vw/VIEW.W,vh/VIEW.H);const s=VIEW.base*VIEW.zoom;const st=$('#stage');st.style.transform='translate('+(-VIEW.W*s/2)+'px,'+(-VIEW.H*s/2)+'px) scale('+s+')';
+function fit(){const vw=innerWidth,vh=innerHeight;VIEW.base=Math.min(1,vw/VIEW.W,vh/VIEW.H);const s=VIEW.base*VIEW.zoom;const st=$('#stage');if(ZM.r){const [x,y,w,hh]=ZM.r,k=Math.min((vw-12)/w,(vh-ZBAR-12)/hh);st.style.transform='translate('+(-(x+w/2)*k)+'px,'+(ZBAR/2-(y+hh/2)*k)+'px) scale('+k+')';return;}
+  st.style.transform='translate('+(-VIEW.W*s/2)+'px,'+(-VIEW.H*s/2)+'px) scale('+s+')';
   const z=$('#zoomread');if(z){z.textContent=Math.round(s*100)+'%  '+Math.round(VIEW.W*s)+' x '+Math.round(VIEW.H*s);z.dataset.tip='Window size. 100% is the default size, '+VIEW.W+' x '+VIEW.H+'. Drag an edge or corner of the page to resize, double click a wood side to go back to the default.';}}
 function makeHandles(){const defs=[['l',0,0,10,100,'ew-resize'],['r',0,0,10,100,'ew-resize'],['t',0,0,100,10,'ns-resize'],['b',0,0,100,10,'ns-resize'],['tl',0,0,14,14,'nwse-resize'],['tr',0,0,14,14,'nesw-resize'],['bl',0,0,14,14,'nesw-resize'],['br',0,0,14,14,'nwse-resize']];
   const els=[];for(const d of defs){const e=h('div',{class:'hnd','data-h':d[0],style:'cursor:'+d[5]+';width:'+d[3]+(d[3]===100?'%':'px')+';height:'+d[4]+(d[4]===100?'%':'px')});
@@ -220,6 +222,17 @@ function makeHandles(){const defs=[['l',0,0,10,100,'ew-resize'],['r',0,0,10,100,
     e.addEventListener('pointerup',()=>{st=null;});els.push(e);document.body.appendChild(e);}
 }
 addEventListener('resize',fit);
+/* ---------- Zoom: one panel fills the window, so everything in it is easy to read. Sound page: its panels; other pages: four quarters ---------- */
+const ZM={i:-1,r:null},ZBAR=44;
+function zoomList(){const st=$('#stage').getBoundingClientRect(),s=st.width/VIEW.W,R=e=>{const r=e.getBoundingClientRect();return [(r.left-st.left)/s,(r.top-st.top)/s,r.width/s,r.height/s];};
+  if(S.page==='sound')return $$('[data-zoom]').filter(e=>e.offsetParent).map(e=>({n:e.dataset.zoom,r:R(e)}));
+  const p=R($('#pages'));return ['Top left','Top right','Bottom left','Bottom right'].map((n,i)=>({n,r:[p[0]+(i%2)*p[2]*.46,p[1]+(i>>1)*p[3]*.46,p[2]*.54,p[3]*.54]}));}
+function zoomTo(i){const l=zoomList();if(!l.length)return;ZM.i=((i%l.length)+l.length)%l.length;ZM.r=l[ZM.i].r;let b=$('#zbar');
+  if(!b){const mk=(t,tip,f)=>h('button',{class:'btn',text:t,'data-tip':tip,onclick:f});b=h('div',{id:'zbar'},[mk('Back','Show the whole synth again. The Esc key does the same.',zoomOut),mk('<','Previous panel.',()=>zoomTo(ZM.i-1)),h('b',{id:'zname'}),mk('>','Next panel.',()=>zoomTo(ZM.i+1))]);document.body.appendChild(b);}
+  b.style.display='flex';$('#zname').textContent=l[ZM.i].n;document.body.classList.add('zoomed');document.body.appendChild($('#dlg'));fit();}
+function zoomOut(){if(!ZM.r)return;ZM.r=null;$('#zbar').style.display='none';document.body.classList.remove('zoomed');$('#stage').appendChild($('#dlg'));fit();}
+const zoomBtn=n=>h('button',{class:'btn zb',text:'\u2315','data-tip':'Zoom: this panel fills the window, easy to read. Esc or Back returns.',onclick:()=>{if(ZM.r){zoomOut();return;}zoomTo(Math.max(0,zoomList().findIndex(z=>z.n===n())));}});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&ZM.r&&!$('#dlg').classList.contains('on')){zoomOut();e.preventDefault();}});
 /* helpers used by pages */
 function fmtHz(f){return f>=1000?(f/1000).toFixed(f>=10000?0:1)+'k':Math.round(f)+'';}
 function dbstr(x){return (x>-99?x.toFixed(1):'-inf')+' dB';}

@@ -199,6 +199,7 @@ void Ed::Widget::paint(juce::Graphics& g)
             const float cx = r.getCentreX(), cy = r.getCentreY();
             if (id == 20) { const float q = 6.5f; juce::Path h; h.startNewSubPath(cx, cy + q * .95f); h.cubicTo(cx - q * 1.7f, cy - q * .1f, cx - q * .8f, cy - q * 1.3f, cx, cy - q * .4f); h.cubicTo(cx + q * .8f, cy - q * 1.3f, cx + q * 1.7f, cy - q * .1f, cx, cy + q * .95f); h.closeSubPath(); if (P.isFav(P.patchName)) { g.setColour(cPink); g.fillPath(h); } else { g.setColour(cText); g.strokePath(h, juce::PathStrokeType(1.4f)); } }
             else if (id == 21 || id == 22) { const float m = id == 21 ? 1.f : -1.f; juce::Path p; p.startNewSubPath(cx + m * 6, cy + 5); p.quadraticTo(cx + m * 6, cy - 3, cx - m * 3, cy - 3); g.setColour(cText.withAlpha(a2)); g.strokePath(p, juce::PathStrokeType(1.7f)); juce::Path hd; hd.addTriangle(cx - m * 7.5f, cy - 3, cx - m * 3, cy - 7, cx - m * 3, cy + 1); g.fillPath(hd); }
+            else if (id == 48) { g.setColour(cText.withAlpha(.85f)); g.drawEllipse(cx - 6, cy - 6, 9, 9, 1.7f); g.drawLine(cx + 2, cy + 2, cx + 6, cy + 6, 2.f); }
             else paintText(g, t, r, lit ? cMist : cText, font(r.getHeight() < 19 ? 11.f : 12.f));
             break;
         }
@@ -631,7 +632,7 @@ void Ed::Widget::mouseDown(const juce::MouseEvent& e)
             break;
         case 't': case 'l': if (b.valid()) { b.begin(); b.set(b.get() >= .5 ? 0 : 1); b.end(); } break;
         case 'P': if (b.valid()) { const int n = (int) std::lround(b.mx - b.mn) + 1; int v = (int) std::lround(b.get() - b.mn) + (c->a < 0 ? -1 : 1); v = ((v % n) + n) % n; b.begin(); b.set(b.mn + v); b.end(); } break;
-        case 'a': if (c->a == 23) ed.historyMenu(this); else if (c->a == 26) ed.settingsMenu(this); else if (c->a == 30) ed.shapesMenu(this, drawKeyOf());
+        case 'a': if (c->a == 47) { if (ed.zoomR.isEmpty()) ed.zoomTo(0); else ed.zoomOut(); } else if (c->a == 48) { if (ed.zoomR.isEmpty()) ed.zoomAt(getBounds().toFloat().getCentre()); else ed.zoomOut(); } else if (c->a == 23) ed.historyMenu(this); else if (c->a == 26) ed.settingsMenu(this); else if (c->a == 30) ed.shapesMenu(this, drawKeyOf());
             else if (c->a == 28) { auto& m = ed.proc.muted[juce::jlimit(0, 10, c->b)]; m.store(!m.load()); repaint(); } else if (c->a == 29) { auto& m = ed.proc.solo[juce::jlimit(0, kNTk - 1, c->b)]; m.store(!m.load()); repaint(); } else ed.action(c->a, c->grp); break;
         case 'b': ed.setPage(c->a); break;
         case 'n': ed.showPresetBrowser(); break;
@@ -1036,7 +1037,7 @@ Ed::WhiskerwaveEditor(WhiskerwaveProcessor& p) : juce::AudioProcessorEditor(&p),
             static const char* names[8] = {"sound", "filter", "mod", "fx", "mixer", "arp", "wave", "presets"};
             for (int i = 0; i < 7; ++i) { self->setPage(i); if (i == 5) self->stage->roll->generate(4242); shot(names[i]); }
             self->setPage(0); self->showPresetBrowser(); shot("presets"); self->stage->pbrowser->close();
-            self->proc.setCurrentProgram(4); self->rebindAll(); self->setPage(3); self->stage->fx->bus = 0; self->stage->fx->rebuild(); shot("fx_preset"); self->setPage(0); shot("sound_preset"); self->setPage(1); shot("filter_preset"); self->addRoute("l1", "f1.cut", .4); self->addRoute("e2", "a.pos", -.6); self->addRoute("m1", "f1.res", .3); self->setPage(2); shot("mod_preset"); self->matrixList = true; self->setPage(2); shot("mod_list"); { auto& sl = self->proc.slots; if (sl.size() >= 2) { sl[1].u = 2; sl[1].c = 1; sl[1].sm = 80; self->proc.commitSlots(); } self->stage->matrix->open = { 0, 1 }; self->stage->matrix->repaint(); shot("mod_more"); self->stage->matrix->open.clear(); } self->dragMove("l2", { 400.f, 300.f }); self->matrixList = false; self->setPage(0); shot("sound_routes"); self->dragSrc.clear();
+            self->proc.setCurrentProgram(4); self->rebindAll(); self->setPage(3); self->stage->fx->bus = 0; self->stage->fx->rebuild(); shot("fx_preset"); self->setPage(0); shot("sound_preset"); self->zoomTo(0); shot("zoom_osc"); self->zoomTo(5); shot("zoom_filter"); self->setPage(4); self->zoomTo(1); shot("zoom_mixer"); self->setPage(1); shot("filter_preset"); self->addRoute("l1", "f1.cut", .4); self->addRoute("e2", "a.pos", -.6); self->addRoute("m1", "f1.res", .3); self->setPage(2); shot("mod_preset"); self->matrixList = true; self->setPage(2); shot("mod_list"); { auto& sl = self->proc.slots; if (sl.size() >= 2) { sl[1].u = 2; sl[1].c = 1; sl[1].sm = 80; self->proc.commitSlots(); } self->stage->matrix->open = { 0, 1 }; self->stage->matrix->repaint(); shot("mod_more"); self->stage->matrix->open.clear(); } self->dragMove("l2", { 400.f, 300.f }); self->matrixList = false; self->setPage(0); shot("sound_routes"); self->dragSrc.clear();
             auto setP = [&](const char* id, float v) { if (auto* q = self->proc.apvts.getParameter(id)) q->setValueNotifyingHost(q->convertTo0to1(v)); };
             self->envSel = 3; setP("e3_mode", 1); self->rebindAll(); self->stage->syncVars(); shot("sound_draw"); setP("e3_mode", 2); self->stage->syncVars(); shot("sound_lfo"); setP("e3_mode", 3); self->stage->syncVars(); shot("sound_random"); setP("e3_mode", 0); setP("a_eng", 1); self->stage->syncVars(); shot("sound_sample"); setP("a_eng", 0); self->stage->syncVars();
             self->showShapeEditor("e2"); shot("shape_editor"); self->stage->over->close(); self->showGuide(); shot("guide"); self->stage->over->close();
@@ -1053,10 +1054,36 @@ Ed::WhiskerwaveEditor(WhiskerwaveProcessor& p) : juce::AudioProcessorEditor(&p),
 }
 Ed::~WhiskerwaveEditor() { stopTimer(); for (int c = 0; c < 128; ++c) if (qDown[c] >= 0) proc.noteFromUi(qDown[c], 0, false); proc.patchChanged.removeChangeListener(this); tip.setLookAndFeel(nullptr); setLookAndFeel(nullptr); }
 void Ed::paint(juce::Graphics& g) { g.fillAll(cBg); const float s = getHeight() / kH; catui::drawWoodCheeks(g, getLocalBounds(), (int) std::ceil(kCheek * s)); }
-void Ed::resized() { if (stage == nullptr) return; proc.editorW = getWidth(); proc.editorH = getHeight(); const float s = getHeight() / kH; stage->setTransform(juce::AffineTransform::scale(s).translated(kCheek * s, 0)); }
+// ---- Zoom (same as the mockup): a bar on top with Back, the name and the previous and next part ----
+struct ZoomBar : public juce::Component
+{
+    struct Btn : public juce::Button { explicit Btn(const juce::String& t) : juce::Button(t) {} void paintButton(juce::Graphics& g, bool over, bool down) override { const auto r = getLocalBounds().toFloat().reduced(1); paintBox(g, r, down ? cSelBg : cBtn, over ? cLilac : cLine, 6); g.setColour(cText); g.setFont(font(getHeight() * .55f, 600)); g.drawText(getName(), r, juce::Justification::centred); } };
+    Ed& ed; Btn back { "Back" }, prev { "<" }, next { ">" }; juce::String name;
+    static int height(const juce::Component& e) { return juce::jlimit(36, 64, juce::roundToInt(e.getHeight() * .05f)); }
+    explicit ZoomBar(Ed& e) : ed(e) { for (auto* b : { &back, &prev, &next }) { addAndMakeVisible(b); b->setWantsKeyboardFocus(false); b->setMouseClickGrabsKeyboardFocus(false); } back.setTooltip("Show the whole synth again. The Esc key does the same."); prev.setTooltip("Previous panel."); next.setTooltip("Next panel.");
+        back.onClick = [this] { ed.zoomOut(); }; prev.onClick = [this] { ed.zoomTo(ed.zoomI - 1); }; next.onClick = [this] { ed.zoomTo(ed.zoomI + 1); }; }
+    void resized() override { const int h = getHeight() - 10, m = getWidth() / 2, w = h * 5 / 2; back.setBounds(m - h * 3 - h * 3 / 2 - w - 16, 5, w, h); prev.setBounds(m - h * 3 - h * 3 / 2 - 8, 5, h * 3 / 2, h); next.setBounds(m + h * 3 + 8, 5, h * 3 / 2, h); }
+    void paint(juce::Graphics& g) override { g.fillAll(cPanel); g.setColour(cLine); g.fillRect(0, getHeight() - 1, getWidth(), 1); g.setColour(cText); g.setFont(font(getHeight() * .5f, 700)); g.drawText(name, getLocalBounds(), juce::Justification::centred); }
+};
+std::vector<std::pair<juce::String, juce::Rectangle<float>>> Ed::zoomList() const
+{
+    std::vector<std::pair<juce::String, juce::Rectangle<float>>> v; if (page == 0) { for (int i = 0; i < kNumZoom; ++i) v.push_back({ kZoom[i].name, { kZoom[i].x, kZoom[i].y, kZoom[i].w, kZoom[i].h } }); return v; }
+    static const char* n[4] = { "Top left", "Top right", "Bottom left", "Bottom right" }; for (int i = 0; i < 4; ++i) v.push_back({ n[i], { kPageX + (float) (i % 2) * kPageW * .46f, kPageY + (float) (i / 2) * kPageH * .46f, kPageW * .54f, kPageH * .54f } }); return v;
+}
+void Ed::zoomTo(int i) { const auto l = zoomList(); const int n = (int) l.size(); zoomI = ((i % n) + n) % n; zoomR = l[(size_t) zoomI].second; if (zoomBar == nullptr) { zoomBar = std::make_unique<ZoomBar>(*this); addAndMakeVisible(*zoomBar); } auto* b = static_cast<ZoomBar*>(zoomBar.get()); b->name = l[(size_t) zoomI].first; b->setVisible(true); b->toFront(false); resized(); b->repaint(); repaint(); }
+void Ed::zoomOut() { if (zoomR.isEmpty()) return; zoomR = {}; if (zoomBar != nullptr) zoomBar->setVisible(false); resized(); repaint(); }
+void Ed::zoomAt(juce::Point<float> p) { const auto l = zoomList(); for (int i = 0; i < (int) l.size(); ++i) if (l[(size_t) i].second.contains(p)) { zoomTo(i); return; } }
+void Ed::resized() { if (stage == nullptr) return; proc.editorW = getWidth(); proc.editorH = getHeight(); const float s = getHeight() / kH;
+    if (! zoomR.isEmpty() && zoomBar != nullptr)
+    {
+        const float bar = (float) ZoomBar::height(*this), k = std::min((getWidth() - 12) / zoomR.getWidth(), (getHeight() - bar - 12) / zoomR.getHeight());
+        zoomBar->setBounds(0, 0, getWidth(), (int) bar); stage->setTransform(juce::AffineTransform::translation(-zoomR.getCentreX(), -zoomR.getCentreY()).scaled(k).translated(getWidth() * .5f, bar + (getHeight() - bar) * .5f)); return;
+    }
+    stage->setTransform(juce::AffineTransform::scale(s).translated(kCheek * s, 0)); }
 void Ed::timerCallback() { if (!isShowing()) return; if (auto* pr = getPeer()) if (pr->isMinimised()) return; // nothing is drawn while the window is hidden
     { int vs = (envMode() + envSel * 8) * 8 + fSel; for (int g2 = 1; g2 <= 3; ++g2) { const std::string k(1, "abcdef"[oscOf(g2)]); vs = vs * 16 + (int) proc.paramValue(pidx(k + ".eng")) * 2 + ((int) proc.paramValue(pidx(k + ".alg")) == 7 ? 1 : 0); } /* engine and Speech change the oscillator panel */ if (vs != varSig) { varSig = vs; stage->syncVars(); } }
     { int os = 0; for (int o = 0; o < 6; ++o) os = os * 2 + (proc.paramValue(pidx(std::string(1, "abcdef"[o]) + ".on")) >= .5f ? 1 : 0); /* an oscillator switched on or off: redraw its panel (dimmed or not) at once */ if (os != onSig) { onSig = os; for (auto* w : stage->widgets) w->repaint(); stage->repaint(); } }
+    if (! zoomR.isEmpty() && (stage->pbrowser->isVisible() || stage->over->isVisible())) zoomOut(); /* browsers and dialogs need the whole window */
     cutAuto(true);
     if ((++histTick % 30) == 0 && !juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()) proc.histCommit(); // one undo step per finished change
     for (auto* w : stage->widgets) if (w->isVisible()) w->tick(); if (page == 3) stage->fx->tick(); if (page == 6) stage->wave->tick(); static int n = 0; if ((++n % 3) == 0) stage->repaint(0, 0, (int) kW, 60); if ((n % 6) == 0 && (page == 4 || page == 1 || page == 2)) stage->repaint(); }
@@ -1086,7 +1113,7 @@ void Ed::cutAuto(bool apply)
         if (!atEnd && sl < .5f) p->setValueNotifyingHost(p->convertTo0to1(1.f)); else if (atEnd && sl >= .5f) p->setValueNotifyingHost(p->convertTo0to1(0.f));
     }
 }
-void Ed::setPage(int p) { page = p; stage->showPage(); }
+void Ed::setPage(int p) { zoomOut(); page = p; stage->showPage(); }
 int Ed::rowOf(const juce::String& d)
 {
     if (d.startsWith("fx:")) return 12; if (d.startsWith("bus.")) return 13; if (d.length() > 2 && d[1] == '.' && d[0] >= 'a' && d[0] <= 'f') return d[0] - 'a';
@@ -1284,6 +1311,7 @@ bool Ed::keyStateChanged(bool)
 }
 bool Ed::keyPressed(const juce::KeyPress& k)
 {
+    if (k == juce::KeyPress::escapeKey && ! zoomR.isEmpty()) { zoomOut(); return true; }
     if (proc.qwertyOn() && !k.getModifiers().isCommandDown() && !k.getModifiers().isAltDown())
     {
         int c = k.getTextCharacter(); if (c == 0) c = k.getKeyCode(); if (c >= 'A' && c <= 'Z') c += 32;

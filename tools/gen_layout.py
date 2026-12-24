@@ -10,7 +10,7 @@ def ebus(k): return ENGBUS.index(BUS[k]) if k >= 0 else -1
 SKIP_BTN_ID = {'audiobtn'}
 SKIP_BTN_TXT = set()
 BTN_ID_ACT = {'favbtn': 20, 'undobtn': 21, 'redobtn': 22, 'demobtn': 27}
-BTN_TXT_ACT = {'Serial 4': 43, 'Serial 6': 44, 'Parallel 4': 45, 'Split': 46, 'History': 23, 'Theme': 24, 'Guide': 25, 'Settings': 26, 'Shapes': 30, 'Edit': 31, 'Env': 41}
+BTN_TXT_ACT = {'Serial 4': 43, 'Serial 6': 44, 'Parallel 4': 45, 'Split': 46, 'History': 23, 'Theme': 24, 'Guide': 25, 'Settings': 26, 'Shapes': 30, 'Edit': 31, 'Env': 41, 'Zoom': 47, '\u2315': 48}
 CURVAR = 0  # which variant of a panel the item belongs to (0 = always); see Ctl::var in Layout.h
 boxes, texts, ctls, cells, keys = [], [], [], [], []
 def esc(s): return json.dumps(s, ensure_ascii=False)
@@ -186,6 +186,7 @@ h += 'inline const Text kTexts[] = {\n  ' + ',\n  '.join(texts) + '\n};\n'
 h += 'inline const Ctl kCtls[] = {\n  ' + ',\n  '.join(ctls) + '\n};\n'
 h += 'inline const Cell kCells[] = {\n  ' + ',\n  '.join(cells) + '\n};\n'
 h += 'inline const Key kKeys[] = {\n  ' + ',\n  '.join('{%.1ff, %.1ff, %.1ff, %.1ff, %d, %d}' % (k[0][0], k[0][1], k[0][2], k[0][3], k[1], k[2]) for k in keys) + '\n};\n'
+h += '// what Zoom shows on the Sound page (the other pages are shown in quarters)\nstruct ZoomArea { const char* name; float x, y, w, h; };\ninline const ZoomArea kZoom[] = { ' + ', '.join('{%s, %.1ff, %.1ff, %.1ff, %.1ff}' % (esc(z[0]), *z[1:]) for z in L['zoom']) + ' };\nconstexpr int kNumZoom = %d;\n' % len(L['zoom'])
 h += 'constexpr int kNumBoxes = %d, kNumTexts = %d, kNumCtls = %d, kNumCells = %d, kNumKeys = %d;\n}\n' % (len(boxes), len(texts), len(ctls), len(cells), len(keys))
 open('src/Layout.h', 'w').write(h)
 import collections

@@ -16,7 +16,7 @@ Free, open source wavetable synth for Linux (VST3). Wavetable oscillators with m
 - Download: [WhiskerWave preview release](https://github.com/SpeakingColors/whiskerwave-vst/releases/tag/v1.9.13-preview) (one zip: WhiskerWave.html, PDF manual, INSTALL.txt).
 - Or open [`docs/mockup/index.html`](docs/mockup/index.html) from this repo in your browser.
 
-**VST3 test build v0.9.2.** Full engine, 62 effect types in a rack with displays, 128 presets and the whole mockup window (Sound, Filter, Matrix, FX, Mixer, Arp, Wave Lab, Presets).
+**VST3 test build v0.9.3.** Full engine, 62 effect types in a rack with displays, 128 presets and the whole mockup window (Sound, Filter, Matrix, FX, Mixer, Arp, Wave Lab, Presets).
 - Download: [WhiskerWave releases](https://github.com/SpeakingColors/Whiskerwave-vst/releases) (one zip: installers for Windows, macOS and Linux, PDF manual with a tour of every page, INSTALL.txt).
 - It is a test build: checked by automated comparison with the web engine and by pluginval, not judged by ear yet and not tried in a real DAW by a person.
 

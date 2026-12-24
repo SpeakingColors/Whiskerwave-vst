@@ -2,9 +2,9 @@
    Written from scratch from the published idea of "one algorithm, two controls" (sync, ring mod, chaos, folding, reversing, windowing): own maths, no code or data from any product.
    Everything runs at 4x the sample rate. Jumps in the wave are found by comparing neighbours, located by bisection and smoothed (polyBLEP), then two half-band filters bring it back to 1x: no harsh aliasing.
    Same maths as VaAlgo.h in the plugin. */
-const VA_NAMES=['VA Sweep','VA Crushed','Spread Saw','Spread Square','Spread Triangle','PWM','PWM Dual','PWM Tri/Square','PWM Saw Eraser','PWM Tri Pinch','Sync Saw','Sync Square','Sync Triangle',
-  'Ring Saw','Ring Square','Ring Triangle','Ring Tri x Square','Ring Saw x Square','Ring Saw x Tri','Chaos Saw','Chaos Square','Chaos Triangle','Fold Triangle','Filtered Noise','FM Saw','FM Square','FM Triangle',
-  'Noise AM Saw','Noise AM Square','Noise AM Tri','Fractal Saw','Fractal Square','Fractal Triangle','Reverse Saw','Reverse Square','Reverse Triangle','Window Sync','Metal Saw','Metal Square','Metal Triangle'];
+const VA_NAMES=['VA Sweep','VA Crunch','Spread Saw','Spread Square','Spread Triangle','PWM','PWM Dual','PWM Tri/Square','PWM Saw Nibbler','PWM Tri Squeeze','Sync Saw','Sync Square','Sync Triangle',
+  'Ring Saw','Ring Square','Ring Triangle','Ring Tri x Square','Ring Saw x Square','Ring Saw x Tri','Feral Saw','Feral Square','Feral Triangle','Fold Triangle','Filtered Noise','FM Saw','FM Square','FM Triangle',
+  'Noise AM Saw','Noise AM Square','Noise AM Tri','Nested Sync Saw','Nested Sync Square','Nested Sync Triangle','Backtrack Saw','Backtrack Square','Backtrack Triangle','Window Sync','Tin Can Saw','Tin Can Square','Tin Can Triangle'];
 const VA_AB=[['shape','spread'],['shape','crush'],['blend','spread'],['blend','spread'],['blend','spread'],['width','spread'],['width','spread'],['tri width','asym'],['erase','pulse width'],['pinch','asym'],['sync','sub'],['sync','sub'],['sync','sub'],
   ['ratio','fine'],['ratio','fine'],['ratio','fine'],['ratio','fine'],['ratio','fine'],['ratio','fine'],['ratio','random'],['ratio','random'],['ratio','random'],['fold','offset'],['cutoff','LP BP HP'],['depth','ratio'],['depth','ratio'],['depth','ratio'],
   ['depth','cutoff'],['depth','cutoff'],['depth','cutoff'],['ratio','asym'],['ratio','asym'],['ratio','asym'],['rate','turn'],['rate','turn'],['rate','turn'],['ratio','window'],['ratio','blend'],['ratio','blend'],['ratio','blend']];

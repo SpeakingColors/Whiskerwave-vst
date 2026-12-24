@@ -327,5 +327,13 @@ select.sel:focus,select.sel:focus-visible{outline:none;box-shadow:none}
 .sgrow.tight .knob.sm,.sgrow.tight .knob.sm .l{width:47px;max-width:none}.fxg .knob.sm{width:49px}.fxg .knob.sm .l{max-width:none;letter-spacing:0}
 .page[data-page=mixer] .strip{width:auto;flex:1}
 .page[data-page=sound] .ftabs{flex:none}.page[data-page=sound] .ftabs b{min-width:0;padding:2px 8px}
-html.ts-x .mt2 .mnm{font-size:12.5px;letter-spacing:-.1px;max-width:none}html.ts-x .seg.tiny b{font-size:12.5px;padding:1px 2px}html.ts-x .page[data-page=sound] .pn{gap:2px}html.ts-x .page[data-page=sound] .pn>h3{line-height:1}
+html.ts-x .mt2 .mnm{font-size:12.5px;letter-spacing:-.1px;max-width:none}html.ts-x .seg.tiny b{font-size:9px;padding:1px 2px}html.ts-x .page[data-page=sound] .pn{gap:2px}html.ts-x .page[data-page=sound] .pn>h3{line-height:1}
 html.ts-x .page[data-page=sound]{padding-top:4px;gap:5px}
+
+/* ---- zoom ---- */
+.zb{font-size:0!important;width:20px;height:20px;padding:0!important;flex:none;background:#1c1d22cc url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23c9cdd6' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='8.5' cy='8.5' r='4.7'/%3E%3Cpath d='M12.2 12.2 L16 16'/%3E%3C/svg%3E") center/100% no-repeat}
+.zbc,.zbo{position:absolute;right:8px;top:6px}.zbo{right:14px;top:124px}.pn[data-zoom]{position:relative}
+#zbar{position:fixed;left:0;right:0;top:0;height:44px;display:none;align-items:center;justify-content:center;gap:10px;background:var(--panel);border-bottom:1px solid var(--line);z-index:60}
+#zbar .btn{font-size:17px;padding:5px 14px}#zbar b{font-size:20px;min-width:150px;text-align:center;color:var(--text)}
+body.zoomed .hnd{display:none}body>.dlg{z-index:90}
+html.ts-x .mt2 .mnm{font-size:7.5px}

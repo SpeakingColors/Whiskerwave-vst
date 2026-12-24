@@ -19,6 +19,8 @@ public:
     int qOct = 4; float qVel = .8f; int qDown[128]; // computer keys as a keyboard, same map as the mockup: A W S E D F T G Y H U J K O L P ; '
     int shapeVer = 0, varSig = -1, onSig = -1, histTick = 0; float cutLast[6] = { -1, -1, -1, -1, -1, -1 }; void cutAuto(bool apply); // HP and LP cut of filters 1 to 3
     bool varOn(int var, int grp) const; // is this variant of a panel showing right now (see Ctl::var in Layout.h)
+    // Zoom: one panel (or a quarter of a page) fills the window
+    juce::Rectangle<float> zoomR; int zoomI = 0; std::unique_ptr<juce::Component> zoomBar; std::vector<std::pair<juce::String, juce::Rectangle<float>>> zoomList() const; void zoomTo(int i); void zoomOut(); void zoomAt(juce::Point<float> stagePos);
     void setTheme(const juce::String& id); void defaultSize(); void showGuide(); void showShapeEditor(const juce::String& key); void historyMenu(juce::Component* at); void loadIntoOsc(int o, const juce::Array<juce::File>& fs, bool choice); void soundFontMenu(int o, const juce::File& f); void engOn(int o, int eng);
     void settingsMenu(juce::Component* at); void shapesMenu(juce::Component* at, const juce::String& key);
     void sampleMenu(juce::Component* at, int osc); void sampleOp(int osc, const juce::String& op); void showSampleEditor(int osc); // sample right-click menu and editor (SampleEdit.h)
