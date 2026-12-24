@@ -4,7 +4,10 @@ Free and open source wavetable synth by Studio 87. This is a **test build**: the
 
 **Download the one zip below.** Inside: installers for Windows (.exe), macOS (.pkg) and Linux (Flatpak extensions and a plain .vst3), the PDF manual with a numbered tour of every page, INSTALL.txt and SHA-256 sums. Everything works offline. It collects nothing.
 
-### In this build (v0.9.3): Zoom
+### In this build (v0.9.4): Bass Hard Bounce
+- **New preset: Bass Hard Bounce** (Bass, Hardstyle). Studio 87's own hardware synth patch, rebuilt in WhiskerWave from its saved settings: Spread Square plus Ring Square, a driven 24 dB ladder with a deep, short filter envelope, two stacked voices, ping-pong delay and a short reverb. Envelope times and the exact cutoff are estimates, because the original synth does not publish them.
+
+### Earlier (v0.9.3): Zoom
 - **Zoom**: click the magnifier on a panel (or **Zoom** in the top bar) and that panel fills the window, so every name and value is easy to read. **<** and **>** go to the next panel, **Back** or **Esc** returns to the whole synth. On the Sound page it goes panel by panel; on the other pages it shows a quarter at a time.
 - **VA Algo names**: some algorithms have our own names now: Feral (was Chaos), Nested Sync (Fractal), Tin Can (Metal), Backtrack (Reverse), PWM Saw Nibbler (Saw Eraser), PWM Tri Squeeze (Tri Pinch) and VA Crunch (VA Crushed). Only the names changed, saved sounds are the same.
 
