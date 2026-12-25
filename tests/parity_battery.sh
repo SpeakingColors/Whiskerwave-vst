@@ -173,3 +173,7 @@ i=0; while [ $i -lt 22 ]; do run "chip $i" "a.eng=10;a.chp=$i;a.rnd=0;a.cha=.6;a
 run "chip fm" "a.eng=10;a.chp=14;a.mm=1;a.ms=1;a.ma=.4;b.on=1;b.lvl=0"
 run "chip feedback" "a.eng=10;a.chp=5;a.fb=.4"
 run "chip unison sweep" "a.eng=10;a.chp=10;a.uv=4;a.ud=.2;slot=l1>a.cha:.5;l1.rate=2"
+for u in 0 1 2 3 4 5 6; do run "hypersaw style $u" "a.eng=8;a.us=$u;a.uv=5;a.ud=.4;a.rnd=0"; done
+for e in 0 3 4 5 6 8 9 10; do run "am eng $e" "a.eng=$e;a.mm=2;a.ms=1;a.ma=.7;b.on=0;a.rnd=0"; run "ring eng $e" "a.eng=$e;a.mm=3;a.ms=1;a.ma=.7;b.on=0;a.rnd=0"; done
+run "grain fm" "a.eng=5;a.mm=1;a.ms=1;a.ma=.5;b.on=0"
+run "formant lin fm" "a.eng=6;a.mm=4;a.ms=1;a.ma=.5;b.on=0"

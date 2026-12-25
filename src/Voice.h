@@ -128,6 +128,9 @@ inline const std::array<double, 31>& fir4() {
 }
 struct NzState { double a = 0, b = 0, c = 0, pw = 0, pd = 0, sh = 0, cnt = 0, gp = 0, lp1 = 0, lp2 = 0, hp1 = 0, hp2 = 0, v1 = 0, v2 = 0, lg = .4, en = 0, sg = 1, th = 0, bf = 0, bp = 0, be = 0; int lf = 1; };
 struct Grain { double pos, age, len, pan, rate; };
+/* AM and ring mod multipliers, with the average level kept the same as the amount goes up */
+inline double amK(double a, double m) { const double u = 1 - .5 * a; return (1 - a + a * (m * .5 + .5)) / std::sqrt(u * u + .075 * a * a); }
+inline double rmK(double a, double m) { const double u = 1 - a; return (u + a * m) / std::sqrt(u * u + .3 * a * a); }
 struct OscCache {
   bool init = false; double pos = 0, posP = 0, w1a = 0, w1aP = 0, w2a = 0, w2aP = 0, ma = 0, maP = 0, fb = 0, fbP = 0, lvl = 0, lvlP = 0;
   int vin = 0; double ckl = 0, ckk = 1, ckhk = 0; int w1 = 0, w2 = 0, mm = 0, ms = 0, eng = 0, loop = 0, skt = 1, sch = 1; bool wpm = false; bool os = false, jp = false; int mip = 0; double fmax = 0, jg = 0, gp = 0, gs = 0, gd = 0, gj = 0, root = 60, pr = 1, sst = 0, sen = 1, sls = 0, sle = 1, sxf = 0;
@@ -246,7 +249,7 @@ public:
     if (wIsAmp(c.w1)) s = u >= 0 && wAdaa(c.w1) ? wampAdaa(c.w1, c.a1i, s, wxp[o][u][0], whas[o][u][0]) : wamp(c.w1, c.a1i, s, q);
     if (wIsAmp(c.w2)) s = u >= 0 && wAdaa(c.w2) ? wampAdaa(c.w2, c.a2i, s, wxp[o][u][1], whas[o][u][1]) : wamp(c.w2, c.a2i, s, q);
     if (c.w1 == 19 || c.w2 == 19) s *= wwin(c.w1, c.a1i, q0) * wwin(c.w2, c.a2i, q0);
-    if (c.mm == 2) s *= (1 - c.mai) + c.mai * (msrc * .5 + .5); else if (c.mm == 3) s *= (1 - c.ma) + c.mai * msrc;
+    if (c.mm == 2) s *= amK(c.mai, msrc); else if (c.mm == 3) s *= rmK(c.mai, msrc);
     return s;
   }
   bool control(int n);
@@ -382,7 +385,7 @@ inline bool Voice::control(int n) {
     const int eng0 = (int)pv[x.eng], eng = eng0 == 7 ? 0 : eng0; /* 7 Wavetable PWM: the wavetable engine reading two copies of the wave */
     const double base = noteCur + R(x.oct) * 12 + R(x.semi) + R(x.fine) / 100 + R(x.pit) + bend + diveSt;
     int nu = (eng >= 2 && eng != 4 && eng != 8 && eng != 9 && eng != 10) ? 1 : (int)pv[x.uv]; nu = std::max(1, nu); nU[o] = nu;
-    const double ud = R(x.ud); const int us = eng == 8 ? 6 : (int)pv[x.us]; const double ub = R(x.ub), usp = R(x.usp);
+    const double ud = R(x.ud); const int us = (int)pv[x.us]; const double ub = R(x.ub), usp = R(x.usp);
     const double maxc = std::pow(ud, 1.6) * 120;
     double gsum = 0; double gg[16] = {};
     for (int u = 0; u < nu; u++) {
@@ -512,7 +515,7 @@ inline void Voice::render(int n) {
           if (wIsAmp(c.w1)) s = wamp(c.w1, c.a1i, s, q);
           if (wIsAmp(c.w2)) s = wamp(c.w2, c.a2i, s, q);
           if (c.w1 == 19 || c.w2 == 19) s *= wwin(c.w1, c.a1i, q0) * wwin(c.w2, c.a2i, q0);
-          if (c.mm == 2) s *= (1 - c.mai) + c.mai * (msrc * .5 + .5); else if (c.mm == 3) s *= (1 - c.ma) + c.mai * msrc;
+          if (c.mm == 2) s *= amK(c.mai, msrc); else if (c.mm == 3) s *= rmK(c.mai, msrc);
           sumL += s * gL[u]; sumR += s * gR[u];
         }
         fbs[o] = (sumL + sumR) * .5;
@@ -528,12 +531,12 @@ inline void Voice::render(int n) {
             q -= std::floor(q); double s = rd(std::fmod(q * r, 1.0));
             if (r > 1.0001 && wr && inc_[u] > 0) { const double f = p / inc_[u]; if (f < 1) { const double J = rd(0) - rd(std::fmod(r * (1 - 1e-9), 1.0)); s -= J * (1 - f) * (1 - f) * .5; hsy1[o][u] += J * f * f * .5; } } /* the sync reset, smoothed over two samples (polyBLEP) */
             hss[o][u] += inc_[u] * .5; if (hss[o][u] >= 1) hss[o][u] -= 1; if (sub > 0) s += sub * rd(hss[o][u]); s *= gN;
-            if (c.mm == 2) s *= (1 - c.mai) + c.mai * (msrc * .5 + .5); else if (c.mm == 3) s *= (1 - c.ma) + c.mai * msrc;
+            if (c.mm == 2) s *= amK(c.mai, msrc); else if (c.mm == 3) s *= rmK(c.mai, msrc);
             const double out = hsy1[o][u]; hsy1[o][u] = s; sumL += out * gL[u]; sumR += out * gR[u]; }
           fbs[o] = (sumL + sumR) * .5;
         }
       } else if (c.eng >= 9) { // VA Algo and Retro Chip: 40 virtual analog algorithms, see VaAlgo.h
-        VaState& V = va[o]; V.run(phh, inc_, nu, gL, gR, t, (c.mm == 1 ? c.mai * msrc * .8 : c.mm == 4 ? lfa[o] : 0) + (c.fb > 0 ? c.fbi * fbs[o] * .5 : 0), sr); const double k_ = c.mm == 2 ? (1 - c.mai) + c.mai * (msrc * .5 + .5) : c.mm == 3 ? (1 - c.ma) + c.mai * msrc : 1;
+        VaState& V = va[o]; V.run(phh, inc_, nu, gL, gR, t, (c.mm == 1 ? c.mai * msrc * .8 : c.mm == 4 ? lfa[o] : 0) + (c.fb > 0 ? c.fbi * fbs[o] * .5 : 0), sr); const double k_ = c.mm == 2 ? amK(c.mai, msrc) : c.mm == 3 ? rmK(c.mai, msrc) : 1;
         sumL += V.L * k_; sumR += V.R0 * k_; fbs[o] = (sumL + sumR) * .5;
       } else if (c.eng == 4) { // Classic: spectral wave to saw to pulse, all read from band-limited tables
         const Table* S1 = E.cls[0]; const Table* S2 = E.cls[1]; const Table* SW = E.cls[2];
@@ -549,7 +552,7 @@ inline void Voice::render(int n) {
             const double sw = rd(SW, 31, q); double s;
             if (sh <= .5) { const double spv = rd(TS, wv & 31, q), x = sh * 2; s = spv + (sw - spv) * x * x * x; } /* the wave holds most of the left half, then turns into the saw */
             else { double q2 = q + pw; q2 -= std::floor(q2); const double pl = (sw - rd(SW, 31, q2)) * .5; s = sw + (pl - sw) * (sh - .5) * 2; }
-            if (c.mm == 2) s *= (1 - c.mai) + c.mai * (msrc * .5 + .5); else if (c.mm == 3) s *= (1 - c.ma) + c.mai * msrc;
+            if (c.mm == 2) s *= amK(c.mai, msrc); else if (c.mm == 3) s *= rmK(c.mai, msrc);
             sumL += s * gL[u]; sumR += s * gR[u];
           }
         }
@@ -561,13 +564,13 @@ inline void Voice::render(int n) {
           const double fi = c.pi * (kTableFrames - 1); const int fa = std::min(kTableFrames - 1, (int)fi); double ff = fi - fa;
           if (c.gip > 0) ff = c.gip >= 1 ? 0 : std::min(1.0, std::max(0.0, (ff - c.gip * .5) / (1 - c.gip)));
           const int fb_ = std::min(kTableFrames - 1, fa + 1);
-          double s = 0;
+          double s = 0; const double fo = c.mm == 1 ? c.mai * msrc * .8 : c.mm == 4 ? lfa[o] : 0;
           for (int s2 = 0; s2 < c.gns; ++s2) { const int b = s2 * 4; const double iS = inc_[0] * (s2 ? c.gmul1 : 1), r = s2 ? c.grt1 : c.grt0; const int m = s2 ? c.gm1 : c.gm0;
             const float* A = T->frame(m, fa); const float* B = T->frame(m, fb_);
             double mp = g[b] + iS; if (mp >= 1) { mp -= 1; g[b + 3] = 1 - g[b + 3]; g[b + 1 + (int)g[b + 3]] = mp; } g[b] = mp; double y = 0;
-            for (int j = 0; j < 2; ++j) { const double a = g[b + 1 + j]; if (a < 2) { const double w = std::sin(kPi * a * .5), pp = a * r - std::floor(a * r), ix = pp * 2048; const int i0 = (int)ix; const double fq = ix - i0, va = A[i0] + (A[i0 + 1] - A[i0]) * fq, vb = B[i0] + (B[i0 + 1] - B[i0]) * fq; y += w * w * (va + (vb - va) * ff); g[b + 1 + j] = a + iS; } }
+            for (int j = 0; j < 2; ++j) { const double a = g[b + 1 + j]; if (a < 2) { const double w = std::sin(kPi * a * .5), pq = a * r + fo, pp = pq - std::floor(pq), ix = pp * 2048; const int i0 = (int)ix; const double fq = ix - i0, va = A[i0] + (A[i0 + 1] - A[i0]) * fq, vb = B[i0] + (B[i0 + 1] - B[i0]) * fq; y += w * w * (va + (vb - va) * ff); g[b + 1 + j] = a + iS; } }
             s += y * (c.gns > 1 ? (s2 ? .45 : .75) : 1); }
-          if (c.mm == 2) s *= (1 - c.mai) + c.mai * (msrc * .5 + .5); else if (c.mm == 3) s *= (1 - c.ma) + c.mai * msrc;
+          if (c.mm == 2) s *= amK(c.mai, msrc); else if (c.mm == 3) s *= rmK(c.mai, msrc);
           sumL += s * gL[0]; sumR += s * gR[0]; fbs[o] = s;
         }
       } else if (c.eng == 1) {
@@ -583,7 +586,7 @@ inline void Voice::render(int n) {
             else if (c.loop == 1 && L.lp) { pos += step; if (pos >= L.le) pos = L.ls + std::fmod(pos - L.ls, L.le - L.ls); s = rd(pos); ss = rs(pos); const double xl = c.sxf * .5 * (L.le - L.ls);
               if (xl > 1 && pos > L.le - xl) { const double w = (pos - (L.le - xl)) / xl; s = s * (1 - w) + rd(pos - (L.le - L.ls)) * w; ss = ss * (1 - w) + rs(pos - (L.le - L.ls)) * w; } }
             else { pos += step; if (pos < L.en) { s = rd(pos); ss = rs(pos); } else pos = L.en; }
-            if (c.mm == 2) { const double k_ = (1 - c.mai) + c.mai * (msrc * .5 + .5); s *= k_; ss *= k_; } else if (c.mm == 3) { const double k_ = (1 - c.ma) + c.mai * msrc; s *= k_; ss *= k_; } /* AM and ring mod, as on a wavetable */
+            if (c.mm == 2) { const double k_ = amK(c.mai, msrc); s *= k_; ss *= k_; } else if (c.mm == 3) { const double k_ = rmK(c.mai, msrc); s *= k_; ss *= k_; } /* AM and ring mod, as on a wavetable */
             spos[o][u] = pos; s *= Z.g; ss *= Z.g; sumL += (s + ss) * gL[u]; sumR += (s - ss) * gR[u];
           }
         }
@@ -604,6 +607,7 @@ inline void Voice::render(int n) {
           }
         }
       }
+      if ((c.eng == 3 || c.eng == 2) && c.mm > 1 && c.mm < 4) { const double k_ = c.mm == 2 ? amK(c.mai, msrc) : rmK(c.mai, msrc); sumL *= k_; sumR *= k_; } // Algorithm and Granular: AM and ring mod
       if (c.jp) {
         double* S = jps; const int b = o * 4; const double g = c.jg, dn = 1 / (1 + kSqrt2 * g + g * g);
         double hp = (sumL - (kSqrt2 + g) * S[b] - S[b + 1]) * dn, bp = g * hp + S[b]; S[b] = g * hp + bp; S[b + 1] += 2 * g * bp; sumL = hp;

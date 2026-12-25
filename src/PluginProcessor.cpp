@@ -241,6 +241,8 @@ void WhiskerwaveProcessor::applyPatch(const juce::var& st, const juce::String& n
         if (nm.isNotEmpty() && smpPath[o] != "builtin:" + nm) { if (juce::MessageManager::getInstance()->isThisTheMessageThread()) loadBuiltinSample(o, nm); else { auto ok = alive; juce::MessageManager::callAsync([this, ok, o, nm] { if (ok->load()) loadBuiltinSample(o, nm); }); } } }
     if (st.hasProperty("v") && (int) st.getProperty("v", 0) < 10 && ! st.hasProperty("fact")) // v0.8.4: stereo samples; older saves keep playing their samples in mono
         for (const char* o : { "a", "b", "c", "d", "e", "f" }) { const int ci = pidx(std::string(o) + ".sch"); if (ci >= 0) setParamValue(kParams[ci].id, 0.f); }
+    if ((int) st.getProperty("v", 0) < 11) // v0.9.8: the HyperSaw engine follows the Style menu; old saves keep its own style
+        for (const char* o : { "a", "b", "c", "d", "e", "f" }) { const int ei = pidx(std::string(o) + ".eng"), ui = pidx(std::string(o) + ".us"); if (ei >= 0 && ui >= 0 && (int) paramValue(ei) == 8) setParamValue(kParams[ui].id, 6.f); }
     if ((int) st.getProperty("v", 0) < 9) // v0.8.3: Classic Shape curve; old saves keep their sound
         for (const char* o : { "a", "b", "c", "d", "e", "f" }) { const int ci = pidx(std::string(o) + ".csh"); if (ci < 0) continue; const double c = paramValue(ci); if (c > 0 && c < .5) setParamValue(kParams[ci].id, (float) (std::round(std::cbrt(c * 2) / 2 * 1e6) / 1e6)); }
     if ((int) st.getProperty("v", 0) < 8) // v0.8.2: FM depth is deeper at the top; old saves keep their sound
@@ -287,7 +289,7 @@ void WhiskerwaveProcessor::applyPatch(const juce::var& st, const juce::String& n
 }
 juce::var WhiskerwaveProcessor::capturePatch() const
 {
-    auto* o = new juce::DynamicObject(); juce::var v(o); o->setProperty("v", 10);
+    auto* o = new juce::DynamicObject(); juce::var v(o); o->setProperty("v", 11);
     auto* p = new juce::DynamicObject();
     for (int i = 0; i < kNumParams; ++i) { const float val = rawP[(size_t) i]->load(); if (std::fabs(val - kParams[i].def) > 1.0e-7f) p->setProperty(kParams[i].key, (double) val); }
     o->setProperty("p", juce::var(p));

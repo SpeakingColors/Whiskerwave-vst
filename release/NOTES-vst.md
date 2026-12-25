@@ -4,7 +4,13 @@ Free and open source wavetable synth by Studio 87. This is a **test build**: the
 
 **Download the one zip below.** Inside: installers for Windows (.exe), macOS (.pkg) and Linux (Flatpak extensions and a plain .vst3), the PDF manual with a numbered tour of every page, INSTALL.txt and SHA-256 sums. Everything works offline. It collects nothing.
 
-### In this build (v0.9.7): Retro Chip
+### In this build (v0.9.8): fixes from user feedback
+- **AM and Ring mod keep their volume**: turning Mod amt up no longer makes the oscillator up to 7 dB quieter. Sounds that already use them get a little louder.
+- **HyperSaw engine: the unison Style menu works.** It was locked to one style before. Old projects keep their sound.
+- **AM and Ring mod now work on the Algorithm and Granular engines**, FM and Lin FM on Grain Table and Formant Table.
+- **Dead controls are dimmed**: a knob or menu that does nothing with the chosen engine, style or mod type is dimmed, and its info bubble says why.
+
+### Earlier (v0.9.7): Retro Chip
 - **New oscillator engine: Retro Chip.** 22 old console and home computer sound chips: NES (pulse, triangle, noise, sample channel, cartridge saw), Game Boy, Master System and Genesis (squares, noise, FM), PC Engine, C64, AdLib, SNES, Amiga and Atari ST. Two knobs, A and B, change job per chip and the display names both. Our own code, no ROM data, no sounds from any game.
 - **Chip arp**: a whole chord as one very fast arpeggio from a single key, like old game music.
 - **12 Chiptune presets plus a noise snare**: Pixel Hero Lead, Coin Chord Blip, Stair Step Bass, Pocket Handheld Bass, Cartridge Saw Lead, Breadbin Sweep Lead, Blast FM Bass, Sixteen Bit Brass, Blast FM Bell, Overworld Strings, Sound Card Organ, Buzz Envelope Bass, Static Snare.

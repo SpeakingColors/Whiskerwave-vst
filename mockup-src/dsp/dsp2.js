@@ -201,6 +201,9 @@ function smpRead(d,p){const n=d.length;if(!n||!(p>=0))return n?d[0]:0;if(p>=n-1)
 /* which zone plays a note: the one whose key and velocity ranges hold it, else the nearest root */
 function smpZone(b,note,vel){if(!b||!b.z||b.z.length<2)return 0;const v=Math.round(vel*127);let best=0,bd=1e9;
   for(let i=0;i<b.z.length;i++){const z=b.z[i];if(note>=z.lo&&note<=z.hi&&v>=z.vlo&&v<=z.vhi)return i;const dd=Math.abs(note-z.root)*4+(v<z.vlo?z.vlo-v:v>z.vhi?v-z.vhi:0)/32;if(dd<bd){bd=dd;best=i;}}return best;}
+/* AM and ring mod multipliers, with the average level kept the same as the amount goes up (measured with a saw and a sine as the modulator) */
+function amK(a,m){const u=1-.5*a;return (1-a+a*(m*.5+.5))/Math.sqrt(u*u+.075*a*a);}
+function rmK(a,m){const u=1-a;return (u+a*m)/Math.sqrt(u*u+.3*a*a);}
 class Voice{
   constructor(E,idx){
     this.E=E;this.idx=idx;this.lfa=new Float64Array(6);this.s1=new Float64Array(8);this.s2=new Float64Array(8);this.ks=1-Math.exp(-1/(E.sr*.00035));this.active=false;this.gate=false;this.note=60;this.noteCur=60;this.stkOff=0;this.sc=1;this.pgL=1;this.pgR=1;this.vel=1;this.age=0;this.serial=0;
@@ -257,7 +260,7 @@ class Voice{
     if(wIsAmp(c.w1))s=ad&&wAdaa(c.w1)?wampAdaa(c.w1,c.a1i,s,this.wst,(o*16+u)*2):wamp(c.w1,c.a1i,s,q);
     if(wIsAmp(c.w2))s=ad&&wAdaa(c.w2)?wampAdaa(c.w2,c.a2i,s,this.wst,(o*16+u)*2+1):wamp(c.w2,c.a2i,s,q);
     if(c.w1===19||c.w2===19)s*=wwin(c.w1,c.a1i,q0)*wwin(c.w2,c.a2i,q0);
-    if(c.mm===2)s*=(1-c.mai)+c.mai*(msrc*.5+.5);else if(c.mm===3)s*=(1-c.ma)+c.mai*msrc;
+    if(c.mm===2)s*=amK(c.mai,msrc);else if(c.mm===3)s*=rmK(c.mai,msrc);
     return s;}
   /* block control: modulation accumulation then params, sources */
   control(n){
@@ -320,7 +323,7 @@ class Voice{
       const eng0=pv[k+'.eng'],eng=eng0===7?0:eng0; // 7 Wavetable PWM: the wavetable engine reading two copies of the wave
       const base=this.noteCur+R(k+'.oct')*12+R(k+'.semi')+R(k+'.fine')/100+R(k+'.pit')+bend+diveSt;
       let nU=(eng>=2&&eng!==4&&eng!==8&&eng!==9&&eng!==10)?1:pv[k+'.uv'];nU=Math.max(1,nU);this.nU[o]=nU;
-      const ud=R(k+'.ud'),us=eng===8?6:pv[k+'.us'],ub=R(k+'.ub'),usp=R(k+'.usp');
+      const ud=R(k+'.ud'),us=pv[k+'.us'],ub=R(k+'.ub'),usp=R(k+'.usp');
       const maxc=Math.pow(ud,1.6)*120;
       let gsum=0;const g=this.gl[o],gr=this.gr[o],gg=new Float64Array(16);
       for(let u=0;u<nU;u++){
@@ -476,7 +479,7 @@ class Voice{
             if(wIsAmp(c.w1))s=wamp(c.w1,c.a1i,s,q);
             if(wIsAmp(c.w2))s=wamp(c.w2,c.a2i,s,q);
             if(c.w1===19||c.w2===19)s*=wwin(c.w1,c.a1i,q0)*wwin(c.w2,c.a2i,q0);
-            if(c.mm===2)s*=(1-c.mai)+c.mai*(msrc*.5+.5);else if(c.mm===3)s*=(1-c.ma)+c.mai*msrc;
+            if(c.mm===2)s*=amK(c.mai,msrc);else if(c.mm===3)s*=rmK(c.mai,msrc);
             sumL+=s*gL[u];sumR+=s*gR[u];}
           this.fbs[o]=(sumL+sumR)*.5;
         }else if(c.eng===8){ // HyperSaw: band-limited saws spread like HyperSaw unison, each with its own sync oscillator (Sync) and a saw one octave down (Sub)
@@ -488,11 +491,11 @@ class Voice{
             q-=Math.floor(q);const b=o*16+u;let s=frameRd(CL.saw,m,31,(q*r)%1);
             if(r>1.0001&&wr&&inc[u]>0){const f=p/inc[u];if(f<1){const J=frameRd(CL.saw,m,31,0)-frameRd(CL.saw,m,31,(r*(1-1e-9))%1);s-=J*(1-f)*(1-f)*.5;Y1[b]+=J*f*f*.5;}} // the sync reset, smoothed over two samples (polyBLEP) so it does not alias
             SS[b]+=inc[u]*.5;if(SS[b]>=1)SS[b]-=1;if(sub>0)s+=sub*frameRd(CL.saw,m,31,SS[b]);s*=gN;
-            if(c.mm===2)s*=(1-c.mai)+c.mai*(msrc*.5+.5);else if(c.mm===3)s*=(1-c.ma)+c.mai*msrc;
+            if(c.mm===2)s*=amK(c.mai,msrc);else if(c.mm===3)s*=rmK(c.mai,msrc);
             const out=Y1[b];Y1[b]=s;sumL+=out*gL[u];sumR+=out*gR[u];}
           this.fbs[o]=(sumL+sumR)*.5;
         }else if(c.eng>=9){ // VA Algo and Retro Chip: 40 virtual analog algorithms, see dsp_va.js
-          const V=this.va[o];V.run(ph,inc,nU,gL,gR,t,(c.mm===1?c.mai*msrc*.8:c.mm===4?this.lfa[o]:0)+(c.fb>0?c.fbi*this.fbs[o]*.5:0),sr);const k_=c.mm===2?(1-c.mai)+c.mai*(msrc*.5+.5):c.mm===3?(1-c.ma)+c.mai*msrc:1;
+          const V=this.va[o];V.run(ph,inc,nU,gL,gR,t,(c.mm===1?c.mai*msrc*.8:c.mm===4?this.lfa[o]:0)+(c.fb>0?c.fbi*this.fbs[o]*.5:0),sr);const k_=c.mm===2?amK(c.mai,msrc):c.mm===3?rmK(c.mai,msrc):1;
           sumL+=V.L*k_;sumR+=V.R0*k_;this.fbs[o]=(sumL+sumR)*.5;
         }else if(c.eng===4){ // Classic: spectral wave to saw to pulse, all read from band-limited tables
           const CL=E.classicTabs(),mh=Math.max(1,Math.floor(sr*.5/c.fmax)),m=mh<1024?Math.min(10,Math.ceil(Math.log2(1024/mh))):0,sh=c.cshP+(c.csh-c.cshP)*t,pw=c.cpwP+(c.cpw-c.cpwP)*t,wv=c.cwv,TS=wv<32?CL.s1:CL.s2;
@@ -504,18 +507,18 @@ class Voice{
             const sw=frameRd(CL.saw,m,31,q);let s;
             if(sh<=.5){const spv=frameRd(TS,m,wv&31,q),x=sh*2;s=spv+(sw-spv)*x*x*x;} // the wave holds most of the left half, then turns into the saw
             else{let q2=q+pw;q2-=Math.floor(q2);const pl=(sw-frameRd(CL.saw,m,31,q2))*.5;s=sw+(pl-sw)*(sh-.5)*2;}
-            if(c.mm===2)s*=(1-c.mai)+c.mai*(msrc*.5+.5);else if(c.mm===3)s*=(1-c.ma)+c.mai*msrc;
+            if(c.mm===2)s*=amK(c.mai,msrc);else if(c.mm===3)s*=rmK(c.mai,msrc);
             sumL+=s*gL[u];sumR+=s*gR[u];}
           this.fbs[o]=(sumL+sumR)*.5;
         }else if(c.eng===5||c.eng===6){ // Grain and Formant Table
           const T=E.tab[o];if(T&&T.lv){const G=this.gst||(this.gst=[]);if(!G[o])G[o]=new Float64Array(8).fill(2);const g=G[o];
             if(this.gnew&&this.gnew[o]){this.gnew[o]=0;g[0]=ph[0];g[1]=ph[0];g[2]=2;g[3]=0;g[4]=0;g[5]=0;g[6]=2;g[7]=0;}
             let fi=c.pi*(T.nf-1),fa=Math.min(T.nf-1,fi|0),ff=fi-fa;if(c.gip>0)ff=c.gip>=1?0:Math.min(1,Math.max(0,(ff-c.gip*.5)/(1-c.gip)));const fb_=Math.min(T.nf-1,fa+1);
-            let s=0;for(let s2=0;s2<c.gns;s2++){const b=s2*4,iS=inc[0]*(s2?c.gmul1:1),r=s2?c.grt1:c.grt0,m=s2?c.gm1:c.gm0,A=T.lv[m][fa],B=T.lv[m][fb_];
+            const fo=c.mm===1?c.mai*msrc*.8:c.mm===4?this.lfa[o]:0;let s=0;for(let s2=0;s2<c.gns;s2++){const b=s2*4,iS=inc[0]*(s2?c.gmul1:1),r=s2?c.grt1:c.grt0,m=s2?c.gm1:c.gm0,A=T.lv[m][fa],B=T.lv[m][fb_];
               let mp=g[b]+iS;if(mp>=1){mp-=1;g[b+3]=1-g[b+3];g[b+1+g[b+3]]=mp;}g[b]=mp;let y=0;
-              for(let j=0;j<2;j++){const a=g[b+1+j];if(a<2){const w=Math.sin(PI*a*.5),pp=a*r-Math.floor(a*r),ix=pp*2048,i0=ix|0,fq=ix-i0,va=A[i0]+(A[i0+1]-A[i0])*fq,vb=B[i0]+(B[i0+1]-B[i0])*fq;y+=w*w*(va+(vb-va)*ff);g[b+1+j]=a+iS;}}
+              for(let j=0;j<2;j++){const a=g[b+1+j];if(a<2){const w=Math.sin(PI*a*.5),pq=a*r+fo,pp=pq-Math.floor(pq),ix=pp*2048,i0=ix|0,fq=ix-i0,va=A[i0]+(A[i0+1]-A[i0])*fq,vb=B[i0]+(B[i0+1]-B[i0])*fq;y+=w*w*(va+(vb-va)*ff);g[b+1+j]=a+iS;}}
               s+=y*(c.gns>1?(s2?.45:.75):1);}
-            if(c.mm===2)s*=(1-c.mai)+c.mai*(msrc*.5+.5);else if(c.mm===3)s*=(1-c.ma)+c.mai*msrc;
+            if(c.mm===2)s*=amK(c.mai,msrc);else if(c.mm===3)s*=rmK(c.mai,msrc);
             sumL+=s*gL[0];sumR+=s*gR[0];this.fbs[o]=s;}
         }else if(c.eng===1){
           const buf=E.smp[o],Z=buf&&buf.z?buf.z[this.sz[o]|0]:null;
@@ -524,7 +527,7 @@ class Voice{
               if(c.loop===2&&L.lp){pos+=step*dir[u];if(pos>=L.le){pos=L.le-(pos-L.le);dir[u]=-1;}if(pos<L.ls&&dir[u]<0){pos=L.ls+(L.ls-pos);dir[u]=1;}pos=clamp(pos,0,bl-1);s=rd(pos);ss=rs(pos);}
               else if(c.loop===1&&L.lp){pos+=step;if(pos>=L.le)pos=L.ls+((pos-L.ls)%(L.le-L.ls));s=rd(pos);ss=rs(pos);const xl=c.sxf*.5*(L.le-L.ls);if(xl>1&&pos>L.le-xl){const w=(pos-(L.le-xl))/xl;s=s*(1-w)+rd(pos-(L.le-L.ls))*w;ss=ss*(1-w)+rs(pos-(L.le-L.ls))*w;}}
               else{pos+=step;if(pos<L.en){s=rd(pos);ss=rs(pos);}else pos=L.en;}
-              if(c.mm===2){const k_=(1-c.mai)+c.mai*(msrc*.5+.5);s*=k_;ss*=k_;}else if(c.mm===3){const k_=(1-c.ma)+c.mai*msrc;s*=k_;ss*=k_;} // AM and ring mod, as on a wavetable
+              if(c.mm===2){const k_=amK(c.mai,msrc);s*=k_;ss*=k_;}else if(c.mm===3){const k_=rmK(c.mai,msrc);s*=k_;ss*=k_;} // AM and ring mod, as on a wavetable
               this.spos[o][u]=pos;s*=zg;ss*=zg;sumL+=(s+ss)*gL[u];sumR+=(s-ss)*gR[u];}}
         }else if(c.eng===3){
           if(c.alg===7){if(this.sp&&this.sp[o]&&E.spProg){const s=spTick(this.sp[o],E.spProg[o],c.ash,c.amd,inc[0],sr,this.gate);sumL+=s*gL[0];sumR+=s*gR[0];this.fbs[o]=s;}}
@@ -542,6 +545,7 @@ class Voice{
               const i0=gr.pos|0,fq=gr.pos-i0,s=(buf.d[i0]*(1-fq)+buf.d[i0+1]*fq)*w*.5,ss=gsd?(gsd[i0]*(1-fq)+gsd[i0+1]*fq)*w*.5:0;gr.age++;
               const pp=gr.pan*.5+.5;sumL+=(s+ss)*Math.cos(pp*PI/2)*1.4;sumR+=(s-ss)*Math.sin(pp*PI/2)*1.4;}}
         }
+        if((c.eng===3||c.eng===2)&&c.mm>1&&c.mm<4){const k_=c.mm===2?amK(c.mai,msrc):rmK(c.mai,msrc);sumL*=k_;sumR*=k_;} // Algorithm and Granular: AM and ring mod
         if(c.jp){const S=this.jps||(this.jps=new Float64Array(24)),b=o*4,g=c.jg,dn=1/(1+SQ2*g+g*g);
           let hp=(sumL-(SQ2+g)*S[b]-S[b+1])*dn,bp=g*hp+S[b];S[b]=g*hp+bp;S[b+1]+=2*g*bp;sumL=hp; // 2-pole high-pass at the note (JP-8000 style)
           hp=(sumR-(SQ2+g)*S[b+2]-S[b+3])*dn;bp=g*hp+S[b+2];S[b+2]=g*hp+bp;S[b+3]+=2*g*bp;sumR=hp;}

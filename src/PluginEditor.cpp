@@ -92,6 +92,23 @@ struct Ed::Widget : public juce::Component, public juce::SettableTooltipClient
         if (type == 'q' || type == 'L') { repaint(); return; }
         if (b.valid()) { const double v = b.get(); if (v != last) { last = v; repaint(); } }
     }
+    juce::String getTooltip() override { const auto t = juce::SettableTooltipClient::getTooltip(); const auto w = t.isEmpty() ? juce::String() : unused(); return w.isEmpty() ? t : w + " " + t; }
+    void picked(int was) /* a new engine was chosen: Classic with Shape untouched starts on the picked wave, HyperSaw with the style untouched starts on its own unison style */
+    {
+        if (b.key.length() != 5 || ! b.key.endsWith(".eng")) return; const int now = (int) std::lround(b.get()); if (now == was || (now != 4 && now != 8)) return;
+        const int ci = pidx((b.key.substring(0, 1) + (now == 4 ? ".csh" : ".us")).toStdString()); if (ci < 0) return; const float cur = ed.proc.paramValue(ci); if (now == 4 ? std::abs(cur - .5f) > 1e-6f : cur > .5f) return;
+        if (auto* q = ed.proc.apvts.getParameter(kParams[ci].id)) { q->beginChangeGesture(); q->setValueNotifyingHost(q->convertTo0to1(now == 4 ? 0.f : 6.f)); q->endChangeGesture(); }
+    }
+    juce::String unused() const /* why this control does nothing with the chosen engine, style or mod type; empty when it works */
+    {
+        if (c == nullptr || c->grp < 1 || c->grp > 3 || b.key.length() < 4 || b.key[1] != '.') return {}; const auto k = b.key.substring(2); if (k != "uv" && k != "ud" && k != "us" && k != "usp" && k != "ub" && k != "ma" && k != "ms" && k != "fb") return {};
+        auto pv = [this](const char* n) { return (int) ed.proc.paramValue(pidx((b.key.substring(0, 2) + n).toStdString())); }; const int e = pv("eng"), us = pv("us"), m = pv("mm"); const bool uni = ! (e == 2 || e == 3 || e == 5 || e == 6), fmNo = (m == 1 || m == 4) && (e == 2 || e == 3);
+        if (k == "ub") return ! uni ? "Not used by this engine." : us == 1 || us == 2 || us == 6 ? "" : "Blend works in the Supersaw, JP Super and HyperSaw styles only.";
+        if (k == "ma") return fmNo ? "FM does nothing on this engine: use AM or Ring mod." : m == 0 ? "Pick a Mod type first." : "";
+        if (k == "ms") return m == 0 || fmNo ? "Pick a Mod type first." : "";
+        if (k == "fb") return e == 0 || e == 4 || e >= 7 ? "" : "Not used by this engine.";
+        return uni ? "" : "Not used by this engine: it plays one voice per note. Use Stack for more.";
+    }
     void setV(double v) { if (b.valid()) { b.set(juce::jlimit(b.mn, b.mx, v)); } }
     void paint(juce::Graphics& g) override;
     void paintDisplay(juce::Graphics& g, juce::Rectangle<float> r);
@@ -152,7 +169,7 @@ void Ed::Widget::paint(juce::Graphics& g)
 {
     const auto r = area(); const bool dim = c && c->grp >= 1 && c->grp <= 3 && ed.proc.paramValue(pidx(std::string(1, "abcdef"[ed.oscOf(c->grp)]) + ".on")) < .5f && type != 'l' && type != 'G';
     if (dim) g.setOpacity(.45f);
-    bool soft = false; if (type == 'k' && c != nullptr && b.key.endsWith(".ub")) { const int us = (int) pvk(b.key.dropLastCharacters(2) + "us"); soft = !(us == 1 || us == 2); } // Blend only works in the Classic+ and JP styles
+    const bool soft = type != 'l' && unused().isNotEmpty(); // does nothing right now: dimmed, the info bubble says why
     const float al = dim ? .45f : soft ? .4f : 1.f;
     switch (type)
     {
@@ -610,8 +627,8 @@ void Ed::Widget::mouseDown(const juce::MouseEvent& e)
                 return;
             }
             b.begin(); dragging = true; startN = type == 'f' ? 0 : b.toN(b.get()); if (type == 'f') mouseDrag(e); break;
-        case 's': if (b.valid()) { juce::Component::SafePointer<Widget> self(this); menuFor(b.items, (int) std::lround(b.get()), [self](int i) { if (self == nullptr) return; const bool toCls = i == 4 && self->b.key.length() == 5 && self->b.key.endsWith(".eng") && (int) std::lround(self->b.get()) != 4; self->b.begin(); self->b.set(i); self->b.end(); const auto k = self->b.key;
-                if (toCls) { const int ci = pidx((k.substring(0, 1) + ".csh").toStdString()); if (ci >= 0 && std::abs(self->ed.proc.paramValue(ci) - .5f) < 1e-6f) if (auto* q = self->ed.proc.apvts.getParameter(kParams[ci].id)) { q->beginChangeGesture(); q->setValueNotifyingHost(q->convertTo0to1(0.f)); q->endChangeGesture(); } } // switching to Classic with Shape untouched: start on the picked wave
+        case 's': if (b.valid()) { juce::Component::SafePointer<Widget> self(this); menuFor(b.items, (int) std::lround(b.get()), [self](int i) { if (self == nullptr) return; const int was = (int) std::lround(self->b.get()); self->b.begin(); self->b.set(i); self->b.end(); const auto k = self->b.key;
+                self->picked(was);
                 if (i == 7 && k.endsWith(".lsh")) self->ed.showShapeEditor("l" + juce::String(3 + k.substring(1).getIntValue())); else if (i == 7 && k.startsWithChar('l') && k.endsWith(".shape")) self->ed.showShapeEditor("l" + juce::String(k.substring(1).getIntValue() - 1)); }); } break;
         case 'I': smpMenu(); break;
         case 'd': { juce::Component::SafePointer<Widget> self(this); juce::StringArray n; for (auto& d : ed.proc.demos) n.add(d.name); menuFor(n, ed.proc.demoSel.load(), [self](int i) { if (self != nullptr) { self->ed.proc.demoSel.store(i); self->repaint(); } }); break; }
@@ -631,7 +648,7 @@ void Ed::Widget::mouseDown(const juce::MouseEvent& e)
             { const int k = i - c->a; if (type == 'g' && b.valid()) { b.begin(); b.set(k); b.end(); } else if (type == 'F') { ed.fSel = k + 1; ed.rebindAll(); } else if (type == 'G') { ed.oscSel[c->grp - 1] = k; ed.rebindAll(); } else if (type == 'N') { ed.envSel = k + 1; ed.rebindAll(); } else if (type == 'L') { ed.proc.seq.len = (k + 1) * 4; ed.proc.commitShapes(); } else if (type == 'X') { ed.padSel = k; repaint(); } else if (type == 'V') { ed.matrixList = k == 1; ed.setPage(ed.page); } }
             break;
         case 't': case 'l': if (b.valid()) { b.begin(); b.set(b.get() >= .5 ? 0 : 1); b.end(); } break;
-        case 'P': if (b.valid()) { const int n = (int) std::lround(b.mx - b.mn) + 1; int v = (int) std::lround(b.get() - b.mn) + (c->a < 0 ? -1 : 1); v = ((v % n) + n) % n; b.begin(); b.set(b.mn + v); b.end(); } break;
+        case 'P': if (b.valid()) { const int n = (int) std::lround(b.mx - b.mn) + 1; int v = (int) std::lround(b.get() - b.mn) + (c->a < 0 ? -1 : 1); v = ((v % n) + n) % n; const int was = (int) std::lround(b.get()); b.begin(); b.set(b.mn + v); b.end(); picked(was); } break;
         case 'a': if (c->a == 47) { if (ed.zoomR.isEmpty()) ed.zoomTo(0); else ed.zoomOut(); } else if (c->a == 48) { if (ed.zoomR.isEmpty()) ed.zoomAt(getBounds().toFloat().getCentre()); else ed.zoomOut(); } else if (c->a == 23) ed.historyMenu(this); else if (c->a == 26) ed.settingsMenu(this); else if (c->a == 30) ed.shapesMenu(this, drawKeyOf());
             else if (c->a == 28) { auto& m = ed.proc.muted[juce::jlimit(0, 10, c->b)]; m.store(!m.load()); repaint(); } else if (c->a == 29) { auto& m = ed.proc.solo[juce::jlimit(0, kNTk - 1, c->b)]; m.store(!m.load()); repaint(); } else ed.action(c->a, c->grp); break;
         case 'b': ed.setPage(c->a); break;
