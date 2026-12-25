@@ -330,16 +330,16 @@ void Ed::Widget::paintDisplay(juce::Graphics& g, juce::Rectangle<float> r)
         const juce::String lab = sh < .02 ? "wave " + juce::String(wn) : sh < .48 ? "wave " + juce::String(wn) + " to saw" : sh <= .52 ? juce::String("saw") : sh > .98 ? "pulse " + juce::String(pwi) + "%" : "saw to pulse " + juce::String(pwi) + "%";
         g.setColour(cText.withAlpha(.6f)); g.setFont(font(9)); g.drawText(hs ? "HyperSaw: sync " + juce::String(juce::roundToInt(P.paramValue(I.osc[o].hsy) * 100)) + "%, sub " + juce::String(juce::roundToInt(hb * 100)) + "%" : "Classic: " + lab, r.withTrimmedLeft(5).withHeight(14), juce::Justification::centredLeft);
     }
-    else if (kind == 4 && (int) P.paramValue(idx().osc[ed.oscOf(c->grp)].eng) == 9) /* engine VA Algo: two cycles of the real engine code, kept until a knob moves (mockup drawVa) */
+    else if (kind == 4 && (int) P.paramValue(idx().osc[ed.oscOf(c->grp)].eng) >= 9) /* engines VA Algo and Retro Chip: two cycles of the real engine code, kept until a knob moves (mockup drawVa) */
     {
-        const int o = ed.oscOf(c->grp); const auto& I = idx(); const int al = juce::jlimit(0, whisker::kVaCount - 1, (int) P.paramValue(I.osc[o].vat)); const double A = P.paramValue(I.osc[o].vaa), B = P.paramValue(I.osc[o].vab);
+        const int o = ed.oscOf(c->grp); const auto& I = idx(); const bool chip = (int) P.paramValue(I.osc[o].eng) == 10; const int al = chip ? whisker::kVaBase + juce::jlimit(0, whisker::kChipCount - 1, (int) P.paramValue(I.osc[o].chp)) : juce::jlimit(0, whisker::kVaBase - 1, (int) P.paramValue(I.osc[o].vat)); const double A = P.paramValue(chip ? I.osc[o].cha : I.osc[o].vaa), B = P.paramValue(chip ? I.osc[o].chb : I.osc[o].vab);
         static thread_local juce::String lastV[6]; static thread_local std::vector<float> wv[6]; const juce::String key = juce::String(al) + "|" + juce::String(A, 3) + "|" + juce::String(B, 3);
         if (lastV[o] != key || wv[o].empty()) { lastV[o] = key; auto V = std::make_unique<whisker::VaState>(); std::vector<float> w(512); double ph[16] = {}, inc[16], gg[16]; for (int i = 0; i < 16; ++i) { inc[i] = 1 / 256.0; gg[i] = 1; }
             V->ctl(al, A, B, 1 / 256.0, 44100); V->ctl(al, A, B, 1 / 256.0, 44100); for (int i = 0; i < 1024 + 19; ++i) { V->run(ph, inc, 1, gg, gg, 1, 0, 44100); if (i >= 512 + 19) w[(size_t) (i - 531)] = (float) V->L; } float m = 1; for (float v : w) m = std::max(m, std::abs(v)); for (float& v : w) v /= m; wv[o] = w; }
         g.setColour(cGrid.withAlpha(.6f)); g.fillRect(r.getX(), r.getCentreY(), r.getWidth(), 1.f); juce::Path pth;
         for (int i = 0; i < 512; ++i) { const float X = r.getX() + 6 + i / 511.f * (r.getWidth() - 12), Y = r.getCentreY() - wv[o][(size_t) i] * (r.getHeight() / 2 - 14); if (i) pth.lineTo(X, Y); else pth.startNewSubPath(X, Y); }
         g.setColour(cAcc); g.strokePath(pth, juce::PathStrokeType(1.5f));
-        g.setColour(cText.withAlpha(.6f)); g.setFont(font(9)); g.drawText(juce::String(whisker::kVaNames[al]) + ": A " + whisker::kVaAB[al][0] + ", B " + whisker::kVaAB[al][1], r.withTrimmedLeft(5).withHeight(14), juce::Justification::centredLeft);
+        g.setColour(cText.withAlpha(.6f)); g.setFont(font(9)); g.drawText(juce::String(whisker::kVaNames[al]) + (chip ? juce::String(" (") + whisker::kChipCon[al - whisker::kVaBase] + ")" : juce::String()) + ": A " + whisker::kVaAB[al][0] + ", B " + whisker::kVaAB[al][1], r.withTrimmedLeft(5).withHeight(14), juce::Justification::centredLeft);
     }
     else if (kind == 4 && (int) P.paramValue(idx().osc[ed.oscOf(c->grp)].eng) == 3 && (int) P.paramValue(idx().osc[ed.oscOf(c->grp)].alg) == 7) // Speech: the loudness of the whole text said once at a low note (real engine code)
     {
@@ -1293,7 +1293,7 @@ bool Ed::varOn(int var, int grp) const
 {
     if (var == 0) return true;
     if (var & 0x10000) return (var & (fSel == 4 ? 2 : 1)) != 0; // filter panel: filters 1 to 3, or the R tab (saturation, balance, quick setups)
-    if (var & 0x100000) { if (grp < 1 || grp > 3) return true; const int eng = (int) proc.paramValue(pidx(std::string(1, "abcdef"[oscOf(grp)]) + ".eng")); return (var & (eng == 0 ? 1 : eng == 3 ? ((int) proc.paramValue(idx().osc[oscOf(grp)].alg) == 7 ? 8 : 4) : eng == 2 ? 16 : eng == 4 ? 32 : eng == 7 ? 128 : eng == 8 ? 256 : eng == 9 ? 512 : eng >= 5 ? 64 : 2)) != 0; }
+    if (var & 0x100000) { if (grp < 1 || grp > 3) return true; const int eng = (int) proc.paramValue(pidx(std::string(1, "abcdef"[oscOf(grp)]) + ".eng")); return (var & (eng == 0 ? 1 : eng == 3 ? ((int) proc.paramValue(idx().osc[oscOf(grp)].alg) == 7 ? 8 : 4) : eng == 2 ? 16 : eng == 4 ? 32 : eng == 7 ? 128 : eng == 8 ? 256 : eng == 9 ? 512 : eng == 10 ? 1024 : eng >= 5 ? 64 : 2)) != 0; }
     if (var & 0x1000) return (var & (1 << envMode())) != 0;
     return true;
 }

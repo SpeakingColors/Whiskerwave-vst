@@ -4,7 +4,13 @@ Free and open source wavetable synth by Studio 87. This is a **test build**: the
 
 **Download the one zip below.** Inside: installers for Windows (.exe), macOS (.pkg) and Linux (Flatpak extensions and a plain .vst3), the PDF manual with a numbered tour of every page, INSTALL.txt and SHA-256 sums. Everything works offline. It collects nothing.
 
-### In this build (v0.9.6): Neon Paw Pluck
+### In this build (v0.9.7): Retro Chip
+- **New oscillator engine: Retro Chip.** 22 old console and home computer sound chips: NES (pulse, triangle, noise, sample channel, cartridge saw), Game Boy, Master System and Genesis (squares, noise, FM), PC Engine, C64, AdLib, SNES, Amiga and Atari ST. Two knobs, A and B, change job per chip and the display names both. Our own code, no ROM data, no sounds from any game.
+- **Chip arp**: a whole chord as one very fast arpeggio from a single key, like old game music.
+- **12 Chiptune presets plus a noise snare**: Pixel Hero Lead, Coin Chord Blip, Stair Step Bass, Pocket Handheld Bass, Cartridge Saw Lead, Breadbin Sweep Lead, Blast FM Bass, Sixteen Bit Brass, Blast FM Bell, Overworld Strings, Sound Card Organ, Buzz Envelope Bass, Static Snare.
+- **Bass Hard Bounce** matched again, this time by measuring a recording of the original hardware patch. It no longer has the octave below.
+
+### Earlier (v0.9.6): Neon Paw Pluck
 - **New preset: Neon Paw Pluck** (Pluck, Trance). A snappy analog style pluck made to sit on top of a supersaw stack: two detuned saws and a thin pulse an octave up through a warm four pole filter that snaps shut. The lows are cut, so it leaves room for the rest. Meowdulator has a matching one under the same name.
 
 ### Earlier (v0.9.5): Bass Hard Bounce tuned

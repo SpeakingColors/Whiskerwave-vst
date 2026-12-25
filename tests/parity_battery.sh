@@ -169,3 +169,7 @@ run "va fm" "a.eng=9;a.vat=13;a.mm=1;a.ms=1;a.ma=.4;b.on=1;b.lvl=0"
 run "va lin fm" "a.eng=9;a.vat=6;a.mm=4;a.ms=1;a.ma=.4;b.on=1;b.lvl=0"
 run "va ring" "a.eng=9;a.vat=22;a.mm=3;a.ms=8;a.ma=1"
 run "va feedback" "a.eng=9;a.vat=33;a.fb=.5"
+i=0; while [ $i -lt 22 ]; do run "chip $i" "a.eng=10;a.chp=$i;a.rnd=0;a.cha=.6;a.chb=.35"; run "chip arp $i" "a.eng=10;a.chp=$i;a.rnd=0;a.cha=.25;a.chb=.8;a.chr=3"; i=$((i+1)); done
+run "chip fm" "a.eng=10;a.chp=14;a.mm=1;a.ms=1;a.ma=.4;b.on=1;b.lvl=0"
+run "chip feedback" "a.eng=10;a.chp=5;a.fb=.4"
+run "chip unison sweep" "a.eng=10;a.chp=10;a.uv=4;a.ud=.2;slot=l1>a.cha:.5;l1.rate=2"
