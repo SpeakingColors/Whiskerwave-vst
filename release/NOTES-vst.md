@@ -1,8 +1,10 @@
 ## WhiskerWave VST3 test build
 
+**New in 0.9.9:** on Linux there is now one file to double click, `linux/WhiskerWave-Setup`. It installs the plugin, the app and the manual, also for DAWs from Flathub, without a password. No sound changes.
+
 Free and open source wavetable synth by Studio 87. This is a **test build**: the sound engine is complete and matches the web mockup in automated comparisons, but nothing has been judged by ear yet, and it has not been tried in a real DAW or on a real Mac or Windows PC by a person. It passes the automatic plugin checks (pluginval) on Linux.
 
-**Download the one zip below.** Inside: installers for Windows (.exe), macOS (.pkg) and Linux (Flatpak extensions and a plain .vst3), the PDF manual with a numbered tour of every page, INSTALL.txt and SHA-256 sums. Everything works offline. It collects nothing.
+**Download the one zip below.** Inside: installers for Windows (.exe), macOS (.pkg) and Linux (WhiskerWave-Setup, double click it), the PDF manual with a numbered tour of every page, INSTALL.txt and SHA-256 sums. Everything works offline. It collects nothing.
 
 ### In this build (v0.9.8): fixes from user feedback
 - **AM and Ring mod keep their volume**: turning Mod amt up no longer makes the oscillator up to 7 dB quieter. Sounds that already use them get a little louder.
