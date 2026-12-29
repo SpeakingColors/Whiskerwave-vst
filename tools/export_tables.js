@@ -1,4 +1,4 @@
-// Exports the 41 mockup wavetables (32 frames x 2048 samples, int16) to data/ww_tables.bin and src/TableNames.h.
+// Exports the mockup wavetables (32 frames x 2048 samples, int16) to data/ww_tables.bin and src/TableNames.h.
 // Usage: node tools/export_tables.js /path/to/ww-dsp.js
 const fs = require('fs');
 const G = {};

@@ -1,12 +1,17 @@
 ## WhiskerWave VST3 test build
 
-**New in 0.9.9:** on Linux there is now one file to double click, `linux/WhiskerWave-Setup`. It installs the plugin, the app and the manual, also for DAWs from Flathub, without a password. No sound changes.
+**New: on Linux** there is now one file to double click, `linux/WhiskerWave-Setup`. It installs the plugin, the app and the manual, also for DAWs from Flathub, without a password.
 
 Free and open source wavetable synth by Studio 87. This is a **test build**: the sound engine is complete and matches the web mockup in automated comparisons, but nothing has been judged by ear yet, and it has not been tried in a real DAW or on a real Mac or Windows PC by a person. It passes the automatic plugin checks (pluginval) on Linux.
 
 **Download the one zip below.** Inside: installers for Windows (.exe), macOS (.pkg) and Linux (WhiskerWave-Setup, double click it), the PDF manual with a numbered tour of every page, INSTALL.txt and SHA-256 sums. Everything works offline. It collects nothing.
 
-### In this build (v0.9.8): fixes from user feedback
+### In this build (v0.10.0): Rave presets and Rave wavetables
+- **15 new presets**, rebuilt by measuring recordings of classic rave, trance and house sounds: Nine Lives PM Lead, Coffin Cat Lead, On The Meow Lead, Meowtal Combat Stab, San Catcho Stab, Purrghain Stab, I Hate Vacuums Stab, No Litter Limit Lead, Gnash Lead, Drop The Mouse Lead, Illogical Song Lead, In My Nine Minds Lead, Out Of The Mew Keys, Take Me To The Vet Lead and Kimono Dragon Lead.
+- **10 new wavetables** in a new Rave group: Midnight Guitar, Arcade Stab, Beach Major Stab, Bunker Major Stab, Warehouse Minor Stab, Euro Brass Saw, Rude Wobble, Mind Pulse, String Trance and Dragon Pluck. The three Major and Minor stab tables hold a whole chord, so one key plays the full stab. All are our own additive tables, there are no samples inside.
+- Older projects and presets sound the same.
+
+### Earlier (v0.9.8): fixes from user feedback
 - **AM and Ring mod keep their volume**: turning Mod amt up no longer makes the oscillator up to 7 dB quieter. Sounds that already use them get a little louder.
 - **HyperSaw engine: the unison Style menu works.** It was locked to one style before. Old projects keep their sound.
 - **AM and Ring mod now work on the Algorithm and Granular engines**, FM and Lin FM on Grain Table and Formant Table.
